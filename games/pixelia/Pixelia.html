@@ -871,7 +871,7 @@ def('STEAM', 'Пар', K.GAS, { dens: .04, cond: .02, loss: .01, t0: 110, rxp: 1
 def('SMOKE', 'Дым', K.GAS, { dens: .06, cond: .02, loss: .015, rxp: 1, rise: .55, color: [84, 84, 96], alpha: 150, hint: 'Уходит вверх и растворяется.' });
 def('GAS', 'Газ', K.GAS, { dens: .03, cond: .02, loss: .01, rise: .6, rxp: .3, color: [170, 235, 150], alpha: 90, flamm: .95, ign: 160, fuel: 1, bheat: 1100, hint: 'Взрывоопасный. Копится под потолком.' });
 /* --- твёрдое --- */
-def('WALL', 'Гранит', K.SOLID, { dens: 9, cond: .002, loss: 1, color: [86, 90, 104], vari: 10, hint: 'Несокрушимая стена.' });
+def('WALL', 'Гранит', K.SOLID, { dens: 9, cond: .002, loss: 1, color: [86, 90, 104], vari: 10, hint: 'Очень крепкий камень: не размывается, кислота не берёт, колется только от сильного взрыва в упор. Ластик стирает.' });
 def('SKY', '', K.SOLID, { dens: 9, cond: 0, loss: 1 });
 def('STONE', 'Камень', K.SOLID, { dens: 3, cond: .05, loss: .002, color: [134, 138, 150], vari: 18, rxp: .12, diss: .06, hint: 'Вода медленно размывает его в песок.' });
 def('METAL', 'Металл', K.SOLID, { dens: 7, cond: .22, loss: .002, color: [170, 184, 200], vari: 12, rxp: .1, diss: .25, cond_e: 1, hint: 'Проводит тепло и ток. Раскаляется докрасна.' });
@@ -1092,15 +1092,17 @@ const Sim = (function () {
         const i = y * W + x, t = type[i], d = Math.sqrt(d2), f = 1 - d / R, s = f * power;
         Tm[i] += s * 520;
         if (t === AIR) { if (f > .55 && rnd() < s * .6) { put(i, FIRE); Tm[i] = 800; } continue; }
-        if (t === WALL || t === SKY || t === VOID || t === CLONE || t === METAL) continue;
+        if (t === WALL) {   /* гранит крепок: колется только в упор от сильного взрыва (ракета, метеорит, бомба в центре) — в камень и щебень */
+          if (s > .75 && rnd() < (s - .7) * 1.4) { if (rnd() < .55) { conv(i, STONE); continue; } conv(i, SAND); } else continue;
+        } else if (t === SKY || t === VOID || t === CLONE || t === METAL) continue;
         const k = KIND[t];
-        if (k === K.SOLID || k === K.SPEC) {
+        if ((k === K.SOLID || k === K.SPEC) && t !== WALL) {   /* расколотый гранит (теперь щебень) сразу летит */
           if (t === STONE) { if (s > .42 && rnd() < (s - .3) * 1.6) { if (rnd() < .4) { put(i, rnd() < .4 ? SMOKE : AIR); continue; } conv(i, SAND); } else continue; }   /* ядро взрыва дробит камень: часть в пыль, часть в песок и летит */
           else if (t === GLASS) { if (s > .18) conv(i, SAND); else continue; }
           else if (t === WOOD) { if (s > .4) { if (rnd() < .5) conv(i, ASH); else { put(i, FIRE); continue; } } else continue; }
           else if (t === ICE) { if (s > .5) conv(i, SNOW); else continue; }
           else { if (s > .22) { put(i, rnd() < .35 ? FIRE : AIR); } continue; }
-        } else if (f > .86 && rnd() < .65) { put(i, FIRE); Tm[i] = 850; continue; }
+        } else if (t !== WALL && f > .86 && rnd() < .65) { put(i, FIRE); Tm[i] = 850; continue; }
         const sp = s * 9 + rnd() * 1.5;
         let ux, uy;
         if (d < .8) { const a = rnd() * 6.283; ux = Math.cos(a); uy = Math.sin(a); } else { ux = dx / d; uy = dy / d; }
@@ -1881,7 +1883,7 @@ const Sim = (function () {
         const x = cx + dx; if (x < 1 || x >= W - 1) continue;
         if (!sq && dx * dx + dy * dy > rr) continue;
         const i = y * W + x, cur = type[i];
-        if (t === AIR) { if (cur !== WALL && cur !== SKY) put(i, AIR); continue; }
+        if (t === AIR) { if (cur !== SKY) put(i, AIR); continue; }   /* ластик стирает и гранит (граница мира под кисть не попадает: x, y от 1 до края−1) */
         if (dens < 1 && rnd() > dens) continue;
         if (cur === AIR || (KIND[cur] === K.GAS && KIND[t] !== K.GAS) || (replace && cur !== WALL && cur !== SKY)) put(i, t);
       }
@@ -5109,6 +5111,43 @@ const Life = (function () {
     for (let y = c.y - 5; y <= c.y + 1; y++) for (let x = cx - 3; x <= cx + 3; x++) { if (x < 1 || x >= W - 1 || y < 1 || y >= S.H - 1) continue; const i = y * W + x; if (A.type[i] === E.FIRE || A.burn[i] !== 0) return true; }
     return false;
   }
+  /* сухая земля в столбце x около высоты y0: поверхность (твёрдое или сыпучее под воздухом), не под водой; null — нет */
+  function dryGround(x, y0) {
+    const A = S.A, W = S.W; x = Math.floor(x); if (x < 5 || x > W - 6) return null;
+    for (let y = Math.max(2, Math.round(y0) - 16); y < Math.min(S.H - 2, Math.round(y0) + 16); y++) {
+      const t = A.type[y * W + x], up = A.type[(y - 1) * W + x];
+      if ((KIND[t] === K.SOLID || KIND[t] === K.POWDER) && (up === E.AIR || KIND[up] === K.GAS)) return y;
+      if (KIND[t] === K.LIQUID) return null;
+    }
+    return null;
+  }
+  /* ночлег без своей комнаты. Раньше все бездомные шли «домой» к двери ближайшего дома (даже чужого) и каждую ночь
+     толпились в одной точке. Теперь у каждого своё место (разнос по id): у горящего костра — кругом, в шалаше — не больше
+     трёх, у своей деревни — по краю; только на сухой земле и не туда, куда в прошлые ночи не смог дойти (помнит ~3 дня) */
+  /* суша в столбце x: сверху первым идёт твёрдое или сыпучее (не вода) */
+  function dryTop(x) {
+    const A = S.A, W = S.W; x = Math.floor(x); if (x < 5 || x > W - 6) return null;
+    for (let y = 2; y < S.H - 2; y++) { const t = A.type[y * W + x]; if (t === E.AIR || KIND[t] === K.GAS) continue; return KIND[t] === K.LIQUID ? null : y; }
+    return null;
+  }
+  /* ближайший берег: столбец с сушей, на 3 клетки вглубь суши */
+  function shoreOf(e) {
+    for (let d = 1; d < 200; d++) for (const sd of [-1, 1]) { const x = Math.floor(e.x) + sd * d; if (dryTop(x) != null && dryTop(x + sd * 3) != null) return x + sd * 3; }
+    return null;
+  }
+  const inWater = (e) => { const i = Math.round(e.y - 3) * S.W + Math.floor(e.x); return KIND[S.A.type[i]] === K.LIQUID || KIND[S.A.type[i + S.W * 2]] === K.LIQUID; };
+  function sleepSpot(e) {
+    /* в воде спать нельзя — сначала к берегу (иначе всю ночь плавает «устраиваясь спать») */
+    if (inWater(e) || dryTop(e.x) == null) { const sx = shoreOf(e); if (sx != null) return { x: sx, why: 'Плывёт к берегу на ночлег' }; }
+    const bad = (x) => (e.badSleep || []).some((b) => Math.abs(b.x - x) < 7 && S.frame - b.f < 38000);
+    const slot = (((e.id * 7) % 9) - 4) * 2.4, ok = (x) => !bad(x) && dryGround(x, e.y) != null;
+    const c = S.camps.find((q) => !q.out && Math.abs(q.x - e.x) < 70);
+    if (c) { const x = c.x + (slot >= 0 ? 1 : -1) * (7 + Math.abs(slot) * .8); if (ok(x)) return { x, why: 'Ложится спать у костра' }; }
+    const h = S.homes.find((q) => q.b == null && Math.abs(q.x - e.x) < 90 && !bad(q.x) && S.ents.filter((o) => o !== e && o.task === 'sleep' && o.sleepAt != null && Math.abs(o.sleepAt - q.x) < 4).length < 3);
+    if (h) return { x: h.x + slot * .3, why: 'Идёт спать в шалаш' };
+    if (e.soc != null && typeof Town !== 'undefined' && Town.byId) { const s = Town.byId(e.soc); if (s && Town.members(s).length > 1) { const hs = HAS() ? Houses.list.filter((q) => q.soc === s.id && !q.ruin) : [], cx = hs.length ? hs.reduce((t, q) => t + q.x0 + q.w / 2, 0) / hs.length : Town.center(s);   /* у своих домов (середина жителей на войне уезжает к фронту) */ if (Math.abs(cx - e.x) < 120) { const x = cx + slot * 1.7; if (ok(x)) return { x, why: s.barb ? 'Устраивается на ночлег у своих' : 'Идёт спать к своим' }; } } }
+    return null;
+  }
   /* место у костра: 7–9 клеток от огня, на той стороне, где меньше людей, и не вплотную к соседу */
   function campSeat(e, c) {
     let best = null, bs = 1e9;
@@ -5605,7 +5644,7 @@ const Life = (function () {
     const hx = Math.floor(e.x);
     if (night && tod > .86 && tod < .93 && !kid && rf() < .08) { start(e, 'stars', 'Смотрит на звёзды', 300 + rr(200)); return; }
     if (night && HAS()) { const hh = Town.homeOf(e); if (hh) { goRoom(e, { b: hh.b, r: hh.r, ri: e.home.r }, 'sleep', 'Идёт домой спать', 99999, 99999, true); { const bx = bedSpot(e, hh.b, hh.r); if (e.nav) e.nav.x = bx; e.goal = bx; } return; } }
-    if (night) { const h = homeNear(e); start(e, 'sleep', h ? 'Идёт домой спать' : 'Устраивается спать', 99999, h ? h.x : null); return; }
+    if (night) { const sp = sleepSpot(e); start(e, 'sleep', sp ? sp.why : 'Устраивается спать', 99999, sp ? sp.x : null); e.sleepAt = sp ? sp.x : null; return; }
     if (kid) {
       const par = byId(e.par), r = rf();
       if (HAS() && e.age >= 6 && tod < .65 && r < .3) { const pl = Town.place(e, 'library'); if (pl) { goRoom(e, pl, 'learn', 'Учится в библиотеке', 1200, 360 + rr(200)); e.fin = () => { e.smart = (e.smart || 0) + 1; }; return; } }
@@ -5817,7 +5856,7 @@ const Life = (function () {
     if (e.goal != null && e.phase === 'go') {
       if (e.gx == null || Math.abs(e.x - e.gx) > 2 || Math.abs(e.y - e.gy) > 2) { e.gx = e.x; e.gy = e.y; e.gt = 0; }
       else if (++e.gt % 80 === 0 && e.gt < 400 && !e.air) e.jump = true;   /* упёрся — пробует перепрыгнуть */
-      else if (e.gt > 400) { e.gx = null; e.goal = null; e.nav = null; emote(e, 'ask', 70); if (e.task === 'bury' && e.grave != null) { rerouteGrave(e); return; } if (e.task === 'sleep') { e.phase = 'do'; e.sleep = 1; e.txt = 'Спит где пришлось'; } else e.tt = 0; return; }
+      else if (e.gt > 400) { e.gx = null; e.goal = null; e.nav = null; emote(e, 'ask', 70); if (e.task === 'bury' && e.grave != null) { rerouteGrave(e); return; } if (e.task === 'sleep') { if (e.sleepAt != null) { (e.badSleep = (e.badSleep || []).filter((b) => S.frame - b.f < 38000)).push({ x: e.sleepAt, f: S.frame }); e.sleepAt = null; } e.phase = 'do'; e.sleep = 1; e.txt = 'Спит где пришлось'; } else e.tt = 0; return; }   /* до ночлега не дойти — запомнил и в другие ночи туда не идёт */
     } else e.gx = null;
     if (e.goal != null && e.phase === 'go' && navStep(e)) return;
     if (e.goal != null && e.phase === 'go') {
@@ -5825,7 +5864,7 @@ const Life = (function () {
       else { e.dir = sgn(e.goal - e.x); e.idle = 0; return; }
     }
     switch (e.task) {
-      case 'wander': if (--e.t2 <= 0) { e.t2 = 50 + rr(160); e.dir = rf() < .5 ? -1 : 1; e.idle = rf() < .3 ? 1 : 0; } if (!e.trick && !e.preg && e.age >= 5 && e.age < 45 && rf() < .002) trick(e); break;
+      case 'wander': if (--e.t2 <= 0) { e.t2 = 50 + rr(160); e.dir = rf() < .5 ? -1 : 1; e.idle = rf() < .3 ? 1 : 0; } if (e.x < 8 && e.dir < 0 || e.x > S.W - 9 && e.dir > 0 || (e.bump | 0) > 40) { e.dir = -e.dir; e.bump = 0; e.t2 = 80 + rr(80); }   /* у края мира или упёрся — поворачивает */ if (!e.trick && !e.preg && e.age >= 5 && e.age < 45 && rf() < .002) trick(e); break;
       case 'readwalk': if (e.page > 0) e.page--; if (e.rdSit) { e.idle = 1; if (rf() < .006) e.page = 18; break; }
         if (--e.t2 <= 0) { e.t2 = 80 + rr(160); e.idle = rf() < .35 ? 1 : 0; if (!e.idle && rf() < .4) e.dir = -e.dir; if (e.idle) e.page = 18; }
         e.spdk *= .5; break;   /* бредёт медленно, иногда останавливается и перелистывает */
@@ -5847,7 +5886,8 @@ const Life = (function () {
         if (Math.abs(d) > 6.8) { e.idle = 0; } else { e.idle = 1; if (e.greetWait) { e.greetWait = false; e.greet = { t: 70 }; } if (rf() < .006) emote(e, rf() < .5 ? 'talk' : 'note', 60); }
         if (e.tt === 1) { e.rel[p.id] = (e.rel[p.id] || 0) + 1; p.rel[e.id] = (p.rel[e.id] || 0) + 1; romance(e, p); e.chatWith = null; }
         break; }
-      case 'sleep': if (e.sitT > 0) { e.idle = 1; if (--e.sitT === 0) { e.sleep = 1; e.txt = 'Спит'; } } else if (e.sleep) { e.idle = 1; if (rf() < .004) emote(e, 'zzz', 100); } else if (e.goal == null) { if (--e.t2 <= 0) { e.t2 = 60 + rr(100); e.dir = rf() < .5 ? -1 : 1; e.idle = rf() < .5 ? 1 : 0; } if (S.tod !== undefined && rf() < .004) { e.sleep = 1; e.txt = 'Спит'; } } break;
+      case 'sleep': if (e.goal == null && !e.sleep && !(e.sitT > 0) && (S.frame + e.id) % 60 === 0 && inWater(e)) { const sx = shoreOf(e); if (sx != null) { e.goal = sx; e.phase = 'go'; e.txt = 'Плывёт к берегу на ночлег'; } }   /* оказался в воде — к берегу */
+        if (e.sitT > 0) { e.idle = 1; if (--e.sitT === 0) { e.sleep = 1; e.txt = 'Спит'; } } else if (e.sleep) { e.idle = 1; if (rf() < .004) emote(e, 'zzz', 100); } else if (e.goal == null) { if (--e.t2 <= 0) { e.t2 = 60 + rr(100); e.dir = rf() < .5 ? -1 : 1; e.idle = rf() < .5 ? 1 : 0; } if (S.tod !== undefined && rf() < .004) { e.sleep = 1; e.txt = 'Спит'; } } break;
       case 'camp': if (e.phase === 'do' || !e.room) { e.idle = 1; if (rf() < .002) emote(e, 'heart', 60); if (!e.room) { const c = campNear(e); if (!c) { e.tt = 0; e.txt = 'Костёр погас'; break; } e.dir = sgn(c.x - e.x); } } break;
       case 'fire': if (e.phase === 'do') { e.idle = 1; e.act = 'dig'; e.at = 3; if (e.tt === 40) { const x = Math.floor(e.x) + e.dir * 5, sg = safeFire(x, fy); if (!sg) { emote(e, 'ask', 80); e.tt = 1; break; } let g = sg;
           /* кострище: трава вокруг вырывается, в земле выкапывается ямка — костёр горит в ней и не расползается */
@@ -7977,6 +8017,10 @@ const Combat = (function () {
     const my = Town.center(s), their = Town.center(fs), dir = Math.sign(their - my) || 1, ready = S.frame > ((s.warAt && s.warAt[fs.id]) || 0) + 700;
     const slot = ((e.id % 7) - 3) * 2.2, gx = ready ? their - dir * 6 + slot : my + dir * 14 + slot;
     e.task = 'march'; e.tt = 60; e.txt = ready ? 'Идёт в бой на «' + fs.name + '»' : 'Собирается на битву с «' + fs.name + '»';
+    /* упёрся (обрыв, стена, постройка): пробует перепрыгнуть, не вышло — держит позицию, через ~20 с пробует снова */
+    if ((e.bump | 0) > 0 && e.bump % 25 === 0 && !e.air) e.jump = true;
+    if ((e.bump | 0) > 90) { e.mHold = S.frame + 1200; e.bump = 0; }
+    if (e.mHold > S.frame) { e.idle = 1; e.dir = dir; e.face = dir; e.txt = 'Держит позицию: дальше к «' + fs.name + '» не пройти'; return true; }
     const dx = gx - e.x; if (Math.abs(dx) < 1.5) { e.idle = 1; e.dir = dir; e.face = dir; } else { e.idle = 0; e.dir = Math.sign(dx); e.spdk = ready ? 1.2 : 1; }
     return true;
   }
@@ -8003,6 +8047,8 @@ const Combat = (function () {
     e.snT = (gun ? 120 : 85) + ((Math.random() * 30) | 0); Works.shootAt(e, t, gun); e.drawT = 12; if (gun) e.flashT = 5;
     return true;
   }
+  const deepNight = () => { const t = S.tod === undefined ? .4 : S.tod; return t > .87 || t < .17; };
+  function foeNear(e, R) { for (const o of S.ents) if (o !== e && human(o) && alive(o) && !o.sleep && warWith(e, o) && Math.abs(o.x - e.x) < R && Math.abs(o.y - e.y) < 30) return true; return false; }
   /* у своих домов: в пределах деревни своего общества */
   function homeNear(e) { return typeof Houses !== 'undefined' && Houses.list.some((b) => b.soc === e.soc && !b.ruin && Math.abs(b.x0 + b.w / 2 - e.x) < b.w / 2 + 30); }
   /* вызывается из Life.think каждый такт; true — занятие на этот такт задал бой */
@@ -8012,6 +8058,8 @@ const Combat = (function () {
     if (e.fight) { if (step(e)) return true; }
     if (snipe(e)) return true;
     if (e.task === 'snipe') { e.task = null; e.tt = 0; } e.sneak = 0;
+    /* глубокой ночью без врага рядом войско не марширует — расходится на ночлег (утром снова в строй) */
+    if (e.march && deepNight() && !foeNear(e, 70)) { e.march = null; if (e.task === 'march') { e.task = null; e.tt = 0; } }
     if (e.march && (S.frame + e.id) % 15 !== 0) { if (march(e)) return true; }   /* раз в 15 тактов — осмотреться: нет ли врага рядом */
     if ((S.frame + e.id) % 15 || e.sleep) return false;
     /* опасность: безоружный взрослый бросает дела и идёт делать оружие (если есть из чего) */
@@ -8028,7 +8076,7 @@ const Combat = (function () {
       }
     }
     if (best) { e.march = null; start(e, best, true); return true; }
-    if (fighterOK(e) && town() && !e.march) { const s = Town.byId(e.soc), foe = s && s.war ? Object.keys(s.war).find((k) => s.war[k]) : null; if (foe != null) { e.march = { foe: +foe }; return march(e); } }
+    if (fighterOK(e) && town() && !e.march && !(deepNight() && !foeNear(e, 70))) { const s = Town.byId(e.soc), foe = s && s.war ? Object.keys(s.war).find((k) => s.war[k]) : null; if (foe != null) { e.march = { foe: +foe }; return march(e); } }
     /* задиры: «Боец» и «Рыцарь» сами задирают ближайших взрослых — драка до первой слабости (не насмерть), потом передышка */
     if ((e.form === 'fighter' || e.form === 'knight') && fighterOK(e) && S.frame > (e.aggT || 0) && Math.random() < .25) {
       if (e.form === 'knight' && !e.weapon) e.weapon = 'sword';
@@ -9865,7 +9913,7 @@ const Snd = (function () {
   function commitShape(x0, y0, x1, y1) {
     fxc.clearRect(0, 0, W, H);
     if (G.mode === 'line') strokeLine(x0, y0, x1, y1, (x, y) => stamp(x, y, true));
-    else { const id = isTool(G.sel) ? 0 : E[G.sel]; for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) { if (x < 1 || x >= W - 1 || y < 1 || y >= H - 1) continue; const i = y * W + x, cur = Sim.A.type[i]; if (G.sel === 't:ERASE') { if (cur !== WALL && cur !== SKY) Sim.put(i, 0); } else if (id && (cur === AIR || G.replace)) Sim.put(i, id); } }
+    else { const id = isTool(G.sel) ? 0 : E[G.sel]; for (let y = Math.min(y0, y1); y <= Math.max(y0, y1); y++) for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x++) { if (x < 1 || x >= W - 1 || y < 1 || y >= H - 1) continue; const i = y * W + x, cur = Sim.A.type[i]; if (G.sel === 't:ERASE') { if (cur !== SKY) Sim.put(i, 0); } else if (id && (cur === AIR || G.replace)) Sim.put(i, id); } }
   }
   const { AIR, WALL, SKY } = E;
   /* кнопки приближения для режима «Рука» */
