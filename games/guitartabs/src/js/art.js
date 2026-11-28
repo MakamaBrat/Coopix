@@ -41,6 +41,7 @@
     moon: (c) => '<path d="M60 18a30 30 0 1 0 22 46 24 24 0 1 1-22-46z" fill="' + c + '"/><circle cx="28" cy="26" r="1.5" fill="#fff"/><circle cx="20" cy="50" r="1.2" fill="#fff"/><circle cx="76" cy="22" r="1.3" fill="#fff"/>',
     raven: (c) => '<path d="M18 52q16-18 32-6 16-12 32 6-16-6-32 6-16-12-32-6z" fill="' + c + '"/><path d="M48 46q2-8 8-8l4 3-5 2" fill="' + c + '"/><path d="M30 76q10-8 20-2 10-6 20 2" fill="none" stroke="' + c + '" stroke-width="2" opacity=".5"/>',
     bell: (c) => '<path d="M50 18a4 4 0 0 1 4 4v3c10 3 15 12 15 24v12l7 9H24l7-9V49c0-12 5-21 15-24v-3a4 4 0 0 1 4-4z" fill="' + c + '"/><circle cx="50" cy="76" r="5" fill="' + c + '"/><path d="M14 40q-4 10 0 20M86 40q4 10 0 20" stroke="' + c + '" stroke-width="2.5" fill="none" opacity=".6"/>',
+    heart: (c) => '<path d="M50 80C30 64 18 52 18 38c0-10 8-18 18-18 6 0 11 3 14 8 3-5 8-8 14-8 10 0 18 8 18 18 0 14-12 26-32 42z" fill="' + c + '"/><path d="M30 34a8 8 0 0 1 8-6" stroke="#fff" stroke-opacity=".55" stroke-width="3" fill="none" stroke-linecap="round"/>',
     pick: (c) => '<path d="M50 84C34 70 22 50 24 34c1-10 12-16 26-16s25 6 26 16c2 16-10 36-26 50z" fill="' + c + '"/>',
   };
 
