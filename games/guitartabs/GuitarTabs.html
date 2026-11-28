@@ -160,33 +160,53 @@ h1, h2, h3, h4 { letter-spacing: -0.2px; }
 
 /* ---------- плеер ---------- */
 .pl { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
-.ctl { margin: 2px 14px 0; padding: 12px 10px 8px; flex-shrink: 0; }
-.ctl-row { display: grid; grid-template-columns: 1.25fr 1fr 1fr 1fr; gap: 2px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.ctl { margin: 0 12px; padding: 8px 10px 4px; flex-shrink: 0; }
+.ctl-row { display: grid; grid-template-columns: 1.25fr 1fr 1fr 1fr; gap: 2px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .ci { display: flex; align-items: center; gap: 7px; background: none; border: 0; color: var(--tx2); padding: 4px 2px; min-width: 0; text-align: left; }
-.ci .ic { width: 25px; height: 25px; stroke-width: 1.5; }
+.ci .ic { width: 22px; height: 22px; stroke-width: 1.5; }
 .ci-tx { display: flex; flex-direction: column; min-width: 0; }
 .ci-t { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.4px; }
 .ci-v { font-size: 14.5px; color: var(--tx); white-space: nowrap; display: flex; align-items: center; gap: 2px; overflow: hidden; }
 .ci.on, .ci.on .ci-v { color: var(--acc); }
 .ic.tiny { width: 14px; height: 14px; color: var(--tx2); }
-.tr-row { display: flex; align-items: center; justify-content: space-around; padding: 12px 4px 4px; }
-.tbtn { background: none; border: 0; color: var(--tx); width: 50px; height: 50px; display: grid; place-items: center; border-radius: 50%; }
-.tbtn .ic { width: 32px; height: 32px; stroke-width: 1.6; }
+.tr-row { display: flex; align-items: center; justify-content: space-around; padding: 6px 4px 0; }
+.tbtn { background: none; border: 0; color: var(--tx); width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; }
+.tbtn .ic { width: 28px; height: 28px; stroke-width: 1.6; }
 .tbtn:active { background: var(--card2); }
-.pbtn { width: 80px; height: 80px; border-radius: 50%; border: 0; background: var(--acc); color: #fff; display: grid; place-items: center; box-shadow: 0 8px 26px rgba(255, 159, 10, 0.32); transition: transform 0.1s; }
+.pbtn { width: 60px; height: 60px; border-radius: 50%; border: 0; background: var(--acc); color: #fff; display: grid; place-items: center; box-shadow: 0 6px 18px rgba(255, 159, 10, 0.3); transition: transform 0.1s; }
 .pbtn:active { transform: scale(0.95); }
-.pbtn .ic { width: 38px; height: 38px; }
-.prog-row { display: flex; align-items: center; gap: 12px; padding: 6px 6px 2px; font-size: 14px; color: var(--tx2); font-variant-numeric: tabular-nums; }
+.pbtn .ic { width: 30px; height: 30px; }
+.prog-row { display: flex; align-items: center; gap: 10px; padding: 0 2px 0 6px; font-size: 14px; color: var(--tx2); font-variant-numeric: tabular-nums; }
 .bar { flex: 1; height: 24px; position: relative; cursor: pointer; touch-action: none; }
 .bar::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; height: 3px; background: #3a3b43; border-radius: 2px; }
 .bar-f { position: absolute; left: 0; top: 11px; height: 3px; background: var(--acc); border-radius: 2px; }
 .bar-k { position: absolute; top: 5px; width: 15px; height: 15px; margin-left: -7px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 4px rgba(255, 159, 10, 0.15); }
 .bar-loop { display: none; position: absolute; top: 6px; height: 13px; background: rgba(255, 159, 10, 0.2); border: 1px solid rgba(255, 159, 10, 0.45); border-radius: 4px; }
-.vtabs { display: flex; align-items: center; margin: 8px 14px 0; border-bottom: 1px solid var(--line); flex-shrink: 0; }
-.vt { flex: 1; background: none; border: 0; color: var(--tx2); font-size: 16px; padding: 10px 0 12px; position: relative; }
+.vtabs { display: flex; align-items: center; margin: 4px 14px 0; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+.vt { flex: 1; background: none; border: 0; color: var(--tx2); font-size: 15px; padding: 7px 0 9px; position: relative; }
 .vt.on { color: var(--acc); }
 .vt.on::after { content: ""; position: absolute; left: 18%; right: 18%; bottom: -1px; height: 2px; background: var(--acc); border-radius: 2px; }
 .metro.on { color: var(--acc); }
+/* кнопка свернуть/развернуть и темп в строке мини-плеера */
+.pl-tg { width: 32px; height: 32px; flex-shrink: 0; color: var(--tx2); }
+.pl-tg .ic { width: 22px; height: 22px; transform: rotate(180deg); transition: transform 0.2s; }
+.msp { display: none; align-items: center; gap: 4px; flex-shrink: 0; }
+.msp b { min-width: 42px; text-align: center; font-size: 14px; color: var(--tx); cursor: pointer; }
+.msp .rbtn { width: 30px; height: 30px; }
+.msp .rbtn .ic { width: 15px; height: 15px; }
+.pl.mini .hdr { min-height: 44px; padding: 4px 14px 2px; }
+.pl.mini .hdr-t { font-size: 16px; }
+.pl.mini .hdr-s { font-size: 12px; }
+.pl.mini .ctl { display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 8px; border-radius: 16px; }
+.pl.mini .ctl-row, .pl.mini .tr-row .tbtn, .pl.mini .bbar { display: none; }
+.pl.mini .tr-row { padding: 0; flex-shrink: 0; }
+.pl.mini .pbtn { width: 38px; height: 38px; box-shadow: none; }
+.pl.mini .pbtn .ic { width: 20px; height: 20px; }
+.pl.mini .prog-row { flex: 1; min-width: 0; gap: 6px; padding: 0; font-size: 12px; }
+.pl.mini .prog-row .bar { min-width: 40px; }
+.pl.mini .msp { display: flex; }
+.pl.mini .pl-tg .ic { transform: none; }
+.pl.mini .vtabs { margin-top: 2px; }
 .vtabs.secs { border: 0; gap: 8px; }
 .sec-chips { flex: 1; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 4px 0; }
 .sec-chips .chip { background: transparent; }
@@ -263,15 +283,17 @@ h1, h2, h3, h4 { letter-spacing: -0.2px; }
 .fb-lab { fill: #1b1305; font-size: 10px; font-weight: 700; text-anchor: middle; font-family: inherit; }
 .fb-num { fill: var(--tx3); font-size: 9px; text-anchor: middle; font-family: inherit; }
 .fb-capo { fill: #c9c9d1; }
-.bbar { display: flex; gap: 10px; padding: 8px 14px 10px; flex-shrink: 0; }
-.bb { background: var(--card); border: 1px solid var(--line); border-radius: 18px; display: flex; align-items: center; gap: 8px; padding: 9px 10px; min-width: 0; }
+.bbar { display: flex; gap: 8px; padding: 6px 12px; flex-shrink: 0; }
+.bb { background: var(--card); border: 1px solid var(--line); border-radius: 16px; display: flex; align-items: center; gap: 8px; padding: 5px 8px; min-width: 0; }
 .bb.sp { flex: 1.7; }
 .bb.cp { flex: 1; justify-content: space-between; }
 .bb-v { display: flex; flex-direction: column; line-height: 1.1; min-width: 50px; }
-.bb-v b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.bb-v span { font-size: 13px; color: var(--tx2); }
+.bb-v b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bb-v span { font-size: 12px; color: var(--tx2); }
 .bb-v.c { align-items: center; min-width: 0; }
-.rbtn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid #3a3b43; background: none; color: var(--tx2); display: grid; place-items: center; flex-shrink: 0; padding: 0; }
+.bb.sp .bb-v, .bb.sp .dots { cursor: pointer; }
+.rbtn.sp { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.rbtn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid #3a3b43; background: none; color: var(--tx2); display: grid; place-items: center; flex-shrink: 0; padding: 0; }
 .rbtn .ic { width: 18px; height: 18px; }
 .rbtn:active { background: var(--card2); }
 .dots { flex: 1; display: flex; gap: 3px; align-items: center; justify-content: center; min-width: 0; }
@@ -404,7 +426,8 @@ button.set-row.tg { padding: 12px 18px; }
   .ci .ic { width: 21px; height: 21px; }
   .ci-t { font-size: 10.5px; letter-spacing: 0; }
   .ci-v { font-size: 13px; }
-  .pbtn { width: 70px; height: 70px; }
+  .pbtn { width: 56px; height: 56px; }
+  .pl.mini #plD { display: none; }
   .sbtn { width: 62px; height: 62px; font-size: 11px; }
   .sheet-v { padding-right: 64px; }
   .tbb { font-size: 10.5px; }
@@ -413,9 +436,9 @@ button.set-row.tg { padding: 12px 18px; }
   .bb-v b { font-size: 17px; }
 }
 @media (max-height: 700px) {
-  .tr-row { padding-top: 6px; }
-  .pbtn { width: 62px; height: 62px; }
-  .pbtn .ic { width: 30px; height: 30px; }
+  .tr-row { padding-top: 4px; }
+  .pbtn { width: 52px; height: 52px; }
+  .pbtn .ic { width: 26px; height: 26px; }
   .ctl-row { padding-bottom: 8px; }
 }
 
@@ -1674,6 +1697,36 @@ window.GT.PRICES = {"premium": 3};
         },
       ],
     },
+    (() => {
+      /* переписан по просьбе владельца с присланной табулатуры; строй Drop D, такты 6/8 и 7/8 чередуются */
+      const RIFF = "s 5/2 1/2+2/3+3/4 r 4/4 1/2+2/3+3/4 5/2 6/4 2/2+3/2+4/4 r 5/4 2/2+3/2+4/4 6/4";
+      const V1 = "s 4/2+5/2+6/2 1/0+2/0+3/0 r 4/2 1/0+2/0+3/0 2/0 e 2/3+3/2+6/0 2/3+3/2+4/4 2/3+3/2+4/0";
+      const V2 = "e 4/2+5/2+6/2 s 1/0 6/2 2/0 6/2 e 3/2+6/0 s 6/0 4/4 4/0 6/0";
+      const V3 = "s 4/2+5/2+6/2 6/2 4/4 6/2 3/0 6/2 e. 4/4+5/0+6/0 s 3/2 2/3 1/2";
+      return {
+        id: "golden-brown", type: "tab", title: "Golden Brown", artist: "The Stranglers", artistRu: "The Stranglers",
+        tags: ["fingerstyle", "rock"], level: 2, rating: 4.8, votes: 120, plays: 2600, bpm: 80, time: [6, 8], tuning: "dropd", tone: "steel", cover: { hue: 34, motif: "rays" },
+        sections: [
+          {
+            name: "Intro",
+            bars: [
+              RIFF, "s 6/5 2/3+3/4+4/5 r 5/5 2/3+3/4+4/5 6/5 1/2+2/3+3/2+4/4+6/0 6/0 1/0+4/2 6/0 2/3+4/0 6/0 2/2+5/4 6/0",
+              RIFF, "s 6/5 2/3+3/4+4/5 r 5/5 2/3+3/4+4/5 6/5 1/2+2/3+3/2+4/4+6/0 6/0 1/0+4/2 6/0 2/3+4/0 6/0 2/2+5/4 6/0",
+              RIFF, "s 5/0 1/5+2/2+3/2 r 4/2 1/5+2/2+3/2 5/0 1/3+3/0 6/5 1/2+4/4 6/5 1/0+4/2 6/5 2/3+4/0 6/0",
+            ],
+          },
+          {
+            name: "Verse",
+            bars: [
+              V1, V1,
+              V2, "s 3/0+4/2+5/2+6/2 6/2 3/2 6/2 2/0 6/2 e 3/2+6/0 s 6/0 4/4 4/0 6/0",
+              V2, V3,
+              V3, "s 4/2+5/2+6/2 6/2 4/0 6/2 5/2 6/2 q. 5/0+6/0",
+            ],
+          },
+        ],
+      };
+    })(),
 
     /* ---------- песни с аккордами ---------- */
     {
@@ -3189,7 +3242,7 @@ window.GT.PRICES = {"premium": 3};
   const FEATS = () => [
     ["lock", t("Все песни каталога", "Every song in the catalog"), t("Закрытые песни отмечены короной", "Locked songs are marked with a crown")],
     ["mysongs", t("Свои песни без ограничений", "Unlimited own songs"), t("Бесплатно — до 3", "Free — up to 3")],
-    ["speed", t("Скорость от 25% до 150%", "Speed from 25% to 150%"), t("Бесплатно — 50–125%", "Free — 50–125%")],
+    ["speed", t("Скорость от 25% до 200%", "Speed from 25% to 200%"), t("Бесплатно — 50–150%", "Free — 50–150%")],
     ["loop", t("Повтор фрагмента A–B", "A–B loop"), t("Зацикливайте любой кусок", "Loop any fragment")],
   ];
   const price = () => (GT.PRICES && GT.PRICES.premium) || 0;
@@ -3387,7 +3440,8 @@ window.GT.PRICES = {"premium": 3};
     loopMode: "off", ab: [null, null], cur: -1, curCi: -1, curSec: -1, fret: false, variants: {}, userAt: 0, progAt: 0, raf: 0, counted: false, lastPlaying: null,
   });
 
-  const SPEED = () => (GT.isPremium() ? [0.25, 1.5] : [0.5, 1.25]);
+  const SPEED = () => (GT.isPremium() ? [0.25, 2] : [0.5, 1.5]);
+  const SP_MIN = 0.25, SP_MAX = 2;   /* весь диапазон (с Premium); шкала точек и ползунок — по нему */
   const barBeats = (s) => {
     const tm = s.time || [4, 4];
     return (tm[0] * 4) / tm[1];
@@ -3522,7 +3576,7 @@ window.GT.PRICES = {"premium": 3};
     }
     const s = P.song, ch = isCh();
     const fav = GT.isFav(s.id);
-    let h = '<div class="pl ' + (ch ? "pl-ch v-" + P.view : "pl-tab") + '">';
+    let h = '<div class="pl ' + (ch ? "pl-ch v-" + P.view : "pl-tab") + (S.set.mini ? " mini" : "") + '" id="plRoot">';
     h += GT.hdr({
       left: GT.nav.from && GT.nav.from !== "player" ? GT.backBtn() : "",
       title: esc(GT.title(s)),
@@ -3540,7 +3594,10 @@ window.GT.PRICES = {"premium": 3};
       '<button class="pbtn" data-act="pl-play" id="plPlay" aria-label="Play">' + ic(E.playing ? "pause" : "play") + "</button>" +
       '<button class="tbtn" data-act="pl-ff" aria-label="Forward 15 s">' + ic("ff") + "</button>" +
       '<button class="tbtn" data-act="pl-next" aria-label="Next section">' + ic("next") + "</button>" +
-      '</div><div class="prog-row"><span id="plT">0:00</span><div class="bar" id="plBar"><div class="bar-loop" id="plLoop"></div><div class="bar-f" id="plFill"></div><div class="bar-k" id="plKnob"></div></div><span id="plD">' + GT.fmtTime(E.secs(P.tl.total)) + "</span></div></div>";
+      '</div><div class="prog-row"><span id="plT">0:00</span><div class="bar" id="plBar"><div class="bar-loop" id="plLoop"></div><div class="bar-f" id="plFill"></div><div class="bar-k" id="plKnob"></div></div><span id="plD">' + GT.fmtTime(E.secs(P.tl.total)) + "</span>" +
+      /* темп прямо в строке мини-плеера (в полном виде он на нижней панели) */
+      '<span class="msp"><button class="rbtn sp" data-act="pl-sp" data-d="-1" aria-label="' + t("Медленнее", "Slower") + '">' + ic("minus") + '</button><b id="miniSp" data-act="pl-speed">' + Math.round(P.speed * 100) + '%</b><button class="rbtn sp" data-act="pl-sp" data-d="1" aria-label="' + t("Быстрее", "Faster") + '">' + ic("plus") + "</button></span>" +
+      '<button class="ibtn pl-tg" data-act="pl-mini" aria-label="' + t("Свернуть или развернуть плеер", "Collapse or expand player") + '">' + ic("chevd") + "</button></div></div>";
     if (ch) {
       const vt = (v, label) => '<button class="vt' + (P.view === v ? " on" : "") + '" data-act="pl-view" data-v="' + v + '">' + label + "</button>";
       h += '<div class="vtabs">' + vt("chords", t("Аккорды", "Chords")) + vt("tabs", t("Табы", "Tabs")) + vt("lyrics", t("Текст", "Lyrics")) +
@@ -3555,15 +3612,16 @@ window.GT.PRICES = {"premium": 3};
       '<button class="sbtn' + (P.fret ? " on" : "") + '" data-act="pl-fret">' + ic("fret") + "<span>" + t("Гриф", "Fretboard") + "</span></button>" +
       '<button class="sbtn" data-act="pl-settings">' + ic("sliders") + "<span>" + t("Настройки", "Settings") + "</span></button></div></div>";
     h += '<div class="fretp' + (P.fret ? " on" : "") + '" id="plFret"></div>';
+    /* панель темпа внизу — и у табов, и у песен с аккордами; нажатие на число открывает выбор темпа, на точки — сброс на 100% */
+    h += '<div class="bbar"><div class="bb sp"><div class="bb-v" data-act="pl-speed"><b id="bbSp">' + Math.round(P.speed * 100) + '%</b><span>' + t("Темп", "Speed") + "</span></div>" +
+      '<button class="rbtn sp" data-act="pl-sp" data-d="-1" aria-label="' + t("Медленнее", "Slower") + '">' + ic("minus") + '</button><div class="dots" id="bbDots" data-act="pl-sp-reset">' + dots() + '</div><button class="rbtn sp" data-act="pl-sp" data-d="1" aria-label="' + t("Быстрее", "Faster") + '">' + ic("plus") + "</button></div>";
     if (ch) {
-      h += '<div class="bbar"><div class="bb sp"><div class="bb-v"><b id="bbSp">' + Math.round(P.speed * 100) + '%</b><span>' + t("Темп", "Speed") + "</span></div>" +
-        '<button class="rbtn" data-act="pl-sp" data-d="-1">' + ic("minus") + '</button><div class="dots" id="bbDots">' + dots() + '</div><button class="rbtn" data-act="pl-sp" data-d="1">' + ic("plus") + "</button></div>" +
-        '<div class="bb cp"><button class="rbtn" data-act="pl-cp" data-d="-1">' + ic("minus") + '</button><div class="bb-v c"><b id="bbCp">' + P.capo + "</b><span>" + t("Капо", "Capo") + '</span></div><button class="rbtn" data-act="pl-cp" data-d="1">' + ic("plus") + "</button></div></div>";
+      h += '<div class="bb cp"><button class="rbtn" data-act="pl-cp" data-d="-1">' + ic("minus") + '</button><div class="bb-v c"><b id="bbCp">' + P.capo + "</b><span>" + t("Капо", "Capo") + '</span></div><button class="rbtn" data-act="pl-cp" data-d="1">' + ic("plus") + "</button></div>";
     }
-    return h + "</div>";
+    return h + "</div></div>";
   }
   function dots() {
-    const n = 10, k = Math.round(((P.speed - 0.25) / 1.25) * n);
+    const n = 10, k = Math.round(((P.speed - SP_MIN) / (SP_MAX - SP_MIN)) * n);
     let s = "";
     for (let i = 0; i < n; i++) s += "<i" + (i < k ? ' class="on"' : "") + "></i>";
     return s;
@@ -3918,18 +3976,20 @@ window.GT.PRICES = {"premium": 3};
   A["pl-cp"] = (el) => setCapo(P.capo + +el.dataset.d);
 
   /* темп */
-  function setSpeed(v) {
+  /* quiet — только интерфейс (пока кнопку держат), звук перестраивается при отпускании */
+  function setSpeed(v, quiet) {
     const [lo, hi] = SPEED();
     v = Math.round(v * 20) / 20;
     if (v < lo - 1e-6 || v > hi + 1e-6) {
-      if (!GT.isPremium() && v >= 0.25 && v <= 1.5) GT.paywall(t("Бесплатно темп меняется от 50% до 125%.", "Free speed range is 50% to 125%."));
-      return;
+      if (!GT.isPremium() && v >= SP_MIN - 1e-6 && v <= SP_MAX + 1e-6) { spHoldStop(); GT.paywall(t("Бесплатно темп меняется от 50% до 150%.", "Free speed range is 50% to 150%.")); }
+      return false;
     }
+    if (Math.abs(v - P.speed) < 1e-6) return false;
     P.speed = v;
-    E.setSpeed(v);
+    if (!quiet) E.setSpeed(v);
     savePrefs();
     const pct = Math.round(v * 100) + "%";
-    [["#pl-speed-v", pct], ["#bbSp", pct], ["#shSp", pct]].forEach(([s, x]) => {
+    [["#pl-speed-v", pct], ["#bbSp", pct], ["#shSp", pct], ["#miniSp", pct]].forEach(([s, x]) => {
       const el = $(s);
       if (el) el.textContent = x;
     });
@@ -3937,14 +3997,45 @@ window.GT.PRICES = {"premium": 3};
     if (d) d.innerHTML = dots();
     const r = $("#spRange");
     if (r) r.value = Math.round(v * 100);
+    return true;
   }
-  A["pl-sp"] = (el) => setSpeed(P.speed + 0.05 * +el.dataset.d);
+  /* шаг 10% с округлением до круглых значений: 95% → 100% → 110% */
+  const spStep = (d) => (d > 0 ? Math.floor(P.speed * 10 + 1e-6) + 1 : Math.ceil(P.speed * 10 - 1e-6) - 1) / 10;
+  /* удержание «+»/«−»: через 0,35 с темп меняется сам, всё быстрее; после удержания щелчок не считается */
+  let spHold = null;
+  function spHoldStop() {
+    if (!spHold || spHold.done) return;
+    clearTimeout(spHold.tm);
+    spHold.done = true;
+    if (spHold.moved) E.setSpeed(P.speed);
+  }
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest('[data-act="pl-sp"]');
+    if (!b || e.button > 0) return;
+    spHoldStop();
+    const d = +b.dataset.d, h = (spHold = { moved: false, done: false, n: 0, tm: 0 });
+    const tick = () => {
+      if (h.done) return;
+      if (setSpeed(spStep(d), true)) h.moved = true;
+      h.n++;
+      h.tm = setTimeout(tick, Math.max(70, 170 - h.n * 15));
+    };
+    h.tm = setTimeout(tick, 350);
+  });
+  ["pointerup", "pointercancel"].forEach((ev) => document.addEventListener(ev, spHoldStop));
+  A["pl-sp"] = (el) => {
+    const h = spHold;
+    spHold = null;
+    if (h && h.moved) return;   /* это был долгий нажим: темп уже менялся, пока держали */
+    setSpeed(spStep(+el.dataset.d));
+  };
+  A["pl-sp-reset"] = () => setSpeed(1);
   A["pl-speed"] = () => {
     const [lo, hi] = SPEED();
     GT.sheet(
       '<div class="sh-pad"><h3 class="sh-t">' + t("Темп", "Speed") + '</h3><div class="stepper big"><button class="rbtn" data-act="pl-sp" data-d="-1">' + ic("minus") + '</button><b id="shSp">' + Math.round(P.speed * 100) + '%</b><button class="rbtn" data-act="pl-sp" data-d="1">' + ic("plus") + "</button></div>" +
-      '<input type="range" class="range" id="spRange" min="25" max="150" step="5" value="' + Math.round(P.speed * 100) + '">' +
-      '<div class="chips c">' + [50, 75, 100, 125].map((v) => '<button class="chip" data-act="pl-sp-set" data-v="' + v + '">' + v + "%</button>").join("") + "</div>" +
+      '<input type="range" class="range" id="spRange" min="' + SP_MIN * 100 + '" max="' + SP_MAX * 100 + '" step="5" value="' + Math.round(P.speed * 100) + '">' +
+      '<div class="chips c">' + [50, 75, 100, 125, 150, 200].map((v) => '<button class="chip' + (Math.round(P.speed * 100) === v ? " on" : "") + '" data-act="pl-sp-set" data-v="' + v + '">' + v + "%</button>").join("") + "</div>" +
       '<p class="sh-p dim">' + t("Оригинальный темп: ", "Original tempo: ") + (P.song.bpm || 90) + " BPM" + (GT.isPremium() ? "" : " · " + t("бесплатно ", "free ") + Math.round(lo * 100) + "–" + Math.round(hi * 100) + "%") + "</p></div>"
     );
     const r = $("#spRange");
@@ -3954,7 +4045,10 @@ window.GT.PRICES = {"premium": 3};
     });
     r.addEventListener("input", () => ($("#shSp").textContent = r.value + "%"));
   };
-  A["pl-sp-set"] = (el) => setSpeed(+el.dataset.v / 100);
+  A["pl-sp-set"] = (el) => {
+    setSpeed(+el.dataset.v / 100);
+    $$('[data-act="pl-sp-set"]').forEach((c) => c.classList.toggle("on", +c.dataset.v === Math.round(P.speed * 100)));
+  };
 
   /* повтор */
   function applyLoop() {
@@ -4125,6 +4219,13 @@ window.GT.PRICES = {"premium": 3};
     bindRanges(box);
   }
   A["pl-settings"] = () => GT.openSettings();
+  /* мини-плеер: одна строка (пуск, полоса, темп), остальное место — табам; запоминается для всех песен */
+  A["pl-mini"] = () => {
+    S.set.mini = !S.set.mini;
+    GT.saveSet();
+    const r = $("#plRoot");
+    if (r) r.classList.toggle("mini", !!S.set.mini);
+  };
   A["set-tog"] = (el) => {
     const k = el.dataset.k;
     S.set[k] = !S.set[k];

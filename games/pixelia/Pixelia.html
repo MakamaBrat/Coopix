@@ -1772,6 +1772,7 @@ const Sim = (function () {
     if ((t === WOOD || t === LEAF) && aux[i] !== 0) return true;   /* живое дерево держится само (stepTrees) */
     if (t === LEAF) return false;
     if (typeof Houses !== 'undefined' && Houses.list.some((b) => x >= b.x0 - 4 && x <= b.x0 + b.w + 4 && y <= b.g + 2 && y >= b.g - b.nf * 17 - 30)) return true;
+    if (typeof Works !== 'undefined' && t === WOOD && Works.mines.some((m) => Math.abs(m.x0 - x) < 80 && m.steps.some(([sx, sy]) => Math.abs(sx - x) <= 1 && y >= sy - 16 && y <= sy + 1))) return true;   /* крепь и крыша шахты */
     if (typeof Works !== 'undefined' && (Works.rods.some((r) => Math.abs(r.x - x) <= 1) || Works.docks.some((o) => Math.abs(o.y - y) <= 1 && Math.abs(x - o.x0) <= o.len + 2))) return true;
     if (S.camps.some((c) => Math.abs(c.x - x) < 4 && Math.abs(c.y - y) < 4)) return true;
     return false;
@@ -1942,6 +1943,14 @@ const Sim = (function () {
         else { put(i, STONE); vv[i] = ((((y + Math.round(Math.sin(x * .13 + p1) * 2)) / 7) | 0) % 2 ? 70 : 120) + rn(75); }
       }
       for (let y = sea; y < top; y++) put(y * W + x, WATER);
+    }
+    if (!plain) {   /* залежи в толще камня: 3–5 жил железа и иногда карман нефти — шахтёрам есть куда вести ходы */
+      const inStone = (x, y) => x > 3 && x < W - 4 && y > 3 && y < H - 3 && type[y * W + x] === STONE;
+      for (let v = 3 + rn(3); v > 0; v--) {
+        let x = 12 + rn(W - 24), y = Math.min(H - 6, hm[x] + 16 + rn(22));
+        for (let n = 6 + rn(9); n > 0; n--) { for (const [dx, dy] of [[0, 0], [1, 0], [0, 1]]) if (inStone(x + dx, y + dy) && rnd() < .8) put((y + dy) * W + x + dx, METAL); x += rn(3) - 1; y += rnd() < .3 ? rn(3) - 1 : 0; }
+      }
+      if (rnd() < .65) { const x = 20 + rn(W - 40), y = Math.min(H - 8, hm[x] + 24 + rn(16)); for (let dy = -3; dy <= 3; dy++) for (let dx = -6; dx <= 6; dx++) if (dx * dx / 36 + dy * dy / 9 <= 1 && inStone(x + dx, y + dy)) put((y + dy) * W + x + dx, OIL); }
     }
     if (kind === 'island' && !plain) {
       const kinds = ['oak', 'spruce', 'bent', 'poplar', 'bushy', 'spruce'], used = [];
@@ -2120,6 +2129,7 @@ const Sim = (function () {
       const wasSwim = e.swim;
       if (e.jump) { e.jump = false; if (ground && inLiq < 6) { e.vy = -1.45 * (ab.jump || 1); ground = false; } }
       if (e.pop) { e.vy = e.pop; e.pop = 0; ground = false; }
+      if (e.climbOut > 0 && !e.dying) { e.climbOut--; e.vy = -.34; ground = false; }   /* вылезает из воды на высокий берег — подтягивается вверх */
       e.swim = inLiq >= 6; e.air = !ground && !e.swim;
       if (e.swim && !wasSwim && e.vy > .8 && !e.dying) splash(cx, fy, Math.min(1.5, e.vy / 2));
       if (e.swim && !e.dying) { e.vy = Math.max(-.28, e.vy - .05); if (ground && e.vy > 0) e.vy = 0; }
@@ -2214,6 +2224,8 @@ const Sim = (function () {
             if (!e.z && up >= 2 && rnd() < .3) { const j = (fy - up + 1) * W + ncx, t = type[j]; if (t === EARTH || t === SAND || t === MUD || t === SNOW || t === ASH || t === LITTER) put(j, AIR); }
             break;
           }
+          /* из воды на берег: стенка выше трёх клеток (пловец сидит в воде по грудь) — подтягивается и вылезает, если над стенкой свободно (до 11 клеток) */
+          if (!stepped && e.swim && !e.z && !e.dying) for (let up = 4; up <= 11; up++) if (bodyFree(ncx, fy - up) && bodyFree(lead, fy - up)) { if (bodyFree(cx, fy - 1)) { e.climbOut = 12; stepped = true; } break; }
           if (stepped || bodyFree(ncx, fy)) e.bump = 0; else e.bump = (e.bump | 0) + 1;
           if (!stepped && ab.dig && ground && !e.z) {
             /* шахтёр прокапывает проход: камень, землю, песок, снег — но не гранит */
@@ -5436,6 +5448,49 @@ const Life = (function () {
   /* что можно прокопать в шахте: почва, камень, лёд и любые растения; постройки, металл, стекло, стены — нельзя */
   const soft = (t) => t === E.EARTH || t === E.SAND || t === E.MUD || t === E.SNOW || t === E.ASH || t === E.SALT || t === E.STONE || t === E.LITTER || t === E.ICE || t === E.SEED || t === E.FSEED || t === E.CONE || t === E.SPROUT || t === E.LEAF || t === E.GUNP;
   /* шаг шахты: выкопать столбец впереди на рост и одну клетку ниже — человечек проходит вперёд и спускается на ступень */
+  /* ---------- залежи: железо, нефть, порох, соль под землёй (над ними есть грунт) ----------
+     Карта просматривается через столбец раз в ~15 с. Шахтёр ведёт к залежи крутой ход (на каждом шаге ступенька вниз):
+     вход ставится так, чтобы ход длиной k пришёл к залежи на её глубине (ход высотой 13 клеток — ступни на дне) */
+  const ORE = new Set([E.METAL, E.OIL, E.GUNP, E.SALT]), ORE_RU = { [E.METAL]: 'железо', [E.OIL]: 'нефть', [E.GUNP]: 'порох', [E.SALT]: 'соль' };
+  let oreF = -1e9, oreList = [];
+  function ores() {
+    if (S.frame - oreF < 900 && S.frame >= oreF) return oreList; oreF = S.frame; oreList = [];
+    const A = S.A, W = S.W, H = S.H;
+    for (let x = 8; x < W - 8 && oreList.length < 300; x += 2) { let cov = 0; for (let y = 3; y < H - 3; y++) { const t = A.type[y * W + x]; if (t === E.AIR || KIND[t] === K.GAS) { cov = 0; continue; } if (ORE.has(t) && cov >= 3) { oreList.push({ x, y, t }); y += 4; continue; } if (KIND[t] === K.SOLID || KIND[t] === K.POWDER) cov++; } }
+    return oreList;
+  }
+  /* поверхность земли в столбце: первое твёрдое или сыпучее сверху (листва и живые деревья не в счёт) */
+  function surfTop(x) { for (let y = 4; y < S.H - 1; y++) { const t = S.A.type[y * S.W + x]; if (t !== E.AIR && (KIND[t] === K.SOLID || KIND[t] === K.POWDER) && t !== E.LEAF && !(t === E.WOOD && S.A.aux[y * S.W + x] !== 0)) return y; } return S.H; }
+  function oreMine(e, top) {
+    if (typeof Works === 'undefined') return null;
+    let best = null, bs = 1e9;
+    for (const o of ores()) {
+      if (Math.abs(o.x - e.x) > 170 || Works.mines.some((m) => m.ore && Math.abs(m.x0 + m.dir * m.steps.length - o.x) < 12)) continue;
+      for (const d of [1, -1]) for (let k = 6; k <= 62; k++) {
+        const x0 = o.x - d * k; if (x0 < 8 || x0 > S.W - 9) break;
+        const g = top(x0); if (g >= S.H - 16) continue;
+        if (o.y < g - 13 + k || o.y > g - 1 + k) continue;   /* на этой длине ход проходит мимо залежи */
+        const sc = Math.abs(x0 - e.x) + k * 1.5; if (sc >= bs) break;
+        if (Houses.list.some((b) => Math.min(x0, o.x) < b.x0 + b.w + 4 && Math.max(x0, o.x) > b.x0 - 4)) break;
+        if (Works.mines.some((m) => Math.abs(m.x0 - x0) < 20)) continue;
+        let wet = false; for (let q = 1; q <= 3; q++) if (KIND[S.A.type[(g - q) * S.W + x0]] === K.LIQUID) wet = true; if (wet) continue;
+        best = { x0, dir: d, k, t: o.t, ox: o.x, oy: o.y }; bs = sc; break;
+      }
+    }
+    return best;
+  }
+  function oreFound(e, t) {
+    const m = Works.mines.find((q) => q.id === e.sh.mine); if (!m || m.found) return; m.found = true;
+    emote(e, 'spark', 120); Town.note(e.name + (e.fem ? ' нашла ' : ' нашёл ') + (ORE_RU[t] || 'залежь') + ' в шахте', Town.byId(e.soc), true);
+  }
+  /* нефть: связная залежь откачивается (до 80 клеток) — в казну общества */
+  function pumpOil(e, i0) {
+    const A = S.A, W = S.W, q = [i0], seen = new Set([i0]); let n = 0;
+    while (q.length && n < 80) { const i = q.shift(); if (A.type[i] !== E.OIL) continue; S.put(i, E.AIR); n++; for (const j of [i - 1, i + 1, i - W, i + W]) if (!seen.has(j) && A.type[j] === E.OIL) { seen.add(j); q.push(j); } }
+    const sc = Town.byId(e.soc); if (sc) sc.bank += Math.round(n * .6); Town.earn(e, Math.round(n / 4));
+    const m = Works.mines.find((r) => r.id === e.sh.mine); if (m) m.done = true;
+    emote(e, 'spark', 120); Town.note('Шахта дошла до нефти: ' + e.name + (e.fem ? ' откачала ' : ' откачал ') + n + ' меры нефти в казну', sc, true);
+  }
   function shaftStep(e) {
     const W = S.W, A = S.A, cx = Math.floor(e.x), fy = Math.round(e.y), col = cx + e.sh.dir;
     if (col < 3 || col + e.sh.dir < 2 || col + e.sh.dir >= W - 2 || fy + 3 >= S.H - 2 || fy - 14 < 2) { e.sh.why = 'edge'; return false; }
@@ -5444,29 +5499,39 @@ const Life = (function () {
     let stone = 0;
     const mm = Works.mines.find((q) => q.id === e.sh.mine), total = mm ? mm.steps.length : e.sh.steps;
     /* вход — короткая выемка в склоне, дальше над ходом должна остаться толща: иначе это не штольня, а канава */
-    if (total >= 12) { let roof = 0; for (let y = fy - 16; y <= fy - 13; y++) { const t = A.type[y * W + col]; if (t !== E.AIR && (KIND[t] === K.SOLID || KIND[t] === K.POWDER)) roof++; } if (roof < 2) { e.sh.why = 'open'; return false; } }
-    const down = total % 6 === 5 ? 1 : 0;
+    const per = e.sh.per || 6;
+    if (total >= (per <= 1 ? 18 : 12)) { let roof = 0; for (let y = fy - 16; y <= fy - 13; y++) { const t = A.type[y * W + col]; if (t !== E.AIR && (KIND[t] === K.SOLID || KIND[t] === K.POWDER)) roof++; } if (roof < 2) { e.sh.why = 'open'; return false; } }
+    /* к залежи — крутой ход: вниз на каждом шаге, пока ноги выше залежи, дальше прямо в неё; в холм — пологий */
+    const down = e.sh.ty != null ? (fy + 1 < e.sh.ty + 4 ? 1 : 0) : per <= 1 ? 1 : (total % per === per - 1 ? 1 : 0);
+    let metal = 0, misc = 0;
+    /* немного воды в ходе (дождь натёк) — вычерпывает и копает дальше; много — опасно, бросает */
+    { let wn = 0; for (let y = fy - 12; y <= fy + down; y++) { const t = A.type[y * W + col]; if (t === E.WATER || t === E.BRINE) wn++; }
+      if (wn > 0 && wn <= 8) for (let y = fy - 12; y <= fy + down; y++) { const i = y * W + col, t = A.type[i]; if (t === E.WATER || t === E.BRINE) S.put(i, E.AIR); } }
     for (let y = fy - 12; y <= fy + down; y++) {
       const i = y * W + col, t = A.type[i];
       if (t === E.AIR) continue;
+      if (t === E.OIL) { pumpOil(e, i); e.sh.why = 'oil'; return false; }   /* дошли до нефти — откачивают, дальше не копают */
       if (KIND[t] === K.LIQUID) { e.sh.why = 'liquid'; return false; }   /* вода или лава — копать дальше опасно */
-      if (t === E.WOOD && (A.aux[i] !== 0 || e.sh.shore === col)) { S.put(i, E.AIR); continue; }   /* корни деревьев и своя крепь */
+      if (t === E.METAL) { S.put(i, E.AIR); metal++; continue; }   /* железо добывают */
+      if (t === E.GUNP || t === E.SALT) misc++;
+      if (t === E.WOOD && (A.aux[i] !== 0 || e.sh.shore === col || (e.sh.mine && A.aux[i] === 0))) { S.put(i, E.AIR); continue; }   /* корни деревьев и своя крепь (и в продолжении шахты после перерыва) */
       if (!soft(t) && KIND[t] !== K.GAS) { e.sh.why = t; if (y > fy - 12) return false; continue; }
       if (t === E.STONE) stone++;
       S.put(i, E.AIR);
     }
     /* крепь: потолок над ступенью — балка, сыпучая стенка впереди подпирается досками (их выкопают следующим шагом) */
-    { const ci = (fy - 13) * W + col; if (powder(A.type[ci]) || A.type[ci] === E.AIR && powder(A.type[ci - W])) { S.put(ci, E.WOOD); A.aux[ci] = 0; } }
+    { const ci = (fy - 13) * W + col; if (powder(A.type[ci]) || A.type[ci] === E.AIR && (powder(A.type[ci - W]) || per <= 1)) { S.put(ci, E.WOOD); A.aux[ci] = 0; } }   /* крутой ход сверху открыт — кроют досками (иначе дождь заливает) */
     const nx = col + e.sh.dir; let shored = false;
     for (let y = fy - 12; y <= fy + 1; y++) { const i = y * W + nx; if (powder(A.type[i])) { S.put(i, E.WOOD); A.aux[i] = 0; shored = true; } }
     { const ci = (fy - 13) * W + nx; if (powder(A.type[ci])) { S.put(ci, E.WOOD); A.aux[ci] = 0; } }
     e.sh.shore = shored ? nx : null;
     if (stone) { Town.give(e, 'stone', stone); Town.earn(e, 1); }
+    if (metal || misc) { Town.earn(e, metal * 2 + Math.ceil(misc / 3)); const sc = Town.byId(e.soc); if (sc) sc.bank += metal; oreFound(e, metal ? E.METAL : E.GUNP); }
     e.x = col + .5; e.sh.steps++;
     if (typeof Works !== 'undefined') {
       let m = Works.mines.find((q) => q.id === e.sh.mine);
       if (!m && e.sh.mine) { e.sh.why = 'gone'; return false; }   /* вход шахты обрушился — дальше не копают */
-      if (!m) { m = Works.newMine(e.soc, e.sh.x0, e.sh.g || fy + 1, e.sh.dir); e.sh.mine = m.id; Town.note(e.name + (e.fem ? ' заложила' : ' заложил') + ' шахту', Town.byId(e.soc)); }
+      if (!m) { m = Works.newMine(e.soc, e.sh.x0, e.sh.g || fy + 1, e.sh.dir); m.per = per; m.ore = e.sh.ore || null; m.tx = e.sh.tx; m.ty = e.sh.ty; e.sh.mine = m.id; Town.note(e.name + (e.fem ? ' заложила' : ' заложил') + ' шахту', Town.byId(e.soc)); }
       Works.addStep(m, col, fy + 1);
     }
     return true;
@@ -5642,6 +5707,7 @@ const Life = (function () {
   function pick(e) {
     const tod = S.tod === undefined ? .4 : S.tod, night = tod > .85 || tod < .2, dusk = tod > .7 && tod <= .85, kid = e.age < 14, elder = e.age >= 62;
     const hx = Math.floor(e.x);
+    if (inWater(e) && !night) { const sx = shoreOf(e); if (sx != null) { start(e, 'shore', 'Плывёт к берегу', 1400, sx); e.dur = 2; return; } }   /* оказался в воде без дела (не купается) — сначала на берег */
     if (night && tod > .86 && tod < .93 && !kid && rf() < .08) { start(e, 'stars', 'Смотрит на звёзды', 300 + rr(200)); return; }
     if (night && HAS()) { const hh = Town.homeOf(e); if (hh) { goRoom(e, { b: hh.b, r: hh.r, ri: e.home.r }, 'sleep', 'Идёт домой спать', 99999, 99999, true); { const bx = bedSpot(e, hh.b, hh.r); if (e.nav) e.nav.x = bx; e.goal = bx; } return; } }
     if (night) { const sp = sleepSpot(e); start(e, 'sleep', sp ? sp.why : 'Устраивается спать', 99999, sp ? sp.x : null); e.sleepAt = sp ? sp.x : null; return; }
@@ -5700,8 +5766,8 @@ const Life = (function () {
         opts.push(['explore', .6 + (e.cha || 0) * .8]);
         if (sc && sc.water < nm * 3) { const w3 = nearWater(e); if (w3) opts.push(['water', sc.water < nm ? 5 : 2.5, w3]); }
         if (typeof Works !== 'undefined' && !elder) { const gj = Works.gardenJob(e); if (gj) opts.push(['garden', (e.prof === 'farmer' ? 7 : 0) + (sc && sc.food < nm * 3 ? (sc.food < nm ? 4 : 2) : .5), gj]); }
-        if (typeof Works !== 'undefined' && !elder && e.age >= 16 && ((e.seed | 0) % 3 === 0 || e.prof === 'farmer') && !dusk) { const bd = Works.birdNear(e.x, 60); if (bd && !S.ents.some((o) => o.task === 'hunt' && o.bird === bd.id)) opts.push(['hunt', sc && sc.food < nm * 3 ? 6 : 2.5, bd]); }
-        if (e.prof === 'mason' && !elder) opts.push(['shaft', nearStone(e) ? 1.2 : 4]);
+        if (typeof Works !== 'undefined' && !elder && e.age >= 16 && ((e.seed | 0) % 3 === 0 || e.prof === 'farmer') && !dusk) { const bd = Works.birdNear(e.x, 90); if (bd && !S.ents.some((o) => o.task === 'hunt' && o.bird === bd.id) && (bd.vx > 0 ? bd.x < e.x + 30 : bd.x > e.x - 30)) opts.push(['hunt', sc && sc.food < nm * 3 ? 9 : 5, bd]); }   /* птица ещё не пролетела мимо */
+        if (e.prof === 'mason' && !elder) opts.push(['shaft', ores().some((o) => Math.abs(o.x - e.x) < 170) && !Works.mines.some((m) => m.soc === e.soc && m.ore && !m.done) ? 7 : nearStone(e) ? 1.2 : 4]);   /* есть залежь — шахтёр идёт к ней охотно */
         /* громоотвод за деревней: когда у общества есть дом и уже бывали грозы (иногда и просто так) */
         if (typeof Works !== 'undefined' && sc && !elder && nm >= 2 && rf() < .25 && !Works.rods.some((r) => r.soc === sc.id) && (sc.stone >= 3 || sc.bank >= 6) && Houses.list.some((b) => b.soc === sc.id && b.done)) { const rs = Works.rodSite(sc.id, Town.center(sc) || e.x); if (rs) opts.push(['rod', S.stats.lightning ? 6 : .8, rs]); }
       }
@@ -5784,11 +5850,13 @@ const Life = (function () {
       case 'forage': { const l = ch[2]; start(e, 'forage', 'Собирает ягоды', 900, l.x + (e.x < l.x ? -1 : 1)); e.dur = 220; e.fin = () => { Town.give(e, 'food', 4); emote(e, 'meat', 70); }; break; }
       case 'shaft': {
         const mine = typeof Works !== 'undefined' ? Works.mineNear(e.soc, e.x) : null;
-        if (mine && !mine.done && mine.steps.length && mine.steps.length < 70) { const end = mine.steps[mine.steps.length - 1]; start(e, 'shaft', 'Спускается в шахту', 1600, end[0] + .5); e.dur = 3000; e.sh = { x0: mine.x0, dir: mine.dir, steps: 0, max: 8 + rr(16), mine: mine.id }; }
+        if (mine && !mine.done && mine.steps.length && mine.steps.length < 70) { const end = mine.steps[mine.steps.length - 1]; start(e, 'shaft', 'Спускается в шахту', 1600, end[0] + .5); e.dur = 3000; e.sh = { x0: mine.x0, dir: mine.dir, steps: 0, max: 8 + rr(16), mine: mine.id, per: mine.per || 6, ore: mine.ore, tx: mine.tx, ty: mine.ty }; }
         else {
           /* место под шахту — только у подножия склона: склон поднимается на 6+ за 6 клеток и на 16+ за 12, ход идёт в холм, не под домами */
-          const top = (x) => { for (let y = 4; y < S.H - 1; y++) { const t = S.A.type[y * S.W + x]; if (t !== E.AIR && (KIND[t] === K.SOLID || KIND[t] === K.POWDER) && t !== E.LEAF && !(t === E.WOOD && S.A.aux[y * S.W + x] !== 0)) return y; } return S.H; };
+          const top = surfTop;
           const face = (x, d) => { if (x < 8 || x > S.W - 9 || x + d * 26 < 4 || x + d * 26 > S.W - 5) return false; if (Houses.list.some((b) => Math.min(x, x + d * 26) < b.x0 + b.w + 4 && Math.max(x, x + d * 26) > b.x0 - 4)) return false; if (Works.mines.some((m) => Math.abs(m.x0 - x) < 24)) return false; { const g = top(x); for (let k = 1; k <= 3; k++) { const t = S.A.type[(g - k) * S.W + x]; if (KIND[t] === K.LIQUID) return false; } }   /* вход не под водой */ return top(x) - top(x + d * 6) >= 6 && top(x) - top(x + d * 12) >= 16; };
+          const om = oreMine(e, top);
+          if (om) { start(e, 'shaft', 'Идёт закладывать шахту к залежи: ' + ORE_RU[om.t], 1400, om.x0 + .5); e.dur = 3000; e.sh = { x0: om.x0, dir: om.dir, steps: 0, max: Math.min(70, om.k + 10), mine: null, per: 1, ore: om.t, tx: om.ox, ty: om.oy }; break; }
           let spot = null; for (let off = 0; off < 140 && !spot; off += 3) for (const sg of [1, -1]) { const x = Math.round(e.x + sg * off); for (const d of [1, -1]) if (face(x, d)) { spot = [x, d]; break; } if (spot) break; }
           if (!spot) { const sn = nearStone(e); if (sn) start(e, 'quarry', 'Идёт добывать камень', 800, sn.x + (e.x < sn.x ? -2 : 2)), e.dur = 180, e.tx = sn.x, e.ty = sn.y; else start(e, 'wander', 'Гуляет', 200); break; }
           start(e, 'shaft', 'Идёт копать штольню', 1200, spot[0]); e.dur = 3000; e.sh = { x0: spot[0], dir: spot[1], steps: 0, max: 10 + rr(14), mine: null };
@@ -5809,7 +5877,7 @@ const Life = (function () {
       case 'garden': { const j = ch[2], q = Works.bedOf(j); if (!q) { start(e, 'wander', 'Гуляет', 200); break; }
         const txt = { hoe: 'Вскапывает грядку', plant: 'Сажает ' + Works.CROP_RU[q.crop], water: 'Поливает огород', harvest: 'Собирает урожай' }[j.act];
         start(e, 'garden', txt, 900, q.x + (e.x < q.x ? -3 : 3)); e.dur = { hoe: 200, plant: 150, water: 130, harvest: 120 }[j.act]; e.job = j; break; }
-      case 'hunt': { const bd = ch[2]; start(e, 'hunt', 'Охотится на птицу', 1400, Math.max(4, Math.min(S.W - 5, bd.x + bd.vx * 30))); e.dur = 0; e.bird = bd.id; e.shots = 0; e.t2 = 20; e.pickT = 0; break; }
+      case 'hunt': { const bd = ch[2], far = Math.abs(bd.x - e.x) > 34; start(e, 'hunt', 'Высматривает птицу с луком', 1400, far ? Math.max(4, Math.min(S.W - 5, e.x + Math.sign(bd.x - e.x) * 12)) : null); e.dur = 0; e.bird = bd.id; e.shots = 0; e.t2 = 14; e.pickT = 0; break; }   /* стреляет с места, где стоит (раньше шёл на перехват и не успевал) */
       case 'job': {
         const civ = ch[3], T = { church: ['preach', 'Служит в церкви'], library: ['study', 'Работает в библиотеке'], workshop: ['craft', 'Мастерит в мастерской'], tavern: ['serve', 'Работает в таверне'] }[civ];
         goRoom(e, ch[2], T[0], T[1], 1200, 500 + rr(300)); e.fin = () => { Town.earn(e, civ === 'workshop' ? 5 : 3); emote(e, 'money', 80); }; break;
@@ -5952,12 +6020,15 @@ const Life = (function () {
           if (++e.pickT >= 30) { Works.takeBird(bd); e.hold = { k: 'bird' }; e.holdT = 700; if (HAS()) { Town.give(e, 'food', 3); Town.earn(e, 1); } emote(e, 'meat', 90); plog(e, (e.fem ? 'Подстрелила' : 'Подстрелил') + ' птицу'); e.tt = 1; }
           break;
         }
+        if (e.phase === 'go' && Math.abs(bd.x - e.x) < 34) { e.goal = null; e.nav = null; e.phase = 'do'; e.t2 = 10; }   /* птица в досягаемости — останавливается и целится */
         if (e.phase !== 'do') break;
         e.idle = 1; e.dir = sgn(bd.x - e.x) || e.dir; e.aimAt = bd.id; if (e.drawT > 0) e.drawT--;
         if (--e.t2 <= 0) {
-          e.t2 = 50 + rr(25);
-          if (e.shots >= 3 || Math.abs(bd.x - e.x) > 48) { e.aimAt = null; e.tt = 0; emote(e, 'down', 50); break; }   /* три промаха или улетела — бросает */
-          Works.shoot(e, bd); e.shots++; e.drawT = 12;
+          e.t2 = 38 + rr(22);
+          const away = Math.sign(bd.vx) === Math.sign(bd.x - e.x), dist = Math.abs(bd.x - e.x);
+          if (!away && dist > 45 && dist < 95) { e.t2 = 12; e.txt = 'Ждёт птицу с луком наготове'; if (e.tt < 40) e.tt = 40; break; }   /* ещё летит к нему — ждёт, пока подлетит */
+          if (e.shots >= 4 || dist > 55) { e.aimAt = null; e.tt = 0; emote(e, 'down', 50); break; }   /* четыре промаха или улетела — бросает */
+          Works.shoot(e, bd); e.shots++; e.drawT = 12; e.txt = 'Стреляет из лука в птицу';
         }
         if (e.tt < 40) e.tt = 40;
         break; }
@@ -6129,6 +6200,11 @@ const Life = (function () {
     { const da = e.age + (e.depr ? 6 : 0) + (e.deprY || 0) * 1.5 + (e.rough || 0);   /* rough — годы износа от жизни на улице (moodTick) */
       if (da > 48) { const h = .0152 * Math.exp(.085 * (da - 50)) * (e.depr ? 1.8 : 1) * AGE_STEP; if (rf() < h || da > 95) { S.die(e, 'old'); return; } } }
     if (e.depr) e.deprY = (e.deprY || 0) + AGE_STEP;
+    /* охотник между делом (гуляет, отдыхает, бродит, болтает не всерьёз) замечает подлетающую птицу — откладывает дела и берёт лук */
+    if ((S.frame + e.id) % 40 === 0 && typeof Works !== 'undefined' && !e.sleep && !e.fight && !e.swim && e.age >= 16 && e.age < 62 && ((e.seed | 0) % 3 === 0 || e.prof === 'farmer') &&
+      (e.task === 'wander' || e.task === 'rest' || e.task === 'readwalk' || e.task === 'explore' || e.task === 'stroll' || e.task === 'idle') && S.tod > .27 && S.tod < .7) {
+      const bd = Works.birdNear(e.x, 70); if (bd && (bd.vx > 0 ? bd.x < e.x + 10 : bd.x > e.x - 10) && !S.ents.some((o) => o.task === 'hunt' && o.bird === bd.id)) { start(e, 'hunt', 'Заметил птицу — берёт лук', 1400, null); e.bird = bd.id; e.shots = 0; e.t2 = 16; e.pickT = 0; }
+    }
     if (e.carriedBy != null || e.heldBy != null || e.rideOn != null) { if (attached(e)) { if (e.doorT > 0) e.doorT--; return; } }
     if (e.age < 1.5) e.spdk = .35;
     if (e.preg) e.spdk *= .8;
@@ -7451,6 +7527,8 @@ const Works = (function () {
   let S = null, nextId = 1, ver = 0;
   const img = (k) => (typeof Houses !== 'undefined' && Houses.img) ? Houses.img(k) : null;
   /* ---------- шахты ---------- */
+  /* опора рамы входа: у пологой штольни — над первыми ступенями, у крутой шахты — на целой земле позади входа (впереди сразу спуск) */
+  const gateX = (m) => (m.per || 6) <= 1 ? m.x0 - m.dir * 3 : m.x0 + m.dir * 3;
   function mineNear(soc, x) { return mines.find((m) => m.soc === soc && Math.abs(m.x0 - x) < 40) || null; }
   function newMine(soc, x0, g, dir) { const m = { id: nextId++, soc, x0, g, dir, steps: [] }; mines.push(m); ver++; return m; }
   function addStep(m, x, y) { m.steps.push([x, y]); if (m.steps.length % 5 === 0 || m.steps.length === 1) ver++; }
@@ -7460,7 +7538,7 @@ const Works = (function () {
   function minesStep() {
     const W = S.W;
     for (let k = mines.length - 1; k >= 0; k--) {
-      const m = mines[k], gx = m.x0 + m.dir * 3; let gn = 0;
+      const m = mines[k], gx = gateX(m); let gn = 0;
       for (let x = gx - 3; x <= gx + 3; x++) if (x > 0 && x < W - 1 && (solid(m.g * W + x) || solid((m.g + 1) * W + x))) gn++;
       if (gn < 3) {
         for (let n = 0; n < 7; n++) dropWood(gx - 3 + n, m.g - 2 - ((n * 5) % 9), (Math.random() - .5) * .8, -Math.random() * .4);
@@ -7494,7 +7572,7 @@ const Works = (function () {
   /* крепь шахт горит: рама входа загорается от огня и сгорает (~4 с) — шахта обрушивается; балки хода прогорают по одной */
   function minesFire() {
     for (let k = mines.length - 1; k >= 0; k--) {
-      const m = mines[k], gx = m.x0 + m.dir * 3, h = heatAt(gx - 3, gx + 3, m.g - 12, m.g);
+      const m = mines[k], gx = gateX(m), h = heatAt(gx - 3, gx + 3, m.g - 12, m.g);
       if (m.gfire > 0) {
         if (h.wet) { m.gfire = 0; continue; }
         m.gfire++; if (Math.random() < .5) flameIn(gx - 3, gx + 3, m.g - 12, m.g - 1);
@@ -7560,21 +7638,31 @@ const Works = (function () {
   const solid = (i) => { const t = S.A.type[i]; return t !== E.AIR && (KIND[t] === K.SOLID || KIND[t] === K.POWDER); };
   const water = (i) => { const t = S.A.type[i]; return t === E.WATER || t === E.BRINE; };
   /* берег: суша, рядом глубокая вода; настил на 2 клетки выше воды, не ниже/выше берега больше чем на 3 */
+  /* место под причал: берег вровень с водой (не обрыв — с него настил висит, не пляж далеко от глубины).
+     Настил идёт на уровне земли берега (на клетку над водой, если берег ниже), над мелководьем до глубины ≥ 4 клеток
+     и ещё 6–9 клеток над глубиной — там рыбачат. Из подходящих — ближайший к деревне и покороче */
   function findShore(x, maxD) {
-    const W = S.W, H = S.H;
+    const W = S.W, H = S.H, R = maxD || 150;
     const top = (cx) => { for (let y = 6; y < H - 1; y++) { const i = y * W + cx; if (S.A.type[i] !== E.AIR && KIND[S.A.type[i]] !== K.GAS) return y; } return -1; };
-    for (let d = 0; d <= (maxD || 150); d += 2) for (const sg of [1, -1]) {
-      const cx = Math.round(x + sg * d); if (cx < 6 || cx >= W - 6) continue;
+    let best = null, bs = 1e9;
+    for (let cx = Math.max(6, Math.round(x - R)); cx <= Math.min(W - 7, Math.round(x + R)); cx++) {
       const g = top(cx); if (g < 0 || !solid(g * W + cx)) continue;
       for (const dir of [1, -1]) {
-        const nx = cx + dir, wy = top(nx); if (wy < 0 || !water(wy * W + nx)) continue;
-        let len = 0; for (let k = 1; k < 34; k++) { const xx = cx + dir * k; if (xx < 4 || xx >= W - 4) break; const t = top(xx); if (t !== wy || !water(t * W + xx) || !water((t + 2) * W + xx)) break; len++; }
-        if (len < 12) continue;
-        const y = wy - 2; if (Math.abs((g - 1) - (y - 1)) > 3 || docks.some((o) => Math.abs(o.x0 - cx) < 30)) continue;
-        return { x0: cx, dir, y, len: Math.min(len - 2, 16 + ((Math.random() * 10) | 0)) };
+        const nx = cx + dir, wy = top(nx); if (wy < 0 || !water(wy * W + nx) || Math.abs(g - wy) > 3) continue;
+        let len = 0, deepAt = -1;
+        for (let k = 1; k < 44; k++) {
+          const xx = cx + dir * k; if (xx < 4 || xx >= W - 4 || top(xx) !== wy || !water(wy * W + xx)) break;
+          let dep = 0; while (dep < 8 && water((wy + dep) * W + xx)) dep++;
+          if (deepAt < 0 && dep >= 4) deepAt = k; len = k;
+        }
+        if (deepAt < 0 || len < deepAt + 6) continue;
+        if (docks.some((o) => Math.abs(o.x0 - cx) < 30)) continue;
+        if (typeof Houses !== 'undefined' && Houses.list.some((b) => cx >= b.x0 - 3 && cx <= b.x0 + b.w + 3)) continue;
+        const L = Math.min(len - 2, Math.max(11, deepAt + 6 + ((Math.random() * 4) | 0)), 28), sc = Math.abs(cx - x) + L * 2;
+        if (sc < bs) { bs = sc; best = { x0: cx, dir, y: Math.min(g, wy - 1), len: L }; }
       }
     }
-    return null;
+    return best;
   }
   function newDock(soc, sh) { const o = { id: nextId++, soc, x0: sh.x0, dir: sh.dir, y: sh.y, len: sh.len, placed: 0, done: false }; docks.push(o); ver++; return o; }
   const deckX = (o, k) => o.x0 + o.dir * (k + 1);
@@ -7790,7 +7878,7 @@ const Works = (function () {
   function takeBird(b) { const k = birds.indexOf(b); if (k >= 0) birds.splice(k, 1); }
   /* выстрел: стрела летит к упреждённой точке, с разбросом — попадает примерно через раз */
   function shoot(e, b) {
-    const sx = e.x, sy = e.y - 7, sp = 1.9, dist = Math.hypot(b.x - sx, b.y - sy), t = dist / sp, tx = b.x + b.vx * t + (Math.random() - .5) * 3.2, ty = b.y + .5 * .03 * t * t * 0 + (Math.random() - .5) * 2.4;
+    const sx = e.x, sy = e.y - 7, sp = 1.9, dist = Math.hypot(b.x - sx, b.y - sy), t = dist / sp, tx = b.x + b.vx * t + (Math.random() - .5) * 2.4, ty = b.y + (Math.random() - .5) * 1.8;   /* упреждение по скорости птицы; попадает примерно через раз-два */
     const dx = tx - sx, dy = ty - sy - .5 * .03 * t * t, d = Math.hypot(dx, dy) || 1;
     arrows.push({ x: sx, y: sy, vx: dx / d * sp, vy: dy / d * sp, by: e.id });
     if (S.sfx) S.sfx('tap', .25);

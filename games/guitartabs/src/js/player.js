@@ -9,7 +9,8 @@
     loopMode: "off", ab: [null, null], cur: -1, curCi: -1, curSec: -1, fret: false, variants: {}, userAt: 0, progAt: 0, raf: 0, counted: false, lastPlaying: null,
   });
 
-  const SPEED = () => (GT.isPremium() ? [0.25, 1.5] : [0.5, 1.25]);
+  const SPEED = () => (GT.isPremium() ? [0.25, 2] : [0.5, 1.5]);
+  const SP_MIN = 0.25, SP_MAX = 2;   /* весь диапазон (с Premium); шкала точек и ползунок — по нему */
   const barBeats = (s) => {
     const tm = s.time || [4, 4];
     return (tm[0] * 4) / tm[1];
@@ -144,7 +145,7 @@
     }
     const s = P.song, ch = isCh();
     const fav = GT.isFav(s.id);
-    let h = '<div class="pl ' + (ch ? "pl-ch v-" + P.view : "pl-tab") + '">';
+    let h = '<div class="pl ' + (ch ? "pl-ch v-" + P.view : "pl-tab") + (S.set.mini ? " mini" : "") + '" id="plRoot">';
     h += GT.hdr({
       left: GT.nav.from && GT.nav.from !== "player" ? GT.backBtn() : "",
       title: esc(GT.title(s)),
@@ -162,7 +163,10 @@
       '<button class="pbtn" data-act="pl-play" id="plPlay" aria-label="Play">' + ic(E.playing ? "pause" : "play") + "</button>" +
       '<button class="tbtn" data-act="pl-ff" aria-label="Forward 15 s">' + ic("ff") + "</button>" +
       '<button class="tbtn" data-act="pl-next" aria-label="Next section">' + ic("next") + "</button>" +
-      '</div><div class="prog-row"><span id="plT">0:00</span><div class="bar" id="plBar"><div class="bar-loop" id="plLoop"></div><div class="bar-f" id="plFill"></div><div class="bar-k" id="plKnob"></div></div><span id="plD">' + GT.fmtTime(E.secs(P.tl.total)) + "</span></div></div>";
+      '</div><div class="prog-row"><span id="plT">0:00</span><div class="bar" id="plBar"><div class="bar-loop" id="plLoop"></div><div class="bar-f" id="plFill"></div><div class="bar-k" id="plKnob"></div></div><span id="plD">' + GT.fmtTime(E.secs(P.tl.total)) + "</span>" +
+      /* темп прямо в строке мини-плеера (в полном виде он на нижней панели) */
+      '<span class="msp"><button class="rbtn sp" data-act="pl-sp" data-d="-1" aria-label="' + t("Медленнее", "Slower") + '">' + ic("minus") + '</button><b id="miniSp" data-act="pl-speed">' + Math.round(P.speed * 100) + '%</b><button class="rbtn sp" data-act="pl-sp" data-d="1" aria-label="' + t("Быстрее", "Faster") + '">' + ic("plus") + "</button></span>" +
+      '<button class="ibtn pl-tg" data-act="pl-mini" aria-label="' + t("Свернуть или развернуть плеер", "Collapse or expand player") + '">' + ic("chevd") + "</button></div></div>";
     if (ch) {
       const vt = (v, label) => '<button class="vt' + (P.view === v ? " on" : "") + '" data-act="pl-view" data-v="' + v + '">' + label + "</button>";
       h += '<div class="vtabs">' + vt("chords", t("Аккорды", "Chords")) + vt("tabs", t("Табы", "Tabs")) + vt("lyrics", t("Текст", "Lyrics")) +
@@ -177,15 +181,16 @@
       '<button class="sbtn' + (P.fret ? " on" : "") + '" data-act="pl-fret">' + ic("fret") + "<span>" + t("Гриф", "Fretboard") + "</span></button>" +
       '<button class="sbtn" data-act="pl-settings">' + ic("sliders") + "<span>" + t("Настройки", "Settings") + "</span></button></div></div>";
     h += '<div class="fretp' + (P.fret ? " on" : "") + '" id="plFret"></div>';
+    /* панель темпа внизу — и у табов, и у песен с аккордами; нажатие на число открывает выбор темпа, на точки — сброс на 100% */
+    h += '<div class="bbar"><div class="bb sp"><div class="bb-v" data-act="pl-speed"><b id="bbSp">' + Math.round(P.speed * 100) + '%</b><span>' + t("Темп", "Speed") + "</span></div>" +
+      '<button class="rbtn sp" data-act="pl-sp" data-d="-1" aria-label="' + t("Медленнее", "Slower") + '">' + ic("minus") + '</button><div class="dots" id="bbDots" data-act="pl-sp-reset">' + dots() + '</div><button class="rbtn sp" data-act="pl-sp" data-d="1" aria-label="' + t("Быстрее", "Faster") + '">' + ic("plus") + "</button></div>";
     if (ch) {
-      h += '<div class="bbar"><div class="bb sp"><div class="bb-v"><b id="bbSp">' + Math.round(P.speed * 100) + '%</b><span>' + t("Темп", "Speed") + "</span></div>" +
-        '<button class="rbtn" data-act="pl-sp" data-d="-1">' + ic("minus") + '</button><div class="dots" id="bbDots">' + dots() + '</div><button class="rbtn" data-act="pl-sp" data-d="1">' + ic("plus") + "</button></div>" +
-        '<div class="bb cp"><button class="rbtn" data-act="pl-cp" data-d="-1">' + ic("minus") + '</button><div class="bb-v c"><b id="bbCp">' + P.capo + "</b><span>" + t("Капо", "Capo") + '</span></div><button class="rbtn" data-act="pl-cp" data-d="1">' + ic("plus") + "</button></div></div>";
+      h += '<div class="bb cp"><button class="rbtn" data-act="pl-cp" data-d="-1">' + ic("minus") + '</button><div class="bb-v c"><b id="bbCp">' + P.capo + "</b><span>" + t("Капо", "Capo") + '</span></div><button class="rbtn" data-act="pl-cp" data-d="1">' + ic("plus") + "</button></div>";
     }
-    return h + "</div>";
+    return h + "</div></div>";
   }
   function dots() {
-    const n = 10, k = Math.round(((P.speed - 0.25) / 1.25) * n);
+    const n = 10, k = Math.round(((P.speed - SP_MIN) / (SP_MAX - SP_MIN)) * n);
     let s = "";
     for (let i = 0; i < n; i++) s += "<i" + (i < k ? ' class="on"' : "") + "></i>";
     return s;
@@ -540,18 +545,20 @@
   A["pl-cp"] = (el) => setCapo(P.capo + +el.dataset.d);
 
   /* темп */
-  function setSpeed(v) {
+  /* quiet — только интерфейс (пока кнопку держат), звук перестраивается при отпускании */
+  function setSpeed(v, quiet) {
     const [lo, hi] = SPEED();
     v = Math.round(v * 20) / 20;
     if (v < lo - 1e-6 || v > hi + 1e-6) {
-      if (!GT.isPremium() && v >= 0.25 && v <= 1.5) GT.paywall(t("Бесплатно темп меняется от 50% до 125%.", "Free speed range is 50% to 125%."));
-      return;
+      if (!GT.isPremium() && v >= SP_MIN - 1e-6 && v <= SP_MAX + 1e-6) { spHoldStop(); GT.paywall(t("Бесплатно темп меняется от 50% до 150%.", "Free speed range is 50% to 150%.")); }
+      return false;
     }
+    if (Math.abs(v - P.speed) < 1e-6) return false;
     P.speed = v;
-    E.setSpeed(v);
+    if (!quiet) E.setSpeed(v);
     savePrefs();
     const pct = Math.round(v * 100) + "%";
-    [["#pl-speed-v", pct], ["#bbSp", pct], ["#shSp", pct]].forEach(([s, x]) => {
+    [["#pl-speed-v", pct], ["#bbSp", pct], ["#shSp", pct], ["#miniSp", pct]].forEach(([s, x]) => {
       const el = $(s);
       if (el) el.textContent = x;
     });
@@ -559,14 +566,45 @@
     if (d) d.innerHTML = dots();
     const r = $("#spRange");
     if (r) r.value = Math.round(v * 100);
+    return true;
   }
-  A["pl-sp"] = (el) => setSpeed(P.speed + 0.05 * +el.dataset.d);
+  /* шаг 10% с округлением до круглых значений: 95% → 100% → 110% */
+  const spStep = (d) => (d > 0 ? Math.floor(P.speed * 10 + 1e-6) + 1 : Math.ceil(P.speed * 10 - 1e-6) - 1) / 10;
+  /* удержание «+»/«−»: через 0,35 с темп меняется сам, всё быстрее; после удержания щелчок не считается */
+  let spHold = null;
+  function spHoldStop() {
+    if (!spHold || spHold.done) return;
+    clearTimeout(spHold.tm);
+    spHold.done = true;
+    if (spHold.moved) E.setSpeed(P.speed);
+  }
+  document.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest('[data-act="pl-sp"]');
+    if (!b || e.button > 0) return;
+    spHoldStop();
+    const d = +b.dataset.d, h = (spHold = { moved: false, done: false, n: 0, tm: 0 });
+    const tick = () => {
+      if (h.done) return;
+      if (setSpeed(spStep(d), true)) h.moved = true;
+      h.n++;
+      h.tm = setTimeout(tick, Math.max(70, 170 - h.n * 15));
+    };
+    h.tm = setTimeout(tick, 350);
+  });
+  ["pointerup", "pointercancel"].forEach((ev) => document.addEventListener(ev, spHoldStop));
+  A["pl-sp"] = (el) => {
+    const h = spHold;
+    spHold = null;
+    if (h && h.moved) return;   /* это был долгий нажим: темп уже менялся, пока держали */
+    setSpeed(spStep(+el.dataset.d));
+  };
+  A["pl-sp-reset"] = () => setSpeed(1);
   A["pl-speed"] = () => {
     const [lo, hi] = SPEED();
     GT.sheet(
       '<div class="sh-pad"><h3 class="sh-t">' + t("Темп", "Speed") + '</h3><div class="stepper big"><button class="rbtn" data-act="pl-sp" data-d="-1">' + ic("minus") + '</button><b id="shSp">' + Math.round(P.speed * 100) + '%</b><button class="rbtn" data-act="pl-sp" data-d="1">' + ic("plus") + "</button></div>" +
-      '<input type="range" class="range" id="spRange" min="25" max="150" step="5" value="' + Math.round(P.speed * 100) + '">' +
-      '<div class="chips c">' + [50, 75, 100, 125].map((v) => '<button class="chip" data-act="pl-sp-set" data-v="' + v + '">' + v + "%</button>").join("") + "</div>" +
+      '<input type="range" class="range" id="spRange" min="' + SP_MIN * 100 + '" max="' + SP_MAX * 100 + '" step="5" value="' + Math.round(P.speed * 100) + '">' +
+      '<div class="chips c">' + [50, 75, 100, 125, 150, 200].map((v) => '<button class="chip' + (Math.round(P.speed * 100) === v ? " on" : "") + '" data-act="pl-sp-set" data-v="' + v + '">' + v + "%</button>").join("") + "</div>" +
       '<p class="sh-p dim">' + t("Оригинальный темп: ", "Original tempo: ") + (P.song.bpm || 90) + " BPM" + (GT.isPremium() ? "" : " · " + t("бесплатно ", "free ") + Math.round(lo * 100) + "–" + Math.round(hi * 100) + "%") + "</p></div>"
     );
     const r = $("#spRange");
@@ -576,7 +614,10 @@
     });
     r.addEventListener("input", () => ($("#shSp").textContent = r.value + "%"));
   };
-  A["pl-sp-set"] = (el) => setSpeed(+el.dataset.v / 100);
+  A["pl-sp-set"] = (el) => {
+    setSpeed(+el.dataset.v / 100);
+    $$('[data-act="pl-sp-set"]').forEach((c) => c.classList.toggle("on", +c.dataset.v === Math.round(P.speed * 100)));
+  };
 
   /* повтор */
   function applyLoop() {
@@ -747,6 +788,13 @@
     bindRanges(box);
   }
   A["pl-settings"] = () => GT.openSettings();
+  /* мини-плеер: одна строка (пуск, полоса, темп), остальное место — табам; запоминается для всех песен */
+  A["pl-mini"] = () => {
+    S.set.mini = !S.set.mini;
+    GT.saveSet();
+    const r = $("#plRoot");
+    if (r) r.classList.toggle("mini", !!S.set.mini);
+  };
   A["set-tog"] = (el) => {
     const k = el.dataset.k;
     S.set[k] = !S.set[k];

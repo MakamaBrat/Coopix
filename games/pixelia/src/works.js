@@ -10,6 +10,8 @@ const Works = (function () {
   let S = null, nextId = 1, ver = 0;
   const img = (k) => (typeof Houses !== 'undefined' && Houses.img) ? Houses.img(k) : null;
   /* ---------- шахты ---------- */
+  /* опора рамы входа: у пологой штольни — над первыми ступенями, у крутой шахты — на целой земле позади входа (впереди сразу спуск) */
+  const gateX = (m) => (m.per || 6) <= 1 ? m.x0 - m.dir * 3 : m.x0 + m.dir * 3;
   function mineNear(soc, x) { return mines.find((m) => m.soc === soc && Math.abs(m.x0 - x) < 40) || null; }
   function newMine(soc, x0, g, dir) { const m = { id: nextId++, soc, x0, g, dir, steps: [] }; mines.push(m); ver++; return m; }
   function addStep(m, x, y) { m.steps.push([x, y]); if (m.steps.length % 5 === 0 || m.steps.length === 1) ver++; }
@@ -19,7 +21,7 @@ const Works = (function () {
   function minesStep() {
     const W = S.W;
     for (let k = mines.length - 1; k >= 0; k--) {
-      const m = mines[k], gx = m.x0 + m.dir * 3; let gn = 0;
+      const m = mines[k], gx = gateX(m); let gn = 0;
       for (let x = gx - 3; x <= gx + 3; x++) if (x > 0 && x < W - 1 && (solid(m.g * W + x) || solid((m.g + 1) * W + x))) gn++;
       if (gn < 3) {
         for (let n = 0; n < 7; n++) dropWood(gx - 3 + n, m.g - 2 - ((n * 5) % 9), (Math.random() - .5) * .8, -Math.random() * .4);
@@ -53,7 +55,7 @@ const Works = (function () {
   /* крепь шахт горит: рама входа загорается от огня и сгорает (~4 с) — шахта обрушивается; балки хода прогорают по одной */
   function minesFire() {
     for (let k = mines.length - 1; k >= 0; k--) {
-      const m = mines[k], gx = m.x0 + m.dir * 3, h = heatAt(gx - 3, gx + 3, m.g - 12, m.g);
+      const m = mines[k], gx = gateX(m), h = heatAt(gx - 3, gx + 3, m.g - 12, m.g);
       if (m.gfire > 0) {
         if (h.wet) { m.gfire = 0; continue; }
         m.gfire++; if (Math.random() < .5) flameIn(gx - 3, gx + 3, m.g - 12, m.g - 1);
@@ -119,21 +121,31 @@ const Works = (function () {
   const solid = (i) => { const t = S.A.type[i]; return t !== E.AIR && (KIND[t] === K.SOLID || KIND[t] === K.POWDER); };
   const water = (i) => { const t = S.A.type[i]; return t === E.WATER || t === E.BRINE; };
   /* берег: суша, рядом глубокая вода; настил на 2 клетки выше воды, не ниже/выше берега больше чем на 3 */
+  /* место под причал: берег вровень с водой (не обрыв — с него настил висит, не пляж далеко от глубины).
+     Настил идёт на уровне земли берега (на клетку над водой, если берег ниже), над мелководьем до глубины ≥ 4 клеток
+     и ещё 6–9 клеток над глубиной — там рыбачат. Из подходящих — ближайший к деревне и покороче */
   function findShore(x, maxD) {
-    const W = S.W, H = S.H;
+    const W = S.W, H = S.H, R = maxD || 150;
     const top = (cx) => { for (let y = 6; y < H - 1; y++) { const i = y * W + cx; if (S.A.type[i] !== E.AIR && KIND[S.A.type[i]] !== K.GAS) return y; } return -1; };
-    for (let d = 0; d <= (maxD || 150); d += 2) for (const sg of [1, -1]) {
-      const cx = Math.round(x + sg * d); if (cx < 6 || cx >= W - 6) continue;
+    let best = null, bs = 1e9;
+    for (let cx = Math.max(6, Math.round(x - R)); cx <= Math.min(W - 7, Math.round(x + R)); cx++) {
       const g = top(cx); if (g < 0 || !solid(g * W + cx)) continue;
       for (const dir of [1, -1]) {
-        const nx = cx + dir, wy = top(nx); if (wy < 0 || !water(wy * W + nx)) continue;
-        let len = 0; for (let k = 1; k < 34; k++) { const xx = cx + dir * k; if (xx < 4 || xx >= W - 4) break; const t = top(xx); if (t !== wy || !water(t * W + xx) || !water((t + 2) * W + xx)) break; len++; }
-        if (len < 12) continue;
-        const y = wy - 2; if (Math.abs((g - 1) - (y - 1)) > 3 || docks.some((o) => Math.abs(o.x0 - cx) < 30)) continue;
-        return { x0: cx, dir, y, len: Math.min(len - 2, 16 + ((Math.random() * 10) | 0)) };
+        const nx = cx + dir, wy = top(nx); if (wy < 0 || !water(wy * W + nx) || Math.abs(g - wy) > 3) continue;
+        let len = 0, deepAt = -1;
+        for (let k = 1; k < 44; k++) {
+          const xx = cx + dir * k; if (xx < 4 || xx >= W - 4 || top(xx) !== wy || !water(wy * W + xx)) break;
+          let dep = 0; while (dep < 8 && water((wy + dep) * W + xx)) dep++;
+          if (deepAt < 0 && dep >= 4) deepAt = k; len = k;
+        }
+        if (deepAt < 0 || len < deepAt + 6) continue;
+        if (docks.some((o) => Math.abs(o.x0 - cx) < 30)) continue;
+        if (typeof Houses !== 'undefined' && Houses.list.some((b) => cx >= b.x0 - 3 && cx <= b.x0 + b.w + 3)) continue;
+        const L = Math.min(len - 2, Math.max(11, deepAt + 6 + ((Math.random() * 4) | 0)), 28), sc = Math.abs(cx - x) + L * 2;
+        if (sc < bs) { bs = sc; best = { x0: cx, dir, y: Math.min(g, wy - 1), len: L }; }
       }
     }
-    return null;
+    return best;
   }
   function newDock(soc, sh) { const o = { id: nextId++, soc, x0: sh.x0, dir: sh.dir, y: sh.y, len: sh.len, placed: 0, done: false }; docks.push(o); ver++; return o; }
   const deckX = (o, k) => o.x0 + o.dir * (k + 1);
@@ -349,7 +361,7 @@ const Works = (function () {
   function takeBird(b) { const k = birds.indexOf(b); if (k >= 0) birds.splice(k, 1); }
   /* выстрел: стрела летит к упреждённой точке, с разбросом — попадает примерно через раз */
   function shoot(e, b) {
-    const sx = e.x, sy = e.y - 7, sp = 1.9, dist = Math.hypot(b.x - sx, b.y - sy), t = dist / sp, tx = b.x + b.vx * t + (Math.random() - .5) * 3.2, ty = b.y + .5 * .03 * t * t * 0 + (Math.random() - .5) * 2.4;
+    const sx = e.x, sy = e.y - 7, sp = 1.9, dist = Math.hypot(b.x - sx, b.y - sy), t = dist / sp, tx = b.x + b.vx * t + (Math.random() - .5) * 2.4, ty = b.y + (Math.random() - .5) * 1.8;   /* упреждение по скорости птицы; попадает примерно через раз-два */
     const dx = tx - sx, dy = ty - sy - .5 * .03 * t * t, d = Math.hypot(dx, dy) || 1;
     arrows.push({ x: sx, y: sy, vx: dx / d * sp, vy: dy / d * sp, by: e.id });
     if (S.sfx) S.sfx('tap', .25);

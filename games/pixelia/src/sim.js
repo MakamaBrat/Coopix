@@ -820,6 +820,7 @@ const Sim = (function () {
     if ((t === WOOD || t === LEAF) && aux[i] !== 0) return true;   /* живое дерево держится само (stepTrees) */
     if (t === LEAF) return false;
     if (typeof Houses !== 'undefined' && Houses.list.some((b) => x >= b.x0 - 4 && x <= b.x0 + b.w + 4 && y <= b.g + 2 && y >= b.g - b.nf * 17 - 30)) return true;
+    if (typeof Works !== 'undefined' && t === WOOD && Works.mines.some((m) => Math.abs(m.x0 - x) < 80 && m.steps.some(([sx, sy]) => Math.abs(sx - x) <= 1 && y >= sy - 16 && y <= sy + 1))) return true;   /* крепь и крыша шахты */
     if (typeof Works !== 'undefined' && (Works.rods.some((r) => Math.abs(r.x - x) <= 1) || Works.docks.some((o) => Math.abs(o.y - y) <= 1 && Math.abs(x - o.x0) <= o.len + 2))) return true;
     if (S.camps.some((c) => Math.abs(c.x - x) < 4 && Math.abs(c.y - y) < 4)) return true;
     return false;
@@ -990,6 +991,14 @@ const Sim = (function () {
         else { put(i, STONE); vv[i] = ((((y + Math.round(Math.sin(x * .13 + p1) * 2)) / 7) | 0) % 2 ? 70 : 120) + rn(75); }
       }
       for (let y = sea; y < top; y++) put(y * W + x, WATER);
+    }
+    if (!plain) {   /* залежи в толще камня: 3–5 жил железа и иногда карман нефти — шахтёрам есть куда вести ходы */
+      const inStone = (x, y) => x > 3 && x < W - 4 && y > 3 && y < H - 3 && type[y * W + x] === STONE;
+      for (let v = 3 + rn(3); v > 0; v--) {
+        let x = 12 + rn(W - 24), y = Math.min(H - 6, hm[x] + 16 + rn(22));
+        for (let n = 6 + rn(9); n > 0; n--) { for (const [dx, dy] of [[0, 0], [1, 0], [0, 1]]) if (inStone(x + dx, y + dy) && rnd() < .8) put((y + dy) * W + x + dx, METAL); x += rn(3) - 1; y += rnd() < .3 ? rn(3) - 1 : 0; }
+      }
+      if (rnd() < .65) { const x = 20 + rn(W - 40), y = Math.min(H - 8, hm[x] + 24 + rn(16)); for (let dy = -3; dy <= 3; dy++) for (let dx = -6; dx <= 6; dx++) if (dx * dx / 36 + dy * dy / 9 <= 1 && inStone(x + dx, y + dy)) put((y + dy) * W + x + dx, OIL); }
     }
     if (kind === 'island' && !plain) {
       const kinds = ['oak', 'spruce', 'bent', 'poplar', 'bushy', 'spruce'], used = [];
@@ -1168,6 +1177,7 @@ const Sim = (function () {
       const wasSwim = e.swim;
       if (e.jump) { e.jump = false; if (ground && inLiq < 6) { e.vy = -1.45 * (ab.jump || 1); ground = false; } }
       if (e.pop) { e.vy = e.pop; e.pop = 0; ground = false; }
+      if (e.climbOut > 0 && !e.dying) { e.climbOut--; e.vy = -.34; ground = false; }   /* вылезает из воды на высокий берег — подтягивается вверх */
       e.swim = inLiq >= 6; e.air = !ground && !e.swim;
       if (e.swim && !wasSwim && e.vy > .8 && !e.dying) splash(cx, fy, Math.min(1.5, e.vy / 2));
       if (e.swim && !e.dying) { e.vy = Math.max(-.28, e.vy - .05); if (ground && e.vy > 0) e.vy = 0; }
@@ -1262,6 +1272,8 @@ const Sim = (function () {
             if (!e.z && up >= 2 && rnd() < .3) { const j = (fy - up + 1) * W + ncx, t = type[j]; if (t === EARTH || t === SAND || t === MUD || t === SNOW || t === ASH || t === LITTER) put(j, AIR); }
             break;
           }
+          /* из воды на берег: стенка выше трёх клеток (пловец сидит в воде по грудь) — подтягивается и вылезает, если над стенкой свободно (до 11 клеток) */
+          if (!stepped && e.swim && !e.z && !e.dying) for (let up = 4; up <= 11; up++) if (bodyFree(ncx, fy - up) && bodyFree(lead, fy - up)) { if (bodyFree(cx, fy - 1)) { e.climbOut = 12; stepped = true; } break; }
           if (stepped || bodyFree(ncx, fy)) e.bump = 0; else e.bump = (e.bump | 0) + 1;
           if (!stepped && ab.dig && ground && !e.z) {
             /* шахтёр прокапывает проход: камень, землю, песок, снег — но не гранит */

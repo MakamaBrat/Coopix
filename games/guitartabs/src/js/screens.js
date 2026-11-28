@@ -248,7 +248,7 @@
   const FEATS = () => [
     ["lock", t("Все песни каталога", "Every song in the catalog"), t("Закрытые песни отмечены короной", "Locked songs are marked with a crown")],
     ["mysongs", t("Свои песни без ограничений", "Unlimited own songs"), t("Бесплатно — до 3", "Free — up to 3")],
-    ["speed", t("Скорость от 25% до 150%", "Speed from 25% to 150%"), t("Бесплатно — 50–125%", "Free — 50–125%")],
+    ["speed", t("Скорость от 25% до 200%", "Speed from 25% to 200%"), t("Бесплатно — 50–150%", "Free — 50–150%")],
     ["loop", t("Повтор фрагмента A–B", "A–B loop"), t("Зацикливайте любой кусок", "Loop any fragment")],
   ];
   const price = () => (GT.PRICES && GT.PRICES.premium) || 0;
