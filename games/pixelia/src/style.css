@@ -603,3 +603,184 @@ input[type=range]::-moz-range-thumb{width:30px;height:22px;background:var(--p-kn
   .hot.pb{flex:0 0 auto!important;width:auto!important;min-width:58px;padding:0 7px}
   .hot span,.hot.pb span{font-size:10px!important;letter-spacing:-.2px;overflow:visible!important;text-overflow:clip!important;max-width:none!important;padding:0!important;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-stretch:condensed}
 }
+
+/* ---------- 42: проход по доступности и подписям (27.11) ---------- */
+/* значок сезона на кнопке погоды — цветная точка вместо обрезанных букв «Ве» */
+.slot .badge.sdot{width:12px;height:12px;padding:0;border-radius:50%;right:-2px;bottom:-3px;box-shadow:0 0 0 2px var(--ink2,#1c0e18)}
+/* фокус с клавиатуры виден всегда */
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid #ffe2a0;outline-offset:3px;border-radius:10px}
+/* ряды выбора: кнопки делят строку поровну, без одиноких хвостов (data-n ставит tidyRows) */
+#panel .row[data-n]{display:flex!important;flex-wrap:wrap;gap:9px}
+#panel .row[data-n]>.lbl{flex:0 0 100%}
+#panel .row[data-n]>.btn{flex:1 1 calc(33.33% - 9px);min-width:0;width:auto!important}
+#panel .row[data-n="2"]>.btn,#panel .row[data-n="4"]>.btn{flex-basis:calc(50% - 9px)}
+#panel .row[data-n="8"]>.btn,#panel .row[data-n="9"]>.btn{flex-basis:calc(33.33% - 9px)}
+/* дата в «Небе и погоде» — не зелёная кнопка-действие, а табличка, ведущая в календарь */
+.btn.pb.calbtn{justify-content:flex-start;background:linear-gradient(#3a2539,#2f1f31)!important;box-shadow:inset 0 0 0 2px var(--line2),0 0 0 2px var(--rim2),0 0 0 4px var(--ink2)!important}
+.btn.pb.calbtn em{margin-left:auto;font-style:normal;font-size:12px;color:var(--au0,#ffe2a0);opacity:.85;white-space:nowrap}
+/* главная кнопка в окне — по центру, с иконкой */
+.btn.pb.cta{justify-content:center;font-size:16px;min-height:50px}
+/* запасы общества: число и подпись под ним */
+.sres{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.sr{padding:5px 8px 5px 6px;border-radius:10px;gap:7px}
+.sr .pi16{width:22px;height:22px;flex:0 0 auto}
+.sr .src{display:flex;flex-direction:column;line-height:1.1;min-width:0}
+.sr .src b{font-size:14px}.sr .src small{font-size:10px;font-weight:600;color:var(--muted);white-space:nowrap}
+.sr.low .src small{color:#ffb0a0}
+/* вкладки карточки: счётчик — кружок, а не «· 7» на второй строке */
+.ptab{white-space:nowrap}
+.ptab .cnt{font-style:normal;font-size:11px;font-weight:800;min-width:20px;height:20px;line-height:20px;padding:0 5px;margin-left:4px;border-radius:10px;text-align:center;background:rgba(0,0,0,.3);color:var(--au0,#ffe2a0)}
+.ptab.on .cnt{background:rgba(0,0,0,.22);color:#fff6e6}
+/* заголовок окна не наезжает на крестик */
+.phead>span{max-width:calc(100% - 110px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* телефон: все девять кнопок сверху помещаются (пауза и скорость больше не прячутся за краем) */
+@media (max-width:560px){
+  #hud{justify-content:space-between!important;overflow:visible!important;gap:4px!important;padding:8px 8px 10px!important}
+  #hud .slot{flex:1 1 0!important;min-width:0;max-width:46px;height:44px;width:auto}
+  #hud .slot .ic{width:min(28px,74%)!important;height:auto!important;aspect-ratio:1}
+  #bar .catrow{justify-content:space-between!important;gap:4px!important;padding:0 6px!important;overflow:visible!important}
+  #bar .catrow .hot.pb{flex:1 1 0!important;min-width:0!important;padding:0 2px!important}
+  .hot span,.hot.pb span{font-size:9px!important;max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important}
+}
+@media (max-width:360px){ #bar .catrow .hot span{display:none} }
+/* крупный интерфейс */
+.big-ui #panel,.big-ui #pcard,.big-ui #modal .box,.big-ui .pb.toast{zoom:1.16}
+@media (min-width:700px){ .big-ui #hud,.big-ui #bar{zoom:1.1} }
+@media (min-width:900px) and (min-height:560px){ .big-ui #panel{width:440px;max-width:440px} }
+/* меньше анимаций: по настройке или по системе */
+.calm-ui *,.calm-ui *:before,.calm-ui *:after{animation:none!important;transition:none!important}
+@media (prefers-reduced-motion:reduce){ *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important} }
+/* «Мир»: масштаб — компактный ряд [−] [Весь мир] [+], пояснение мелко под ним */
+#panel .row.zrow>.btn{flex:0 0 52px!important;font-size:20px}
+#panel .row.zrow>.btn:nth-of-type(2){flex:1 1 auto!important;font-size:14px}
+#panel .row.zrow>.hint{flex:0 0 100%;margin:2px 2px 0;font-size:12px;min-height:0}
+/* ПК: ряды снизу листаются колесом и перетаскиванием; тонкая полоса прокрутки видна, когда есть что листать */
+@media (hover:hover) and (pointer:fine){
+  #bar .strip,#bar .catrow{scrollbar-width:thin;scrollbar-color:var(--rim,#eaa84a) rgba(0,0,0,.25);padding-bottom:4px}
+  #bar .strip::-webkit-scrollbar,#bar .catrow::-webkit-scrollbar{display:block;height:6px}
+  #bar .strip::-webkit-scrollbar-thumb,#bar .catrow::-webkit-scrollbar-thumb{background:linear-gradient(#f2b452,#c47a2a);border-radius:3px}
+  #bar .strip::-webkit-scrollbar-track,#bar .catrow::-webkit-scrollbar-track{background:rgba(0,0,0,.25);border-radius:3px}
+  #bar .strip.dragging,#bar .catrow.dragging{cursor:grabbing}
+  #bar .strip.dragging *{pointer-events:none}
+}
+
+/* ---------- 46: родословная — на весь экран, как карта ---------- */
+.ftree{position:absolute;inset:0;z-index:45;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 30%,#3c2a3e,#1c121e 75%)}
+.ft-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;background:linear-gradient(#45304a,#33223a);box-shadow:0 2px 0 var(--au2),0 4px 0 var(--au3),0 6px 0 var(--ink),0 10px 16px rgba(0,0,0,.4);position:relative;z-index:2}
+.ft-title{display:flex;flex-direction:column;flex:1;min-width:180px}
+.ft-title span{font-size:20px;font-weight:800;color:var(--au0,#ffe2a0)}
+.ft-title small{color:var(--muted)}
+.ft-btns{display:flex;gap:8px;flex-wrap:wrap}
+.ft-btns .pbtn.sq{width:44px;justify-content:center;padding:0}
+.ft-x:after{content:"✕";font-size:20px}
+.ft-menu{position:absolute;right:14px;top:70px;z-index:3;flex-direction:column;gap:6px;padding:10px;max-width:min(92vw,420px);border-radius:12px;background:linear-gradient(#45304a,#39263c);box-shadow:0 0 0 2px var(--au1),0 0 0 4px var(--ink),0 14px 30px rgba(0,0,0,.5)}
+.ft-mi{display:flex;gap:6px}.ft-mi .pbtn:first-child{flex:1;justify-content:flex-start;text-align:left}
+.ft-view{position:relative;flex:1;overflow:hidden;cursor:grab;touch-action:none}
+.ft-view:active{cursor:grabbing}
+.ft-world{position:absolute;left:0;top:0;transform-origin:0 0}
+.ft-lines{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.ft-lines path{fill:none;stroke:#c8925a;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.ft-lines path.mate{stroke:#f0b45a;stroke-width:3;stroke-dasharray:2 4}
+.ft-node{position:absolute;width:136px;height:58px;display:flex;align-items:center;gap:6px;padding:4px 8px 4px 5px;border-radius:12px;text-align:left;color:var(--text);background:linear-gradient(#53384b,#41293f);box-shadow:inset 4px 0 0 var(--sc,var(--line2)),0 0 0 2px #8a6474,0 0 0 4px var(--ink),0 6px 0 rgba(0,0,0,.3)}
+.ft-node.mate{background:linear-gradient(#4a3446,#3a2638)}
+.ft-node:hover{filter:brightness(1.12)}
+.ft-node.dead{filter:grayscale(.85) brightness(.85)}
+.ft-face{width:40px;height:40px;image-rendering:pixelated;flex:0 0 auto}
+.ft-t{display:flex;flex-direction:column;min-width:0;line-height:1.2}
+.ft-t b{display:flex;align-items:center;gap:2px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ft-t b .sx{width:12px;height:12px}
+.ft-t small{font-size:11px;color:var(--muted)}
+.ft-empty{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);max-width:min(86vw,420px);text-align:center;color:var(--muted);line-height:1.5}
+/* вкладки окна «Жители» — всегда в один ряд (их четыре) */
+.ptabs{flex-wrap:nowrap!important}
+.ptabs .ptab{min-width:0;flex:1 1 0}
+.ptabs .ptab.ptab-ico{flex:0 0 46px;padding:0}
+.ptabs .ptab span{overflow:hidden;text-overflow:ellipsis}
+.ptabs .ptab{padding:4px 5px;gap:4px;font-size:14px}
+.ptabs .ptab .pi{width:20px;height:20px}
+.ptabs .ptab.ptab-ico .pi{width:26px;height:26px}
+@media (max-width:560px){
+  .ft-bar{padding:8px 10px;gap:6px}
+  .ft-title{min-width:100%}.ft-title span{font-size:17px}
+  .ft-btns{flex-wrap:nowrap;width:100%}
+  .ft-btns .pbtn{padding:4px 8px;font-size:12px;min-height:38px}
+  .ft-btns .pbtn.sq{width:38px;margin-left:auto}
+  .ft-btns .pbtn.sq~.pbtn.sq{margin-left:0}
+  .ft-menu{top:96px;right:8px}
+}
+
+/* ---------- 47: отношения обществ по кнопке ---------- */
+button.sdrow{width:100%;text-align:left;font:inherit;color:inherit;border-radius:8px;cursor:pointer}
+button.sdrow:hover{background:rgba(255,255,255,.06)}
+.relnames{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:4px 0 8px}
+.relnames .sdn{display:inline-flex;align-items:center;gap:4px;font-size:16px}
+.relnames em{font-style:normal;color:var(--au1);font-size:20px}
+.relopts{display:flex;flex-direction:column;gap:9px;margin-top:10px}
+.relopts .btn{justify-content:flex-start}
+
+/* ---------- 49: без полос — кнопки висят прямо над миром, мир на весь экран ---------- */
+#hud,#bar{position:absolute;left:0;right:0;z-index:6;background:none!important;box-shadow:none!important;pointer-events:none}
+#hud{top:env(safe-area-inset-top)}
+#bar{bottom:0}
+#hud>*,#bar .strip>*,#bar .catrow>*,#bar>:not(.strip):not(.catrow){pointer-events:auto}
+#bar .strip,#bar .catrow{pointer-events:none}
+#hud .slot,#bar .hot,#bar .tile,#bar .btn{filter:drop-shadow(0 2px 3px rgba(20,8,24,.55))}
+#stage{background:#1d1420}
+/* дымка дальнего плана: фон чуть тише по цвету и контрасту — мир на переднем плане читается сразу */
+#field canvas#bg{filter:saturate(.75) contrast(.85) brightness(1.05)}
+/* полосы видны только пока под ними нет мира: весь мир (максимальное отдаление) или край мира у полосы */
+#app.bar-top #hud{background:linear-gradient(#45304a,#33223a)!important;box-shadow:0 2px 0 0 var(--au2),0 4px 0 0 var(--au3),0 6px 0 0 var(--ink),0 12px 14px rgba(0,0,0,.45)!important}
+#app.bar-bot #bar{background:linear-gradient(#33223a,#45304a)!important;box-shadow:0 -2px 0 0 var(--au2),0 -4px 0 0 var(--au3),0 -6px 0 0 var(--ink),0 -10px 14px rgba(0,0,0,.35)!important}
+#app.bar-top #hud .slot,#app.bar-bot #bar .hot,#app.bar-bot #bar .tile,#app.bar-bot #bar .btn{filter:none}
+
+/* ---------- 50: кнопки над миром — тёмное стекло: полупрозрачная тёмная плашка с тонкой светлой кромкой, мир просвечивает ---------- */
+#hud .pb,#bar .pb{background:rgba(24,14,30,.52)!important;-webkit-backdrop-filter:blur(3px) saturate(1.2);backdrop-filter:blur(3px) saturate(1.2);border-radius:12px;color:#f6ece2;
+  box-shadow:inset 0 0 0 1px rgba(255,238,215,.26),inset 0 1px 0 0 rgba(255,255,255,.16),inset 0 -2px 0 0 rgba(0,0,0,.25),0 2px 8px rgba(8,2,12,.35)!important;filter:none!important;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+#hud .pb:hover:not(.on),#bar .pb:hover:not(.on){background:rgba(46,30,52,.66)!important;box-shadow:inset 0 0 0 1px rgba(255,214,160,.55),inset 0 1px 0 0 rgba(255,255,255,.2),0 2px 8px rgba(8,2,12,.35)!important}
+#hud .pb.on,#bar .pb.on{background:rgba(214,120,58,.62)!important;color:#fff8ee;
+  box-shadow:inset 0 0 0 1.5px rgba(255,214,150,.9),inset 0 1px 0 0 rgba(255,240,210,.4),0 0 14px 2px rgba(249,172,86,.42),0 2px 8px rgba(8,2,12,.35)!important}
+#bar .hot span,#bar .pb span{color:#f1e4d6}
+#bar .hot.on span,#bar .pb.on span{color:#fff8ee}
+
+/* ---------- 51: нижнего меню нет — предмет выбирается ячейкой слева от «Руки» ---------- */
+#bar{display:none!important}
+#hud .slot.itemslot{position:relative}
+#hud .slot.itemslot img{width:70%;height:70%;image-rendering:pixelated}
+#hud .slot.itemslot .caret{position:absolute;right:4px;bottom:3px;width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid #f6dcb8;filter:drop-shadow(0 1px 1px #000);transition:transform .12s}
+#hud .slot.itemslot.open .caret{transform:rotate(180deg)}
+#hud .slot.itemslot.open{box-shadow:inset 0 0 0 1.5px rgba(255,214,150,.9),0 2px 8px rgba(8,2,12,.35)!important}
+.picker{position:absolute;z-index:30;display:none;width:min(600px,calc(100vw - 16px));max-height:min(72vh,540px);box-sizing:border-box;padding:10px;gap:8px 12px;grid-template-columns:150px 1fr;grid-template-rows:minmax(0,1fr) auto;
+  background:rgba(26,15,32,.95);-webkit-backdrop-filter:blur(8px) saturate(1.2);backdrop-filter:blur(8px) saturate(1.2);border-radius:16px;color:#f6ece2;
+  box-shadow:inset 0 0 0 1px rgba(255,238,215,.22),0 14px 34px rgba(0,0,0,.5);animation:pkin .12s ease-out}
+@keyframes pkin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.picker.open{display:grid}
+.pk-cats{display:flex;flex-direction:column;gap:3px;overflow:auto;min-height:0;scrollbar-width:none}
+.pk-cats::-webkit-scrollbar{display:none}
+.pk-cat{display:flex;align-items:center;gap:9px;padding:6px 9px;border:0;border-radius:10px;background:transparent;color:#eadbd0;font:inherit;font-size:14px;font-weight:700;text-align:left;cursor:pointer}
+.pk-cat img{width:28px;height:28px;image-rendering:pixelated;flex:0 0 auto}
+.pk-cat:hover{background:rgba(255,255,255,.08)}
+.pk-cat.on{background:rgba(214,120,58,.55);color:#fff8ee;box-shadow:inset 0 0 0 1px rgba(255,214,150,.8)}
+.pk-main{display:flex;flex-direction:column;gap:7px;min-width:0;min-height:0;overflow:auto;padding-right:2px}
+.pk-sub{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#c7aebc}
+.pk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}
+.pk-recent{display:flex;gap:6px;flex-wrap:wrap}
+.pk-item{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 4px 6px;border:0;border-radius:10px;background:rgba(255,255,255,.06);color:#f1e4d6;font:inherit;font-size:12px;font-weight:600;cursor:pointer;position:relative;min-height:72px}
+.pk-item img.el{width:38px;height:38px;image-rendering:pixelated}
+.pk-item span{line-height:1.1;text-align:center}
+.pk-item:hover{background:rgba(255,255,255,.14)}
+.pk-item.on{background:rgba(214,120,58,.58);color:#fff8ee;box-shadow:inset 0 0 0 1.5px rgba(255,214,150,.9)}
+.pk-item.lock img.el{filter:grayscale(1) brightness(.5)}
+.pk-item.lock{color:#9c8592}
+.pk-item img.lk{position:absolute;right:5px;top:5px;width:14px;height:14px}
+.pk-recent .pk-item{width:54px;min-height:0;padding:6px 2px}
+.pk-recent .pk-item span{display:none}
+.pk-recent .pk-item img.el{width:32px;height:32px}
+.pk-hint{grid-column:1/-1;font-size:13px;line-height:1.35;color:#e8d6c8;min-height:18px;border-top:1px solid rgba(255,255,255,.1);padding-top:7px}
+@media (max-width:600px){
+  .picker{left:8px!important;right:8px;width:auto;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto;max-height:calc(100vh - var(--hudh,70px) - 24px)}
+  .pk-cats{flex-direction:row;overflow-x:auto}
+  .pk-cat{flex:0 0 auto;flex-direction:column;gap:2px;padding:5px 7px;font-size:10px}
+  .pk-grid{grid-template-columns:repeat(auto-fill,minmax(66px,1fr))}
+  .pk-item{min-height:64px;font-size:11px}
+  .pk-item img.el{width:32px;height:32px}
+}

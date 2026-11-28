@@ -1,5 +1,5 @@
-/** Цены предметов внутри игр в звёздах Telegram (1–3 на предмет, задаются в games/noomicbot/items.json). Сервер сверяет цену с этой таблицей, клиенту не верит.
- * Генерируется scripts/build_noomic_plus.py из games/noomicbot/items.json. */
+/** Цены предметов внутри игр в звёздах Telegram (задаются в games/<игра>/items.json). Сервер сверяет цену с этой таблицей, клиенту не верит.
+ * Генерируется scripts/build_noomic_plus.py (write_server_prices) из games/noomicbot/items.json и games/guitartabs/items.json. */
 export const ITEM_PRICES = {
   noomicbot: {
     cape_black: 1,
@@ -110,6 +110,9 @@ export const ITEM_PRICES = {
     wear_boots: 1,
     wear_gloves: 1,
     wear_pack: 1
+  },
+  guitartabs: {
+    premium: 3
   },
 };
 export const itemPrice = (game, item) => Number(ITEM_PRICES[game]?.[item]) || 0;

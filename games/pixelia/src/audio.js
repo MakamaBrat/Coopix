@@ -30,10 +30,12 @@ const Snd = (function () {
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, ctx.currentTime); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + dur);
     o.connect(g); g.connect(master); o.start(); o.stop(ctx.currentTime + dur + .05);
   }
-  let lastBoom = 0;
+  let lastBoom = 0; const lastBy = {};
   function sfx(name, v) {
     if (!ready || !on) return; v = v == null ? 1 : v;
     const now = performance.now();
+    /* одинаковые короткие звуки не чаще раза в ~70 мс (crack — 50 мс): толпа в одной точке не даёт пулемётной очереди */
+    { const gap = { tap: 70, pop: 70, crack: 50, whoosh: 120, zap: 80 }[name]; if (gap) { if (now - (lastBy[name] || 0) < gap) return; lastBy[name] = now; } }
     switch (name) {
       case 'boom': if (now - lastBoom < 90) return; lastBoom = now; burst(380, 'lowpass', .9, .7 * v, 60); tone(90, .6, .6 * v, 'sine', 38); break;
       case 'zap': burst(5000, 'highpass', .18, .5, 1200); burst(260, 'lowpass', 1.3, .5, 70); break;

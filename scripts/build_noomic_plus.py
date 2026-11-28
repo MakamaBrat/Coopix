@@ -98,15 +98,29 @@ def build(debug=None):
     s = s.replace(a, "/*NOOMI_PLUS_START*/" + js + "/*NOOMI_PLUS_END*/" + a)
     return s
 
+# игры с предметами за звёзды: id игры в магазине → файл цен. Таблица api/_lib/items.js собирается из всех сразу,
+# поэтому сборка Noomic Bot не затирает цены других игр.
+PRICE_FILES = [
+    ("noomicbot", os.path.join(D, "items.json")),
+    ("guitartabs", os.path.join(ROOT, "games", "guitartabs", "items.json")),
+]
+
 def write_server_prices():
-    prices = json.load(open(os.path.join(D, "items.json"), encoding="utf-8"))
     lines = [
-        "/** Цены предметов внутри игр в звёздах Telegram (1–3 на предмет, задаются в games/noomicbot/items.json). Сервер сверяет цену с этой таблицей, клиенту не верит.",
-        " * Генерируется scripts/build_noomic_plus.py из games/noomicbot/items.json. */",
+        "/** Цены предметов внутри игр в звёздах Telegram (задаются в games/<игра>/items.json). Сервер сверяет цену с этой таблицей, клиенту не верит.",
+        " * Генерируется scripts/build_noomic_plus.py (write_server_prices) из games/noomicbot/items.json и games/guitartabs/items.json. */",
         "export const ITEM_PRICES = {",
-        "  noomicbot: {",
-        ",\n".join("    %s: %s" % (k, v) for k, v in prices.items()),
-        "  },",
+    ]
+    for gid, path in PRICE_FILES:
+        if not os.path.exists(path):
+            continue
+        prices = json.load(open(path, encoding="utf-8"))
+        lines += [
+            "  %s: {" % gid,
+            ",\n".join("    %s: %s" % (k, v) for k, v in prices.items()),
+            "  },",
+        ]
+    lines += [
         "};",
         "export const itemPrice = (game, item) => Number(ITEM_PRICES[game]?.[item]) || 0;",
         "",

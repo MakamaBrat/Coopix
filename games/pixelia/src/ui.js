@@ -19,9 +19,12 @@
   /* человечек всегда под рукой на нижней полке */
   G.paused = false; G.lens = false; G.weather = 0; G.wind = 0; G.camp = false;
   let prog = store.get('prog', null) || { day: 1, unlocked: ['EARTH', 'WATER', 'STONE', 't:HUMAN'], done: {}, finished: false };
-  const saveSet = () => store.set('set', { sel: G.sel, size: G.size, shape: G.shape, mode: G.mode, replace: G.replace, speed: 1, cs: G.cs, sound: G.sound, time: Sky.time, tcycle: G.tcycle, biome: G.biome, sday: Sky.day, dsec: Sky.Y.daySec, slen: Sky.Y.slen, cal3: 1, cal2: 1, wauto: G.wauto, lastEl: G.lastEl, cat: G.cat });
+  const saveSet = () => store.set('set', { sel: G.sel, size: G.size, shape: G.shape, mode: G.mode, replace: G.replace, speed: 1, cs: G.cs, sound: G.sound, time: Sky.time, tcycle: G.tcycle, biome: G.biome, sday: Sky.day, dsec: Sky.Y.daySec, slen: Sky.Y.slen, cal3: 1, cal2: 1, wauto: G.wauto, lastEl: G.lastEl, recent: G.recent, cat: G.cat, big: G.big, calm: G.calm });
   if (prog.unlocked && prog.unlocked.indexOf('t:HUMAN') < 0) prog.unlocked.push('t:HUMAN');
   const saveProg = () => store.set('prog', prog);
+  /* доступность: крупный интерфейс и меньше анимаций (настройки) */
+  function applyA11y() { document.documentElement.classList.toggle('big-ui', !!G.big); document.documentElement.classList.toggle('calm-ui', !!G.calm); }
+  applyA11y();
 
   /* ---------- названия и иконки ---------- */
   const MODE_ICON = { brush: 'brush', line: 'line', rect: 'rect', fill: 'bucket' };
@@ -80,28 +83,45 @@
   const field = $('#field'), stage = $('#stage'), ring = $('#ring'), fx = $('#fx'), fxc = fx.getContext('2d');
   let W = 0, H = 0, cs = 4;
   /* Размер мира не зависит от устройства: всегда ~42 000 клеток, меняется только форма (под экран). Клетка = целое число физических пикселей, поэтому без размытия и одинаково на телефоне и ПК. */
-  const CELLS = 42000;
+  const CELLS = 42000, GROW = 1.2;   /* GROW: мир крупнее на 20% по ширине и высоте — клетка дробная (pixelated) */
   function gridFor() {
-    /* поле всегда закрывает сцену целиком (без пустых полос): клетка — целое число физических пикселей,
+    /* поле всегда закрывает сцену целиком (без пустых полос): клетка — прежний целый размер, делённый на GROW (дробная),
        клеток примерно CELLS (не больше 1,6×), край обрезается меньше чем на клетку.
        На вертикальном телефоне мир шире экрана (как альбомный), по нему водят пальцем «Рукой» или двумя пальцами. */
-    const dpr = window.devicePixelRatio || 1, sw = Math.max(120, stage.clientWidth), sh = Math.max(120, stage.clientHeight);   /* clientWidth — без учёта трансформаций */
+    const dpr = window.devicePixelRatio || 1, sw = Math.max(120, stage.clientWidth), sh = Math.max(120, gapBox().h);   /* clientWidth — без учёта трансформаций; по высоте — просвет между полосами кнопок */
     const wide = sw < sh * .9, vw = wide ? sh * 1.35 : sw;
     let sc = Math.max(1, Math.round(Math.sqrt(vw * sh * dpr * dpr / CELLS)));
     while (Math.ceil(vw * dpr / sc) * Math.ceil(sh * dpr / sc) > CELLS * 1.6) sc++;
+    sc /= GROW;   /* ровно +20% клеток по каждой стороне: клетка — дробное число пикселей, пиксели местами чуть разной толщины */
     return { c: sc / dpr, w: Math.max(60, Math.ceil(vw * dpr / sc)), h: Math.max(40, Math.ceil(sh * dpr / sc)), wide };
   }
   /* ---------- зум и сдвиг поля: колесо, щипок двумя пальцами, правая кнопка, кнопки в панели «Мир» ---------- */
-  const view = { z: 1, x: 0, y: 0 }; let shakeT = '';
-  function clampView() {
-    const hw = W * cs / 2, hh = H * cs / 2; view.z = Math.max(1, Math.min(8, view.z));
-    const sw = stage.clientWidth || 0, sh = stage.clientHeight || 0;   /* край мира никогда не заходит внутрь экрана — нет пустых полос */
-    const mx = Math.max(0, hw * view.z - sw / 2), my = Math.max(0, hh * view.z - sh / 2); view.x = Math.max(-mx, Math.min(mx, view.x)); view.y = Math.max(-my, Math.min(my, view.y));
+  const view = { z: 1, x: 0, y: 0 }; let shakeT = '', gapOY = 0;
+  /* просвет между верхней и нижней полосой кнопок (сами полосы лежат поверх сцены). Весь мир (масштаб 1) помещается ровно в просвет,
+     и тогда полосы видны; приблизили — мир уходит под прозрачные кнопки, полоса появляется, только если под ней край мира */
+  function gapBox() {
+    const st = stage.getBoundingClientRect(), hr = hud.getBoundingClientRect(), br = bar.getBoundingClientRect();
+    const top = Math.max(0, Math.min(st.height / 3, hr.bottom - st.top)), bot = bar.offsetHeight ? Math.max(0, Math.min(st.height / 3, st.bottom - br.top)) : 0;
+    return { top, bot, h: Math.max(80, st.height - top - bot) };
   }
-  function applyView() { clampView(); field.style.transform = (view.z === 1 && !view.x && !view.y ? '' : 'translate(' + view.x.toFixed(1) + 'px,' + view.y.toFixed(1) + 'px) scale(' + view.z.toFixed(3) + ') ') + shakeT; field.style.transformOrigin = 'center'; }
+  /* наименьшее приближение, при котором мир закрывает всю сцену (и место под полосами) */
+  const zCover = () => Math.max(1, (stage.clientHeight || 0) / Math.max(1, H * cs));
+  function clampView() {
+    const hw = W * cs / 2, hh = H * cs / 2, sw = stage.clientWidth || 0, sh = stage.clientHeight || 0, g = gapBox();
+    view.z = Math.max(1, Math.min(8, view.z));
+    const full = view.z > 1.001; if (full) view.z = Math.max(view.z, zCover()); else view.z = 1;
+    /* весь мир — в просвете между полосами (полосы видны); приближен — на весь экран под прозрачными кнопками. Край мира не заходит внутрь */
+    gapOY = full ? 0 : (g.top - g.bot) / 2;
+    const mx = Math.max(0, hw * view.z - sw / 2), my = Math.max(0, hh * view.z - (full ? sh : g.h) / 2); view.x = Math.max(-mx, Math.min(mx, view.x)); view.y = Math.max(-my, Math.min(my, view.y));
+    const ap = document.getElementById('app'); ap.classList.toggle('bar-top', !full); ap.classList.toggle('bar-bot', !full);
+  }
+  function applyView() { clampView(); field.style.transform = (view.z === 1 && !view.x && !view.y && !gapOY ? '' : 'translate(' + view.x.toFixed(1) + 'px,' + (view.y + gapOY).toFixed(1) + 'px) scale(' + view.z.toFixed(3) + ') ') + shakeT; field.style.transformOrigin = 'center'; }
   function zoomAt(cx, cy, k) {
-    const st = stage.getBoundingClientRect(), z0 = view.z, z2 = Math.max(1, Math.min(8, z0 * k)), ux = cx - (st.left + st.width / 2) - view.x, uy = cy - (st.top + st.height / 2) - view.y;
-    view.x += ux * (1 - z2 / z0); view.y += uy * (1 - z2 / z0); view.z = z2; applyView(); showRing(null, true);
+    const st = stage.getBoundingClientRect(), z0 = view.z, zc = zCover();
+    let z2 = Math.max(1, Math.min(8, z0 * k)); if (z2 > 1.001 && z2 < zc) z2 = k > 1 ? zc : 1;   /* между «весь мир» и «на весь экран» не останавливаемся */
+    const ty = gapOY + view.y, ux = cx - (st.left + st.width / 2) - view.x, uy = cy - (st.top + st.height / 2) - ty;   /* сдвиг поля целиком (с учётом просвета) */
+    const g = gapBox(), oy2 = z2 > 1.001 ? 0 : (g.top - g.bot) / 2;
+    view.x += ux * (1 - z2 / z0); view.y = ty + uy * (1 - z2 / z0) - oy2; view.z = z2; applyView(); showRing(null, true);
   }
   function zoomBtn(k) { const st = stage.getBoundingClientRect(); zoomAt(st.left + st.width / 2, st.top + st.height / 2, k); }
   stage.addEventListener('wheel', (e) => {
@@ -152,7 +172,7 @@
     W = g.w; H = g.h; cs = g.c;
     Render.init($('#sim'), $('#glow'), $('#bg'), W, H);
     fx.width = W; fx.height = H;
-    { const ds = document.documentElement.style; ds.setProperty('--hudh', (hud.offsetTop + hud.offsetHeight) + 'px'); ds.setProperty('--barh', Math.max(0, window.innerHeight - bar.offsetTop) + 'px'); }
+    { const ds = document.documentElement.style; ds.setProperty('--hudh', (hud.offsetTop + hud.offsetHeight) + 'px'); ds.setProperty('--barh', (bar.offsetHeight ? Math.max(0, window.innerHeight - bar.offsetTop) : 0) + 'px'); }
     if (g.wide && first && !G.wideTip) { G.wideTip = 1; setTimeout(() => toast('Мир шире экрана: двигай его «Рукой» сверху или двумя пальцами'), 1600); }   /* целиком в сцене, даже если она уменьшилась */
     field.style.width = (W * cs) + 'px'; field.style.height = (H * cs) + 'px';
     view.z = 1; view.x = 0; view.y = 0; applyView();
@@ -176,77 +196,90 @@
   /* ---------- вкладки интерфейса ---------- */
   const hud = $('#hud'), bar = $('#bar'), panel = $('#panel');
   const slotDefs = [
-    { id: 'mv', icon: () => Icons.ui('hand'), act: () => { G.panMode = !G.panMode; zoomCtl.style.display = G.panMode ? 'flex' : 'none'; if (openedPanel) closePanel(); updateHud(); toast(G.panMode ? 'Рука: двигай мир пальцем, щипок или колесо — приблизить' : 'Рука выключена — снова рисуешь'); } },
-    { id: 'br', icon: () => Icons.ui(MODE_ICON[G.mode] || 'brush'), act: () => { G.panMode = false; zoomCtl.style.display = 'none'; openPanel('brush'); } },
-    { id: 'er', icon: () => Icons.ui('eraser'), act: toggleErase },
-    { id: 'we', icon: () => Icons.ui('cloud'), act: () => openPanel('weather') },
-    { id: 'wo', icon: () => Icons.ui('globe'), act: () => openPanel('world') },
-    { id: 'pe', icon: () => People.icon('ref'), act: () => { pv.sel = null; openPanel('people'); } },
-    { id: 'un', icon: () => Icons.ui('undo'), act: () => undo() },
-    { id: 'sp', icon: () => Icons.ui('speed'), act: () => { spIdx = (spIdx + 1) % speeds.length; G.speed = speeds[spIdx]; updateHud(); } },
-    { id: 'pl', icon: () => Icons.ui(G.paused ? 'play' : 'pause'), act: () => { G.paused = !G.paused; updateHud(); Snd.sfx('tap'); } }
+    { id: 'it', tip: 'Предмет: выбрать из всех групп', icon: () => G.sel === 't:ERASE' ? Icons.ui('eraser') : iconOf(G.sel), act: () => togglePicker() },
+    { id: 'mv', tip: 'Рука: двигать и приближать мир', icon: () => Icons.ui('hand'), act: () => { G.panMode = !G.panMode; zoomCtl.style.display = G.panMode ? 'flex' : 'none'; if (openedPanel) closePanel(); updateHud(); toast(G.panMode ? 'Рука: двигай мир пальцем, щипок или колесо — приблизить' : 'Рука выключена — снова рисуешь'); } },
+    { id: 'br', tip: 'Кисть: размер, форма, режим', icon: () => Icons.ui(MODE_ICON[G.mode] || 'brush'), act: () => { G.panMode = false; zoomCtl.style.display = 'none'; openPanel('brush'); } },
+    { id: 'er', tip: 'Ластик', icon: () => Icons.ui('eraser'), act: toggleErase },
+    { id: 'we', tip: 'Небо и погода', icon: () => Icons.ui('cloud'), act: () => openPanel('weather') },
+    { id: 'wo', tip: 'Мир: новый, галерея, настройки', icon: () => Icons.ui('globe'), act: () => openPanel('world') },
+    { id: 'pe', tip: 'Жители и общества', icon: () => UIA.icon['cat:people'] || (UIA.pi && UIA.pi.crowd) || People.icon('ref'), act: () => { pv.sel = null; openPanel('people'); } },
+    { id: 'un', tip: 'Отменить', icon: () => Icons.ui('undo'), act: () => undo() },
+    { id: 'sp', tip: 'Скорость', icon: () => Icons.ui('speed'), act: () => { spIdx = (spIdx + 1) % speeds.length; G.speed = speeds[spIdx]; updateHud(); } },
+    { id: 'pl', tip: 'Пауза', icon: () => Icons.ui(G.paused ? 'play' : 'pause'), act: () => { G.paused = !G.paused; updateHud(); Snd.sfx('tap'); } }
   ];
   const slotEls = {};
-  slotDefs.forEach((s) => { const b = h('button', 'slot pb'); b.appendChild(img(s.icon())); b.onclick = () => { Snd.init(); Snd.resume(); Snd.sfx('tap'); s.act(); }; hud.appendChild(b); slotEls[s.id] = b; });
+  slotDefs.forEach((s) => { const b = h('button', 'slot pb' + (s.id === 'it' ? ' itemslot' : '')); b.title = s.tip; b.setAttribute('aria-label', s.tip); b.appendChild(img(s.icon())); b.onclick = () => { Snd.init(); Snd.resume(); Snd.sfx('tap'); s.act(); }; hud.appendChild(b); slotEls[s.id] = b; });
   function updateHud() {
     slotDefs.forEach((s) => { const b = slotEls[s.id]; b.firstChild.src = s.icon(); });
+    { const t = 'Предмет: ' + nameOf(G.sel) + ' — нажми, чтобы выбрать другой'; slotEls.it.title = t; slotEls.it.setAttribute('aria-label', t); slotEls.it.setAttribute('aria-expanded', picker.classList.contains('open') ? 'true' : 'false'); if (!slotEls.it.querySelector('.caret')) slotEls.it.appendChild(h('span', 'caret')); slotEls.it.classList.toggle('open', picker.classList.contains('open')); }
     slotEls.er.classList.toggle('on', G.sel === 't:ERASE'); slotEls.mv.classList.toggle('on', !!G.panMode);
     slotEls.pl.classList.toggle('on', G.paused); slotEls.sp.classList.toggle('on', G.speed !== 1); slotEls.br.classList.toggle('on', openedPanel === 'brush');
     slotEls.we.classList.toggle('on', openedPanel === 'weather' || G.weather > 0); slotEls.wo.classList.toggle('on', openedPanel === 'world'); slotEls.pe.classList.toggle('on', openedPanel === 'people');
     let sb = slotEls.sp.querySelector('.badge'); if (!sb) { sb = h('span', 'badge'); slotEls.sp.appendChild(sb); } sb.textContent = '×' + G.speed;
-    { let wb = slotEls.we.querySelector('.badge'); if (!wb) { wb = h('span', 'badge'); slotEls.we.appendChild(wb); } const q = SEASON[Sky.Y.season]; wb.textContent = q.n.slice(0, 2); wb.style.background = q.c; wb.style.color = '#1a1020'; }
+    { const t = G.speed > 1 ? 'Скорость ×' + G.speed + ' — нажми для обычной' : 'Скорость ×1 — нажми, чтобы ускорить'; slotEls.sp.title = t; slotEls.sp.setAttribute('aria-label', t); const p = G.paused ? 'Продолжить' : 'Пауза'; slotEls.pl.title = p; slotEls.pl.setAttribute('aria-label', p); slotEls.pl.setAttribute('aria-pressed', G.paused ? 'true' : 'false'); }
+    { let wb = slotEls.we.querySelector('.badge'); if (!wb) { wb = h('span', 'badge'); slotEls.we.appendChild(wb); } const q = SEASON[Sky.Y.season]; wb.textContent = ''; wb.className = 'badge sdot'; wb.style.background = q.c; slotEls.we.title = 'Небо и погода · ' + q.n; slotEls.we.setAttribute('aria-label', slotEls.we.title); }
     $('#paused').style.display = G.paused ? 'block' : 'none'; $('#stepbtn').style.display = G.paused ? 'flex' : 'none';
     const ac = catIdx(G.sel); bar.querySelectorAll('.hot').forEach((b) => b.classList.toggle('on', +b.dataset.i === ac));
   }
-  const stepBtn = $('#stepbtn'); stepBtn.className = 'pb'; stepBtn.appendChild(img(Icons.ui('step'))); stepBtn.onclick = () => Sim.step();
+  const stepBtn = $('#stepbtn'); stepBtn.className = 'pb'; stepBtn.title = 'Один шаг мира'; stepBtn.setAttribute('aria-label', stepBtn.title); stepBtn.appendChild(img(Icons.ui('step'))); stepBtn.onclick = () => Sim.step();
   function toggleErase() { if (G.sel === 't:ERASE') select(G.last && G.last !== 't:ERASE' ? G.last : 'WATER', true); else { G.last = G.sel; select('t:ERASE', true); } }
   function select(k, quiet) {
     if (!exists(k)) return; if (!isUnlocked(k)) { toast(lockHint(k)); Snd.sfx('nope'); return; }
     if (G.panMode) { G.panMode = false; const z = document.querySelector('.zoomctl'); if (z) z.style.display = 'none'; }   /* выбрал материал — рука выключается */
     G.sel = k; const ci = catIdx(k); if (ci >= 0) { G.lastEl[CATS[ci].id] = k; G.cat = ci; }
+    if (k !== 't:ERASE') G.recent = [k].concat((G.recent || []).filter((q) => q !== k && exists(q))).slice(0, 8);
     saveSet(); renderBar(); updateHud(); if (!quiet) Snd.sfx('pop');
   }
-  /* нижняя панель: недавние элементы */
+  /* отмена и скорость */
   const undoStack = []; let speeds = [1, 5], spIdx = 0;   /* два режима времени: обычный и ускоренный ×5 */
-  /* нижняя панель — только типы: на каждой кнопке последний выбранный элемент этого типа. Нажатие выбирает его, повторное нажатие или долгое удержание открывает список типа */
+  /* группы предметов: у каждой запоминается последний выбранный */
   const catIdx = (k) => CATS.findIndex((c) => c.els.indexOf(k) >= 0);
-  function lastOf(c) {
-    const k = G.lastEl[c.id]; if (k && c.els.indexOf(k) >= 0 && exists(k) && isUnlocked(k)) return k;
-    return c.els.find((e) => exists(e) && isUnlocked(e)) || c.els.find(exists);
+  /* ---------- выбор предмета: ячейка слева от «Руки» открывает меню со всеми группами (нижнего меню больше нет) ----------
+     Слева группы (на ПК достаточно навести), справа предметы группы, сверху недавние, внизу подсказка о том, на что навели.
+     Выбрал — меню закрывается. Закрыть: снова на ячейку, мимо меню или Esc */
+  const picker = h('div', 'picker'); picker.setAttribute('role', 'dialog'); picker.setAttribute('aria-label', 'Выбор предмета'); $('#app').appendChild(picker);
+  let pickCat = -1;
+  const hoverOK = () => window.matchMedia && matchMedia('(hover: hover)').matches;
+  function pkItem(k, hint) {
+    const lock = !isUnlocked(k), b = h('button', 'pk-item' + (k === G.sel ? ' on' : '') + (lock ? ' lock' : ''));
+    b.title = nameOf(k) + (lock ? ' (закрыто)' : ''); b.setAttribute('aria-label', b.title);
+    b.appendChild(img(iconOf(k), 'el')); b.appendChild(h('span', '', nameOf(k))); if (lock) b.appendChild(img(Icons.ui('lock'), 'lk'));
+    const say = () => { hint.textContent = nameOf(k) + ': ' + (lock ? lockHint(k) : (hintOf(k) || '')); };
+    b.onmouseenter = say; b.onfocus = say;
+    b.onclick = () => { Snd.init(); Snd.resume(); if (lock) { say(); Snd.sfx('nope'); return; } select(k); closePicker(); };
+    return b;
   }
-  function openCat(i) { G.cat = i; saveSet(); openPanel('elements', true); }
-  function tapCat(i) {
-    const c = CATS[i], k = lastOf(c); if (!k) return;
-    if (!isUnlocked(k)) { toast(lockHint(k)); Snd.sfx('nope'); return; }
-    select(k); if (openedPanel === 'elements') closePanel();
-  }
-  let barInit = false;
-  function renderBar() {
-    bar.innerHTML = '';
-    if (!barInit) { barInit = true; const ci = catIdx(G.sel); if (ci >= 0) G.cat = ci; }   /* при старте ряд показывает группу выбранного элемента */
-    /* верхний ряд: все элементы выбранной группы — выбрать одним касанием; долгое касание — подсказка */
-    const strip = h('div', 'strip'), cat = CATS[G.cat] || CATS[0];
-    cat.els.filter(exists).forEach((k) => {
-      const lock = !isUnlocked(k), b = h('button', 'sitem' + (k === G.sel ? ' on' : '') + (lock ? ' lock' : '')); b.title = nameOf(k);
-      b.appendChild(img(iconOf(k), 'el')); b.appendChild(h('span', '', nameOf(k)));
-      let t = 0, long = false;
-      b.onpointerdown = () => { long = false; clearTimeout(t); t = setTimeout(() => { long = true; toast(nameOf(k) + ': ' + (lock ? lockHint(k) : (hintOf(k) || ''))); }, 450); };
-      b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(t);
-      b.onclick = () => { if (long) { long = false; return; } Snd.init(); Snd.resume(); if (lock) { toast(lockHint(k)); Snd.sfx('nope'); return; } Snd.sfx('tap'); select(k); renderBar(); };
-      strip.appendChild(b);
-    });
-    const row = h('div', 'catrow'); bar.appendChild(row); bar.appendChild(strip);   /* сверху — группы, снизу — элементы выбранной группы */
+  function fillPicker() {
+    picker.innerHTML = '';
+    const cats = h('div', 'pk-cats'), main = h('div', 'pk-main'), hint = h('div', 'pk-hint'), grid = h('div', 'pk-grid');
+    const ci = pickCat >= 0 ? pickCat : Math.max(0, catIdx(G.sel));
+    const showCat = (i) => {
+      pickCat = i; cats.querySelectorAll('.pk-cat').forEach((b, j) => { b.classList.toggle('on', j === i); b.setAttribute('aria-pressed', j === i ? 'true' : 'false'); });
+      grid.innerHTML = ''; CATS[i].els.filter(exists).forEach((k) => grid.appendChild(pkItem(k, hint)));
+      hint.textContent = CATS[i].name + ': ' + CATS[i].els.filter(exists).map(nameOf).join(', ');
+    };
     CATS.forEach((c, i) => {
-      const k = lastOf(c); if (!k) return;
-      const b = h('button', 'hot pb' + (i === G.cat ? ' on' : '')); b.dataset.i = i; b.appendChild(img(iconOf(k), 'el')); b.appendChild(h('span', '', c.name));
-      let t = 0, long = false;
-      b.onpointerdown = () => { long = false; clearTimeout(t); t = setTimeout(() => { long = true; Snd.init(); Snd.resume(); Snd.sfx('tap'); openCat(i); }, 450); };
-      b.onpointerup = b.onpointerleave = b.onpointercancel = () => clearTimeout(t);
-      b.onclick = () => { if (long) { long = false; return; } Snd.init(); Snd.resume(); Snd.sfx('tap'); G.cat = i; saveSet(); tapCat(i); renderBar(); };
-      row.appendChild(b);
+      const b = h('button', 'pk-cat'); b.title = c.name; b.appendChild(img(catIcon(c))); b.appendChild(h('span', '', c.name));
+      b.onclick = () => { Snd.sfx('tap'); showCat(i); }; b.onmouseenter = () => { if (hoverOK() && pickCat !== i) showCat(i); };
+      cats.appendChild(b);
     });
+    const rec = (G.recent || []).filter((k) => exists(k)).slice(0, 8);
+    if (rec.length) { main.appendChild(h('div', 'pk-sub', 'Недавние')); const r = h('div', 'pk-recent'); rec.forEach((k) => r.appendChild(pkItem(k, hint))); main.appendChild(r); main.appendChild(h('div', 'pk-sub', 'Все')); }
+    main.appendChild(grid); picker.append(cats, main, hint); showCat(ci);
+    requestAnimationFrame(() => { const on = cats.querySelector('.pk-cat.on'); if (on && cats.scrollWidth > cats.clientWidth + 1) cats.scrollLeft = on.offsetLeft - (cats.clientWidth - on.offsetWidth) / 2; });   /* на телефоне лента групп — к выбранной */
+  }
+  function openPicker() {
+    if (openedPanel) closePanel();
+    pickCat = -1; fillPicker(); picker.classList.add('open');
+    const r = slotEls.it.getBoundingClientRect(), ar = $('#app').getBoundingClientRect();
+    picker.style.top = (r.bottom - ar.top + 8) + 'px'; picker.style.left = Math.max(8, Math.min(r.left - ar.left, ar.width - picker.offsetWidth - 8)) + 'px';
     updateHud();
   }
+  function closePicker() { if (!picker.classList.contains('open')) return; picker.classList.remove('open'); updateHud(); }
+  function togglePicker() { if (picker.classList.contains('open')) closePicker(); else openPicker(); }
+  document.addEventListener('pointerdown', (ev) => { if (!picker.classList.contains('open')) return; if (picker.contains(ev.target) || slotEls.it.contains(ev.target)) return; closePicker(); if (ev.target.closest && ev.target.closest('#stage')) { ev.stopPropagation(); ev.preventDefault(); } }, true);   /* нажатие мимо меню по миру только закрывает меню — не рисует */
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && picker.classList.contains('open')) { closePicker(); ev.stopPropagation(); } }, true);
+  function renderBar() { updateHud(); if (picker.classList.contains('open')) fillPicker(); }
   /* отмена возвращает мир целиком: клетки и жителей (кто погиб после этого действия — снова жив, стоит там же) */
   const entSnap = () => Sim.ents.map((e) => ({ ref: e, data: JSON.stringify(e, (k, v) => (k && k[0] === '_') || typeof v === 'function' ? undefined : v) }));
   function undo() {
@@ -283,6 +316,7 @@
     if (e.fight || e.task === 'quarrel' || e.task === 'sulk') return ['m_angry', 'злится'];
     if (e.task === 'mourn' || e.hp < 40) return ['m_sad', e.hp < 40 ? 'ранен' + (e.fem ? 'а' : '') : 'горюет'];
     if (e.fear > 0 || e.burn > 0) return ['m_surprise', 'напуган' + (e.fem ? 'а' : '')];
+    if (e.depr) return ['m_sad', 'в депрессии — много потерь близких'];
     /* дальше — настоящее настроение (Life: moodTick) и его главная причина */
     const v = e.mood || 0, a = e.fem ? 'а' : '', w = e.moodWhy ? ' — ' + e.moodWhy : '';
     if (v >= 5) return ['m_joy', 'счастлив' + a + w];
@@ -316,9 +350,9 @@
   function pPeople(body) {
     pvLive = []; pvSig = sigOf();
     const tabs = h('div', 'ptabs');
-    [['list', 'Жители', 'pair'], ['soc', 'Общества', 'flag'], ['log', 'Летопись', 'scroll']].forEach(([k, t, ic]) => {
-      const b = h('button', 'ptab' + (pv.tab === k ? ' on' : '')); b.appendChild(icon(ic)); b.appendChild(h('span', '', t));
-      b.onclick = () => { pv.tab = k; pv.sel = null; Snd.sfx('tap'); openPanel('people', true); }; tabs.appendChild(b);
+    [['list', 'Жители', 'pair'], ['soc', 'Общества', 'flag'], ['log', 'Летопись', 'scroll'], ['rod', 'Род', 'crown']].forEach(([k, t, ic]) => {
+      const b = h('button', 'ptab' + (pv.tab === k ? ' on' : '') + (k === 'rod' ? ' ptab-ico' : '')); b.appendChild(icon(ic)); if (k === 'rod') { b.title = 'Родословная: все, кто продолжил род'; b.setAttribute('aria-label', 'Родословная'); } else b.appendChild(h('span', '', t));   /* «Род» — неприметная вкладка-значок */
+      b.onclick = k === 'rod' ? () => { Snd.sfx('tap'); openTree(); } : () => { pv.tab = k; pv.sel = null; Snd.sfx('tap'); openPanel('people', true); }; tabs.appendChild(b);
     });
     body.appendChild(tabs);
     const box = h('div', 'pbox'); body.appendChild(box);
@@ -328,7 +362,7 @@
     else logView(box);
   }
   function sigOf() {
-    const ids = Sim.ents.filter((e) => !e.z && (!e.dying || e.dead)).map((e) => e.id + (e.dying ? 'd' : '') + ':' + (e.soc || 0) + (e.prof || '') + (e.home ? 'h' : '')).join(',');
+    const ids = Sim.ents.filter((e) => !e.z && !e.dying).map((e) => e.id + (e.dying ? 'd' : '') + ':' + (e.soc || 0) + (e.prof || '') + (e.home ? 'h' : '')).join(',');
     return pv.tab + '|' + pv.flt + '|' + (pv.tab === 'soc' ? Town.socs.map((s) => s.id + ':' + s.leader + JSON.stringify(s.war || {})).join(',') + '|' + Houses.list.map((b) => b.id + (b.done ? 'd' : '')).join(',') : pv.tab === 'log' ? Town.log.length + (Town.log[0] || {}).txt : ids + '|' + Town.socs.map((s) => s.leader).join(','));
   }
   function pvTick() {
@@ -341,14 +375,14 @@
   panel.addEventListener('wheel', () => { pvTouch = performance.now(); }, { capture: true, passive: true });
   panel.addEventListener('scroll', () => { pvTouch = performance.now(); }, true);
   function face(e, cls) { const i = img(People.iconFor(e), cls || 'pf'); i.classList.remove('smooth'); return i; }
-  function socTag(s) { const t = h('span', 'stag'); if (s) { t.appendChild(icon('banner' + socIndex(s), 'ban')); t.style.setProperty('--sc', s.color); } t.appendChild(document.createTextNode(s ? s.name : 'Без общества')); return t; }
+  function socTag(s) { const t = h('span', 'stag'); if (s) { t.appendChild(img(Houses.bannerIcon(s.color), 'pi ban')); t.style.setProperty('--sc', s.color); } t.appendChild(document.createTextNode(s ? s.name : 'Без общества')); return t; }
   function money(e) { const m = h('span', 'pm'); m.appendChild(img(coin(), 'ci')); const t = document.createTextNode(''); m.appendChild(t); onLive(() => { t.data = String(e.money | 0); }); return m; }
   function hpBar(e, cls) { const b = h('span', 'hpb ' + (cls || '')), f = h('i'); b.appendChild(f); onLive(() => { const v = Math.max(0, Math.min(1, (e.hp || 0) / ((e.ab && e.ab.hp) || 100))); f.style.width = Math.round(v * 100) + '%'; b.classList.toggle('low', v < .4); }); return b; }
   /* ---------- список ---------- */
   const FILTERS = [['all', 'Все', 'crowd'], ['adult', 'Взрослые', 'pair'], ['kid', 'Дети', 'grad'], ['homeless', 'Без дома', 'tent'], ['fight', 'В бою', 'sword']];
   const passF = (e) => pv.flt === 'all' || (pv.flt === 'adult' && e.age >= 16) || (pv.flt === 'kid' && e.age < 16) || (pv.flt === 'homeless' && !e.dying && !Town.homeOf(e)) || (pv.flt === 'fight' && (e.fight || e.task === 'arm'));
   function peopleList(box) {
-    const all = Sim.ents.filter((e) => !e.z && (!e.dying || e.dead));
+    const all = Sim.ents.filter((e) => !e.z && !e.dying);
     if (!all.length) { box.appendChild(h('div', 'pempty', 'Пока никого нет. Поставь человечков инструментами из вкладки «Люди» — встретившись, они выберут главу и заживут обществом.')); return; }
     const fl = h('div', 'pflt');
     FILTERS.forEach(([k, t, ic]) => { const n = all.filter((e) => { const o = pv.flt; pv.flt = k; const r = passF(e); pv.flt = o; return r; }).length; const b = h('button', 'chip2' + (pv.flt === k ? ' on' : '')); b.appendChild(icon(ic)); b.appendChild(h('span', '', t + ' ' + n)); b.onclick = () => { pv.flt = k; Snd.sfx('tap'); openPanel('people', true); }; fl.appendChild(b); });
@@ -386,8 +420,8 @@
     const e = Life.byId(pv.sel) || (Life.anyById ? Life.anyById(pv.sel) : null);
     const nav = h('div', 'pnav');
     const back = h('button', 'pbtn'); back.textContent = '← Все'; back.onclick = () => { pv.sel = null; Snd.sfx('tap'); openPanel('people', true); }; nav.appendChild(back);
-    const ord = pvOrder.length ? pvOrder : Sim.ents.filter((o) => !o.z && (!o.dying || o.dead)).map((o) => o.id), k = ord.indexOf(pv.sel);
-    const prev = h('button', 'pbtn sq', '‹'), next = h('button', 'pbtn sq', '›');
+    const ord = pvOrder.length ? pvOrder : Sim.ents.filter((o) => !o.z && !o.dying).map((o) => o.id), k = ord.indexOf(pv.sel);
+    const prev = h('button', 'pbtn sq', '‹'), next = h('button', 'pbtn sq', '›'); prev.title = 'Предыдущий житель'; next.title = 'Следующий житель'; prev.setAttribute('aria-label', prev.title); next.setAttribute('aria-label', next.title);
     prev.disabled = k <= 0; next.disabled = k < 0 || k >= ord.length - 1;
     prev.onclick = () => { if (k > 0) goPerson(ord[k - 1]); }; next.onclick = () => { if (k >= 0 && k < ord.length - 1) goPerson(ord[k + 1]); };
     nav.append(prev, h('span', 'pcnt', k >= 0 ? (k + 1) + ' / ' + ord.length : ''), next);
@@ -398,7 +432,7 @@
     const fr = h('div', 'pframe'); fr.appendChild(face(e, 'pbig')); if (s && s.leader === e.id) fr.appendChild(icon('crown', 'crn big')); top.appendChild(fr);
     const info = h('div', 'pinfo');
     const nm = h('div', 'pname'); nm.appendChild(icon(e.fem ? 'female' : 'male', 'sx')); nm.appendChild(document.createTextNode(e.name)); info.appendChild(nm);
-    const l0 = h('div', 'pline'); info.appendChild(l0); onLive(() => { l0.textContent = Life.describe(e)[0]; });
+    const l0 = h('div', 'pline'); info.appendChild(l0); onLive(() => { l0.textContent = Life.describe(e)[0].replace(/, (он|она)$/, ''); });
     const st = h('div', 'pline'); st.appendChild(socTag(s)); if (s && s.leader === e.id) st.appendChild(h('span', 'prole', 'Глава')); info.appendChild(st);
     top.appendChild(info);
     const md = h('div', 'pmood'), mi = icon('m_happy', 'mood'), mt = h('small'); md.append(mi, mt); top.appendChild(md);
@@ -408,7 +442,7 @@
     if (!e.dying) { const now = h('div', 'pnow'), ni = icon('smile'), nt = h('span'); now.append(ni, nt); onLive(() => { const k2 = taskIcon(e); if (ni.dataset.k !== k2) { ni.dataset.k = k2; ni.src = PI(k2); } nt.textContent = e.burn > 0 ? 'Горит!' : e.txt || '—'; }); box.appendChild(now); }
     const others = Sim.ents.filter((o) => o !== e && live(o));
     const seg = h('div', 'pseg');
-    [['info', 'Обзор', 'star'], ['rel', 'Отношения · ' + others.filter((o) => relGroup(e, o) !== 'none').length, 'heart'], ['log', 'Летопись · ' + ((e.plog || []).length), 'scroll']].forEach(([kk, t, ic]) => { const b = h('button', 'ptab' + (pv.sub === kk ? ' on' : '')); b.appendChild(icon(ic)); b.appendChild(h('span', '', t)); b.onclick = () => { pv.sub = kk; Snd.sfx('tap'); openPanel('people', true); }; seg.appendChild(b); });
+    [['info', 'Обзор', 'star'], ['rel', 'Связи', 'heart', others.filter((o) => relGroup(e, o) !== 'none').length], ['log', 'Летопись', 'scroll', (e.plog || []).length]].forEach(([kk, t, ic, cnt]) => { const b = h('button', 'ptab' + (pv.sub === kk ? ' on' : '')); b.title = kk === 'rel' ? 'Семья, друзья и недруги' : t; b.appendChild(icon(ic)); b.appendChild(h('span', '', t)); if (cnt) b.appendChild(h('em', 'cnt', String(cnt))); b.onclick = () => { pv.sub = kk; Snd.sfx('tap'); openPanel('people', true); }; seg.appendChild(b); });
     box.appendChild(seg);
     if (pv.sub === 'rel') { relView(box, e, others); return; }
     if (pv.sub === 'log') { personLog(box, e); return; }
@@ -507,7 +541,7 @@
       const rb = h('div', 'sdip'); rb.appendChild(h('div', 'lbl', 'Отношения обществ'));
       for (let i = 0; i < Town.socs.length; i++) for (let j = i + 1; j < Town.socs.length; j++) {
         const a = Town.socs[i], b = Town.socs[j], v = a.rel[b.id] || 0, war = a.war && a.war[b.id];
-        const r = h('div', 'sdrow ' + (war ? 'war' : v >= 2 ? 'ok' : v <= -3 ? 'bad' : ''));
+        const r = h('button', 'sdrow ' + (war ? 'war' : v >= 2 ? 'ok' : v <= -3 ? 'bad' : '')); r.title = 'Изменить отношения'; r.onclick = () => { Snd.sfx('tap'); relModal(a, b); };
         const na = h('span', 'sdn'); na.style.setProperty('--sc', a.color); na.textContent = a.name;
         const nb = h('span', 'sdn'); nb.style.setProperty('--sc', b.color); nb.textContent = b.name;
         const mid = h('span', 'sdm'); mid.appendChild(icon(war ? 'sword' : v >= 2 ? 'a_talk' : v <= -3 ? 'm_angry' : 'flag', 'pi16')); mid.appendChild(h('small', '', Town.relSocLabel(v, war)));
@@ -519,7 +553,7 @@
       const m = Town.members(s), L = Life.byId(s.leader), open = pv.sopen[s.id] != null ? pv.sopen[s.id] : Town.socs.length === 1;
       const war = s.war && Object.keys(s.war).some((k) => s.war[k]);
       const c = h('div', 'scard2' + (open ? ' open' : '')); c.style.setProperty('--sc', s.color);
-      const hd = h('button', 'sh2'); hd.appendChild(icon('banner' + socIndex(s), 'sban'));
+      const hd = h('button', 'sh2'); hd.appendChild(img(Houses.bannerIcon(s.color), 'pi sban'));
       const ht = h('div', 'sht'); ht.appendChild(h('b', '', s.name)); const hs = h('small'); ht.appendChild(hs); hd.appendChild(ht);
       onLive(() => { hs.textContent = Town.members(s).length + ' чел.' + (L ? ' · глава ' + L.name : ''); });
       if (war) hd.appendChild(h('span', 'swar', '⚔ война'));
@@ -531,10 +565,10 @@
       const res = h('div', 'sres'); c.appendChild(res);
       onLive(() => {
         res.innerHTML = '';
-        const t = (ic, v, need, title) => { const q = h('span', 'sr' + (need && v < need ? ' low' : '')); q.title = title; q.appendChild(icon(ic, 'pi16')); q.appendChild(document.createTextNode(String(v))); res.appendChild(q); };
+        const t = (ic, v, need, title) => { const q = h('span', 'sr' + (need && v < need ? ' low' : '')); q.title = title + (need && v < need ? ' — не хватает (нужно ' + need + ')' : ''); q.setAttribute('aria-label', title + ': ' + v); q.appendChild(icon(ic, 'pi16')); const tc = h('span', 'src'); tc.appendChild(h('b', '', String(v))); tc.appendChild(h('small', '', title)); q.appendChild(tc); res.appendChild(q); };
         const n = Town.members(s).length;
         t('coin', s.bank | 0, s.want && s.want.bank, 'казна'); t('wood', s.wood | 0, s.want && s.want.wood, 'дерево'); t('stone', s.stone | 0, s.want && s.want.stone, 'камень');
-        t('food', Math.floor(s.food || 0), n, 'еда'); t('drop', Math.floor(s.water || 0), n, 'вода'); t('sword', Town.members(s).filter((e) => e.weapon).length, 0, 'с оружием');
+        t('food', Math.floor(s.food || 0), n, 'еда'); t('drop', Math.floor(s.water || 0), n, 'вода'); t('sword', Town.members(s).filter((e) => e.weapon).length, 0, 'оружие');
       });
       /* жители — лицами, нажми на лицо */
       c.appendChild(h('div', 'lbl', 'Жители'));
@@ -584,6 +618,102 @@
   }
   /* ---------- летопись ---------- */
   const LOG_ICON = [[/застал/, 'm_angry'], [/предложение/, 'a_love'], [/ждёт ребёнка|Родил|родила/, 'heart'], [/Тайно/, 'a_love'], [/цветок/, 'heart'], [/Война/, 'sword'], [/Мир /, 'a_talk'], [/пал[а]? в бою|погиб/, 'm_sad'], [/поженил/, 'a_love'], [/заселил/, 'house'], [/заложил|Достроено/, 'build'], [/рушится|разрушен/, 'stone'], [/Основано|Раскол|опустело/, 'flag'], [/глава/, 'crown'], [/сделал/, 'sword'], [/подрались/, 'm_angry'], [/теперь/, 'p_none'], [/Спор/, 'm_angry']];
+  /* ---------- родословная: все, кто за эту игру продолжил род (Life.lineage); можно сохранить и смотреть потом ---------- */
+  function treeData(L) {   /* в JSON для сохранения: имя, пол, умер ли, иконка, пары и дети */
+    const P = (o) => ({ id: o.id, n: o.name, f: o.fem ? 1 : 0, d: (o.dying || Sim.ents.indexOf(o) < 0) ? 1 : 0, a: Math.floor(o.age || 0), i: People.iconFor(o), c: (Town.byId(o.soc) || {}).color || null });
+    const N = (n) => Object.assign(P(n.o), { k: n.pairs.map((q) => ({ p: q.p ? P(q.p) : null, c: q.kids.map(N) })) });
+    return L.roots.map(N);
+  }
+  /* полноэкранная родословная — как карта: поколения рядами, пары рядом, линии к детям; двигается и масштабируется.
+     Живые и умершие (†, серые); нажать на живого — его карточка. Сохраняется в память браузера (до 8), сохранённые можно открыть и удалить */
+  let treeEl = null;
+  function openTree(savedIdx) {
+    if (treeEl) treeEl.remove();
+    const saved = store.get('trees', []) || [];
+    const T = savedIdx != null && saved[savedIdx] ? saved[savedIdx] : null;
+    let roots, L = null;
+    if (T) roots = T.roots; else { L = Life.lineage(); roots = treeData(L); }
+    const el = treeEl = h('div', 'ftree'); el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Родословная');
+    const bar = h('div', 'ft-bar');
+    const ttl = h('div', 'ft-title'); ttl.appendChild(h('span', '', 'Родословная'));
+    const info = h('small', '', T ? T.name + ' · сохранено: ' + T.when : roots.length ? 'Родов: ' + roots.length + ' · людей: ' + L.people + ' · поколений: ' + L.gens : 'Пока никто не продолжил род');
+    ttl.appendChild(info); bar.appendChild(ttl);
+    const btns = h('div', 'ft-btns');
+    const mk = (txt, ic, f, cls) => { const b = h('button', 'pbtn ' + (cls || '')); if (ic) b.appendChild(icon(ic)); if (txt) b.appendChild(document.createTextNode(txt)); b.onclick = () => { Snd.sfx('tap'); f(); }; btns.appendChild(b); return b; };
+    if (T) mk('К нынешнему роду', 'crown', () => openTree());
+    else if (roots.length) mk('Сохранить', 'scroll', () => {
+      const list = store.get('trees', []) || [], r0 = roots[0]; list.unshift({ name: 'Род ' + r0.n + (roots.length > 1 ? ' и ещё ' + (roots.length - 1) : ''), when: Town.dayStr() || new Date().toLocaleDateString(), roots }); if (list.length > 8) list.length = 8;
+      if (store.set('trees', list)) { toast('Родословная сохранена', true); Snd.sfx('ok'); } else toast('Не хватило места в памяти'); openTree();
+    }, 'gold');
+    if (saved.length) { const sb = mk('Сохранённые · ' + saved.length, 'medal', () => { menu.style.display = menu.style.display === 'flex' ? 'none' : 'flex'; }); sb.setAttribute('aria-haspopup', 'true'); }
+    mk('', 'search', () => fit(), 'sq').title = 'Показать всё';
+    const x = mk('', null, () => closeTree(), 'sq ft-x'); x.title = 'Закрыть'; x.setAttribute('aria-label', 'Закрыть родословную');
+    bar.appendChild(btns); el.appendChild(bar);
+    /* список сохранённых */
+    const menu = h('div', 'ft-menu'); menu.style.display = 'none';
+    saved.forEach((S0, i) => { const r = h('div', 'ft-mi'); const o = h('button', 'pbtn' + (savedIdx === i ? ' on' : ''), S0.name + ' · ' + S0.when); o.onclick = () => { Snd.sfx('tap'); openTree(i); }; const del = h('button', 'pbtn sq', '✕'); del.title = 'Удалить'; del.setAttribute('aria-label', 'Удалить родословную ' + S0.name);
+      del.onclick = () => confirmBox('Удалить сохранённую родословную «' + S0.name + '»?', () => { const l = store.get('trees', []) || []; l.splice(i, 1); store.set('trees', l); openTree(savedIdx === i ? null : savedIdx != null && savedIdx > i ? savedIdx - 1 : savedIdx); }); r.append(o, del); menu.appendChild(r); });
+    el.appendChild(menu);
+    /* поле-карта */
+    const vp = h('div', 'ft-view'), world = h('div', 'ft-world'); vp.appendChild(world); el.appendChild(vp);
+    if (!roots.length) vp.appendChild(h('div', 'ft-empty', 'Когда у пары родится ребёнок, здесь начнётся родословная: основатели рода, их дети, внуки — все, кто продолжил род за эту игру.'));
+    /* раскладка: ширина узла = max(пара, дети); дети каждой пары — под серединой между родителями */
+    const BW = 136, BH = 58, GX = 18, GG = 34, ROW = 116, boxes = [], lines = [];
+    const lay = (n) => {
+      const ps = (n.k || []).filter((q) => q.p).map((q) => q.p), unitW = BW * (1 + ps.length) + GX * ps.length;
+      const groups = (n.k || []).map((q) => { const ks = q.c.map(lay); return { q, ks, w: ks.reduce((t, k) => t + k.w, 0) + GX * Math.max(0, ks.length - 1) }; }).filter((g) => g.ks.length);
+      const kidsW = groups.reduce((t, g) => t + g.w, 0) + GG * Math.max(0, groups.length - 1);
+      return { n, ps, groups, unitW, kidsW, w: Math.max(unitW, kidsW) };
+    };
+    const place = (L0, x0, y) => {
+      const ux = x0 + (L0.w - L0.unitW) / 2, me = { x: ux, y, p: L0.n }; boxes.push(me);
+      const pos = new Map(); pos.set(null, ux + BW / 2);
+      L0.ps.forEach((p, j) => { const px = ux + (BW + GX) * (j + 1); boxes.push({ x: px, y, p, mate: 1 }); lines.push(['h', ux + BW + (BW + GX) * j, px, y + BH / 2]); pos.set(p, (ux + BW / 2 + px + BW / 2) / 2); });
+      let cx = x0 + (L0.w - L0.kidsW) / 2;
+      for (const g of L0.groups) {
+        const from = g.q.p ? pos.get(L0.ps.find((p) => p === g.q.p) || null) : ux + BW / 2, tops = [];
+        for (const k of g.ks) { place(k, cx, y + ROW); tops.push(cx + (k.w - k.unitW) / 2 + BW / 2); cx += k.w + GX; }
+        cx += GG - GX;
+        lines.push(['fork', from, y + (g.q.p ? BH / 2 : BH), tops, y + ROW, y + BH + (ROW - BH) / 2]);
+      }
+    };
+    let X = 0; for (const r of roots) { const L1 = lay(r); place(L1, X, 0); X += L1.w + 80; }
+    const totW = Math.max(BW, X - 80), totH = boxes.reduce((m, b) => Math.max(m, b.y + BH), BH);
+    world.style.width = totW + 'px'; world.style.height = totH + 'px';
+    const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('width', totW); svg.setAttribute('height', totH); svg.setAttribute('class', 'ft-lines');
+    const path = (d, cls) => { const q = document.createElementNS(NS, 'path'); q.setAttribute('d', d); q.setAttribute('class', cls || ''); svg.appendChild(q); };
+    for (const l of lines) {
+      if (l[0] === 'h') path('M' + l[1] + ' ' + l[3] + 'H' + l[2], 'mate');
+      else { const [, fx, fy, tops, ty, my] = l; let d = 'M' + fx + ' ' + fy + 'V' + my; const lo = Math.min(fx, ...tops), hi = Math.max(fx, ...tops); d += 'M' + lo + ' ' + my + 'H' + hi; for (const t of tops) d += 'M' + t + ' ' + my + 'V' + ty; path(d); }
+    }
+    world.appendChild(svg);
+    for (const b of boxes) {
+      const q = b.p, c = h('button', 'ft-node' + (q.d ? ' dead' : '') + (b.mate ? ' mate' : '')); c.style.left = b.x + 'px'; c.style.top = b.y + 'px'; if (q.c) c.style.setProperty('--sc', q.c);
+      const im = img(q.i, 'ft-face'); im.classList.remove('smooth'); c.appendChild(im);
+      const t = h('div', 'ft-t'); const nm = h('b'); nm.appendChild(icon(q.f ? 'female' : 'male', 'sx')); nm.appendChild(document.createTextNode(q.n)); t.appendChild(nm); t.appendChild(h('small', '', q.d ? '† ' + q.a + ' л.' : q.a + ' л.')); c.appendChild(t);
+      c.title = q.n + (q.d ? ' — умер' + (q.f ? 'ла' : '') : '') + ', ' + q.a + ' л.';
+      if (!T && !q.d && q.id != null) c.onclick = () => { if (moved) return; closeTree(); goPerson(q.id, 'info'); };
+      world.appendChild(c);
+    }
+    /* перемещение и масштаб — как у карты */
+    let z = 1, ox = 0, oy = 0, moved = false;
+    const apply = () => { world.style.transform = 'translate(' + ox + 'px,' + oy + 'px) scale(' + z + ')'; };
+    const fit = () => { const r = vp.getBoundingClientRect(); z = Math.max(r.width < 600 ? .5 : .15, Math.min(1.2, Math.min((r.width - 40) / totW, (r.height - 40) / totH))); ox = totW * z > r.width - 40 ? 20 : (r.width - totW * z) / 2; oy = Math.max(20, (r.height - totH * z) / 2); apply(); };   /* на телефоне не мельче половины — дальше двигать пальцем */
+    const zoomAt = (k, cx, cy) => { const nz = Math.max(.15, Math.min(3, z * k)); ox = cx - (cx - ox) * nz / z; oy = cy - (cy - oy) * nz / z; z = nz; apply(); };
+    vp.addEventListener('wheel', (ev) => { ev.preventDefault(); const r = vp.getBoundingClientRect(); zoomAt(ev.deltaY < 0 ? 1.15 : 1 / 1.15, ev.clientX - r.left, ev.clientY - r.top); }, { passive: false });
+    const pts = new Map(); let pinch = 0, last = null;
+    vp.addEventListener('pointerdown', (ev) => { pts.set(ev.pointerId, [ev.clientX, ev.clientY]); moved = false; last = [ev.clientX, ev.clientY]; if (pts.size === 2) { const [a, b2] = [...pts.values()]; pinch = Math.hypot(a[0] - b2[0], a[1] - b2[1]); } });
+    vp.addEventListener('pointermove', (ev) => {
+      if (!pts.has(ev.pointerId)) return; pts.set(ev.pointerId, [ev.clientX, ev.clientY]);
+      if (pts.size === 2) { const [a, b2] = [...pts.values()], d = Math.hypot(a[0] - b2[0], a[1] - b2[1]), r = vp.getBoundingClientRect(); if (pinch) zoomAt(d / pinch, (a[0] + b2[0]) / 2 - r.left, (a[1] + b2[1]) / 2 - r.top); pinch = d; moved = true; return; }
+      const dx = ev.clientX - last[0], dy = ev.clientY - last[1]; if (Math.abs(dx) + Math.abs(dy) > 2) moved = true; ox += dx; oy += dy; last = [ev.clientX, ev.clientY]; apply();
+    });
+    const up = (ev) => { pts.delete(ev.pointerId); if (pts.size < 2) pinch = 0; if (pts.size === 1) last = [...pts.values()][0]; };
+    vp.addEventListener('pointerup', up); vp.addEventListener('pointercancel', up); vp.addEventListener('pointerleave', up);
+    el.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeTree(); });
+    document.getElementById('app').appendChild(el); requestAnimationFrame(fit); x.focus();
+  }
+  function closeTree() { if (treeEl) { treeEl.remove(); treeEl = null; } }
   function logView(box) {
     if (!Town.log.length) { box.appendChild(h('div', 'pempty', 'Летопись пуста.')); return; }
     const l = h('div', 'llist');
@@ -609,31 +739,36 @@
     const st = stage.getBoundingClientRect(), pr = panel.classList.contains('open') ? panel.getBoundingClientRect() : null;
     const visBottom = pr ? Math.min(st.bottom, pr.top) : st.bottom, cyScreen = (st.top + visBottom) / 2 - (st.top + st.height / 2);
     const z = Math.max(view.z, 2.4), px = (e.x / W - .5) * W * cs, py = ((e.y - 6) / H - .5) * H * cs;
-    view.z += (z - view.z) * .12; view.x += (-px * view.z - view.x) * .12; view.y += (-py * view.z + cyScreen - view.y) * .12; applyView();
+    view.z += (z - view.z) * .12; view.x += (-px * view.z - view.x) * .12; view.y += (-py * view.z + cyScreen - gapOY - view.y) * .12; applyView();
   }
 
   /* ---------- панели ---------- */
   let openedPanel = '';
-  function closePanel() { openedPanel = ''; panel.classList.remove('open'); updateHud(); }
+  function closePanel() { openedPanel = ''; panel.classList.remove('open'); if (People.setSocMark) People.setSocMark(false); updateHud(); }
   function openPanel(name, force) {
     if (!force && openedPanel === name) { closePanel(); return; }
-    openedPanel = name; panel.innerHTML = ''; panel.dataset.kind = name;
+    closePicker(); openedPanel = name; panel.innerHTML = ''; panel.dataset.kind = name;
     const titles = { elements: 'Элементы', brush: 'Кисть', weather: 'Небо и погода', world: 'Мир', goals: G.camp ? 'Цели дня' : 'Мудрец', settings: 'Настройки', people: 'Жители' };
-    const hd = h('div', 'phead'); hd.appendChild(h('span', '', titles[name])); const x = h('button', 'x'); x.appendChild(img(Icons.ui('close'))); x.onclick = closePanel; hd.appendChild(x);
+    const hd = h('div', 'phead'); hd.appendChild(h('span', '', titles[name])); const x = h('button', 'x'); x.title = 'Закрыть'; x.setAttribute('aria-label', 'Закрыть'); x.appendChild(img(Icons.ui('close'))); x.onclick = closePanel; hd.appendChild(x);
     const body = h('div', 'pbody'); panel.append(hd, body);
     /* ручка шторки: потянуть вниз — закрыть (удобно на телефоне) */
     const grip = h('div', 'pgrip'); panel.prepend(grip);
     let sy = null; const down = (ev) => { sy = ev.clientY; }, upf = (ev) => { if (sy != null && ev.clientY - sy > 50) closePanel(); sy = null; };
     for (const el of [grip, hd]) { el.addEventListener('pointerdown', down); el.addEventListener('pointerup', upf); }
     ({ elements: pElements, brush: pBrush, weather: pWeather, world: pWorld, goals: pGoals, settings: pSettings, people: pPeople })[name](body);
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', titles[name] || '');
+    tidyRows(panel);
+    if (People.setSocMark) People.setSocMark(name === 'people' && pv.tab === 'soc');   /* метки обществ над людьми — пока смотрим «Общества» */
     panel.classList.add('open'); updateHud();
   }
+  /* ряды выбора: число кнопок в data-n — CSS раскладывает их ровно (2 — пополам, 4 — 2×2, 5 — 3+2), без одиноких хвостов */
+  function tidyRows(root) { root.querySelectorAll('.row').forEach((r) => { const n = r.querySelectorAll(':scope > .btn:not(.wide)').length; if (n) r.dataset.n = n; }); root.querySelectorAll('.btn.on').forEach((b) => b.setAttribute('aria-pressed', 'true')); }
   function btn(txt, on, cls, ic) { const b = h('button', 'btn pb ' + (cls || '') + (on ? ' on' : '')); if (ic) b.appendChild(img(Icons.ui(ic))); b.appendChild(document.createTextNode(txt)); return b; }
   function pElements(body) {
     const cats = h('div', 'cats'), grid = h('div', 'grid'), hint = h('div', 'hint', 'Выбери элемент и води пальцем по миру.');
     const fill = () => {
       cats.innerHTML = ''; grid.innerHTML = '';
-      CATS.forEach((c, i) => { const b = h('button', 'cat pb' + (i === G.cat ? ' on' : '')); b.appendChild(img(catIcon(c))); b.onclick = () => { G.cat = i; saveSet(); fill(); Snd.sfx('tap'); }; cats.appendChild(b); });
+      CATS.forEach((c, i) => { const b = h('button', 'cat pb' + (i === G.cat ? ' on' : '')); b.title = c.name; b.setAttribute('aria-label', c.name); b.appendChild(img(catIcon(c))); b.onclick = () => { G.cat = i; saveSet(); fill(); Snd.sfx('tap'); }; cats.appendChild(b); });
       CATS[G.cat].els.filter(exists).forEach((k) => {
         const lock = !isUnlocked(k); const t = h('button', 'tile pb' + (k === G.sel ? ' on' : '') + (lock ? ' lock' : ''));
         t.appendChild(img(iconOf(k), 'el')); t.appendChild(h('span', '', nameOf(k))); if (lock) t.appendChild(img(Icons.ui('lock'), 'lk'));
@@ -658,7 +793,7 @@
   let timeUI = null;
   function pWeather(body) {
     const mk = (title, opts, cur, set) => { const r = h('div', 'row'); r.appendChild(h('div', 'lbl', title)); opts.forEach((o) => { const b = btn(o[1], cur() === o[0], '', o[2]); b.onclick = () => { set(o[0]); Snd.sfx('tap'); openPanel('weather', true); updateHud(); }; r.appendChild(b); }); body.appendChild(r); };
-    { const dr = btn(dateText(), false, 'wide gold', 'sun'); dr.onclick = () => { closePanel(); calendarModal(); }; const r0 = h('div', 'row'); r0.appendChild(dr); body.appendChild(r0); }
+    { const dr = btn(dateText(), false, 'wide calbtn', 'sun'); dr.title = 'Открыть календарь'; dr.appendChild(h('em', '', 'Календарь ›')); dr.onclick = () => { closePanel(); calendarModal(); }; const r0 = h('div', 'row'); r0.appendChild(dr); body.appendChild(r0); }
     /* время суток: ползунок и подпись, которая показывает час и часть суток */
     const lab = h('div', 'lbl', ''), sl = h('div', 'sl'), rg = h('input'), val = h('b', '', ''), tr = h('div', 'row');
     rg.type = 'range'; rg.min = 0; rg.max = 1439;
@@ -723,7 +858,7 @@
     const col = h('div', 'row'); body.appendChild(col);
     const add = (t, ic, f, cls) => { const b = btn(t, false, 'wide ' + (cls || ''), ic); b.onclick = f; col.appendChild(b); };
     add('Новый мир', 'globe', () => confirmBox('Начать новый пустой мир? Текущий пропадёт (его можно сохранить в галерею).', () => { pushUndo(); newWorld('void'); closePanel(); }));
-    { const zr = h('div', 'row'); zr.appendChild(h('div', 'lbl', 'Масштаб: колесо мыши или щипок; двигать — два пальца, правая/средняя кнопка, стрелки или WASD, «Рука» сверху; 0 — весь мир')); [['−', () => zoomBtn(1 / 1.5)], ['+', () => zoomBtn(1.5)], ['1×', () => { view.z = 1; view.x = 0; view.y = 0; applyView(); }]].forEach((q) => { const b = btn(q[0], false, ''); b.onclick = () => { q[1](); Snd.sfx('tap'); }; zr.appendChild(b); }); body.appendChild(zr); }
+    { const zr = h('div', 'row zrow'); zr.appendChild(h('div', 'lbl', 'Масштаб')); [['−', 'Отдалить', () => zoomBtn(1 / 1.5)], ['Весь мир', 'Показать весь мир', () => { view.z = 1; view.x = 0; view.y = 0; applyView(); }], ['+', 'Приблизить', () => zoomBtn(1.5)]].forEach((q) => { const b = btn(q[0], false, ''); b.title = q[1]; b.setAttribute('aria-label', q[1]); b.onclick = () => { q[2](); Snd.sfx('tap'); }; zr.appendChild(b); }); zr.appendChild(h('div', 'hint', 'Колесо мыши или щипок — приблизить. Двигать: два пальца, правая кнопка мыши, стрелки или WASD, «Рука» сверху. Клавиша 0 — весь мир.')); body.appendChild(zr); }
     add('Сохранить в галерею', 'save', () => { closePanel(); galleryModal(true); });
     add('Галерея', 'folder', () => { closePanel(); galleryModal(false); });
     add('Настройки', 'gear', () => openPanel('settings', true));
@@ -732,6 +867,8 @@
   function pSettings(body) {
     const mk = (title, opts, cur, set) => { const r = h('div', 'row'); r.appendChild(h('div', 'lbl', title)); opts.forEach((o) => { const b = btn(o[1], cur() === o[0], '', o[2]); b.onclick = () => { set(o[0]); Snd.sfx('tap'); openPanel('settings', true); }; r.appendChild(b); }); body.appendChild(r); };
     mk('Звук', [[true, 'Вкл', 'sound'], [false, 'Выкл', 'mute']], () => G.sound, (v) => { G.sound = v; Snd.on = v; saveSet(); });
+    mk('Размер текста и кнопок', [[0, 'Обычный'], [1, 'Крупный']], () => G.big ? 1 : 0, (v) => { G.big = v; applyA11y(); saveSet(); });
+    mk('Анимации интерфейса', [[0, 'Все'], [1, 'Поменьше']], () => G.calm ? 1 : 0, (v) => { G.calm = v; applyA11y(); saveSet(); });
     body.appendChild(h('div', 'hint', 'Пикселия — песочница миров. Элементы реагируют друг с другом: пробуй смешивать!'));
   }
   function pGoals(body) {
@@ -739,7 +876,7 @@
     const bub = h('div', 'bubble'); wrap.append(face, bub); body.appendChild(wrap);
     if (!G.camp) {
       bub.textContent = 'Сейчас у тебя свободный режим: все элементы открыты. Хочешь цели, награды и открытия — начни Кампанию!';
-      const b = btn('Начать кампанию', false, 'gold wide'); const r = h('div', 'row'); r.appendChild(b); body.appendChild(r); b.onclick = () => { closePanel(); startGame(true); };
+      const b = btn('Начать кампанию', false, 'gold wide cta', 'star'); const r = h('div', 'row'); r.appendChild(b); body.appendChild(r); b.onclick = () => { closePanel(); startGame(true); };
       return;
     }
     if (prog.finished) { bub.textContent = 'Ты прошёл все дни, мастер! Теперь весь мир открыт — творить можно без границ.'; return; }
@@ -754,6 +891,19 @@
   function showModal(node) { modal.innerHTML = ''; const box = h('div', 'box pb gold'); box.appendChild(node); modal.appendChild(box); modal.classList.add('on'); }
   function hideModal() { modal.classList.remove('on'); modal.innerHTML = ''; }
   modal.addEventListener('pointerdown', (e) => { if (e.target === modal) hideModal(); });
+  /* выбор отношений двух обществ */
+  function relModal(a, b) {
+    const war = a.war && a.war[b.id], v = a.rel[b.id] || 0, barb = a.barb || b.barb;
+    const w = h('div', 'relpick'); const hd = h('div', 'phead'); hd.appendChild(h('span', '', 'Отношения')); const x = h('button', 'x'); x.setAttribute('aria-label', 'Закрыть'); x.appendChild(img(Icons.ui('close'))); x.onclick = hideModal; hd.appendChild(x); w.appendChild(hd);
+    const nm = h('div', 'relnames'); for (const s of [a, b]) { const t = h('span', 'sdn'); t.style.setProperty('--sc', s.color); t.appendChild(img(Houses.bannerIcon(s.color), 'pi16')); t.appendChild(document.createTextNode(s.name)); nm.appendChild(t); } nm.insertBefore(h('em', '', '⇄'), nm.lastChild); w.appendChild(nm);
+    w.appendChild(h('div', 'hint', 'Сейчас: ' + Town.relSocLabel(v, war) + (barb ? '. С бандой можно только воевать или заключить мир — налётчики на время уйдут.' : '. Жители двух обществ тоже изменят отношение друг к другу; союзники со временем могут слиться в одно общество.')));
+    const opts = barb ? [war ? ['peace', 'Заключить мир', 'ok'] : ['war', 'Напасть на банду', 'sword']] :
+      [['ally', 'Союзники', 'heart'], ['friend', 'Дружат', 'a_talk'], ['neutral', 'Нейтрально', 'flag'], ['tense', 'Напряжённо', 'm_angry'], war ? ['peace', 'Заключить мир', 'ok'] : ['war', 'Объявить войну', 'sword']];
+    const cur = war ? 'war' : v >= 5 ? 'ally' : v >= 2 ? 'friend' : v > -3 ? 'neutral' : 'tense';
+    const col = h('div', 'relopts');
+    for (const [k, t, ic] of opts) { const bt = h('button', 'btn pb wide' + (k === cur ? ' on' : '') + (k === 'war' ? ' red' : '')); bt.appendChild(icon(ic)); bt.appendChild(document.createTextNode(t)); bt.onclick = () => { Town.setRelation(a.id, b.id, k); hideModal(); Snd.sfx(k === 'war' ? 'nope' : 'ok'); openPanel('people', true); }; col.appendChild(bt); }
+    w.appendChild(col); showModal(w);
+  }
   function confirmBox(text, yes) {
     const w = h('div'); w.appendChild(h('div', 'hint', text)); const r = h('div', 'row'); const a = btn('Да', false, 'gold'), b = btn('Отмена');
     a.onclick = () => { hideModal(); yes(); }; b.onclick = hideModal; r.append(a, b); w.appendChild(r); showModal(w);
@@ -812,7 +962,7 @@
       else if (t === 'LIGHTNING') { if (first || ptr.held % 28 === 0) Sim.lightning(x); }
       else if (t === 'METEOR') { if (first || ptr.held % 40 === 0) { const vx = (Math.random() < .5 ? -1 : 1) * (1 + Math.random() * .6), vy = 2; const x0 = x - vx * (y / vy); Sim.meteor(Math.max(3, Math.min(W - 4, x0)), vx > 0 ? 1 : -1, vx); } }
       else if (t === 'BLAST') { if (first || ptr.held % 22 === 0) Sim.blast(x, y, 3 + G.size, .9); }
-      else if (t === 'HUMAN' || t === 'ZOMBIE' || TOOLS[t].form) { if (first || ptr.held % 36 === 0) { const f = TOOLS[t].form || People.randomForm(), F = People.FORMS[f]; Sim.spawnEnt(x, y, t === 'ZOMBIE', f, F && F.abil); } }
+      else if (t === 'HUMAN' || t === 'ZOMBIE' || TOOLS[t].form) { if (first || ptr.held % 36 === 0) { const f = TOOLS[t].form || People.randomForm(), F = People.FORMS[f]; Sim.spawnEnt(x, y, t === 'ZOMBIE', f, F && F.abil, (f === 'pirate' || f === 'fighter') ? { barb: 1 } : undefined); }   /* пираты и бойцы, поставленные игроком, — пришлые варвары */ }
       else if (t === 'HEAT') Sim.heatArea(x, y, G.size, 90);
       else if (t === 'COLD') Sim.heatArea(x, y, G.size, -90);
       else if (t === 'WIND') { Sim.pushArea(x, y, G.size + 2, ptr.x - ptr.lx, ptr.y - ptr.ly); }

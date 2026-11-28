@@ -16,7 +16,7 @@ const Arms = (function () {
     SMOKE: { name: 'Дымовуха', hint: 'Выпускает облако дыма.', aim: 'arc' },
     FLASH: { name: 'Светошумовая', hint: 'Вспышка и грохот: все рядом ослеплены и оглушены, но целы.', aim: 'arc' }
   };
-  const list = [], booms = [], sparks = []; let S = null, flash = 0;
+  const list = [], booms = [], sparks = [], puffs = [], frags = []; let S = null, flash = 0;   /* puffs — дым и огоньки следа; frags — осколки гранат */
   const G = .09;   /* гравитация, клеток за такт² */
   const solidAt = (x, y) => { x = Math.floor(x); y = Math.floor(y); if (x < 1 || x >= S.W - 1 || y < 1) return true; if (y >= S.H - 1) return true; const t = S.A.type[y * S.W + x]; return t !== E.AIR && (KIND[t] === K.SOLID || KIND[t] === K.POWDER); };
   const liquidAt = (x, y) => { x = Math.floor(x); y = Math.floor(y); if (x < 1 || x >= S.W - 1 || y < 1 || y >= S.H - 1) return false; return KIND[S.A.type[y * S.W + x]] === K.LIQUID; };
@@ -32,9 +32,12 @@ const Arms = (function () {
         let arm = 22, a;
         if (tx == null) { tx = x; ty = y; x = Math.max(4, Math.min(S.W - 5, x + (Math.random() - .5) * 30)); y = 2; arm = 0; a = Math.atan2(ty - y, tx - x); }
         else { const base = Math.atan2(ty - y, tx - x), side = Math.cos(base) >= 0 ? -1 : 1; a = base + side * .55; }   /* пуск чуть выше линии прицела — к цели ракета идёт дугой */
-        add({ k: kind, x, y, vx: Math.cos(a) * .9, vy: Math.sin(a) * .9, tx, ty, life: 420, arm, ox: x, oy: y }); break;
+        add({ k: kind, x, y, vx: Math.cos(a) * .9, vy: Math.sin(a) * .9, tx, ty, life: 420, arm, ox: x, oy: y }); if (S.sfx) S.sfx('whoosh', .6);
+        for (let q = 0; q < 10; q++) puffs.push({ x, y, vx: (Math.random() - .5) * .5 - Math.cos(a) * .4, vy: (Math.random() - .5) * .5 - Math.sin(a) * .4, r: 1 + Math.random() * 1.5, l: 40 + ((Math.random() * 30) | 0), L: 70, fire: q < 4 });   /* облако на старте */
+        break;
       }
-      default: add({ k: kind, x, y, vx: vx || 0, vy: vy || 0, fuse: kind === 'FLASH' ? 100 : kind === 'GASGREN' || kind === 'SMOKE' ? 110 : 150 });
+      default: add({ k: kind, x, y, vx: vx || 0, vy: vy || 0, fuse: kind === 'FLASH' ? 100 : kind === 'GASGREN' || kind === 'SMOKE' ? 110 : 150, spin: (vx || 0) * .4 });
+        if (sparks.length < 400) sparks.push({ x, y: y - 1, vx: -(vx || 0) * .3 + (Math.random() - .5) * .6, vy: -1 - Math.random() * .6, l: 40, hot: false, spoon: 1 });   /* отлетела скоба запала */
     }
     if (S.sfx) S.sfx('tap', .4);
   }
@@ -52,11 +55,33 @@ const Arms = (function () {
     for (let i = booms.length - 1; i >= 0; i--) if (booms[i].t > 80) booms.splice(i, 1);
     for (const p of sparks) { p.vy += .06; p.vx *= .985; p.x += p.vx; p.y += p.vy; p.l--; if (S && solidAt(p.x, p.y)) { p.vy *= -.3; p.vx *= .5; p.y -= .5; } }
     for (let i = sparks.length - 1; i >= 0; i--) if (sparks[i].l <= 0) sparks.splice(i, 1);
+    for (const p of puffs) { p.x += p.vx; p.y += p.vy; p.vx *= .94; p.vy = p.vy * .94 - (p.fire ? .004 : .012); p.r += p.fire ? .02 : .06; p.l--; }
+    for (let i = puffs.length - 1; i >= 0; i--) if (puffs[i].l <= 0) puffs.splice(i, 1);
+    /* осколки: быстрые, по прямой с лёгким падением; бьют людей на пути, о твёрдое — искра */
+    for (let i = frags.length - 1; i >= 0; i--) {
+      const f = frags[i]; let dead = false; const n = 3;
+      for (let q = 0; q < n && !dead; q++) {
+        f.x += f.vx / n; f.y += f.vy / n;
+        if (S && solidAt(f.x, f.y)) { dead = true; if (sparks.length < 400) sparks.push({ x: f.x, y: f.y - .3, vx: -f.vx * .15 + (Math.random() - .5) * .4, vy: -.4 - Math.random() * .5, l: 8, hot: true }); break; }
+        if (S && S.ents) for (const e of S.ents) { if (e.dying || f.hit[e.id] || Math.abs(e.x - f.x) > 1.1 || f.y < e.y - 13 || f.y > e.y + .5) continue; f.hit[e.id] = 1; e.hp -= 10 + Math.random() * 10; e.hurt = 14; e.kx = (e.kx || 0) + Math.sign(f.vx) * .4; if (e.hp <= 0 && S.die) S.die(e, 'blast', 'убит осколком'); else if (!e.z && typeof Life !== 'undefined') Life.emote(e, 'alert', 50); dead = Math.random() < .7; break; }
+      }
+      f.vy += .03; f.vx *= .985; if (--f.l <= 0) dead = true;
+      if (dead) frags.splice(i, 1);
+    }
   }
+  /* осколки гранаты: веером во все стороны, чуть больше вверх и вбок */
+  function shrapnel(x, y, n) { for (let q = 0; q < n && frags.length < 300; q++) { const a = Math.random() * 6.283, v = 2.6 + Math.random() * 2; frags.push({ x, y: y - .5, vx: Math.cos(a) * v, vy: Math.sin(a) * v * .8 - .3, l: 26 + ((Math.random() * 14) | 0), hit: {} }); } }
   /* закрашенный «пиксельный» круг на слое 2 точки/клетка */
   function disc(c, X, Y, r, col) { r = Math.max(1, Math.round(r)); c.fillStyle = col; for (let dy = -r; dy <= r; dy++) { const w = Math.round(Math.sqrt(r * r - dy * dy)); c.fillRect(X - w, Y + dy, w * 2 + 1, 1); } }
   function ring(c, X, Y, r, col) { r = Math.round(r); c.fillStyle = col; let px0 = -9; for (let a = 0; a < 6.283; a += 1 / Math.max(4, r)) { const x = Math.round(X + Math.cos(a) * r), y = Math.round(Y + Math.sin(a) * r * .8); if (x !== px0) c.fillRect(x, y, 2, 2); px0 = x; } }
   function drawFx(c) {
+    for (const p of puffs) {   /* след ракеты: огоньки у сопла желтеют→краснеют, дым сереет и тает */
+      const k = p.l / p.L, X = Math.round(p.x * 2), Y = Math.round(p.y * 2);
+      if (p.fire) disc(c, X, Y, p.r * 1.6, k > .75 ? 'rgba(255,236,150,.95)' : k > .5 ? 'rgba(255,150,40,.85)' : 'rgba(170,60,30,' + (k * 1.2).toFixed(2) + ')');
+      else if (p.dust) disc(c, X, Y, p.r * 2, 'rgba(' + (128 + (1 - k) * 40 | 0) + ',' + (104 + (1 - k) * 36 | 0) + ',' + (80 + (1 - k) * 30 | 0) + ',' + (k * .5).toFixed(2) + ')');   /* пыль от пролома — бурая */
+      else disc(c, X, Y, p.r * 2, 'rgba(' + (150 + (1 - k) * 60 | 0) + ',' + (146 + (1 - k) * 60 | 0) + ',' + (150 + (1 - k) * 60 | 0) + ',' + (k * .55).toFixed(2) + ')');
+    }
+    for (const f of frags) { const X = Math.round(f.x * 2), Y = Math.round(f.y * 2), L = Math.hypot(f.vx, f.vy) || 1; c.fillStyle = 'rgba(255,220,150,.5)'; c.fillRect(Math.round(X - f.vx / L * 3), Math.round(Y - f.vy / L * 3), 1, 1); c.fillStyle = '#fff2c0'; c.fillRect(X, Y, 1, 1); }
     for (const b of booms) {
       const X = Math.round(b.x * 2), Y = Math.round(b.y * 2), R = b.R * 2, t = b.t;
       /* дым: клубы расползаются и поднимаются */
@@ -71,7 +96,7 @@ const Arms = (function () {
         if (t < 8) disc(c, X, Y - 1, R * g * .4, '#ffffff');
       }
     }
-    for (const p of sparks) { const X = Math.round(p.x * 2), Y = Math.round(p.y * 2); c.fillStyle = p.hot ? (p.l > 14 ? '#fff2a0' : p.l > 7 ? '#ffa030' : '#c0401c') : '#3a2a26'; c.fillRect(X, Y, p.hot ? 1 : 2, p.hot ? 1 : 2); }
+    for (const p of sparks) { const X = Math.round(p.x * 2), Y = Math.round(p.y * 2); if (p.spoon) { c.fillStyle = '#1a1218'; c.fillRect(X - 1, Y - 1, 4, 2); c.fillStyle = '#b8bcc4'; c.fillRect(X, Y - 1, 2, 1); continue; } c.fillStyle = p.hot ? (p.l > 14 ? '#fff2a0' : p.l > 7 ? '#ffa030' : '#c0401c') : '#3a2a26'; c.fillRect(X, Y, p.hot ? 1 : 2, p.hot ? 1 : 2); }
   }
   /* движение предмета с отскоком; true — ударился */
   function move(o, bounce) {
@@ -127,13 +152,28 @@ const Arms = (function () {
             if (o.y < 1) continue;   /* над краем неба — летит дальше */
             if (solidAt(o.x, o.y) || (o.t > 8 && near(o, 1.4, 4).length)) hit = true;
           }
-          if ((o.t & 1) === 0) { const i = Math.round(o.y - o.vy * 1.2) * S.W + Math.round(o.x - o.vx * 1.2); if (i > 0 && i < S.A.type.length && S.A.type[i] === E.AIR) S.put(i, E.SMOKE); }
-          if (hit || --o.life <= 0) boom(o, 7, 1.25);
+          { const bx = o.x - o.vx / sp * 2.2, by = o.y - o.vy / sp * 2.2;   /* след: пламя из сопла и клубы дыма, расходятся и тают */
+            puffs.push({ x: bx, y: by, vx: -o.vx * .25 + (Math.random() - .5) * .2, vy: -o.vy * .25 + (Math.random() - .5) * .2, r: .7, l: 9, L: 9, fire: true });
+            if (o.t % 2 === 0) puffs.push({ x: bx, y: by, vx: (Math.random() - .5) * .15, vy: (Math.random() - .5) * .15, r: .9 + Math.random() * .6, l: 60 + ((Math.random() * 40) | 0), L: 100 });
+            if (o.t % 9 === 0) { const i = Math.round(by) * S.W + Math.round(bx); if (i > 0 && i < S.A.type.length && S.A.type[i] === E.AIR) S.put(i, E.SMOKE); } }
+          if (hit || --o.life <= 0) {
+            const x0 = Math.round(o.x), y0 = Math.round(o.y); boom(o, 8, 1.35);
+            /* зажигательная начинка: горючее вокруг загорается, разлетаются горящие брызги */
+            for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) { if (dx * dx + dy * dy > 36) continue; const xx = x0 + dx, yy = y0 + dy; if (xx < 1 || xx >= S.W - 1 || yy < 1 || yy >= S.H - 1) continue; const j = yy * S.W + xx; if (S.ignite && S.A.type[j] !== E.AIR && Math.random() < .5) S.ignite(j); }
+            for (let q = 0; q < 14; q++) { const a = -Math.PI / 2 + (Math.random() - .5) * 3, xx = x0 + Math.round(Math.cos(a) * 2), yy = y0 - 1 + Math.round(Math.sin(a) * 2); if (xx < 1 || xx >= S.W - 1 || yy < 1 || yy >= S.H - 1) continue; const j = yy * S.W + xx; if (S.A.type[j] === E.AIR) { S.put(j, E.FIRE); if (S.launch) S.launch(j, Math.cos(a) * (1.5 + Math.random() * 2.5), -1.5 - Math.random() * 2.5); } }
+          }
           break;
         }
         case 'CLUSTER': move(o, .35); if (--o.fuse <= 0) { const x0 = o.x, y0 = o.y; boom(o, 5, 1); for (let q = 0; q < 8; q++) { const a = -Math.PI / 2 + (q / 7 - .5) * 2.6 + (Math.random() - .5) * .3, v = 1.3 + Math.random() * 1.1; add({ k: 'BOMBLET', x: x0, y: y0 - 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v - .5, safe: 10 }); } } break;
         case 'BOMBLET': { const hit = move(o, .25); if (o.safe > 0) o.safe--; else if (hit || o.t > 160) boom(o, 4, .9); break; }
-        case 'GRENADE': move(o, .45); if (--o.fuse <= 0) boom(o, 5, 1); break;
+        case 'GRENADE': {
+          const hit = move(o, .4); if (hit && S.sfx && Math.hypot(o.vx, o.vy) > .4) S.sfx('tap', .2);   /* стук о землю */
+          if (o.vy === 0) o.vx *= .94;   /* катится и останавливается */
+          if ((o.t % 3) === 0 && sparks.length < 400) sparks.push({ x: o.x + Math.sin(o.spin) * .8, y: o.y - 1.6, vx: (Math.random() - .5) * .5, vy: -.3 - Math.random() * .4, l: 7 + ((Math.random() * 6) | 0), hot: true });   /* запал искрит */
+          if ((o.t % 6) === 0) puffs.push({ x: o.x, y: o.y - 1.8, vx: (Math.random() - .5) * .1, vy: -.15, r: .6, l: 26, L: 26 });
+          if (--o.fuse <= 0) { const x0 = o.x, y0 = o.y; boom(o, 5.5, 1.1); shrapnel(x0, y0, 22); }
+          break;
+        }
         case 'GASGREN': case 'SMOKE': {
           move(o, .4);
           if (--o.fuse <= 0) {
@@ -176,7 +216,12 @@ const Arms = (function () {
         }
         case 'ROCKET': {
           const a = Math.atan2(o.vy, o.vx); c.save(); c.translate(X, Y); c.rotate(a);
-          px(c, -6, -2, 9, 4, '#1a1218'); px(c, -5, -1, 7, 2, '#3a8ae8'); px(c, 2, -1, 2, 2, '#d8e4f0'); px(c, -7, -3, 2, 6, '#1a1218'); px(c, -9 - ((T >> 1) & 1), -1, 3, 2, (T & 2) ? '#ffd040' : '#ff6a20');
+          /* ракета: красный обтекатель, светлый корпус с полосой, стабилизаторы, пламя из сопла */
+          const fl = 3 + ((T >> 1) & 1) * 2 + (o.t < 8 ? 2 : 0);
+          px(c, -9 - fl, -1, fl, 2, '#ff8a24'); px(c, -8 - fl + 2, -1, fl - 2, 1, '#fff2a0'); px(c, -9 - fl - 1, 0, 2, 1, 'rgba(255,90,30,.7)');
+          px(c, -8, -3, 3, 1, '#1a1218'); px(c, -8, 2, 3, 1, '#1a1218'); px(c, -9, -4, 3, 2, '#1a1218'); px(c, -9, 2, 3, 2, '#1a1218'); px(c, -8, -3, 2, 1, '#c83a30'); px(c, -8, 3, 2, 1, '#c83a30');   /* стабилизаторы */
+          px(c, -8, -2, 12, 4, '#1a1218'); px(c, -7, -1, 10, 2, '#dfe4ea'); px(c, -7, -1, 10, 1, '#ffffff'); px(c, -3, -1, 2, 2, '#c83a30');   /* корпус и полоса */
+          px(c, 4, -2, 2, 4, '#1a1218'); px(c, 6, -1, 2, 2, '#1a1218'); px(c, 4, -1, 2, 2, '#e04a3a'); px(c, 6, -1, 1, 1, '#ff8a70');   /* обтекатель */
           c.restore();
           /* крестик цели */
           const tx = Math.round(o.tx * 2), ty = Math.round(o.ty * 2), cc = (T >> 3) & 1 ? '#ff3a3a' : '#ffffff';
@@ -187,8 +232,16 @@ const Arms = (function () {
         default: {   /* гранаты: тело и чека, цвет по виду */
           const col = { GRENADE: '#4a6a3a', CLUSTER: '#6a4a2a', GASGREN: '#8ab83a', SMOKE: '#9aa0aa', FLASH: '#d8d8e0' }[o.k] || '#4a6a3a';
           c.save(); c.translate(X, Y - 1); c.rotate(o.spin);
+          if (o.k === 'GRENADE') {   /* «ананас»: овальный корпус с насечками, блик, запал с рычагом (в полёте рычага нет — отлетел) */
+            px(c, -3, -3, 7, 8, '#1a1218'); px(c, -4, -2, 9, 6, '#1a1218');
+            px(c, -3, -2, 7, 6, '#4e6a36'); px(c, -2, -3, 5, 8, '#4e6a36');
+            px(c, -3, 0, 7, 1, '#2e4020'); px(c, -3, 2, 7, 1, '#2e4020'); px(c, -1, -3, 1, 8, '#2e4020'); px(c, 1, -3, 1, 8, '#2e4020');   /* насечки */
+            px(c, -2, -2, 1, 2, '#9ab87a'); px(c, 2, 3, 1, 1, '#36502a');
+            px(c, -1, -5, 3, 2, '#1a1218'); px(c, 0, -5, 1, 1, '#8a8e96');   /* запал */
+          } else {
           px(c, -3, -3, 6, 7, '#1a1218'); px(c, -2, -2, 4, 5, col); px(c, -2, -2, 1, 2, 'rgba(255,255,255,.35)'); px(c, -1, -5, 2, 2, '#1a1218'); px(c, 1, -6, 2, 1, '#c8c8c8');
-          if (o.fuse != null && o.fuse < 60 && blink) px(c, -1, -1, 2, 2, '#ff5040');
+          }
+          if (o.k !== 'GRENADE' && o.fuse != null && o.fuse < 60 && blink) px(c, -1, -1, 2, 2, '#ff5040');
           c.restore();
         }
       }
@@ -226,5 +279,5 @@ const Arms = (function () {
     x.drawImage(t, x0, y0, w, h, Math.round((40 - w * k) / 2), Math.round((40 - h * k) / 2), w * k, h * k);
     return iconCache[kind] = c.toDataURL();
   }
-  return { KINDS, spawn, step, draw, preview, throwVel, icon, list, fx, get flash() { return flash; } };
+  return { KINDS, spawn, step, draw, preview, throwVel, icon, list, fx, puffs, get flash() { return flash; } };
 })();

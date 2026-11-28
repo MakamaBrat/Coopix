@@ -154,7 +154,10 @@ const Houses = (function () {
       const b = list[k];
       if (b.ch && b.cache) {
         if (S.frame % 6 === 0) fireStep(b);
+        if (S.frame % 30 === 11) floodStep(b);
+        if (S.frame % 20 === 13) loadStep(b);
         if (S.frame % 18 === 3) supportStep(b);
+        if (S.frame % 240 === 117 && b.done && !b.ruin) wearStep(b);
         if (!b.ruin && b.ch.left < b.ch.total * .25) { b.ruin = true; if (onCollapse) onCollapse(b); }
         if (b.ch.left <= 0) { list.splice(k, 1); bgDirty = true; continue; }
       }
@@ -189,23 +192,54 @@ const Houses = (function () {
     let total = 0; for (const v of has) total += v;
     b.ch = { nx, ny, has, mat, alive: has.slice(), heat: new Float32Array(nx * ny), char: new Uint8Array(nx * ny), total, left: total };
   }
-  /* мёртвые куски вырезаются из кэша, обугленные затемняются */
-  function applyChunks(b, cs) {
-    const C = b.ch; if (!C) return;
-    for (const c of cs) {
+  /* разрушение рисуется от нетронутой копии (bg0/fg0): дыра — не квадрат куска, а рваный пролом. Поле «разрушенности»
+     плавно тянется между соседними кусками (билинейно по сетке кусков) + шум по клеткам мира (2×2 точки): выше порога —
+     пусто, полосой у края — тёмная обломанная кайма (сажа, сломанные доски). Обугленные целые куски затемняются. */
+  const hash2 = (x, y, s0) => { let h = (x * 374761393 + y * 668265263 + s0 * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  function applyChunks(b) {
+    const C = b.ch, K = b.cache; if (!C || !K) return;
+    const nx = C.nx, ny = C.ny; let anyDead = false, i0d = nx, i1d = -1, j0d = ny, j1d = -1;
+    for (let k = 0; k < C.has.length; k++) if (C.has[k] && !C.alive[k]) { anyDead = true; const i = k % nx, j = (k / nx) | 0; if (i < i0d) i0d = i; if (i > i1d) i1d = i; if (j < j0d) j0d = j; if (j > j1d) j1d = j; }
+    const dv = (i, j) => { if (i < 0 || j < 0 || i >= nx || j >= ny) return -1; const k = j * nx + i; return C.has[k] ? (C.alive[k] ? 0 : 1) : -1; };
+    for (const [c, c0, back] of [[K.bg, K.bg0, true], [K.fg, K.fg0, false]]) {   /* back — задняя стена: держится дольше, в проломе видна тёмная разбитая стенка, а не небо */
       const x = c.getContext('2d');
+      if (c0) { x.clearRect(0, 0, c.width, c.height); x.drawImage(c0, 0, 0); }
+      if (anyDead) {
+        /* только участок вокруг разрушенных кусков (поле разрушенности дальше одного куска от них — ноль) */
+        const X0 = Math.max(0, (i0d - 1) * CH), Y0 = Math.max(0, (j0d - 1) * CH), Wr = Math.min(c.width, (i1d + 2) * CH) - X0, Hr = Math.min(c.height, (j1d + 2) * CH) - Y0;
+        const id = x.getImageData(X0, Y0, Wr, Hr), d = id.data;
+        for (let qy = 0; qy < Hr; qy++) {
+          const py = qy + Y0, gy = (py + .5) / CH - .5, j0 = Math.floor(gy), fy = gy - j0;
+          for (let qx = 0; qx < Wr; qx++) {
+            const px = qx + X0, o = (qy * Wr + qx) * 4; if (!d[o + 3]) continue;
+            const gx = (px + .5) / CH - .5, i0 = Math.floor(gx), fx = gx - i0;
+            let s0 = 0, w = 0;
+            const add = (i, j, ww) => { const v = dv(i, j); if (v >= 0 && ww > 0) { s0 += v * ww; w += ww; } };
+            add(i0, j0, (1 - fx) * (1 - fy)); add(i0 + 1, j0, fx * (1 - fy)); add(i0, j0 + 1, (1 - fx) * fy); add(i0 + 1, j0 + 1, fx * fy);
+            if (!w) continue; const v = s0 / w; if (v < .04) continue;
+            const n = back ? hash2(px >> 2, py >> 3, (b.seed | 0) + 3) * .6 + hash2(px >> 3, py >> 2, (b.seed | 0) + 9) * .4 : hash2(px >> 1, py >> 1, b.seed | 0) * .6 + hash2(px >> 2, py >> 2, (b.seed | 0) + 7) * .4, val = v + (n - .5) * (back ? .5 : .6);   /* у задней стены пятна крупнее — обломки досок, а не крапинки */
+            const cut = back ? .97 : .56;
+            if (val > cut) d[o + 3] = 0;
+            else if (val > .38) { const k = back ? Math.max(.18, .55 - (val - .38) * .9) : (val > .48 ? .32 : .55); d[o] = d[o] * k + 14; d[o + 1] = d[o + 1] * k + 8; d[o + 2] = d[o + 2] * k + 8; }   /* обломанная кромка; задняя стенка в проломе — тёмная, обугленная */
+          }
+        }
+        x.putImageData(id, X0, Y0);
+      }
       for (let k = 0; k < C.has.length; k++) {
-        if (!C.has[k]) continue; const i = k % C.nx, j = (k / C.nx) | 0;
-        if (!C.alive[k]) x.clearRect(i * CH, j * CH, CH, CH);
-        else if (C.char[k]) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = C.char[k] > 1 ? 'rgba(22,10,8,.78)' : 'rgba(40,18,10,.5)'; x.fillRect(i * CH, j * CH, CH, CH); x.globalCompositeOperation = 'source-over'; }
+        if (!C.has[k] || !C.alive[k] || !C.char[k]) continue; const i = k % nx, j = (k / nx) | 0;
+        x.globalCompositeOperation = 'source-atop'; x.fillStyle = C.char[k] > 1 ? 'rgba(22,10,8,.78)' : 'rgba(40,18,10,.5)'; x.fillRect(i * CH, j * CH, CH, CH); x.globalCompositeOperation = 'source-over';
       }
     }
-    if (b.cache) b.cache.glows = b.cache.glowsAll.filter(([gx, gy, w, h]) => { const i = ((gx + w / 2) / CH) | 0, j = ((gy + h / 2) / CH) | 0, k = j * C.nx + i; return !C.has[k] || (C.alive[k] && !C.char[k]); });
+    K.glows = K.glowsAll.filter(([gx, gy, w, h]) => { const i = ((gx + w / 2) / CH) | 0, j = ((gy + h / 2) / CH) | 0, k = j * nx + i; return !C.has[k] || (C.alive[k] && !C.char[k]); });
   }
   /* картинка куска для обломка (до того, как он вырезан из кэша) */
   function chunkImg(b, k) {
     const C = b.ch, i = k % C.nx, j = (k / C.nx) | 0, c = document.createElement('canvas'); c.width = c.height = CH; const x = c.getContext('2d');
-    x.drawImage(b.cache.bg, i * CH, j * CH, CH, CH, 0, 0, CH, CH); x.drawImage(b.cache.fg, i * CH, j * CH, CH, CH, 0, 0, CH, CH);
+    x.drawImage(b.cache.bg0 || b.cache.bg, i * CH, j * CH, CH, CH, 0, 0, CH, CH); x.drawImage(b.cache.fg0 || b.cache.fg, i * CH, j * CH, CH, CH, 0, 0, CH, CH);
+    { const id = x.getImageData(0, 0, CH, CH), d = id.data, sd = (b.seed | 0) + k * 31;   /* обломок неровной формы: рваный край по клеткам 2×2, тёмная кромка */
+      for (let py = 0; py < CH; py++) for (let px = 0; px < CH; px++) { const o = (py * CH + px) * 4, dx = (px >> 1) - 1.5, dy = (py >> 1) - 1.5, r = Math.hypot(dx, dy), lim = 1.4 + hash2(px >> 1, py >> 1, sd) * 1.4;
+        if (r > lim) d[o + 3] = 0; else if (r > lim - .8) { d[o] *= .5; d[o + 1] *= .5; d[o + 2] *= .5; } }
+      x.putImageData(id, 0, 0); }
     if (C.char[k]) { x.globalCompositeOperation = 'source-atop'; x.fillStyle = 'rgba(30,14,10,.6)'; x.fillRect(0, 0, CH, CH); }
     return c;
   }
@@ -218,8 +252,9 @@ const Houses = (function () {
     const { x0, y0 } = chunkCells(b, k), W = S.W;
     for (let y = y0; y < y0 + 4; y++) for (let x = x0; x < x0 + 4; x++) { if (x < 1 || x >= W - 1 || y < 1 || y >= S.H - 1) continue; const i = y * W + x; if (S.A.type[i] === E.WOOD && S.A.aux[i] === 0 && isSlab(b, x, y)) S.put(i, E.AIR); }
     if (burnt && Math.random() < .6) { for (let q = 0; q < 1; q++) { const x = x0 + ((Math.random() * 4) | 0), y = y0 + 3; const i = y * W + x; if (x > 0 && x < W - 1 && S.A.type[i] === E.AIR) S.put(i, E.ASH); } }
+    if (fly && typeof Arms !== 'undefined' && Arms.puffs) { const i = k % C.nx, j = (k / C.nx) | 0, cx = (b.cache.x + i * CH + 4) / 2, cy = (b.cache.y + j * CH + 4) / 2; for (let q = 0; q < 3; q++) Arms.puffs.push({ x: cx + (Math.random() - .5) * 3, y: cy + (Math.random() - .5) * 3, vx: (Math.random() - .5) * .3, vy: -.05 - Math.random() * .1, r: 1 + Math.random(), l: 40 + ((Math.random() * 30) | 0), L: 70, dust: 1 }); }   /* пыль от пролома */
     if (img2) { const i = k % C.nx, j = (k / C.nx) | 0; debris.push({ cv: img2, x: b.cache.x + i * CH, y: b.cache.y + j * CH, vx: fly[0], vy: fly[1], r: 0, vr: (Math.random() - .5) * .2, mat: burnt || C.char[k] ? 3 : C.mat[k] === 1 ? 1 : 0, t: 0 }); }
-    applyChunks(b, [b.cache.bg, b.cache.fg]); b.cache.tint = {}; bgDirty = true;
+    b.chDirty = true; b.cache.tint = {}; bgDirty = true;   /* перерисовка разрушения — один раз за кадр (drawFg/drawBg) */
   }
   const isSlab = (b, x, y) => x >= b.x0 && x < b.x0 + b.w && (b.g - y) % FH === 0 && y < b.g && y >= b.g - b.nf * FH;
   const hotAt = (x, y) => { if (x < 1 || x >= S.W - 1 || y < 1 || y >= S.H - 1) return false; const i = y * S.W + x, t = S.A.type[i]; return t === E.FIRE || t === E.LAVA || S.A.burn[i] !== 0; };   /* горячий воздух не считаем: иначе пламя перескакивает через всю комнату */
@@ -238,10 +273,62 @@ const Houses = (function () {
         if (C.char[k] === 1 && Math.random() < .07) { const x = x0 + ((Math.random() * 4) | 0), y = y0 + ((Math.random() * 4) | 0), i = y * W + x; if (x > 0 && x < W - 1 && S.A.type[i] === E.AIR) S.put(i, E.FIRE); }
         const i = k % C.nx, j = (k / C.nx) | 0;
         for (const [di, dj] of [[1, 0], [-1, 0], [0, -1], [0, 1]]) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= C.nx || jj >= C.ny) continue; const q = jj * C.nx + ii; if (C.alive[q]) C.heat[q] += (dj === -1 ? .09 : .035) * (C.mat[q] === 1 ? .2 : C.mat[q] === 2 ? .35 : 1); }   /* огонь ползёт по дереву, вверх быстрее */
-        if (C.heat[k] > 12 && C.char[k] === 1) { C.char[k] = 2; applyChunks(b, [b.cache.bg, b.cache.fg]); b.cache.tint = {}; bgDirty = true; }
+        if (C.heat[k] > 12 && C.char[k] === 1) { C.char[k] = 2; b.chDirty = true; b.cache.tint = {}; bgDirty = true; }
         if (C.heat[k] >= 22) killChunk(b, k, Math.random() < .35 ? [(Math.random() - .5) * .4, 0] : null, true);
-      } else if (C.heat[k] >= 5) { C.char[k] = 1; applyChunks(b, [b.cache.bg, b.cache.fg]); b.cache.tint = {}; bgDirty = true; }
+      } else if (C.heat[k] >= 5) { C.char[k] = 1; b.chDirty = true; b.cache.tint = {}; bgDirty = true; }
     }
+  }
+  /* износ: со временем дом понемногу ветшает — изредка отваливается кусок с края (крыша и стены, не фундамент);
+     заброшенный дом ветшает втрое быстрее. Строители чинят повреждённые дома (Life: repair) */
+  function wearStep(b) {
+    const C = b.ch, p = lived(b) ? .028 : .085; if (Math.random() > p) return;
+    const edge = [];
+    for (let k = 0; k < C.has.length; k++) {
+      if (!C.alive[k]) continue; const i = k % C.nx, j = (k / C.nx) | 0; if (j >= C.ny - 2) continue;
+      if ([[1, 0], [-1, 0], [0, -1], [0, 1]].some(([di, dj]) => { const ii = i + di, jj = j + dj; return ii < 0 || jj < 0 || ii >= C.nx || jj >= C.ny || !C.alive[jj * C.nx + ii]; })) edge.push(k);
+    }
+    if (!edge.length) return;
+    const k = edge[(Math.random() * edge.length) | 0];
+    killChunk(b, k, [(Math.random() - .5) * .3, .1]);
+  }
+  /* вес воды: куски дома глубоко под водой (10+ клеток над ними) выламывает — чем глубже, тем чаще; первый раз — в летопись */
+  function floodStep(b) {
+    const C = b.ch, W = S.W; let hit = 0;
+    for (let k = 0; k < C.has.length; k++) {
+      if (!C.alive[k]) continue;
+      const { x0, y0 } = chunkCells(b, k), x = x0 + 2; let y = y0 + 3, d = 0;
+      if (x < 1 || x >= W - 1 || y < 1 || y >= S.H - 1) continue;
+      const wt = (yy) => { const t = S.A.type[yy * W + x]; return t === E.WATER || t === E.BRINE; };
+      if (!wt(y) && !wt(y0 - 1)) continue;
+      for (let yy = y; yy > 1 && d < 60; yy--) { if (wt(yy)) d++; else if (yy < y0) break; }
+      if (d < 10 || Math.random() > .012 * (d / 10)) continue;
+      killChunk(b, k, [(Math.random() - .5) * .4, .05]); hit++;
+    }
+    if (hit && !b.flooded) { b.flooded = true; if (typeof Town !== 'undefined' && Town.note) Town.note((b.done ? b.name : 'Стройку') + ' затопило — вода ломает стены', Town.byId(b.soc), true); }
+  }
+  /* вес сверху: над куском стены лежит толща сыпучего или камня (не сам дом, не живое дерево) — перекрытие трещит.
+     Вес = сумма плотностей клеток столбом над куском (песок 1,6, земля 1,5, камень 3, вода — вполовину).
+     От ~14 (метр песка в 9 клеток) кусок может выломиться, чем тяжелее — тем быстрее; завал проваливается внутрь
+     и давит следующий этаж */
+  function loadStep(b) {
+    const C = b.ch, W = S.W, T = S.A.type; let hit = 0;
+    for (let k = 0; k < C.has.length; k++) {
+      if (!C.alive[k]) continue;
+      const { x0, y0 } = chunkCells(b, k); let L = 0;
+      for (const x of [x0 + 1, x0 + 2]) {
+        if (x < 1 || x >= W - 1) continue; let l = 0;
+        for (let y = y0 + 3, n = 0; y > 1 && n < 90; y--, n++) {
+          const t = T[y * W + x];
+          if (t === E.AIR || KIND[t] === K.GAS) { if (y < y0) break; continue; }
+          if (isSlab(b, x, y) || t === E.LEAF || (t === E.WOOD && S.A.aux[y * W + x] !== 0)) { if (y < y0 && t !== E.WOOD) break; continue; }
+          l += KIND[t] === K.LIQUID ? DENS[t] * .5 : DENS[t];
+        }
+        if (l > L) L = l;
+      }
+      if (L < 14 || Math.random() > .02 * Math.pow(L / 14, 1.6)) continue;
+      killChunk(b, k, [(Math.random() - .5) * .6, .3]); hit++;
+    }
+    if (hit && !b.crushed) { b.crushed = true; if (typeof Town !== 'undefined' && Town.note) Town.note((b.done ? b.name : 'Стройку') + ' придавило — завал ломает перекрытия', Town.byId(b.soc), true); }
   }
   /* опора: от кусков, что стоят на земле, по соседям; всё, до чего не дойти, понемногу отрывается и падает (сначала нижнее) */
   function supportStep(b) {
@@ -386,6 +473,24 @@ const Houses = (function () {
   }
 
   /* ---------- отрисовка одного дома в два кэша: фон (стены, окна, мебель) и передний план (перекрытия, столбы, крыша) ---------- */
+  const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = (v) => Math.max(0, Math.min(255, Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k))); return 'rgb(' + f(n >> 16) + ',' + f((n >> 8) & 255) + ',' + f(n & 255) + ')'; };
+  /* знамя: кованая перекладина с навершиями, полотнище с каймой, золотая полоса и ромб-герб, низ «ласточкин хвост» */
+  function banner(c, cx, y, col) {
+    const R = (x, yy, w, h, f) => { c.fillStyle = f; c.fillRect(x, yy, w, h); };
+    const ink = '#1a0f1c', gold = '#e8b04a', L = cx - 3, Wd = 7, H = 11;   /* 7×11 точек */
+    R(cx - 5, y, 11, 2, ink); R(cx - 4, y, 9, 1, gold);   /* перекладина */
+    for (let r = 0; r < H; r++) {
+      const yy = y + 2 + r, n = r >= H - 3 ? r - (H - 3) + 1 : 0;   /* вырез «ласточкин хвост» */
+      const seg = (x0, x1) => { if (x1 <= x0) return; R(x0 - 1, yy, x1 - x0 + 2, 1, ink); R(x0, yy, x1 - x0, 1, col); };
+      if (!n) seg(L, L + Wd); else { seg(L, cx - n + 1); seg(cx + n, L + Wd); }
+      R(L, yy, 1, 1, shade(col, .3)); R(L + Wd - 1, yy, 1, 1, shade(col, -.35));
+    }
+    R(L, y + 3, Wd, 1, gold);   /* золотая полоса */
+    R(cx, y + 5, 1, 1, gold); R(cx - 1, y + 6, 3, 1, gold); R(cx, y + 7, 1, 1, gold);   /* ромб-герб */
+  }
+  /* то же знамя картинкой для меню (Жители, Общества): цвет — цвет общества, как на домах */
+  const banIcons = {};
+  function bannerIcon(col) { if (banIcons[col]) return banIcons[col]; const c = document.createElement('canvas'); c.width = 12; c.height = 15; banner(c.getContext('2d'), 6, 1, col); return banIcons[col] = c.toDataURL(); }
   function roofBox(b) { const L = b.x0 * 2 - 8, R = (b.x0 + b.w) * 2 + 8, half = (R - L) >> 1; return { L, R, half, h: Math.round(half * RS) + 10 }; }
   function render(b) {
     const rb = roofBox(b), top = floorRow(b, b.nf) * 2 - rb.h - 30, left = rb.L - 4, W2 = rb.R - rb.L + 8, bot = b.g * 2 + 8, H2 = bot - top;
@@ -442,9 +547,21 @@ const Houses = (function () {
       roof(fg, b, L, R, baseY);
     }
     if (b.done && b.rooms.some((r) => r.role === 'church')) { const im = img.crystal; if (im && im.complete) { const apex = floorRow(b, b.nf) * 2 + oy + 1 - Math.round((rb.half - 1) * RS) - 2; fg.drawImage(im, Math.round((rb.L + rb.R) / 2 + ox - im.width / 2), apex - im.height + 3); } }
+    /* знамя общества: полотнище цвета хозяев висит на правом угловом столбе под карнизом (часть рисунка дома — ломается и темнеет вместе с ним) */
+    /* знамя: на фронтоне под крышей рядом с круглым окном (или под коньком, если окна нет), а если фронтон мал —
+       на стене верхнего этажа у правого угла, под самым карнизом и не выступая за край дома */
+    if (b.done && b.soc != null && typeof Town !== 'undefined') { const so = Town.byId(b.soc); if (so) {
+      const L = rb.L + ox, w = rb.R - rb.L, half = w >> 1, baseY = floorRow(b, b.nf) * 2 + oy + 1, Tr = 10, wi = img.win_round;
+      const wr = wi && wi.complete && half * RS - Tr > 22 ? Math.ceil(wi.width / 2) : -4;
+      const under = (px) => { const x = px - L; return baseY - Math.floor(Math.min(x, w - 1 - x) * RS) + Tr; };
+      const gx = L + half + wr + 7, gy = under(gx + 3) + 1;
+      if (baseY - 4 - gy >= 14) banner(fg, gx, gy, so.color);
+      else banner(fg, X0 + Wp - 10, floorRow(b, b.nf) * 2 + oy + 3, so.color);
+    } }
     if (b.done) { const im = img.lantern_wall; if (im && im.complete) { const lx = X0 - im.width + 2, ly = b.g * 2 + oy - 26; fg.save(); fg.translate(lx + im.width, ly); fg.scale(-1, 1); fg.drawImage(im, 0, 0); fg.restore(); glows.push([lx, ly, im.width, im.height, 3]); } }
-    b.cache = { bg: bgc, fg: fgc, x: left, y: top, glows, glowsAll: glows, ver: b.ver, tint: {} };
-    if (b.done && ready) { if (!b.ch) initChunks(b, bgc, fgc); applyChunks(b, [bgc, fgc]); }
+    const cl = (cv) => { const q = document.createElement('canvas'); q.width = cv.width; q.height = cv.height; q.getContext('2d').drawImage(cv, 0, 0); return q; };
+    b.cache = { bg: bgc, fg: fgc, bg0: cl(bgc), fg0: cl(fgc), x: left, y: top, glows, glowsAll: glows, ver: b.ver, tint: {} };
+    if (b.done && ready) { if (!b.ch) initChunks(b, bgc, fgc); applyChunks(b); b.chDirty = false; }
   }
   function tileV(c, k, x, y0, y1) { const im = img[k]; if (!im || !im.complete) return; for (let y = y0; y < y1; y += im.height - 2) { const h = Math.min(im.height, y1 - y); c.drawImage(im, 0, 0, im.width, h, Math.round(x), Math.round(y), im.width, h); } }
   function tileH(c, k, x0, y, w, h) { const im = img[k]; if (!im || !im.complete) return; const sw = im.width - 6; for (let x = 0; x < w; x += sw) { const ww = Math.min(sw, w - x); c.drawImage(im, 3, 0, ww, Math.min(h, im.height), x0 + x, y, ww, Math.min(h, im.height)); } }
@@ -508,6 +625,7 @@ const Houses = (function () {
     cx.clearRect(0, 0, LW, LH);
     for (const b of list) {
       if (!b.cache || b.cache.ver !== b.ver) render(b);
+      if (b.chDirty) { b.chDirty = false; applyChunks(b); }
       const warm = lived(b) && b.done ? Math.min(1, night * 1.2) : 0, col = [0, 1, 2].map((i) => amb[i] + (([1, .86, .66][i]) - amb[i]) * warm * .62);
       cx.drawImage(night > .02 ? tinted(b, 'bg', col, ambKey + (warm ? 'w' : '')) : b.cache.bg, b.cache.x, b.cache.y);
       if (night > .05 && warm) for (const [x, y, w, h, kind] of b.cache.glows) if (kind === 1) { cx.fillStyle = 'rgba(255,196,96,' + (.42 * night).toFixed(2) + ')'; cx.fillRect(b.cache.x + x, b.cache.y + y, w, h); }
@@ -519,6 +637,7 @@ const Houses = (function () {
   function drawFg(c, amb, ambKey, T, night) {
     for (const b of list) {
       if (!b.cache || b.cache.ver !== b.ver) { render(b); bgDirty = true; }
+      if (b.chDirty) { b.chDirty = false; applyChunks(b); bgDirty = true; }
       c.drawImage(night > .02 ? tinted(b, 'fg', amb, ambKey) : b.cache.fg, b.cache.x, b.cache.y);
       /* дым из трубы, когда в доме живут и прохладно или вечер */
       if (b.done && !b.ruin && b.smoke && b.rooms.some((r) => r.owners.length)) {
@@ -539,6 +658,8 @@ const Houses = (function () {
     for (const b of list) {
       if (!b.done || b.ruin || !b.cache || !lived(b)) continue;
       for (const [x, y, w, h, kind] of b.cache.glows) { if (kind === 1) continue; const k = kind === 2 ? .9 : .55; fn((b.cache.x + x + w / 2) / 2, (b.cache.y + y + h / 2) / 2, 1.2 * k * night, .85 * k * night, .45 * k * night); }
+      /* свет из дома ложится на землю у стен и порога — тёплое пятно вокруг жилья */
+      const n = night * .5; fn(b.x0 + b.w * .5, b.g - 3, .8 * n, .55 * n, .22 * n); fn(b.x0 - 2, b.g - 2, .45 * n, .3 * n, .12 * n); fn(b.x0 + b.w + 2, b.g - 2, .45 * n, .3 * n, .12 * n);
     }
   }
   /* тёплый свет для человечка внутри обжитого дома ночью */
@@ -547,5 +668,5 @@ const Houses = (function () {
     cv = canvas; LW = W * 2; LH = H * 2; if (cv) { cv.width = LW; cv.height = LH; cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false; }
     S = S || Sim; load(); for (const b of list) b.ver++; bgDirty = true;
   }
-  return { blocks, zone, init, img: (k) => img[k], list, byId, create, build, remove, step, clear, blast, debris, rescale, findSite, floorOf, where, standY, floorRow, doorX, roomX, useDoor, drawBg, drawFg, lights, lightFor, nameOf, floorOK, damaged, repair, ROLES, RW, FH, get ready() { return ready; }, set sim(v) { S = v; } };
+  return { bannerIcon, blocks, zone, init, img: (k) => img[k], list, byId, create, build, remove, step, clear, blast, debris, rescale, findSite, floorOf, where, standY, floorRow, doorX, roomX, useDoor, drawBg, drawFg, lights, lightFor, nameOf, floorOK, damaged, repair, ROLES, RW, FH, get ready() { return ready; }, set sim(v) { S = v; } };
 })();

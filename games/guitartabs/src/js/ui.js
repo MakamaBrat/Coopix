@@ -1,0 +1,266 @@
+"use strict";
+/* Оболочка: состояние пользователя, навигация по вкладкам со стеком экранов, листы снизу, тосты, общие элементы */
+(function (GT) {
+  const { $, esc, t, ic, store } = GT;
+
+  /* ---------- состояние ---------- */
+  const DEF_SET = { font: 1, autoscroll: true, countIn: false, metroVol: 0.6, vol: 0.9, sound: "auto", lefty: false, names: false, lang: "auto", stems: true };
+  const S = (GT.state = {
+    set: Object.assign({}, DEF_SET, store.get("set", {})),
+    fav: store.get("fav", []),
+    rate: store.get("rate", {}),
+    plays: store.get("plays", {}),
+    recent: store.get("recent", []),
+    mine: [],
+  });
+  function loadMine() {
+    const ids = store.get("my", []);
+    S.mine = ids.map((id) => store.get("my_" + id, null)).filter((s) => s && s.id);
+  }
+  loadMine();
+
+  GT.saveSet = () => store.set("set", S.set);
+  GT.isPremium = () => GT.shop.owned("premium");
+  GT.locked = (song) => !!(song && song.premium && !GT.isPremium());
+  GT.allSongs = () => GT.catalog.SONGS.concat(S.mine);
+  GT.getSong = (id) => GT.allSongs().find((s) => s.id === id) || null;
+  GT.title = (s) => (GT.lang === "ru" && s.titleRu ? s.titleRu : s.title) || t("Без названия", "Untitled");
+  GT.artist = (s) => (GT.lang === "ru" && s.artistRu ? s.artistRu : s.artist) || "";
+  GT.isFav = (id) => S.fav.includes(id);
+  GT.toggleFav = (id) => {
+    const i = S.fav.indexOf(id);
+    if (i >= 0) S.fav.splice(i, 1);
+    else S.fav.unshift(id);
+    store.set("fav", S.fav);
+    GT.emit("fav", id);
+    return i < 0;
+  };
+  GT.rating = (s) => {
+    const my = S.rate[s.id];
+    if (s.rating == null) return my || 0;
+    if (!my) return s.rating;
+    const v = s.votes || 1;
+    return (s.rating * v + my) / (v + 1);
+  };
+  GT.setRate = (id, r) => {
+    if (r) S.rate[id] = r;
+    else delete S.rate[id];
+    store.set("rate", S.rate);
+  };
+  GT.countPlay = (id) => {
+    S.plays[id] = (S.plays[id] || 0) + 1;
+    store.set("plays", S.plays);
+    S.recent = [id].concat(S.recent.filter((x) => x !== id)).slice(0, 8);
+    store.set("recent", S.recent);
+  };
+  GT.popularity = (s) => (s.plays || 0) + (S.plays[s.id] || 0) * 50;
+
+  /* мои песни */
+  GT.saveMine = (song) => {
+    song.updated = Date.now();
+    const ids = store.get("my", []);
+    if (!ids.includes(song.id)) ids.unshift(song.id);
+    store.set("my", ids);
+    store.set("my_" + song.id, song);
+    loadMine();
+  };
+  GT.deleteMine = (id) => {
+    store.set("my", store.get("my", []).filter((x) => x !== id));
+    store.set("my_" + id, null);
+    S.fav = S.fav.filter((x) => x !== id);
+    store.set("fav", S.fav);
+    loadMine();
+  };
+  GT.FREE_MINE = 3;
+
+  /* ---------- навигация ---------- */
+  const TABS = ["library", "favorites", "player", "mysongs", "premium"];
+  const nav = (GT.nav = {
+    tab: "library",
+    stacks: { library: [{ s: "home" }], favorites: [{ s: "favorites" }], player: [{ s: "player" }], mysongs: [{ s: "mysongs" }], premium: [{ s: "premium" }] },
+  });
+  GT.screens = {};
+  GT.acts = {};
+  const top = () => nav.stacks[nav.tab][nav.stacks[nav.tab].length - 1];
+  GT.top = top;
+
+  function saveScroll() {
+    const tp = top(), sc = GT.screens[tp.s];
+    const el = sc && sc.scroller ? sc.scroller() : $("#view");
+    if (el) tp.scroll = el.scrollTop;
+  }
+  function render() {
+    const tp = top();
+    const sc = GT.screens[tp.s];
+    if (GT.curScreen && GT.curScreen.unmount) GT.curScreen.unmount();
+    const view = $("#view");
+    view.className = "view v-" + tp.s;
+    view.innerHTML = sc.html(tp);
+    GT.curScreen = sc;
+    if (sc.mount) sc.mount(view, tp);
+    const el = sc.scroller ? sc.scroller() : view;
+    if (el) el.scrollTop = tp.scroll || 0;
+    renderTabs();
+  }
+  GT.render = render;
+  GT.refresh = () => {
+    saveScroll();
+    render();
+  };
+  GT.go = (s, params) => {
+    saveScroll();
+    nav.stacks[nav.tab].push(Object.assign({ s }, params || {}));
+    render();
+  };
+  GT.back = () => {
+    const st = nav.stacks[nav.tab];
+    if (st.length > 1) {
+      st.pop();
+      render();
+      return true;
+    }
+    if (nav.tab === "player" && nav.from && nav.from !== "player") {
+      GT.tab(nav.from);
+      return true;
+    }
+    return false;
+  };
+  GT.tab = (name, reset) => {
+    if (!TABS.includes(name)) return;
+    saveScroll();
+    if (name === nav.tab && nav.stacks[name].length > 1 && reset !== false) nav.stacks[name].length = 1, (nav.stacks[name][0].scroll = 0);
+    if (name === "player" && nav.tab !== "player") nav.from = nav.tab;
+    nav.tab = name;
+    render();
+  };
+
+  function renderTabs() {
+    const items = [
+      ["library", "lib", t("Библиотека", "Library")],
+      ["favorites", "heart", t("Избранное", "Favorites")],
+      ["player", "guitar", t("Плеер", "Player")],
+      ["mysongs", "mysongs", t("Мои песни", "My Songs")],
+      ["premium", "crown", "Premium"],
+    ];
+    $("#tabs").innerHTML = items
+      .map(([id, icon, label]) => '<button class="tbb' + (nav.tab === id ? " on" : "") + (id === "player" && GT.engine.playing ? " live" : "") + '" data-act="tab" data-tab="' + id + '">' + ic(icon) + "<span>" + esc(label) + "</span></button>")
+      .join("");
+  }
+  GT.renderTabs = renderTabs;
+  GT.on("engine", renderTabs);
+
+  /* ---------- общие куски разметки ---------- */
+  GT.hdr = (o) =>
+    '<header class="hdr">' +
+    '<div class="hdr-l">' + (o.left || "") + "</div>" +
+    '<div class="hdr-c"><div class="hdr-t">' + (o.title || "") + "</div>" + (o.sub ? '<div class="hdr-s">' + o.sub + "</div>" : "") + "</div>" +
+    '<div class="hdr-r">' + (o.right || "") + "</div></header>";
+  GT.backBtn = () => '<button class="hbtn back" data-act="back">' + ic("back") + "<span>" + t("Назад", "Back") + "</span></button>";
+
+  GT.songRow = (s, opts) => {
+    opts = opts || {};
+    const lock = GT.locked(s) ? '<span class="lockb" title="Premium">' + ic("crown") + "</span>" : "";
+    const kind = s.type === "chords" ? t("аккорды", "chords") : t("табы", "tabs");
+    const r = GT.rating(s);
+    return (
+      '<div class="row" data-act="open" data-id="' + esc(s.id) + '">' +
+      '<div class="cover">' + GT.art.cover(s) + "</div>" +
+      '<div class="meta"><div class="tt">' + esc(GT.title(s)) + lock + '</div><div class="ar">' + esc(GT.artist(s)) + (opts.kind ? ' <span class="kind">· ' + kind + "</span>" : "") + "</div></div>" +
+      '<button class="ibtn star' + (GT.isFav(s.id) ? " on" : "") + '" data-act="fav" data-id="' + esc(s.id) + '" aria-label="' + t("В избранное", "Favorite") + '">' + ic("star", "", GT.isFav(s.id)) + "</button>" +
+      (r ? '<div class="pill">' + r.toFixed(1) + "</div>" : '<div class="pill dim">—</div>') +
+      "</div>"
+    );
+  };
+
+  /* ---------- листы снизу ---------- */
+  let sheetEl = null;
+  GT.sheet = (html, o) => {
+    o = o || {};
+    GT.closeSheet(true);
+    const w = document.createElement("div");
+    w.className = "sheet-wrap" + (o.full ? " full" : "") + (o.cls ? " " + o.cls : "");
+    w.innerHTML = '<div class="sheet-bg" data-act="sheet-close"></div><div class="sheet" role="dialog"><div class="sheet-grab"></div>' + html + "</div>";
+    $("#layer").appendChild(w);
+    requestAnimationFrame(() => w.classList.add("in"));
+    sheetEl = w;
+    w._onClose = o.onClose;
+    return w;
+  };
+  GT.closeSheet = (instant) => {
+    const w = sheetEl;
+    if (!w) return;
+    sheetEl = null;
+    if (w._onClose) w._onClose();
+    if (instant) {
+      w.remove();
+      return;
+    }
+    w.classList.remove("in");
+    setTimeout(() => w.remove(), 220);
+  };
+  GT.sheetOpen = () => sheetEl;
+
+  let toastT = 0;
+  GT.toast = (msg, ms) => {
+    const el = $("#toast");
+    el.textContent = msg;
+    el.classList.add("in");
+    clearTimeout(toastT);
+    toastT = setTimeout(() => el.classList.remove("in"), ms || 2200);
+  };
+
+  /* подтверждение в листе: resolve(true/false) */
+  GT.confirm = (title, text, okLabel, danger) =>
+    new Promise((res) => {
+      let done = false;
+      const fin = (v) => {
+        if (done) return;
+        done = true;
+        res(v);
+      };
+      GT.sheet(
+        '<div class="sh-pad"><h3 class="sh-t">' + esc(title) + "</h3>" + (text ? '<p class="sh-p">' + esc(text) + "</p>" : "") +
+        '<div class="sh-btns"><button class="btn ghost" data-act="sheet-close">' + t("Отмена", "Cancel") + '</button><button class="btn ' + (danger ? "danger" : "primary") + '" data-act="confirm-ok">' + esc(okLabel || "OK") + "</button></div></div>",
+        { onClose: () => fin(false) }
+      );
+      GT.acts["confirm-ok"] = () => {
+        fin(true);
+        GT.closeSheet();
+      };
+    });
+
+  /* ---------- обработка нажатий ---------- */
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest("[data-act]");
+    if (!el) return;
+    const f = GT.acts[el.dataset.act];
+    if (f) {
+      e.preventDefault();
+      f(el, e);
+    }
+  });
+  GT.acts.tab = (el) => GT.tab(el.dataset.tab);
+  GT.acts.back = () => GT.back();
+  GT.acts["sheet-close"] = () => GT.closeSheet();
+  GT.acts.fav = (el) => {
+    const on = GT.toggleFav(el.dataset.id);
+    GT.$$('[data-act="fav"][data-id="' + CSS.escape(el.dataset.id) + '"]').forEach((b) => {
+      b.classList.toggle("on", on);
+      b.innerHTML = ic("star", "", on);
+    });
+    GT.toast(on ? t("Добавлено в избранное", "Added to favorites") : t("Убрано из избранного", "Removed from favorites"), 1400);
+    if (top().s === "favorites") GT.refresh();
+  };
+  GT.acts.open = (el) => GT.openSong(el.dataset.id);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (sheetEl) GT.closeSheet();
+      else GT.back();
+    }
+    if (e.key === " " && top().s === "player" && !/input|textarea|select/i.test(document.activeElement.tagName)) {
+      e.preventDefault();
+      GT.acts["pl-play"] && GT.acts["pl-play"]();
+    }
+  });
+})(window.GT);

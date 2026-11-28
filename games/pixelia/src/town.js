@@ -26,6 +26,7 @@ const Town = (function () {
     barkeep: { n: 'Трактирщик', d: 'Держит таверну' },
     crafter: { n: 'Ремесленник', d: 'Мастерит в мастерской на продажу' },
     pirate: { n: 'Пират', d: 'Строит причалы, рыбачит с них и сторожит берег' },
+    raider: { n: 'Налётчик', d: 'Варвар из банды: нападает на деревни и грабит их запасы' },
     none: { n: 'Без дела', d: '' }
   };
   const CIVIC_PROF = { church: 'priest', library: 'scholar', tavern: 'barkeep', workshop: 'crafter' };
@@ -51,7 +52,8 @@ const Town = (function () {
   function note(txt, soc, big) {
     log.unshift({ t: dayStr(), txt, c: soc ? soc.color : null, big: !!big }); if (log.length > 80) log.pop(); if (onNote && big) onNote(txt);
     /* в личную летопись каждого, кто назван по имени (отдельным словом) */
-    if (S && S.ents) for (const e of S.ents) { if (!e.name || e.z) continue; const re = new RegExp('(^|[^А-Яа-яЁё])' + e.name + '([^А-Яа-яЁё]|$)'); if (re.test(txt)) { (e.plog || (e.plog = [])).unshift({ t: dayStr(), txt }); if (e.plog.length > 50) e.plog.length = 50; } }
+    const words = new Set(txt.split(/[^А-Яа-яЁё]+/));   /* имена — отдельными словами */
+    if (S && S.ents) for (const e of S.ents) { if (!e.name || e.z) continue; if (words.has(e.name)) { (e.plog || (e.plog = [])).unshift({ t: dayStr(), txt }); if (e.plog.length > 50) e.plog.length = 50; } }
   }
   let onNote = null;
 
@@ -74,15 +76,32 @@ const Town = (function () {
     if (s.leader !== best.id) { const was = s.leader; s.leader = best.id; if (was != null) note(best.name + ' — новый глава общества «' + s.name + '»', s, true); Life.emote(best, 'spark', 160); }
     return best;
   }
-  function found(group, parent) {
-    const s = { id: nextId++, name: socName(), color: COLORS[(nextId - 2) % COLORS.length], roof: ROOFS[(nextId - 2) % ROOFS.length],
+  /* дом для нового общества: брошенный целый дом рядом (b.soc == null) — или место под первый маленький дом */
+  function houseFor(group) {
+    const cx = group.reduce((a, e) => a + e.x, 0) / group.length;
+    let best = null, bd = 150;
+    for (const b of Houses.list) { if (b.soc != null || b.ruin || !b.done) continue; const d = Math.abs(b.x0 + b.w / 2 - cx); if (d < bd) { bd = d; best = b; } }
+    if (best) return { b: best };
+    if (Houses.list.filter((b) => !b.ruin).length >= 9) return null;
+    const site = Houses.findSite(cx, Houses.RW + 2, Houses.FH + 4, 140);
+    return site ? { site } : null;
+  }
+  /* банды варваров: свои названия и тёмные цвета знамён */
+  const BNAMES = ['Чёрного Ворона', 'Рыжего Пса', 'Кровавого Топора', 'Волчьей Стаи', 'Ржавого Крюка', 'Сломанного Меча', 'Дикого Вепря', 'Серой Акулы', 'Костяного Черепа', 'Красной Бороды'];
+  const BCOLORS = ['#3a3440', '#8a1e2a', '#4a5a2a', '#2a3a5a', '#6a3a1a'];
+  let bandK = 0;
+  function found(group, parent, hs, band) {
+    const s = { id: nextId++, name: band ? (group.some((e) => e.form === 'pirate') ? 'Пиратская шайка ' : 'Орда ') + BNAMES[(bandK + ((Math.random() * BNAMES.length) | 0)) % BNAMES.length] : socName(), color: band ? BCOLORS[bandK++ % BCOLORS.length] : COLORS[(nextId - 2) % COLORS.length], roof: ROOFS[(nextId - 2) % ROOFS.length], barb: !!band, raidAt: 0,
       leader: null, bank: 0, wood: 0, stone: 0, food: 12, water: 12, plan: null, born: dayStr(), short: 0, ticks: 0, rel: {}, war: {}, warT: {}, lost: 0 };
     socs.push(s);
     for (const e of group) { e.soc = s.id; for (const o of group) if (o !== e) e.rel[o.id] = Math.max(e.rel[o.id] || 0, .5); const n = Math.min(e.money || 0, 6); e.money -= n; s.bank += n + 6; s.wood += 4; }
     const L = elect(s);
     if (parent) { s.rel[parent.id] = parent.rel[s.id] = -4; }
-    if (parent) note('Раскол: ' + L.name + (L.fem ? ' увела ' : ' увёл ') + (group.length - 1) + ' чел. из «' + parent.name + '» и основал' + (L.fem ? 'а' : '') + ' «' + s.name + '»', s, true);
+    if (band) { note('Пришли варвары! ' + '«' + s.name + '»: ' + group.map((e) => e.name).join(', ') + ' — идут грабить деревни', s, true); for (const e of group) { e.prof = 'raider'; if (!e.weapon) e.weapon = Math.random() < .5 ? 'sword' : Math.random() < .5 ? 'axe' : 'spear'; } }
+    else if (parent) note('Раскол: ' + L.name + (L.fem ? ' увела ' : ' увёл ') + (group.length - 1) + ' чел. из «' + parent.name + '» и основал' + (L.fem ? 'а' : '') + ' «' + s.name + '»', s, true);
     else note('Основано общество «' + s.name + '». Глава — ' + (L ? L.name : '—'), s, true);
+    if (hs && hs.b) { hs.b.soc = s.id; hs.b.announced = true; hs.b.ver++; for (const r of hs.b.rooms) r.owners = []; note('«' + s.name + '» заняло ' + hs.b.name.toLowerCase() + ' и подняло над ним свой флаг', s); }
+    else if (hs && hs.site) { const b = Houses.create(s.id, hs.site, 1, ['home'], rf() < .5 ? 'wood' : 'plaster', s.roof); s.wood = Math.max(0, s.wood - 12); s.bank = Math.max(0, s.bank - 3); note((L ? L.name : 'Общество') + ' заложил' + (L && L.fem ? 'а' : '') + ' первый дом «' + s.name + '»', s); }
     for (const e of group) Life.emote(e, e === L ? 'spark' : 'note', 140);
     return s;
   }
@@ -92,6 +111,7 @@ const Town = (function () {
   function syncHomes() { S.homes.length = 0; for (const b of Houses.list) if (b.done && !b.ruin) b.rooms.forEach((r, ri) => { if (r.role === 'home') S.homes.push({ x: Houses.roomX(b, r.i) + Houses.RW / 2, y: Houses.standY(b, r.f), rx: b.x0, ry: Houses.floorRow(b, b.nf), b: b.id, ri }); }); }
   function tick() {
     syncHomes();
+    for (const b of Houses.list) if (b.soc != null && !byId(b.soc)) { b.soc = null; b.ver++; }   /* хозяев нет — знамя снимается */
     diplomacy();
     const people = S.ents.filter(alive);
     /* дети — в общество родителя */
@@ -100,25 +120,39 @@ const Town = (function () {
     const free = people.filter((e) => e.soc == null && e.age >= 16);
     for (const e of free) {
       if (e.soc != null) continue;
-      let best = null, bd = 110;
-      for (const s of socs) { const m = members(s); if (!m.length) continue; const L = ent(s.leader); if (L && (e.rel[L.id] || 0) < -1) continue; const d = Math.abs(center(s) - e.x); if (d < bd) { bd = d; best = s; } }
+      if (e.barb) {   /* варвары: в ближайшую банду, иначе своя банда из пришлых рядом (дома не нужны) */
+        let bb = null, bdd = 30; for (const o of people) { if (o === e || o.soc == null || Math.abs(o.y - e.y) > 20) continue; const s = byId(o.soc); if (!s || !s.barb) continue; const d = Math.abs(o.x - e.x); if (d < bdd) { bdd = d; bb = s; } }   /* в банду — только встретив её налётчика */
+        if (bb) { join(e, bb); e.prof = 'raider'; continue; }
+        found(free.filter((o) => o.soc == null && o.barb && Math.abs(o.x - e.x) < 80), null, null, true); continue;
+      }
+      /* вступить можно, только встретив кого-то из общества (рядом, на одной высоте): кто никого не встретил, о нём и не знает */
+      let best = null, bd = 26;
+      for (const o of people) { if (o === e || o.soc == null || Math.abs(o.y - e.y) > 20) continue; const s = byId(o.soc); if (!s || s.barb) continue; const L = ent(s.leader); if (L && (e.rel[L.id] || 0) < -1) continue; const d = Math.abs(o.x - e.x); if (d < bd) { bd = d; best = s; } }
       if (best) { join(e, best); continue; }
-      const near = free.filter((o) => o.soc == null && Math.abs(o.x - e.x) < 70 && Math.abs(o.y - e.y) < 40);
-      if (near.length >= 2) found(near);
+      const near = free.filter((o) => o.soc == null && !o.barb && Math.abs(o.x - e.x) < 70 && Math.abs(o.y - e.y) < 40);
+      /* общество появляется только вместе с домом: свободный (брошенный) дом рядом занимают, иначе сразу закладывают свой */
+      /* новое общество — когда собралось достаточно: иначе сначала ищут своих (Life: seek) и сбиваются в кучки */
+      if (e.freeAt == null) e.freeAt = S.frame;
+      const waited = S.frame - e.freeAt, noVillage = !socs.some((s) => !s.barb && members(s).length && Math.abs(center(s) - e.x) < 250);
+      if (near.length >= 4 || (near.length >= 3 && waited > 1200) || (near.length >= 2 && waited > 2400 && noVillage)) {   /* вчетвером — сразу; втроём — через ~20 с; вдвоём — через ~40 с и если деревень рядом нет */ const hs = houseFor(near); if (hs) { found(near, null, hs); continue; } }
     }
     for (let k = socs.length - 1; k >= 0; k--) {
       const s = socs[k], m = members(s);
-      if (!m.length) { if (!S.ents.some((e) => e.soc === s.id && alive(e))) { note('Общество «' + s.name + '» опустело', s, true); socs.splice(k, 1); for (const b of Houses.list) if (b.soc === s.id) b.soc = null; } continue; }
+      if (!m.length) { if (!S.ents.some((e) => e.soc === s.id && alive(e))) { note('Общество «' + s.name + '» опустело', s, true); socs.splice(k, 1); for (const b of Houses.list) if (b.soc === s.id) { b.soc = null; b.ver++; } } continue; }
       if (!alive(ent(s.leader)) || ent(s.leader).soc !== s.id) elect(s);
+      /* развитое общество: людей много или уже несколько домов — жители начинают носить цвета своего знамени (People: socTint) */
+      { const hs = Houses.list.filter((b) => b.soc === s.id && b.done && !b.ruin).length; if (!s.dev && (m.length >= 6 || (m.length >= 4 && hs >= 2))) { s.dev = true; note('«' + s.name + '» окрепло: жители начинают носить цвета своего знамени', s); } else if (s.dev && m.length < 3) s.dev = false; }
+      if (s.barb) { bandTick(s, m); continue; }   /* банда не строит, не селится и не раскалывается — она грабит */
       /* раскол: в большом обществе тот, кто не ладит с главой и обаятелен, уводит друзей */
       const L = ent(s.leader);
-      if (L && m.length >= 6 && ++s.ticks > 160 && rf() < .04) {
+      if (L && m.length >= 6 && ++s.ticks > 160 && rf() < .012) {
         const adults = m.filter((e) => e.age >= 18 && e !== L);
         const rebel = adults.filter((e) => (e.rel[L.id] || 0) < 1 && (e.cha || 0) > .45).sort((a, b) => (a.rel[L.id] || 0) - (b.rel[L.id] || 0))[0];
         if (rebel) {
           const group = [rebel].concat(m.filter((e) => e !== rebel && e !== L && (e.rel[rebel.id] || 0) > (e.rel[L.id] || 0) + .5 && rf() < .8));
           for (const kid of m) if (kid.age < 16 && group.some((g) => g.id === kid.par)) group.push(kid);
-          if (group.length >= 2 && group.length <= m.length - 2) { for (const e of group) { e.home = null; e.rel[L.id] = (e.rel[L.id] || 0) - 1; } found(group, s); }
+          const hs = group.length >= 2 && group.length <= m.length - 2 ? houseFor(group) : null;   /* уйти можно, только если есть куда: свой дом */
+          if (hs) { for (const e of group) { e.home = null; e.rel[L.id] = (e.rel[L.id] || 0) - 1; } found(group, s, hs); }
         }
       }
       /* еда и вода понемногу тратятся (голодом не морит, но жители чаще идут за водой и едой) */
@@ -138,6 +172,23 @@ const Town = (function () {
       if (s.want) { const dw = s.want.wood - s.wood, ds = s.want.stone - s.stone; const keep = Math.min(s.want.bank, 4); if (dw > 0 && s.bank - keep >= 2) { const n = Math.min(dw, Math.floor((s.bank - keep) / 2)); s.wood += n; s.bank -= n * 2; } if (ds > 0 && s.bank - keep >= 2) { const n = Math.min(ds, Math.floor((s.bank - keep) / 2)); s.stone += n; s.bank -= n * 2; } }
       settle(s, m);
       planBuilding(s, m);
+    }
+  }
+  /* банда: все взрослые — налётчики с оружием; кто стоит у домов врага во время налёта — тащит запасы */
+  function bandTick(s, m) {
+    s.food = Math.max(0, (s.food || 0) - m.length * .01);
+    for (const e of m) if (e.age >= 16) { if (e.prof !== 'raider') e.prof = 'raider'; if (!e.weapon && (s.wood >= 3 || rf() < .2)) { e.weapon = rf() < .5 ? 'club' : 'spear'; s.wood = Math.max(0, s.wood - 3); } }
+    for (const k in s.war) {
+      if (!s.war[k]) continue; const v = byId(+k); if (!v) continue;
+      let took = 0;
+      for (const e of m) {
+        if (e.age < 16 || e.fight || e.dying) continue;
+        const b = Houses.list.find((h) => h.soc === v.id && !h.ruin && e.x > h.x0 - 3 && e.x < h.x0 + h.w + 3 && Math.abs(e.y - h.g) < 40); if (!b) continue;
+        const f = Math.min(2, v.food || 0), w = Math.min(2, v.wood || 0), c = Math.min(2, v.bank || 0);
+        v.food -= f; v.wood -= w; v.bank -= c; s.food += f; s.wood += w; s.bank += c; e.money = (e.money || 0) + (c ? 1 : 0); took += f + w + c;
+        if (f + w + c) { e.txt = 'Грабит «' + v.name + '»'; if (rf() < .2) Life.emote(e, 'money', 60); }
+      }
+      if (took && !(s.robbed && s.robbed[v.id])) { (s.robbed || (s.robbed = {}))[v.id] = 1; note('«' + s.name + '» грабит «' + v.name + '»: тащат еду, дерево и монеты', v, true); }
     }
   }
   function roleOfProf(p) { for (const k in CIVIC_PROF) if (CIVIC_PROF[k] === p) return k; return null; }
@@ -260,12 +311,29 @@ const Town = (function () {
   function diplomacy() {
     for (let i = 0; i < socs.length; i++) for (let j = i + 1; j < socs.length; j++) {
       const a = socs[i], b = socs[j], ma = members(a), mb = members(b); if (!ma.length || !mb.length) continue;
+      if (a.barb && b.barb) continue;   /* банды друг друга не трогают */
+      if (a.barb || b.barb) { raid(a.barb ? a : b, a.barb ? b : a, a.barb ? ma : mb, a.barb ? mb : ma); continue; }
       let sum = 0, n = 0, wed = 0;
       for (const e of ma) for (const o of mb) { sum += e.rel[o.id] || 0; n++; if (e.mate === o.id) wed++; }
       const avg = n ? sum / n : 0, close = Math.abs(center(a) - center(b)) < 90 && ma.length >= 4 && mb.length >= 4;
-      let r = relOf(a, b); r += (avg * 1.5 - r) * .05 + wed * .05 - (close ? .25 : 0);
-      if (close && rf() < .01) { r -= 1; note('Спор из-за земли между «' + a.name + '» и «' + b.name + '»', a); }
+      let r = relOf(a, b); r += (avg * 1.5 - r) * .05 + wed * .05 - (close && r < 4 ? .25 : 0);   /* друзьям теснота не мешает */
+      if (close && r < 4 && rf() < .01) { r -= 1; note('Спор из-за земли между «' + a.name + '» и «' + b.name + '»', a); }
       setRel(a, b, r);
+      /* долгая крепкая дружба соседей (отношение ≥ 6 около минуты, без войны) — общества сливаются в одно */
+      if (!a.war[b.id] && r >= 6 && Math.abs(center(a) - center(b)) < 200) { const mt = a.mergeT || (a.mergeT = {}); mt[b.id] = (mt[b.id] || 0) + 1; if (mt[b.id] > 40 && rf() < .08) { merge(a, b, ma, mb); return; } }
+      else if (a.mergeT) a.mergeT[b.id] = 0;
+      /* редкий путь к объединению — переворот: жители недовольны своим главой (неприязнь или подавленность),
+         а главу соседей уважают заметно больше — свергают своего и переходят к соседям */
+      if (!a.war[b.id] && r >= 1 && Math.abs(center(a) - center(b)) < 260) for (const [x, y, mx] of [[a, b, ma], [b, a, mb]]) {
+        const Lx = ent(x.leader), Ly = ent(y.leader); if (!Lx || !Ly || mx.length < 2) continue;
+        const ad = mx.filter((e) => e.age >= 16 && e !== Lx); if (!ad.length) continue;
+        const avg = (f) => ad.reduce((t, e) => t + f(e), 0) / ad.length, own = avg((e) => e.rel[Lx.id] || 0), other = avg((e) => e.rel[Ly.id] || 0), mood = avg((e) => e.mood || 0);
+        if ((own < 0 || mood < -2) && other > own + 2 && rf() < .004) {
+          note('Переворот! Жители «' + x.name + '» свергли главу ' + Lx.name + ' и присоединились к «' + y.name + '»', y, true);
+          Life.emote(Lx, 'broken', 200); for (const e of ad) e.rel[Lx.id] = (e.rel[Lx.id] || 0) - 1;
+          mergeInto(x, y, true); return;
+        }
+      }
       const adults = (m) => m.filter((e) => e.age >= 16 && e.age < 62).length;
       if (!a.war[b.id]) {
         if (r < -5 && adults(ma) >= 3 && adults(mb) >= 3 && rf() < .15) {
@@ -291,6 +359,86 @@ const Town = (function () {
       }
     }
   }
+  /* слияние: меньшее общество вливается в большее — жители, дома (со знамёнами), шахты, причалы, громоотводы, огороды, все запасы */
+  function merge(a, b, ma, mb) { const big = ma.length >= mb.length ? a : b; mergeInto(big === a ? b : a, big); }
+  function mergeInto(small, big, coup) {
+    for (const e of S.ents) if (e.soc === small.id) e.soc = big.id;
+    for (const h of Houses.list) if (h.soc === small.id) { h.soc = big.id; h.ver++; }
+    if (typeof Works !== 'undefined') for (const L of [Works.mines, Works.docks, Works.rods, Works.gardens]) for (const o of L) if (o.soc === small.id) o.soc = big.id;
+    for (const k of ['bank', 'wood', 'stone', 'food', 'water']) big[k] = (big[k] || 0) + (small[k] || 0);
+    big.dev = big.dev || small.dev;
+    socs.splice(socs.indexOf(small), 1);
+    for (const o of socs) { for (const k of ['rel', 'war', 'warT', 'warAt', 'warN', 'mergeT']) if (o[k]) delete o[k][small.id]; }
+    const L = elect(big);
+    if (!coup) note('Союз! «' + small.name + '» и «' + big.name + '» объединились в одно общество «' + big.name + '»' + (L ? '. Глава — ' + L.name : ''), big, true);
+    for (const e of members(big)) Life.emote(e, 'heart', 160);
+  }
+  /* защита от налёта: все просыпаются; если у защитников или у дружественных соседей (отношение ≥ 4, рядом) есть оружие —
+     соседи приходят на помощь (вступают в войну с бандой). Раздавать всем подручное оружие пробовали — стало хуже:
+     вооружённые бросаются на банду издалека поодиночке */
+  function rally(band, v) {
+    const friends = socs.filter((f) => f !== v && !f.barb && relOf(f, v) >= 4 && !f.war[band.id] && members(f).length && Math.abs(center(f) - center(v)) < 320);
+    const armed = [v].concat(friends).some((s) => members(s).some((e) => e.weapon && e.age >= 16 && e.age < 62));
+    const side = armed ? [v].concat(friends) : [v];   /* соседи приходят, только если у защитников есть настоящее оружие */
+    for (const s of side) {
+      for (const e of members(s)) {
+        if (e.sleep) { e.sleep = 0; e.task = null; e.tt = 0; }
+      }
+      if (s !== v) { declareWar(band, s); note('«' + s.name + '» идёт на помощь «' + v.name + '» против «' + band.name + '»', s, true); }
+    }
+    note('«' + v.name + '» поднимается на защиту', v);
+  }
+  /* налёт: банда всегда враждебна; если сейчас ни с кем не воюет и передышка кончилась — нападает на ближайшую деревню.
+     Мир — как в обычной войне (потери, затишье, долгий срок); сдавшаяся деревня отдаёт банде и часть казны */
+  function raid(band, v, mb, mv) {
+    setRel(band, v, -8);
+    const fighters = mb.filter((e) => e.age >= 16 && e.age < 62 && !e.dying).length;
+    if (!band.war[v.id]) {
+      if (Object.values(band.war).some(Boolean) || !fighters || S.frame < (band.raidAt || 0)) return;
+      const near = socs.filter((o) => !o.barb && members(o).length).sort((p, q) => Math.abs(center(p) - center(band)) - Math.abs(center(q) - center(band)))[0];
+      if (near !== v || rf() > .35) return;
+      band.war[v.id] = v.war[band.id] = true; band.warT[v.id] = v.warT[band.id] = 0; band.lost = v.lost = 0; band.lossSeen = 0; band.lossAt = 0; if (band.robbed) band.robbed[v.id] = 0;
+      (band.warAt || (band.warAt = {}))[v.id] = (v.warAt || (v.warAt = {}))[band.id] = S.frame; (band.warN || (band.warN = {}))[v.id] = fighters; (v.warN || (v.warN = {}))[band.id] = Math.max(1, mv.filter((e) => e.age >= 16 && e.age < 62).length);
+      note('Налёт! «' + band.name + '» напала на «' + v.name + '»', v, true);
+      for (const e of mb.concat(mv)) Life.emote(e, 'alert', 160);
+      rally(band, v);
+      return;
+    }
+    band.warT[v.id]++; v.warT[band.id] = band.warT[v.id];
+    const loss = band.lost + v.lost; if (loss !== band.lossSeen) { band.lossSeen = loss; band.lossAt = band.warT[v.id]; }
+    const nb = (band.warN && band.warN[v.id]) || 2, nv = (v.warN && v.warN[band.id]) || 2;
+    const bandBeat = band.lost >= Math.max(1, nb * .5) || !fighters, vBeat = v.lost >= Math.max(2, nv * .35) || !mv.some((e) => e.age >= 16 && e.age < 62);
+    const calm = band.warT[v.id] - (band.lossAt || 0) > 90;
+    if (!(bandBeat || vBeat || (calm && rf() < .12) || (band.warT[v.id] > 220 && rf() < .06))) return;
+    band.war[v.id] = v.war[band.id] = false; band.raidAt = S.frame + 2400 + rr(2400);   /* передышка ~40–80 с, потом новый налёт */
+    if (vBeat && !bandBeat) {
+      const f = Math.round((v.food || 0) * .4), w = Math.round((v.wood || 0) * .4), c = Math.round((v.bank || 0) * .5);
+      v.food -= f; v.wood -= w; v.bank -= c; band.food += f; band.wood += w; band.bank += c;
+      note('«' + v.name + '» откупилось от налётчиков: «' + band.name + '» уносит еду ' + f + ', дерево ' + w + ', монеты ' + c, v, true);
+    } else if (bandBeat) note('«' + v.name + '» отбилось от налёта: «' + band.name + '» отступает', v, true);
+    else note('«' + band.name + '» ушла от «' + v.name + '» с награбленным', v, true);
+    for (const e of mb.concat(mv)) Life.emote(e, 'note', 140);
+  }
+  /* отношения по воле игрока (кнопка в «Обществах»): союз, дружба, нейтралитет, напряжённость, война или мир.
+     Жители двух обществ тоже меняют отношение друг к другу — иначе общее мнение быстро вернёт старое */
+  function declareWar(a, b) {
+    const adults = (m) => m.filter((e) => e.age >= 16 && e.age < 62).length;
+    a.war[b.id] = b.war[a.id] = true; a.warT[b.id] = b.warT[a.id] = 0; a.lost = b.lost = 0; a.lossSeen = 0; a.lossAt = 0;
+    (a.warAt || (a.warAt = {}))[b.id] = (b.warAt || (b.warAt = {}))[a.id] = S.frame; (a.warN || (a.warN = {}))[b.id] = Math.max(1, adults(members(a))); (b.warN || (b.warN = {}))[a.id] = Math.max(1, adults(members(b)));
+    for (const e of members(a).concat(members(b))) Life.emote(e, 'alert', 160);
+  }
+  function setRelation(aId, bId, mode) {
+    const a = byId(aId), b = byId(bId); if (!a || !b || a === b) return;
+    const ma = members(a), mb = members(b), barb = a.barb || b.barb;
+    const shift = { ally: 3, friend: 1.5, tense: -2 }[mode];
+    if (!barb) for (const e of ma) for (const o of mb) { const f = (v) => mode === 'neutral' ? v * .5 : Math.max(-8, Math.min(8, v + shift)); if (shift != null || mode === 'neutral') { e.rel[o.id] = f(e.rel[o.id] || 0); o.rel[e.id] = f(o.rel[e.id] || 0); } }
+    if (mode === 'war') { if (!a.war[b.id]) { declareWar(a, b); if (!barb) setRel(a, b, Math.min(relOf(a, b), -6)); note('Война! «' + a.name + '» и «' + b.name + '» — по воле небес', a, true); } return; }
+    if (a.war[b.id]) { a.war[b.id] = b.war[a.id] = false; for (const e of ma.concat(mb)) Life.emote(e, 'note', 140); }
+    if (barb) { const band = a.barb ? a : b; band.raidAt = S.frame + 3600; note('Мир с «' + band.name + '»: налётчики уходят', a.barb ? b : a, true); return; }
+    const v = { ally: 8, friend: 4, neutral: 0, tense: -4, peace: -1 }[mode]; if (v == null) return;
+    setRel(a, b, v); if (a.mergeT) a.mergeT[b.id] = 0; if (b.mergeT) b.mergeT[a.id] = 0;
+    note('«' + a.name + '» и «' + b.name + '»: ' + ({ ally: 'теперь союзники', friend: 'теперь дружат', neutral: 'держат нейтралитет', tense: 'в напряжении', peace: 'заключили мир' })[mode], a, true);
+  }
   /* кто-то пал в бою */
   function onSlain(k, v) {
     const sv = byId(v.soc), sk = byId(k.soc);
@@ -310,5 +458,5 @@ const Town = (function () {
     if (r <= -3) return 'Враг'; if (r < 0) return 'Неприязнь'; if (r >= 6) return 'Лучший друг'; if (r >= 2) return 'Друг'; if (r > 0) return 'Знакомый';
     return 'Не знакомы';
   }
-  return { dayStr, step, clear, earn, give, pay, place, site, homeOf, members, byId, socs, log, PROF, relLabel, center, note, onSlain, incident, relSocLabel, set onNote(f) { onNote = f; } };
+  return { setRelation, dayStr, step, clear, earn, give, pay, place, site, homeOf, members, byId, socs, log, PROF, relLabel, center, note, onSlain, incident, relSocLabel, set onNote(f) { onNote = f; } };
 })();

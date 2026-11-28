@@ -97,7 +97,15 @@ function start(j,w){var gid=j.id,MB=/^[A-Za-z0-9_]{3,64}$/.test(j.bot||"")?j.bot
         p.then(sm,function(x){sm({ok:false,err:(x&&x.code)||(x&&x.status===429?"rate_limit":"err")})});return}
       if(d.coopix==="stats"){hub("statput",{method:"POST",body:{game:gid,regrabs:Math.trunc(+d.regrabs)||0,best:Math.trunc(+d.best)||0}})
         .then(function(r){send({coopix:"stats",ok:true,regrabs:r.regrabs,best:r.best})},function(){send({coopix:"stats",ok:false})});return}
-      if(d.coopix==="market")openTg("https://t.me/"+MB+"?startapp")})})}
+      if(d.coopix==="menuok"){menuTip();return}
+      if(d.coopix==="market")openTg("https://t.me/"+MB+"?startapp")});
+    /* «Настроить игру» на 2 секунды (как в маркете): нажатие отправляет игру в её главное меню */
+    function menuTip(){if(document.querySelector(".gm-tip"))return;var b=document.createElement("button");b.type="button";b.className="gm-tip";
+      b.style.cssText="position:fixed;z-index:100001";b.innerHTML='<svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1l-.4-2.7h-4l-.4 2.7a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.7h4l.4-2.7a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>Настроить игру';
+      (document.body||document.documentElement).appendChild(b);
+      var hide=function(){b.classList.remove("on");setTimeout(function(){b.remove()},300)};
+      b.addEventListener("click",function(){send({coopix:"menu"});hide();setTimeout(function(){try{f.focus()}catch(e){}},50)});
+      requestAnimationFrame(function(){requestAnimationFrame(function(){b.classList.add("on")})});setTimeout(hide,2000)}})}
 })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a0618">
@@ -350,6 +358,14 @@ body:not(.onhome) .top{--ts:.6;transform:scale(var(--ts));transform-origin:50% 0
 /* режим игры: от магазина остаётся только окно игры на весь экран */
 body.gamemode>*:not(.gmv){display:none!important}
 .gmv{position:fixed;inset:0;z-index:100000;background:#000}.gmv iframe{display:block;width:100%;height:100%;border:0;background:#000}
+/* «Настроить игру»: игры стартуют сразу в партию; маленькая плашка сверху на 2 секунды ведёт в главное меню игры */
+.gm-tip{position:absolute;left:50%;top:calc(var(--top,0px) + 62px);z-index:2;display:flex;align-items:center;gap:8px;height:40px;padding:0 16px 0 12px;
+  font:700 15px/1 Montserrat,system-ui,sans-serif;color:#fff;white-space:nowrap;background:rgba(20,12,44,.86);border:1.5px solid rgba(165,107,255,.7);border-radius:999px;
+  box-shadow:0 6px 20px rgba(0,0,0,.45),0 0 14px rgba(165,107,255,.35);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);cursor:pointer;
+  opacity:0;transform:translate(-50%,-12px);transition:opacity .25s,transform .25s cubic-bezier(.2,.9,.3,1.2)}
+.gm-tip.on{opacity:1;transform:translate(-50%,0)}
+.gm-tip svg{width:18px;height:18px;fill:#d6bcff;color:#d6bcff}
+.gm-tip:active{transform:translate(-50%,0) scale(.95)}
 /* платные игры: золотая рамка, ценник «⭐ N» справа сверху; купленные — «✓ КУПЛЕНО» */
 .card.paid .shell{background:linear-gradient(120deg,#ffe27a,#c8871a 35%,#fff1a8 55%,#b5780f 80%,#ffd84d)}
 .card.paid .shell-in{top:6px;left:6px;right:6px;bottom:6px} /* у платной рамка видна: золотой край 6px */
@@ -3490,6 +3506,12 @@ function topInj(){let t=0,bt=0;try{const w=window.Telegram&&Telegram.WebApp;if(w
 function withSave(html,saved,items){const mapInj=mapLinkInj()+statsInj()+topInj();let lang="";try{lang=String((window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initDataUnsafe&&Telegram.WebApp.initDataUnsafe.user&&Telegram.WebApp.initDataUnsafe.user.language_code)||navigator.language||"").replace(/[^\w-]/g,"").slice(0,12)}catch(e){}
   const inj="<script>window.__CPX_LANG="+JSON.stringify(lang)+";window.__CPX_SAVE="+JSON.stringify(saved||{}).replace(/</g,"\\u003c")+";window.__CPX_ITEMS="+JSON.stringify(items||[]).replace(/</g,"\\u003c")+"<\/script>";
   return /<head[^>]*>/i.test(html)?html.replace(/<head[^>]*>/i,m=>m+inj+mapInj):inj+mapInj+html}
+/* «Настроить игру»: один раз за запуск, 2 секунды; нажатие шлёт игре {coopix:"menu"}, и она открывает своё главное меню */
+function gameMenuTip(o,f){if(o.querySelector(".gm-tip"))return;
+  const b=document.createElement("button");b.type="button";b.className="gm-tip";b.innerHTML=IC.gear+"Настроить игру";o.append(b);
+  const hide=()=>{b.classList.remove("on");setTimeout(()=>b.remove(),300)};
+  b.addEventListener("click",()=>{try{sfx.tap()}catch(e){}try{f.contentWindow.postMessage({coopix:"menu"},"*")}catch(e){}hide();setTimeout(()=>{try{f.focus()}catch(e){}},50)});
+  requestAnimationFrame(()=>requestAnimationFrame(()=>b.classList.add("on")));setTimeout(hide,2000)}
 function gameMode(html,title,gid,saved,items){window.__gm=1;
   try{MUS.el&&MUS.el.pause();MUS.unlocked=false}catch(e){}
   try{LIVE.forEach(c=>c.destroy());LIVE=[];listEl.innerHTML=""}catch(e){}
@@ -3505,6 +3527,7 @@ function gameMode(html,title,gid,saved,items){window.__gm=1;
     if(e.data.coopix==="buy"&&gid&&typeof e.data.item==="string"){gameBuyItem(gid,e.data.item.slice(0,40),String(e.data.name||"").slice(0,40),f);return}
     if(e.data.coopix==="maps"&&gid&&typeof e.data.op==="string"){gameMaps(gid,e.data,f);return}
     if(e.data.coopix==="stats"&&gid){gameStatPut(gid,e.data,f);return}
+    if(e.data.coopix==="menuok"){gameMenuTip(o,f);return} /* игра умеет уходить в главное меню по сообщению — показываем «Настроить игру» */
     if(e.data.coopix!=="market")return;const url="https://t.me/"+MARKET_BOT+"?startapp";
     try{if(TGW&&TGW.openTelegramLink){TGW.openTelegramLink(url);return}}catch(x){}try{window.open(url,"_blank","noopener")}catch(x){}});
   document.body.append(o);document.body.classList.add("gamemode");document.body.style.overflow="hidden";

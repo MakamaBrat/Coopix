@@ -3112,4 +3112,9 @@ uiTxt();
 
 /* сразу бой, без главного меню: меню — в паузе (кнопка в углу или Esc → «Главное меню») */
 init();uiStart();requestAnimationFrame(loop);
-</script></body></html>
+</script><script>/* Coopix Market: игра стартует сразу в партию, маркет на 2 секунды показывает «Настроить игру».
+   Нажатие присылает {coopix:"menu"} — уходим в главное меню игры. menuok говорит маркету, что игра это умеет. */
+(function(){if(window.parent===window)return;function go(){if(typeof uiExit==="function"&&!(UI.open&&UI.v==="main"))uiExit();}
+addEventListener("message",function(e){if(e.source===window.parent&&e.data&&e.data.coopix==="menu")try{go()}catch(x){}});
+try{window.parent.postMessage({coopix:"menuok"},"*")}catch(x){}})();</script>
+</body></html>

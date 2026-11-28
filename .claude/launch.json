@@ -1,4 +1,4 @@
-﻿{
+{
     "version": "0.0.1",
     "configurations": [
         {
@@ -36,7 +36,15 @@
         {
             "name": "public-py",
             "runtimeExecutable": "C:/Users/15mak/AppData/Local/Programs/Python/Python312/python.exe",
-            "runtimeArgs": ["-m", "http.server", "5182", "--bind", "127.0.0.1", "--directory", "public"],
+            "runtimeArgs": [
+                "-m",
+                "http.server",
+                "5182",
+                "--bind",
+                "127.0.0.1",
+                "--directory",
+                "public"
+            ],
             "port": 5182
         },
         {
@@ -52,6 +60,20 @@
                 "games/pixelia/src"
             ],
             "port": 5181
+        },
+        {
+            "name": "guitartabs",
+            "runtimeExecutable": "C:/Users/15mak/AppData/Local/Programs/Python/Python312/python.exe",
+            "runtimeArgs": [
+                "-m",
+                "http.server",
+                "5183",
+                "--bind",
+                "127.0.0.1",
+                "--directory",
+                "games/guitartabs"
+            ],
+            "port": 5183
         }
     ]
 }

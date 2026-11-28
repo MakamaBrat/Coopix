@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guitar Tabs · стенд магазина</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #ccc; font: 13px system-ui, sans-serif; }
+  #bar { position: fixed; top: 0; left: 0; right: 0; height: 30px; display: flex; gap: 8px; align-items: center; padding: 0 8px; background: #222; z-index: 2; }
+  #bar button { background: #333; color: #eee; border: 1px solid #555; border-radius: 6px; padding: 3px 8px; }
+  #log { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60%; }
+  iframe { position: fixed; top: 30px; left: 0; width: 100%; height: calc(100% - 30px); border: 0; }
+</style>
+</head>
+<body>
+<!-- Локальный стенд: запускает собранный GuitarTabs.html так же, как маркет (public/index.html):
+     iframe srcdoc с sandbox="allow-scripts allow-pointer-lock" (без allow-same-origin → localStorage недоступен),
+     вставка __CPX_LANG/__CPX_SAVE/__CPX_ITEMS и ответы на сообщения save / buy / file. Оплата здесь имитируется. -->
+<div id="bar">
+  <button id="reload">Перезапуск</button>
+  <button id="reset">Сбросить сохранение и покупки</button>
+  <label><input type="checkbox" id="fail"> оплата отменяется</label>
+  <span id="log"></span>
+</div>
+<iframe id="f" sandbox="allow-scripts allow-pointer-lock"></iframe>
+<script>
+  const KEY = "cpx-test-guitartabs", IKEY = "cpx-test-guitartabs-items";
+  const log = (s) => { document.getElementById("log").textContent = new Date().toLocaleTimeString() + " " + s; console.log("[market]", s); };
+  const save = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; } };
+  const items = () => { try { return JSON.parse(localStorage.getItem(IKEY) || "[]"); } catch (e) { return []; } };
+  const f = document.getElementById("f");
+  let html = "";
+  async function start() {
+    if (!html) html = await (await fetch("../GuitarTabs.html", { cache: "reload" })).text();
+    const inj = "<script>window.__CPX_LANG='ru';window.__CPX_SAVE=" + JSON.stringify(save()).replace(/</g, "\\u003c") + ";window.__CPX_ITEMS=" + JSON.stringify(items()) + ";window.__CPX_TOP=0;window.__CPX_BOT=0;<\/script>";
+    /* #auto: сценарий внутри песочницы (звёздочка, покупка, своя песня) с отчётом сообщением {coopix:"test"} */
+    const auto = location.hash === "#auto" ? "<script>setTimeout(function(){var r={};try{localStorage.length;r.ls='ok'}catch(e){r.ls='blocked'}" +
+      "r.premBefore=GT.isPremium();r.favBefore=GT.state.fav.slice();r.mineBefore=GT.state.mine.length;" +
+      "if(!GT.isFav('korobeiniki'))document.querySelector('[data-act=fav][data-id=korobeiniki]').click();" +
+      "GT.saveMine({id:'utest',user:true,type:'chords',title:'Тест',artist:'',bpm:90,time:[4,4],src:'[Am]Раз [G]два'});" +
+      "GT.tab('premium');var b=document.querySelector('[data-act=buy]');if(b)b.click();" +
+      "setTimeout(function(){r.premAfter=GT.isPremium();r.favAfter=GT.state.fav.slice();r.mineAfter=GT.state.mine.length;r.screen=GT.top().s;parent.postMessage({coopix:'test',r:r},'*')},1600)},600)<\/script>" : "";
+    f.srcdoc = html.replace("<head>", "<head>" + inj).replace("</body>", auto + "</body>");
+    log("запущено, ключей в сохранении: " + Object.keys(save()).length + ", покупки: " + JSON.stringify(items()));
+  }
+  addEventListener("message", (e) => {
+    if (e.source !== f.contentWindow) return;
+    const d = e.data, send = (m) => f.contentWindow.postMessage(m, "*");
+    if (!d || !d.coopix) return;
+    if (d.coopix === "save") {
+      const o = save();
+      for (const k in d.data) { if (d.data[k] === null) delete o[k]; else o[k] = String(d.data[k]); }
+      localStorage.setItem(KEY, JSON.stringify(o));
+      log("save: " + Object.keys(d.data).join(", "));
+    } else if (d.coopix === "buy") {
+      log("buy: " + d.item + " (" + d.name + ")");
+      setTimeout(() => {
+        if (document.getElementById("fail").checked) return send({ coopix: "items", list: [], fail: "cancel" });
+        const l = items(); if (!l.includes(d.item)) l.push(d.item);
+        localStorage.setItem(IKEY, JSON.stringify(l));
+        send({ coopix: "items", list: l, bought: d.item });
+      }, 700);
+    } else if (d.coopix === "file") {
+      log("file: " + d.name + ", " + d.data.length + " знаков");
+      send({ coopix: "filedone", ok: true, via: "bot" });
+    } else if (d.coopix === "market") log("market: открыть бота магазина");
+    else if (d.coopix === "test") { window.__test = d.r; log("test: " + JSON.stringify(d.r)); }
+  });
+  document.getElementById("reload").onclick = () => { html = ""; start(); };
+  document.getElementById("reset").onclick = () => { localStorage.removeItem(KEY); localStorage.removeItem(IKEY); html = ""; start(); };
+  start();
+</script>
+</body>
+</html>

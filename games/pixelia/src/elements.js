@@ -106,7 +106,7 @@ const CATS = [
   { id: 'gas', name: 'Газы', icon: 'puff', els: ['FIRE', 'STEAM', 'SMOKE', 'GAS'] },
   { id: 'solid', name: 'Твёрдое', icon: 'block', els: ['STONE', 'WALL', 'METAL', 'GLASS', 'WOOD', 'ICE', 'LEAF'] },
   { id: 'life', name: 'Жизнь', icon: 'seed', els: ['SEED', 'CONE', 'FSEED', 'FLY', 't:HUMAN', 't:ZOMBIE'] },
-  { id: 'tech', name: 'Механизмы', icon: 'bulb', els: ['SPARK', 'BATT', 'LAMP', 'CLONE', 'VOID'] },
+  { id: 'tech', name: 'Техника', icon: 'bulb', els: ['SPARK', 'BATT', 'LAMP', 'CLONE', 'VOID'] },
   { id: 'power', name: 'Силы', icon: 'bolt', els: ['t:LIGHTNING', 't:METEOR', 't:BLAST', 't:BOMB', 't:MINE', 't:DRONE', 't:ROCKET', 't:GRENADE', 't:CLUSTER', 't:GASGREN', 't:SMOKE', 't:FLASH', 't:WIND', 't:HEAT', 't:COLD'] }
 ];
 const TOOLS = {

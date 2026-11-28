@@ -3,8 +3,8 @@
 const Render = (function () {
   const { AIR, WALL, SKY, EARTH, SAND, SNOW, SALT, GUNP, ASH, WATER, BRINE, OIL, LAVA, ACID, MUD, FIRE, STEAM, SMOKE, GAS, STONE, METAL, GLASS,
     WOOD, ICE, LEAF, SEED, SPROUT, SPARK, BATT, LAMP, CLONE, VOID, FLY } = E;
-  const R = { lens: false, W: 0, H: 0 };
-  let cv, ctx, img, u32, gcv, gctx, gimg, gu32, lw, lh, light, lit, ltmp, bgcv, tick = 0, litKey = -1;
+  const R = { lens: false, relief: true, W: 0, H: 0 };
+  let cv, ctx, img, u32, gcv, gctx, gimg, gu32, lw, lh, light, lit, ltmp, wid, bgcv, tick = 0, litKey = -1;
   const clamp = (v) => v < 0 ? 0 : v > 255 ? 255 : v | 0;
   const px = (r, g, b, a) => ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
   const PAL = new Uint32Array(NT * 256), GRASS = new Uint32Array(256), LAVAPAL = new Uint32Array(256), FIREPAL = new Uint32Array(32);
@@ -80,13 +80,87 @@ const Render = (function () {
     img = ctx.createImageData(W, H); u32 = new Uint32Array(img.data.buffer);
     lw = Math.ceil(W / 2); lh = Math.ceil(H / 2);
     gcv.width = lw; gcv.height = lh; gctx = gcv.getContext('2d'); gimg = gctx.createImageData(lw, lh); gu32 = new Uint32Array(gimg.data.buffer);
-    light = new Float32Array(lw * lh * 3); lit = new Float32Array(lw * lh * 3); ltmp = new Float32Array(lw * lh * 3);
+    light = new Float32Array(lw * lh * 3); lit = new Float32Array(lw * lh * 3); ltmp = new Float32Array(lw * lh * 3); wid = new Float32Array(lw * lh * 3);
     const ec = document.getElementById('ents'); if (ec && typeof People !== 'undefined') People.init(ec, W, H);
     if (typeof Houses !== 'undefined') Houses.init(document.getElementById('bld'), W, H);
     Sky.init(bgcv, W, H); litKey = -1;
   }
 
-  const LK = 7;   /* сила света от источников */
+  /* ---------- рельеф: объём и фактура земли (только отрисовка, на симуляцию не влияет) ----------
+     Для каждой клетки грунта считаем расстояние до открытого места (воздух, вода, газ): у поверхности грунт светлый,
+     в глубине темнеет — гора читается объёмом, а не плоской заливкой. Края: верх подсвечен, низ навесов в тени,
+     свет чуть слева. Фактура: у камня — пласты, пятна, трещины и блёстки; у земли — комья и камешки; дёрн под травой;
+     под водой грунт синеет. Над травой — редкие травинки. Пересчёт раз в 3 кадра */
+  const TERR = new Uint8Array(NT); for (const t of [EARTH, SAND, SNOW, SALT, GUNP, ASH, MUD, STONE, METAL, WALL]) TERR[t] = 1;
+  let DEP = null, AOK = null, SHK = null, UW = null, WD = null, WF = null, TXS = null, TXE = null, TXW = null, TUFT = null, terrN = 0;
+  const hash = (x, y) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  function vnoise(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  }
+  function buildTex(W, H) {
+    const N = W * H; DEP = new Uint8Array(N); AOK = new Uint8Array(N); SHK = new Uint8Array(N).fill(128); UW = new Uint8Array(N); WD = new Uint8Array(N); WF = new Uint8Array(N); TXS = new Float32Array(N); TXE = new Float32Array(N); TXW = new Uint8Array(N); TUFT = new Uint8Array(W); terrN = N;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, warp = Math.sin(x * .09) * 2.2 + vnoise(x * .05, 3.7) * 5, band = Math.floor((y + warp) / 4.5);
+      const bh = hash(band, 77); let f = 1 + (bh - .5) * .16;   /* пласты */
+      /* часть пластов тёплая (охра, как скалы на фоне), часть — холодная */
+      TXW[i] = bh > .55 ? Math.round((40 + (bh - .55) * 160) * (.75 + vnoise(x / 11, y / 5 + 20) * .5)) : bh < .18 ? 1 : 0;
+      f *= 1 + (vnoise(x / 6, y / 4) - .5) * .2;           /* пятна */
+      if (Math.abs(vnoise(x / 9 + 40, y / 7 + 9) - .5) < .02 && vnoise(x / 16 + 5, y / 12 + 3) > .62) f *= .84;   /* редкие трещины */
+      if (hash(x, y) < .018) f *= 1.16;                     /* блёстки */
+      TXS[i] = f;
+      TXE[i] = 1 + (vnoise(x / 5 + 70, y / 3.5) - .5) * .16;   /* комья земли */
+    }
+    for (let x = 0; x < W; x++) { const h = hash(x, 991); TUFT[x] = h < .3 ? 1 : h < .4 ? 2 : 0; }
+  }
+  const sstep = (v) => v <= 0 ? 0 : v >= 1 ? 1 : v * v * (3 - 2 * v);
+  const DCAP = 72, AOT = new Uint8Array(DCAP + 1); for (let d = 0; d <= DCAP; d++) AOT[d] = (sstep((d / 3 - 1.2) / 19) * 158) | 0;   /* в глубине до ~62% тени */
+  function terrain(type) {
+    const W = R.W, H = R.H, N = W * H; if (terrN !== N) buildTex(W, H);
+    /* расстояние до открытого места, фаска 3-4 (3 = одна клетка), не больше 24 клеток */
+    for (let y = 0; y < H; y++) for (let x = 0, i = y * W; x < W; x++, i++) {
+      if (!TERR[type[i]]) { DEP[i] = 0; continue; }
+      let d = DCAP;
+      if (y > 0) { const u = DEP[i - W] + 3; if (u < d) d = u; if (x > 0 && DEP[i - W - 1] + 4 < d) d = DEP[i - W - 1] + 4; if (x < W - 1 && DEP[i - W + 1] + 4 < d) d = DEP[i - W + 1] + 4; }
+      if (x > 0 && DEP[i - 1] + 3 < d) d = DEP[i - 1] + 3;
+      DEP[i] = d;
+    }
+    for (let y = H - 1; y >= 0; y--) for (let x = W - 1, i = y * W + x; x >= 0; x--, i--) {
+      let d = DEP[i]; if (!d) continue;
+      if (y < H - 1) { if (DEP[i + W] + 3 < d) d = DEP[i + W] + 3; if (x < W - 1 && DEP[i + W + 1] + 4 < d) d = DEP[i + W + 1] + 4; if (x > 0 && DEP[i + W - 1] + 4 < d) d = DEP[i + W - 1] + 4; }
+      if (x < W - 1 && DEP[i + 1] + 3 < d) d = DEP[i + 1] + 3;
+      DEP[i] = d;
+    }
+    /* множитель яркости и «под водой» (сверху по столбцу последней открытой была жидкость); у воды — глубина и пена у берега */
+    for (let x = 0; x < W; x++) {
+      let wet = 0, lq = 0;
+      for (let y = 0, i = x; y < H; y++, i += W) {
+        const t = type[i];
+        if (!TERR[t]) {
+          SHK[i] = 128; UW[i] = 0; AOK[i] = 0;
+          if (KIND[t] === K.LIQUID) {
+            WD[i] = lq < 255 ? lq : 255;
+            WF[i] = lq === 0 && ((x > 1 && (TERR[type[i - 1]] || TERR[type[i - 2]])) || (x < W - 2 && (TERR[type[i + 1]] || TERR[type[i + 2]]))) ? 1 : 0;
+            lq++; wet = 7;
+          } else { lq = 0; wet = 0; }
+          continue;
+        }
+        lq = 0;
+        AOK[i] = AOT[DEP[i]];   /* глубина: тень с лиловым оттенком, как на нарисованном фоне */
+        let f = 1;
+        const up = y > 0 && !TERR[type[i - W]], dn = y < H - 1 && !TERR[type[i + W]];
+        /* края — как контур у нарисованных игр: верх светлый, бока и низ темнее (свет слева сверху) */
+        if (up) f *= t === EARTH ? 1.06 : 1.16; else if (dn) f *= .68;
+        if (x > 0 && !TERR[type[i - 1]]) f *= up ? 1.04 : .94;
+        if (x < W - 1 && !TERR[type[i + 1]]) f *= up ? .9 : .76;
+        if (t === STONE) f *= TXS[i]; else if (t === EARTH || t === MUD) f *= TXE[i]; else if (t === SAND) f *= 1 + (TXE[i] - 1) * .5;
+        const q = Math.round(f * 128); SHK[i] = q > 255 ? 255 : q; UW[i] = wet; if (wet) wet--;   /* под водой синеет только верхний слой грунта */
+      }
+    }
+  }
+
+  const LK = 7, LKW = 2.6;   /* сила света от источников: ближний свет и широкий ореол */
   const BED0 = px(46, 42, 58, 255), BED1 = px(38, 34, 50, 255);
   /* размытие карты света коробкой (по строкам и столбцам), дважды — мягкий круг радиусом ~12 клеток */
   function blurLight(src, dst, r) {
@@ -99,13 +173,16 @@ const Render = (function () {
     const ar = am.amb[0], ag = am.amb[1], ab = am.amb[2];
     if (ar > .985 && ag > .985 && ab > .985) return;
     blurLight(light, lit, 4); blurLight(lit, lit, 4);
+    /* широкий мягкий ореол: костёр, окна и лава кладут тёплое пятно на землю и людей далеко вокруг */
+    blurLight(lit, wid, 10); blurLight(wid, wid, 6);
+    for (let k = 0, n = lit.length; k < n; k++) lit[k] += wid[k] * LKW;
     const W = R.W, H = R.H, lw3 = lw * 3, K = LK;
     for (let y = 0; y < H; y++) {
       const lr = (y >> 1) * lw3, row = y * W;
       for (let x = 0; x < W; x++) {
         const i = row + x, c = u32[i]; if (c === 0) continue;
         const li = lr + (x >> 1) * 3;
-        const fr = Math.min(1.12, ar + lit[li] * K), fg = Math.min(1.12, ag + lit[li + 1] * K), fb = Math.min(1.12, ab + lit[li + 2] * K);
+        const fr = Math.min(1.18, ar + lit[li] * K), fg = Math.min(1.15, ag + lit[li + 1] * K), fb = Math.min(1.12, ab + lit[li + 2] * K);
         u32[i] = ((c & 0xff000000) | (clamp(((c >> 16) & 255) * fb) << 16) | (clamp(((c >> 8) & 255) * fg) << 8) | clamp((c & 255) * fr)) >>> 0;
       }
     }
@@ -122,6 +199,7 @@ const Render = (function () {
     const A = S.A, type = A.type, Tm = A.Tm, life = A.life, aux = A.aux, vv = A.vv, burn = A.burn;
     const W = R.W, H = R.H, lens = R.lens, wave = tick >> 2;
     light.fill(0);
+    const relief = R.relief; if (relief && (terrN !== W * H || tick % 3 === 0)) terrain(type);
     const lw3 = lw * 3;
     const flash = S.bolts.length ? Math.max.apply(null, S.bolts.map(b => b.ttl)) / 8 : 0;
     for (let y = 0; y < H; y++) {
@@ -132,6 +210,11 @@ const Render = (function () {
         const T = Tm[i];
         if (t === AIR) {
           if (lens && (T > AMB + 2 || T < AMB - 2)) { c = LENS[Math.max(0, Math.min(300, ((T + 60) / 10) | 0))]; c = (c & 0xffffff) | (((c >>> 24) * .55 | 0) << 24); }
+          else if (relief && !lens && y < H - 2) {   /* травинки над травой: в каждом третьем столбце — по одной, кое-где по две */
+            const tf = TUFT[x];
+            if (tf && type[i + W] === EARTH) c = GRASS[(vv[i + W] + 40) & 255];
+            else if (tf === 2 && type[i + W] === AIR && type[i + W + W] === EARTH && ((x + (wave >> 4)) & 1)) c = GRASS[(vv[i + W + W] + 70) & 255];
+          }
           u32[i] = c; continue;
         }
         if (t === SKY || (t === WALL && (x === 0 || x === W - 1))) { u32[i] = 0; continue; }
@@ -139,13 +222,24 @@ const Render = (function () {
         const v = vv[i];
         c = PAL[t * 256 + v];
         switch (t) {
-          case EARTH: { const ta = type[i - W]; if (ta === AIR || KIND[ta] === K.GAS) c = GRASS[v]; break; }
+          case EARTH: {
+            const ta = type[i - W]; if (ta === AIR || KIND[ta] === K.GAS) { c = GRASS[v]; break; }
+            /* дёрн: под травой земля с зелёными корешками, ниже — рваным краем */
+            if (ta === EARTH && y > 1) { const tb = type[i - W - W]; if (tb === AIR || KIND[tb] === K.GAS) { const g = GRASS[v]; c = mix(c, (g & 255) * .6, ((g >> 8) & 255) * .6, ((g >> 16) & 255) * .6, .5); }
+              else if ((v & 3) === 0 && y > 2 && type[i - W - W] === EARTH) { const tc = type[i - 3 * W]; if (tc === AIR || KIND[tc] === K.GAS) { const g = GRASS[v]; c = mix(c, (g & 255) * .55, ((g >> 8) & 255) * .55, ((g >> 16) & 255) * .55, .3); } } }
+            else if (v < 6) c = mix(c, 128, 126, 132, .55);   /* камешек в земле */
+            break;
+          }
           case SAND: if (life[i] > 0) c = mix(c, 96, 74, 40, .14 * life[i]); break;   /* мокрый песок темнее */
           case MUD: if (life[i] > 0) c = mix(c, 36, 24, 18, .07 * life[i]); break;      /* набухшая грязь темнее */
           case WATER: case BRINE: {
             const ta = type[i - W];
-            if (KIND[ta] !== K.LIQUID) { c = mix(c, 190, 230, 255, .45); if (((x * 5 + wave + (y >> 1)) & 15) === 0) c = mix(c, 255, 255, 255, .6); }
-            else if (KIND[type[i - W - W]] === K.LIQUID) c = mix(c, 10, 30, 90, .18);
+            if (KIND[ta] !== K.LIQUID) {
+              c = mix(c, 190, 230, 255, .45); if (((x * 5 + wave + (y >> 1)) & 15) === 0) c = mix(c, 255, 255, 255, .6);
+              if (relief && WF[i] && ((x + (wave >> 1)) % 3) !== 0) c = mix(c, 244, 252, 255, .75);   /* пена у берега */
+            } else if (relief) {   /* вода темнеет с глубиной: у берега светлая и прозрачнее, в глубине — тёмно-синяя */
+              const d = WD[i]; c = d === 1 ? mix(c, 150, 210, 250, .16) : mix(c, 8, 26, 76, d > 32 ? .52 : .03 + d * .0147);
+            } else if (KIND[type[i - W - W]] === K.LIQUID) c = mix(c, 10, 30, 90, .18);
             const a = aux[i]; if (a === 1) { c = px(210, 250, 255, 255); er = .6; eg = .9; eb = 1; } else if (a === 2) c = mix(c, 160, 220, 255, .4);
             break;
           }
@@ -189,6 +283,15 @@ const Render = (function () {
           case VOID: c = ((x + y + wave) & 7) === 0 ? px(110, 40, 170, 255) : c; er = .08; eb = .2; break;
           case FLY: { const ph = life[i]; const k = ph < 32 ? ph / 32 : (63 - ph) / 32; c = px(clamp(150 + 80 * k), 255, clamp(80 + 40 * k), 255); er = .9 * (.4 + k); eg = 1 * (.4 + k); eb = .3; break; }
           case SPARK: c = px(220, 250, 255, 255); er = 1; eg = 1.1; eb = 1.3; break;
+        }
+        if (TERR[t] && relief && !lens) {   /* объём и фактура грунта */
+          /* всё в целых числах: тёплый/холодный пласт → свет краёв и фактура → лиловая тень глубины → синева под водой */
+          let r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255;
+          if (t === STONE) { const w = TXW[i]; if (w > 1) { const q = 255 - w; r = (r * q + 168 * w) >> 8; g = (g * q + 124 * w) >> 8; b = (b * q + 96 * w) >> 8; } else if (w === 1) { r = (r * 199 + 5376) >> 8; g = (g * 199 + 6048) >> 8; b = (b * 199 + 7840) >> 8; } }
+          const f = SHK[i]; if (f !== 128) { r = (r * f) >> 7; g = (g * f) >> 7; b = (b * f) >> 7; if (r > 255) r = 255; if (g > 255) g = 255; if (b > 255) b = 255; }
+          const a = AOK[i]; if (a) { const q = 255 - a; r = (r * q + 54 * a) >> 8; g = (g * q + 40 * a) >> 8; b = (b * q + 70 * a) >> 8; }
+          const uw = UW[i]; if (uw) { const a2 = uw * 10, q = 255 - a2; r = (r * q + 26 * a2) >> 8; g = (g * q + 70 * a2) >> 8; b = (b * q + 120 * a2) >> 8; }
+          c = ((c & 0xff000000) | (b << 16) | (g << 8) | r) >>> 0;
         }
         const b = burn[i];
         if (b !== 0) {
@@ -239,6 +342,11 @@ const Render = (function () {
         u32[yy * W + xx] = (dx === 0 && dy === 0) ? px(255, 250, 200, 255) : px(255, 140, 40, 255);
       }
       if (mx >= 0 && mx < W && my >= 0 && my < H) { const li = (my >> 1) * lw3 + (mx >> 1) * 3; light[li] += 2.4; light[li + 1] += 1.4; light[li + 2] += .4; }
+    }
+    /* свет ракет (пламя сопла) и горящих запалов гранат */
+    if (typeof Arms !== 'undefined') for (const o of Arms.list) {
+      if (o.dead || (o.k !== 'ROCKET' && o.k !== 'GRENADE')) continue; const mx = Math.round(o.x), my = Math.round(o.y); if (mx < 0 || mx >= W || my < 0 || my >= H) continue;
+      const li = (my >> 1) * lw3 + (mx >> 1) * 3, k = o.k === 'ROCKET' ? 1.5 : .3; light[li] += 1.6 * k; light[li + 1] += 1.0 * k; light[li + 2] += .3 * k;
     }
     shade(am);
     ctx.putImageData(img, 0, 0);

@@ -13,6 +13,108 @@ const Works = (function () {
   function mineNear(soc, x) { return mines.find((m) => m.soc === soc && Math.abs(m.x0 - x) < 40) || null; }
   function newMine(soc, x0, g, dir) { const m = { id: nextId++, soc, x0, g, dir, steps: [] }; mines.push(m); ver++; return m; }
   function addStep(m, x, y) { m.steps.push([x, y]); if (m.steps.length % 5 === 0 || m.steps.length === 1) ver++; }
+  /* шахта держится на земле: рама входа без почвы под ней рушится (доски падают), балки и фонари хода без пола под ними
+     выпадают по одной; шахта без входа исчезает (Life: копатель бросает её) */
+  function dropWood(x, y, vx, vy) { if (x < 2 || x >= S.W - 2 || y < 2 || y >= S.H - 2) return; const i = y * S.W + x; if (S.A.type[i] !== E.AIR) return; S.put(i, E.WOOD); S.A.aux[i] = 0; if (S.launch) S.launch(i, vx, vy); }
+  function minesStep() {
+    const W = S.W;
+    for (let k = mines.length - 1; k >= 0; k--) {
+      const m = mines[k], gx = m.x0 + m.dir * 3; let gn = 0;
+      for (let x = gx - 3; x <= gx + 3; x++) if (x > 0 && x < W - 1 && (solid(m.g * W + x) || solid((m.g + 1) * W + x))) gn++;
+      if (gn < 3) {
+        for (let n = 0; n < 7; n++) dropWood(gx - 3 + n, m.g - 2 - ((n * 5) % 9), (Math.random() - .5) * .8, -Math.random() * .4);
+        m.steps.forEach(([x, y], q) => { if (q % 5 === 2) dropWood(x, y - 1, (Math.random() - .5) * .4, 0); });
+        mines.splice(k, 1); ver++; if (S.sfx) S.sfx('tap', .5); continue;
+      }
+      if (!m.brk) m.brk = {};
+      m.steps.forEach(([x, y], q) => {
+        if (m.brk[q] || (q % 5 !== 2 && q % 7 !== 5)) return;
+        if (solid(y * W + x) || solid((y + 1) * W + x)) return;
+        m.brk[q] = 1; ver++; dropWood(x, y - (q % 5 === 2 ? 2 : 10), (Math.random() - .5) * .4, 0);
+      });
+    }
+  }
+  /* огонь у деревянного: горит ли рядом (пламя, лава, горящая клетка) и мокро ли (вода гасит) */
+  function heatAt(x0, x1, y0, y1) { let hot = false, wet = false; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (x < 1 || x >= S.W - 1 || y < 1 || y >= S.H - 1) continue; const i = y * S.W + x, t = S.A.type[i]; if (t === E.FIRE || t === E.LAVA || S.A.burn[i] !== 0) hot = true; else if (t === E.WATER || t === E.BRINE) wet = true; } return { hot, wet }; }
+  function flameIn(x0, x1, y0, y1) { const x = x0 + ((Math.random() * (x1 - x0 + 1)) | 0), y = y0 + ((Math.random() * (y1 - y0 + 1)) | 0); if (x < 1 || x >= S.W - 1 || y < 1 || y >= S.H - 1) return; const i = y * S.W + x; if (S.A.type[i] === E.AIR) S.put(i, E.FIRE); }
+  /* деревянные кресты горят: от огня или лавы рядом крест загорается и горит сам (~6 с), остаётся обугленный обломок;
+     у каменного надгробия сгорает только крест наверху. Вода гасит */
+  function gravesFire() {
+    for (const g of S.graves || []) {
+      if (g.burnt) continue;
+      const n = g.n || 1, top = n >= 5 ? 25 : n >= 3 ? 17 : n >= 2 ? 9 : 7, x = g.x | 0, h = heatAt(x - 2, x + 2, g.y - top, g.y + 1);
+      if (g.fire > 0) {
+        if (h.wet) { g.fire = 0; ver++; continue; }
+        g.fire++; if (Math.random() < .4) flameIn(x - 1, x + 1, g.y - top, g.y - top + 6);
+        if (g.fire > 60) { g.fire = 0; g.burnt = 1; ver++; for (let q = -1; q <= 1; q++) { const i = g.y * S.W + x + q; if (S.A.type[i] === E.AIR && Math.random() < .7) S.put(i, E.ASH); } }
+      } else if (h.hot) { g.fire = 1; ver++; }
+    }
+  }
+  /* крепь шахт горит: рама входа загорается от огня и сгорает (~4 с) — шахта обрушивается; балки хода прогорают по одной */
+  function minesFire() {
+    for (let k = mines.length - 1; k >= 0; k--) {
+      const m = mines[k], gx = m.x0 + m.dir * 3, h = heatAt(gx - 3, gx + 3, m.g - 12, m.g);
+      if (m.gfire > 0) {
+        if (h.wet) { m.gfire = 0; continue; }
+        m.gfire++; if (Math.random() < .5) flameIn(gx - 3, gx + 3, m.g - 12, m.g - 1);
+        if (m.gfire > 40) { for (let q = 0; q < 6; q++) { const x = gx - 3 + q, i = (m.g - 1) * S.W + x; if (S.A.type[i] === E.AIR) S.put(i, Math.random() < .5 ? E.ASH : E.FIRE); } mines.splice(k, 1); ver++; if (typeof Town !== 'undefined' && Town.note) Town.note('Сгорела шахта', Town.byId(m.soc)); continue; }
+      } else if (h.hot) m.gfire = 1;
+      if (!m.brk) m.brk = {};
+      m.steps.forEach(([x, y], q) => {
+        if (m.brk[q] || (q % 5 !== 2 && q % 7 !== 5)) return;
+        if (!heatAt(x - 1, x + 1, y - 13, y).hot) return;
+        m.brk[q] = 1; ver++; const i = (y - 1) * S.W + x; if (S.A.type[i] === E.AIR) S.put(i, E.ASH); flameIn(x - 1, x + 1, y - 12, y - 2);
+      });
+    }
+  }
+  /* могилы — фоновые картинки на слое домов: холмик, крест, надгробие, обелиск с оградой. Земля под ними ушла — оседают ниже */
+  let graveSig = '';
+  function gravesStep() {
+    const W = S.W, G = S.graves || []; let sig = '';
+    /* время: могила ветшает и примерно за год (4 сезона) после последнего погребения исчезает — крест кренится и темнеет,
+       потом остаётся обломок и плоский холмик, затем ничего */
+    const now = typeof Sky !== 'undefined' ? Sky.day + Sky.time : 0, year = typeof Sky !== 'undefined' && Sky.Y ? 4 * (Sky.Y.slen || 3) : 12;
+    for (let k = G.length - 1; k >= 0; k--) { const g = G[k]; if (g.d == null) g.d = now; const a = (now - g.d) / year; g.st = a < .5 ? 0 : a < .8 ? 1 : 2; if (a >= 1) G.splice(k, 1); }
+    for (const g of G) {
+      const x = Math.max(1, Math.min(W - 2, g.x | 0));
+      if (!solid((g.y + 1) * W + x)) { let y = g.y + 1; while (y < S.H - 2 && !solid((y + 1) * W + x)) { const t = S.A.type[(y + 1) * W + x]; if (KIND[t] === K.LIQUID) break; y++; } g.y = Math.min(S.H - 3, y); }
+      sig += g.x + ':' + g.y + ':' + (g.n || 1) + ':' + (g.st | 0) + (g.burnt ? 'b' : g.fire > 0 ? 'f' : '') + ',';
+    }
+    if (sig !== graveSig) { graveSig = sig; ver++; }
+  }
+  function drawGraves(c) {
+    for (const g of (S && S.graves) || []) {
+      const n = g.n || 1, X = g.x * 2 + 1, Y = (g.y + 1) * 2, mw = n >= 5 ? 7 : n >= 2 ? 5 : 3, st = g.st | 0;
+      const R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
+      if (g.burnt && st < 2) {   /* сгоревший крест: холмик, обугленный обломок (каменное надгробие остаётся, без креста) */
+        R(X - mw - 1, Y - 2, mw * 2 + 3, 2, '#2a1a12'); R(X - mw + 1, Y - 4, mw * 2 - 1, 2, '#2a1a12'); R(X - mw, Y - 2, mw * 2 + 1, 1, '#4a3424');
+        if (n >= 3) { const hh = n >= 5 ? 18 : 10, ww = n >= 5 ? 5 : 4; R(X - ww / 2 - 1, Y - 3 - hh - 1, ww + 2, hh + 2, '#26222a'); R(X - ww / 2, Y - 3 - hh, ww, hh, '#6c6a70'); R(X - ww / 2, Y - 3 - hh, ww, 2, '#3a3436'); }
+        else { R(X - 1, Y - 8, 3, 6, '#140c0a'); R(X, Y - 7, 1, 4, '#2a1a14'); R(X - 1, Y - 9, 1, 1, '#140c0a'); }
+        continue;
+      }
+      if (st === 2) {   /* почти стёрлась: плоский холмик и обломок */
+        R(X - mw, Y - 2, mw * 2 + 1, 2, '#3a2416'); R(X - mw + 1, Y - 2, mw * 2 - 1, 1, '#5a3e26');
+        if (n >= 3) { R(X - 2, Y - 7, 5, 5, '#26222a'); R(X - 1, Y - 6, 3, 4, '#6c6a74'); } else { R(X - 1, Y - 6, 3, 4, '#2a1810'); R(X, Y - 5, 1, 3, '#5a4028'); R(X + 2, Y - 3, 4, 2, '#2a1810'); }
+        continue;
+      }
+      if (st === 1) { c.save(); c.translate(X, Y); c.rotate(.18 * ((g.x & 1) ? 1 : -1)); c.translate(-X, -Y); c.globalAlpha = .82; }   /* крест накренился, потемнел */
+      const burning = g.fire > 0; if (burning) { c.save(); c.filter = 'brightness(.45) sepia(.6)'; }   /* горит — обугливается */
+      /* холмик */
+      R(X - mw - 1, Y - 2, mw * 2 + 3, 2, '#3a2416'); R(X - mw + 1, Y - 4, mw * 2 - 1, 2, '#3a2416'); R(X - mw, Y - 2, mw * 2 + 1, 1, '#6a4a2e'); R(X - mw + 2, Y - 3, mw * 2 - 3, 1, '#7a5636');
+      if (n >= 3) {
+        const hh = n >= 5 ? 18 : 10, ww = n >= 5 ? 5 : 4;
+        R(X - ww / 2 - 1, Y - 3 - hh - 1, ww + 2, hh + 2, '#26222a'); R(X - ww / 2, Y - 3 - hh, ww, hh, '#8c8a94'); R(X - ww / 2, Y - 3 - hh, 1, hh, '#b4b2bc');
+        if (n >= 5) { R(X - 1, Y - 3 - hh - 3, 3, 3, '#8c8a94'); for (const fx of [X - 12, X + 11]) { R(fx, Y - 7, 2, 7, '#2a2a32'); R(fx, Y - 7, 1, 7, '#5a5a66'); } R(X - 12, Y - 6, 25, 1, '#3a3a44'); for (let fx = X - 10; fx < X + 11; fx += 3) R(fx, Y - 6, 1, 5, '#3a3a44'); }
+        const cy = Y - 3 - hh - (n >= 5 ? 3 : 0); R(X - 1, cy - 7, 3, 7, '#2a1810'); R(X, cy - 6, 1, 6, '#9a6a3a'); R(X - 3, cy - 5, 7, 3, '#2a1810'); R(X - 2, cy - 4, 5, 1, '#9a6a3a');
+      } else {
+        const ch = n >= 2 ? 14 : 10, aw = n >= 2 ? 5 : 3;
+        R(X - 1, Y - 3 - ch, 3, ch, '#2a1810'); R(X, Y - 2 - ch, 1, ch - 1, '#9a6a3a');
+        R(X - aw - 1, Y - ch, aw * 2 + 3, 3, '#2a1810'); R(X - aw, Y - ch + 1, aw * 2 + 1, 1, '#9a6a3a');
+      }
+      if (burning) c.restore();
+      if (st === 1) c.restore();
+    }
+  }
   /* ---------- причалы ---------- */
   const solid = (i) => { const t = S.A.type[i]; return t !== E.AIR && (KIND[t] === K.SOLID || KIND[t] === K.POWDER); };
   const water = (i) => { const t = S.A.type[i]; return t === E.WATER || t === E.BRINE; };
@@ -56,14 +158,14 @@ const Works = (function () {
     const g = groundOf(Math.floor(s.x), s.g); return g >= 0 && Math.abs(g - s.g) <= 1;
   }
   function findBench(b) {
-    for (const side of (b.id & 1 ? [-1, 1] : [1, -1])) for (const off of [12, 15, 18, 21]) {   /* лавка ~17 клеток шириной: от стены дома не ближе 3 клеток */
+    for (const side of (b.id & 1 ? [-1, 1] : [1, -1])) for (const off of [10, 13, 16, 19]) {   /* лавка ~11 клеток шириной: от стены дома не ближе 3 клеток */
       const x = side < 0 ? b.x0 - off : b.x0 + b.w + off - 1; if (x < 6 || x > S.W - 7) continue;
       if (Houses.list.some((o) => x > o.x0 - 11 && x < o.x0 + o.w + 11)) continue;
       if (docks.some((o) => Math.abs(o.x0 - x) < 8) || mines.some((m) => Math.abs(m.x0 - x) < 6) || rods.some((r) => Math.abs(r.x - x) < 5)) continue;
       if (gardens.some((g) => g.beds.some((q) => Math.abs(q.x - x) < 12) || (g.wx != null && Math.abs(g.wx - x) < 14))) continue;
-      if (Houses.list.some((o) => o !== b && o.bench && Math.abs(o.bench.x - x) < 19)) continue;   /* две лавки друг на друга не ставят */
+      if (Houses.list.some((o) => o !== b && o.bench && Math.abs(o.bench.x - x) < 30)) continue;   /* две лавки рядом не ставят */
       const g = groundOf(x, b.g); if (g < 0) continue;
-      let flat = true; for (const dx of [-8, -4, 4, 8]) { const gg = groundOf(x + dx, g); if (gg < 0 || Math.abs(gg - g) > 1) { flat = false; break; } } if (!flat) continue;
+      let flat = true; for (const dx of [-5, -2, 2, 5]) { const gg = groundOf(x + dx, g); if (gg < 0 || Math.abs(gg - g) > 1) { flat = false; break; } } if (!flat) continue;
       return { x: x + .5, g, b: b.id };
     }
     return null;
@@ -73,7 +175,7 @@ const Works = (function () {
     for (const b of Houses.list) {
       if (!b.done || b.ruin) { b.bench = null; continue; }
       if (b.bench && !benchOK(b, b.bench)) { b.benchBad = (b.benchBad || 0) + 1; if (b.benchBad > 90) { b.bench = null; b.benchBad = 0; } } else if (b.bench) b.benchBad = 0;   /* земля пропала надолго — ищем новое место */
-      if (!b.bench && (S.frame + b.id * 13) % 60 === 0) b.bench = findBench(b);
+      if (!b.bench && ((b.seed | 0) % 9) >= 4 && (S.frame + b.id * 13) % 60 === 0) b.bench = findBench(b);   /* лавка — примерно у половины домов */
       if (b.bench) out.push(b.bench);
     }
     return out;
@@ -111,8 +213,10 @@ const Works = (function () {
   function step(sim) {
     S = sim; for (const r of rods) if (r.hit > 0) r.hit--;
     /* громоотвод держится, пока под ним земля и шест цел: иначе всё, что выше разрыва, падает и заваливается вбок */
+    if (S.frame % 6 === 3) { gravesFire(); minesFire(); }
     if (S.frame % 6 === 0) for (let k = rods.length - 1; k >= 0; k--) {
-      const r = rods[k], W = S.W, base = S.A.type[r.g * W + r.x], grounded = base !== E.AIR && (KIND[base] === K.SOLID || KIND[base] === K.POWDER);
+      const r = rods[k], W = S.W; let gn = 0; for (let dx = -1; dx <= 1; dx++) for (let dy = 0; dy <= 1; dy++) if (solid((r.g + dy) * W + r.x + dx)) gn++;
+      const grounded = solid(r.g * W + r.x) && gn >= 3;   /* как у домов: держится только на настоящей почве, а не на одной клетке в воздухе */
       let brk = grounded ? -1 : r.g;
       if (brk < 0) for (let y = r.g - 1; y >= r.g - ROD_H; y--) if (S.A.type[y * W + r.x] !== E.METAL) { brk = y; break; }
       if (brk < 0) continue;
@@ -123,7 +227,8 @@ const Works = (function () {
     birdsStep();
     if (S.frame % 60) return;
     gardensStep();
-    for (let k = rods.length - 1; k >= 0; k--) { const r = rods[k]; if (S.A.type[(r.g - ROD_H) * S.W + r.x] !== E.METAL && S.A.type[(r.g - ROD_H + 1) * S.W + r.x] !== E.METAL) { rods.splice(k, 1); ver++; } }
+    for (let k = rods.length - 1; k >= 0; k--) { const r = rods[k]; if (S.A.type[(r.g - ROD_H) * S.W + r.x] !== E.METAL && S.A.type[(r.g - ROD_H + 1) * S.W + r.x] !== E.METAL) { const side = Math.random() < .5 ? -1 : 1; for (let y = r.g - 1; y >= r.g - ROD_H; y--) { const i = y * S.W + r.x; if (S.A.type[i] === E.METAL && S.launch) S.launch(i, side * (.1 + (r.g - y) * .05), -.1); } rods.splice(k, 1); ver++; } }   /* сломанный шест не остаётся висеть: остаток валится */
+    minesStep(); gravesStep();
     for (let k = docks.length - 1; k >= 0; k--) { const o = docks[k]; if (!o.placed) continue; let ok = 0; for (let q = 0; q < o.placed; q++) if (S.A.type[o.y * S.W + deckX(o, q)] === E.WOOD) ok++; if (ok < o.placed * .4) { docks.splice(k, 1); ver++; } }
   }
 
@@ -222,7 +327,15 @@ const Works = (function () {
     for (let k = arrows.length - 1; k >= 0; k--) {
       const a = arrows[k];
       if (a.stuck) { if (++a.stuck > 300) arrows.splice(k, 1); continue; }
-      a.x += a.vx; a.y += a.vy; a.vy += .03;
+      a.x += a.vx; a.y += a.vy; a.vy += a.g != null ? a.g : .03;
+      if (a.foe && S.ents) for (const o of S.ents) {   /* стрела или пуля по людям: только по чужим, своих не задевает */
+        if (o.dying || o.z || o.id === a.by || (a.soc != null && o.soc === a.soc) || Math.abs(o.x - a.x) > 1.3 || a.y < o.y - 13 || a.y > o.y + .5) continue;
+        const sh = byIdEnt(a.by), dmg = a.gun ? 32 + Math.random() * 18 : 18 + Math.random() * 14;
+        o.hp -= dmg; o.hurt = 20; o.stun = Math.max(o.stun || 0, 10); o.kx = (o.kx || 0) + Math.sign(a.vx) * (a.gun ? .8 : .4); a.hit = 1;
+        if (o.hp <= 0) { S.die(o, 'slain', (a.gun ? 'застрелен: ' : 'убит стрелой: ') + (sh ? sh.name : '—')); if (sh) { sh.kills = (sh.kills || 0) + 1; if (typeof Town !== 'undefined' && Town.onSlain) Town.onSlain(sh, o); } }
+        else if (typeof Life !== 'undefined') Life.emote(o, 'alert', 60);
+        break;
+      }
       for (const b of birds) if (!b.dead && Math.abs(b.x - a.x) < 1.6 && Math.abs(b.y - a.y) < 1.4) { b.dead = true; b.vx *= .4; b.vy = -.2; a.hit = b.id; const sh = byIdEnt(a.by); if (sh) sh.birdHit = b.id; }
       if (a.hit) { arrows.splice(k, 1); continue; }
       const cx = Math.floor(a.x), cy = Math.floor(a.y);
@@ -241,6 +354,14 @@ const Works = (function () {
     arrows.push({ x: sx, y: sy, vx: dx / d * sp, vy: dy / d * sp, by: e.id });
     if (S.sfx) S.sfx('tap', .25);
   }
+  /* выстрел по врагу (война): стрела из лука или пуля из ружья; попадает с упреждением и разбросом, ранит или убивает */
+  function shootAt(e, t, gun) {
+    const sx = e.x + (e.dir < 0 ? -2 : 2), sy = e.y - 8, sp = gun ? 4.2 : 2.1, dist = Math.hypot(t.x - sx, t.y - 6 - sy), tt = dist / sp;
+    const tx = t.x + (t.walk && !t.idle ? (t.dir || 0) * .35 * tt : 0) + (Math.random() - .5) * (gun ? 2.4 : 4), ty = t.y - 6 + (Math.random() - .5) * 3;
+    const g = gun ? .004 : .03, dx = tx - sx, dy = ty - sy - .5 * g * tt * tt, d = Math.hypot(dx, dy) || 1;
+    arrows.push({ x: sx, y: sy, vx: dx / d * sp, vy: dy / d * sp, by: e.id, soc: e.soc, foe: 1, gun: !!gun, g });
+    if (S.sfx) S.sfx(gun ? 'crack' : 'tap', gun ? .35 : .25);
+  }
   /* где рыбачить: край готового причала поближе */
   function fishSpot(e) {
     let best = null, bd = 150;
@@ -252,8 +373,10 @@ const Works = (function () {
   const draw1 = (c, k, x, y, flip) => { const im = img(k); if (!im || !im.complete || !im.width) return null; if (flip) { c.save(); c.translate(Math.round(x) + im.width, Math.round(y)); c.scale(-1, 1); c.drawImage(im, 0, 0); c.restore(); } else c.drawImage(im, Math.round(x), Math.round(y)); return im; };
   /* за миром (слой домов): балки и фонари в шахте, сваи причала, рама входа, ворот, вагонетка */
   function drawBg(c, T) {
+    drawGraves(c);
     for (const m of mines) {
       m.steps.forEach(([x, y], k) => {
+        if (m.brk && m.brk[k]) return;
         if (k % 5 === 2) { const im = img('mine_beam'); if (im && im.width) draw1(c, 'mine_beam', x * 2 + 1 - im.width / 2, (y + 1) * 2 - im.height); }
         if (k % 7 === 5) { const im = img('mine_lamp'); if (im && im.width) draw1(c, 'mine_lamp', x * 2 - 3, (y - 12) * 2); }
       });
@@ -294,6 +417,7 @@ const Works = (function () {
     }
     /* стрелы: древко, наконечник, оперение */
     for (const a of arrows) {
+      if (a.gun) { if (a.stuck) continue; const L = Math.hypot(a.vx, a.vy) || 1, ux = a.vx / L, uy = a.vy / L; c.fillStyle = 'rgba(255,240,190,.55)'; for (let k = 1; k < 5; k++) c.fillRect(Math.round(a.x * 2 - ux * k * 2), Math.round(a.y * 2 - uy * k * 2), 1, 1); c.fillStyle = '#fff6d0'; c.fillRect(Math.round(a.x * 2), Math.round(a.y * 2), 2, 1); continue; }   /* пуля: яркая точка со следом */
       const L = Math.hypot(a.vx, a.vy) || 1, ux = a.vx / L, uy = a.vy / L, x = a.x * 2, y = a.y * 2;
       c.fillStyle = '#7a5030'; for (let k = 0; k < 6; k++) c.fillRect(Math.round(x - ux * k), Math.round(y - uy * k), 1, 1);
       c.fillStyle = '#c8ccd4'; c.fillRect(Math.round(x + ux), Math.round(y + uy), 1, 1); c.fillStyle = '#f0f0f0'; c.fillRect(Math.round(x - ux * 6), Math.round(y - uy * 6), 1, 1);
@@ -302,18 +426,18 @@ const Works = (function () {
     for (const s of benches()) {
       const X = Math.round(s.x * 2), fy = s.g * 2, o = '#2a1810', w = '#9a6a3a', hi = '#c8925a', sh = '#6a4426', ir = '#3a3038', irh = '#5a4e58';
       const rect = (x, y, ww, hh, c) => { c2.fillStyle = c; c2.fillRect(x, y, ww, hh); };
-      const c2 = c, L = X - 17, R = X + 16;
+      const c2 = c, L = X - 11, R = X + 10;   /* небольшая: 22 точки (~11 клеток) */
       /* стойки спинки */
-      rect(L + 1, fy - 15, 3, 11, o); rect(R - 3, fy - 15, 3, 11, o); rect(L + 2, fy - 14, 1, 9, ir); rect(R - 2, fy - 14, 1, 9, ir);
+      rect(L + 1, fy - 13, 2, 8, o); rect(R - 2, fy - 13, 2, 8, o); rect(L + 1, fy - 12, 1, 6, ir); rect(R - 2, fy - 12, 1, 6, ir);
       /* рейки спинки */
-      for (const y of [fy - 14, fy - 10]) { rect(L + 1, y - 1, R - L - 1, 4, o); rect(L + 2, y, R - L - 3, 2, w); rect(L + 2, y, R - L - 3, 1, hi); }
+      for (const y of [fy - 12, fy - 9]) { rect(L + 1, y - 1, R - L - 1, 3, o); rect(L + 2, y, R - L - 3, 1, w); }
       /* сиденье */
       rect(L, fy - 6, R - L + 1, 4, o); rect(L + 1, fy - 5, R - L - 1, 1, hi); rect(L + 1, fy - 4, R - L - 1, 1, sh);
       for (let x = L + 4; x < R - 2; x += 5) rect(x, fy - 5, 1, 2, sh);   /* стыки досок */
       /* подлокотники */
-      rect(L - 1, fy - 9, 4, 2, o); rect(R - 2, fy - 9, 4, 2, o); rect(L, fy - 9, 2, 1, irh); rect(R - 1, fy - 9, 2, 1, irh);
+      rect(L - 1, fy - 8, 3, 2, o); rect(R - 1, fy - 8, 3, 2, o); rect(L, fy - 8, 1, 1, irh); rect(R, fy - 8, 1, 1, irh);
       /* ножки */
-      rect(L + 1, fy - 3, 3, 3, o); rect(R - 3, fy - 3, 3, 3, o); rect(L + 2, fy - 3, 1, 2, irh); rect(R - 2, fy - 3, 1, 2, irh);
+      rect(L + 1, fy - 3, 2, 3, o); rect(R - 2, fy - 3, 2, 3, o); rect(L + 1, fy - 3, 1, 2, irh); rect(R - 2, fy - 3, 1, 2, irh);
     }
     for (const r of rods) {
       const x = r.x * 2, yt = (r.g - ROD_H) * 2;
@@ -342,5 +466,5 @@ const Works = (function () {
   }
   /* свет фонарей в шахтах ночью */
   function lights(fn, night) { for (const r of rods) if (r.hit > 0) fn(r.x, r.g - ROD_H, 1.6 * r.hit / 30, 1.5 * r.hit / 30, 1 * r.hit / 30); if (night < .05) return; for (const m of mines) m.steps.forEach(([x, y], k) => { if (k % 7 === 5) fn(x, y - 10, .8 * night, .6 * night, .3 * night); }); for (const m of mines) fn(m.x0 + m.dir * 3, m.g - 10, .6 * night, .45 * night, .2 * night); }
-  return { gardens, gardenJob, bedOf, bedDo, CROP_RU, birds, birdNear, birdById, takeBird, shoot, mines, docks, rods, benches, benchNear, rodSite, buildRod, rodFor, mineNear, newMine, addStep, findShore, newDock, buildDock, fishSpot, step, clear, drawBg, drawFg, lights, get ver() { return ver; } };
+  return { gardens, gardenJob, bedOf, bedDo, CROP_RU, birds, birdNear, birdById, takeBird, shoot, mines, docks, rods, benches, benchNear, rodSite, buildRod, rodFor, mineNear, newMine, addStep, findShore, newDock, buildDock, fishSpot, shootAt, step, clear, drawBg, drawFg, lights, get ver() { return ver; } };
 })();

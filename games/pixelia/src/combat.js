@@ -54,6 +54,7 @@ const Combat = (function () {
     e.dir = e.face = t.x < e.x ? -1 : 1; e.atk = e.weapon ? 16 : 22; e.pside = !e.pside;   /* кулаком — удар держится дольше, чтобы его было видно */
     let dmg = W.dmg * (.75 + Math.random() * .5) * (e.age < 18 ? .7 : 1) * (e.form === 'knight' ? 1.3 : 1) / ((t.ab && t.ab.tough) || 1);
     if (t.z) dmg *= 1.5;   /* по зомби бьют в голову */
+    if (town() && !t.z) { const raider = (o) => o.prof === 'raider' || o.barb; if (raider(t) && !raider(e)) dmg *= 1.25; else if (raider(e) && !raider(t) && homeNear(t)) dmg *= .85; }   /* защитники у своих стен сильнее */
     /* драка не насмерть, но изредка удар выходит роковым: кулаком 0,6% за удар, оружием 2% (по ослабевшему — вдвое чаще): примерно одна драка из 15 на кулаках кончается смертью */
     let fatal = false;
     if (!e.fight.lethal) { const ch = (e.weapon ? .02 : .006) * (t.hp < 50 ? 2 : 1); if (!t.z && Math.random() < ch) { fatal = true; dmg = Math.max(dmg * 2.5 + 20, t.hp + 1); } else dmg = Math.min(dmg, Math.max(0, t.hp - 22)); }
@@ -81,7 +82,7 @@ const Combat = (function () {
   /* шаг боя: true — бой ещё идёт и человечком управляет он */
   function step(e) {
     const t = Life.byId(e.fight.t);
-    const lim = e.fight.lethal ? 12 : 40;   /* на войне бьются почти до конца */
+    const lim = e.fight.lethal ? 12 : 40;   /* на войне бьются почти до конца; налётчики израненными отступают */
     if (!t || t.dying || (!e.fight.lethal && t.hp < 30) || e.hp < lim || S.frame - e.fight.start > 1800) { stop(e, t); return false; }
     if (e.fight.lethal && !t.z && !warWith(e, t)) { stop(e, null); Life.emote(e, 'note', 80); return false; }   /* заключили мир — бой окончен */
     const W = WEAP[e.weapon || 'fist'], dx = t.x - e.x, adx = Math.abs(dx);
@@ -105,11 +106,38 @@ const Combat = (function () {
     const dx = gx - e.x; if (Math.abs(dx) < 1.5) { e.idle = 1; e.dir = dir; e.face = dir; } else { e.idle = 0; e.dir = Math.sign(dx); e.spdk = ready ? 1.2 : 1; }
     return true;
   }
+  /* стрелки: охотники (каждый третий по характеру и фермеры) на войне не лезут в свалку, а пригибаются и стреляют издалека;
+     в развитом обществе и у пиратов — ружьё вместо лука. Враги дальше 35 клеток стрелка не замечают */
+  const hunter = (e) => e.age >= 16 && ((e.seed | 0) % 3 === 0 || e.prof === 'farmer' || e.form === 'pirate');
+  function gunOf(e) { if (e.form === 'pirate') return true; const s = town() && Town.byId(e.soc); return !!(s && s.dev); }
+  function snipe(e) {
+    if (!town() || !hunter(e) || !fighterOK(e) || typeof Works === 'undefined' || !Works.shootAt) return false;
+    let t = e.task === 'snipe' ? Life.byId(e.aimAt2) : null;
+    const okT = (o) => o && human(o) && warWith(e, o) && Math.abs(o.x - e.x) >= 18 && Math.abs(o.x - e.x) <= 85 && Math.abs(o.y - e.y) < 30;
+    if (!okT(t)) {
+      t = null; if (e.task === 'snipe') { e.task = null; e.tt = 0; e.aimAt2 = null; }
+      if ((S.frame + e.id) % 15) return false;
+      let td = 1e9; for (const o of S.ents) { if (!okT(o)) continue; const d = Math.abs(o.x - e.x); if (d < td) { td = d; t = o; } }
+      if (!t) return false;
+      for (const o of S.ents) if (o !== e && human(o) && warWith(e, o) && Math.abs(o.x - e.x) < 18 && Math.abs(o.y - e.y) < 10) return false;   /* враг вплотную — уже не до стрельбы */
+    }
+    const gun = gunOf(e); e.gun = gun;
+    e.march = null; e.task = 'snipe'; e.tt = 60; e.idle = 1; e.dir = e.face = t.x < e.x ? -1 : 1; e.aimAt2 = t.id; e.sneak = 1;
+    e.txt = (gun ? 'Стреляет из ружья в ' : 'Тайком стреляет из лука в ') + t.name;
+    if (e.drawT > 0) e.drawT--; if (e.flashT > 0) e.flashT--;
+    if (--e.snT > 0) return true;
+    e.snT = (gun ? 120 : 85) + ((Math.random() * 30) | 0); Works.shootAt(e, t, gun); e.drawT = 12; if (gun) e.flashT = 5;
+    return true;
+  }
+  /* у своих домов: в пределах деревни своего общества */
+  function homeNear(e) { return typeof Houses !== 'undefined' && Houses.list.some((b) => b.soc === e.soc && !b.ruin && Math.abs(b.x0 + b.w / 2 - e.x) < b.w / 2 + 30); }
   /* вызывается из Life.think каждый такт; true — занятие на этот такт задал бой */
   function think(e, sim) {
     S = sim;
     if (e.prof === 'lumber' && !e.weapon && e.age >= 16) e.weapon = 'axe';
     if (e.fight) { if (step(e)) return true; }
+    if (snipe(e)) return true;
+    if (e.task === 'snipe') { e.task = null; e.tt = 0; } e.sneak = 0;
     if (e.march && (S.frame + e.id) % 15 !== 0) { if (march(e)) return true; }   /* раз в 15 тактов — осмотреться: нет ли врага рядом */
     if ((S.frame + e.id) % 15 || e.sleep) return false;
     /* опасность: безоружный взрослый бросает дела и идёт делать оружие (если есть из чего) */
@@ -120,7 +148,7 @@ const Combat = (function () {
       if (o === e || !alive(o)) continue;
       const d = Math.abs(o.x - e.x) + Math.abs(o.y - e.y) * .5;
       if (o.z) { if (d < (e.weapon ? 110 : 60) && d < bd && brave(e)) { best = o; bd = d; } }
-      else if (warWith(e, o) && d < bd) {
+      else if (warWith(e, o) && d < bd && !(o.task === 'snipe' && d > 35)) {   /* затаившегося стрелка издалека не видно */
         if (fighterOK(e) && d < (e.weapon ? 150 : 80)) { best = o; bd = d; }
         else if (!fighterOK(e) && d < 30) { e.fear = 60; e.dir = o.x > e.x ? -1 : 1; e.txt = 'Прячется от врагов'; }
       }
@@ -172,5 +200,5 @@ const Combat = (function () {
       if (w.hilt && t === 2) { c.fillStyle = w.hilt; c.fillRect(x - 1, y + (sa > -.5 ? -1 : 0), 3, 1); }
     }
   }
-  return { think, start, brave, danger, craft, draw, warWith, WEAP };
+  return { think, start, brave, danger, craft, draw, warWith, WEAP, gunOf, hunter };
 })();

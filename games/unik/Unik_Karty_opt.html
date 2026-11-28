@@ -249,7 +249,8 @@ input.tx:focus{box-shadow:0 0 0 3px #4cb8ff}
 @keyframes bub{0%{opacity:0;transform:translate(-50%,10px) scale(.5)}12%{opacity:1;transform:translate(-50%,0) scale(1.1)}20%{transform:translate(-50%,0) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-12px)}}
 .skipX{position:absolute;inset:-6px;display:grid;place-items:center;font-size:44px;animation:bub 1.4s forwards;pointer-events:none}
 
-#me{position:absolute;left:12px;bottom:calc(var(--ch) + 92px);display:flex;align-items:center;gap:8px;z-index:4}
+/* своя плашка (аватар, число карт, имя) выше руки на подъём карты в свой ход (16px) и её свечение: карты больше не наезжают на имя */
+#me{position:absolute;left:12px;bottom:calc(var(--ch) + 118px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:8px;z-index:7}
 #me .nm{font-weight:900;text-shadow:0 2px 0 rgba(0,0,0,.7)}
 #hand{position:absolute;left:0;right:0;bottom:calc(66px + env(safe-area-inset-bottom));height:calc(var(--ch) + 20px);z-index:6}
 #hand .card{position:absolute;top:14px;transition:transform .16s,filter .2s,box-shadow .2s,left .2s;cursor:pointer;transform:translateY(var(--y,0)) rotate(var(--r,0deg))}
@@ -1465,5 +1466,10 @@ window.addEventListener("beforeunload", () => { if (role === "host") unhost(); }
   requestAnimationFrame(tick);
 })();
 </script>
+<script>/* Coopix Market: игра стартует сразу в партию, маркет на 2 секунды показывает «Настроить игру».
+   Нажатие присылает {coopix:"menu"} — уходим в главное меню игры. menuok говорит маркету, что игра это умеет. */
+(function(){if(window.parent===window)return;function go(){if(typeof pauseOpen!=="function"||!document.getElementById("scGame").classList.contains("on"))return;pauseOpen();var b=document.getElementById("pzMenu");if(b)b.click();}
+addEventListener("message",function(e){if(e.source===window.parent&&e.data&&e.data.coopix==="menu")try{go()}catch(x){}});
+try{window.parent.postMessage({coopix:"menuok"},"*")}catch(x){}})();</script>
 </body>
 </html>

@@ -30,7 +30,8 @@ const Life = (function () {
     const form = e.form || 'ref';
     { const PF = (typeof People !== 'undefined' && People.FORMS[form]) || {}; e.fem = x.fem !== undefined ? !!x.fem : (FEMFORM[form] || PF.femOnly ? true : PF.maleOnly ? false : rf() < .5); }
     e.name = x.name || freeName(e.fem);
-    e.age = x.age !== undefined ? x.age : (form === 'elder' || form === 'granny' ? 66 + rf() * 16 : x.kid ? 4 + rf() * 7 : 19 + rf() * 36);
+    if (x.barb) e.barb = 1;   /* варвар-налётчик (Town: банды) */
+    e.age = x.age !== undefined ? x.age : (form === 'elder' || form === 'granny' ? 66 + rf() * 16 : x.kid ? 4 + rf() * 7 : (rf() < .88 ? 18 + 24 * Math.pow(rf(), 1.5) : 42 + rf() * 22));   /* взрослые: в основном молодые (18–30 чаще всего), пожилые — редко */
     REG.set(e.id, e);
     e.rel = {}; e.mate = null; e.mst = 0; e.par = x.par == null ? null : x.par; e.par2 = x.par2 == null ? null : x.par2; e.task = null; e.txt = 'Осматривается'; e.tt = 0; e.goal = null; e.sleep = 0; e.t2 = 0; e.chatWith = null; e.emo = null;
     e.spdk = 1; e.cha = rf(); e.money = rr(6); e.prof = null; e.soc = null; e.home = null; e.fin = null; e.nav = null; e.doorT = 0;
@@ -125,7 +126,7 @@ const Life = (function () {
   }
   /* первая помощь: погибшего только что (не от старости, не сгоревшего дотла, не растворённого) можно откачать — врач чаще, другие реже */
   const REVIVE_OK = { fall: 1, slain: 1, blast: 1, shock: 1, crush: 1, drown: 1, freeze: 1, burn: 1 };
-  function rescuable(o) { return !!(o && o.dead && !o.z && REVIVE_OK[o.dying] && !o.charred && !o.acid && !o.revived && S.frame - (o.deadAt || 0) < 700 && !(o.sub > 2)); }
+  function rescuable(o) { return !!(o && o.dead && !o.z && !o.barbDead && REVIVE_OK[o.dying] && !o.charred && !o.acid && !o.revived && S.frame - (o.deadAt || 0) < 700 && !(o.sub > 2)); }
   function victimNear(e, r) {
     let best = null, bd = r;
     for (const o of S.ents) { if (!rescuable(o) || (e.cantReach && e.cantReach === o.id)) continue; const h = byId(o.healBy); if (h && h !== e && alive(h) && h.task === 'heal' && (h.prof === 'doctor' || e.prof !== 'doctor')) continue;   /* врач подменяет случайного помощника */ const d = Math.abs(o.x - e.x) + Math.abs(o.y - e.y); if (d < bd) { bd = d; best = o; } }
@@ -161,9 +162,17 @@ const Life = (function () {
       if (s.war && Object.values(s.war).some(Boolean)) add(-2.5, 'война');
     }
     if (e.age >= 18 && HAS()) { if (!Town.homeOf(e)) add(-1.5, 'нет своего дома'); else add(.6, 'свой дом'); }
+    /* жизнь на улице старит: без своего дома копятся годы износа, зимой под открытым небом — втрое быстрее (у костра вдвое меньше);
+       зимой подолгу на морозе и с домом — понемногу. Добавляются к возрасту в риске умереть от старости (think) */
+    if (e.age >= 16 && HAS()) {
+      const out = !e.room && e.task !== 'hearth', warm = e.task === 'camp' || e.task === 'fire' || e.task === 'dance', home = !!Town.homeOf(e);
+      const k = !home ? (sea === 3 && out ? (warm ? .5 : 1) : .25) : (sea === 3 && out && !warm ? .1 : 0);
+      if (k) e.rough = (e.rough || 0) + 60 * AGE_STEP * k;
+    }
     const mt = byId(e.mate); if (mt && alive(mt)) add((e.rel[mt.id] || 0) >= 4 ? 2 : .5, 'любовь'); else if (e.age >= 22 && e.mate == null && (e.exes || []).length) add(-.8, 'одиночество');
     let fr = 0; for (const k in e.rel) if (e.rel[k] >= 3) { const o = byId(+k); if (o && alive(o)) fr++; } if (fr >= 2) add(1, 'друзья'); else if (fr === 0 && e.age >= 14) add(-1, 'нет друзей');
     if (e.griefT > S.frame) add(-1.5 - 4 * (e.griefT - S.frame) / 9000, 'горе');
+    lossTick(e); if (e.depr) add(-3.5, 'депрессия');
     if (e.joyT > S.frame) add(1 + 3 * (e.joyT - S.frame) / 4000, e.joyWhy || 'радость');
     if (e.hp < 60) add(e.hp < 35 ? -4 : -2, 'ранен' + (e.fem ? 'а' : ''));
     if (e.fear > 0) add(-3, 'страх');
@@ -192,7 +201,7 @@ const Life = (function () {
   function corpseNear(e) {
     let best = null, bd = 110;
     for (const o of S.ents) {
-      if (!o.dead || o.z || o.sub > 2 || (rescuable(o) && S.frame - (o.deadAt || 0) < 900)) continue;
+      if (!o.dead || o.z || o.barbDead || o.sub > 2 || (rescuable(o) && S.frame - (o.deadAt || 0) < 900)) continue;   /* варваров не хоронят — их тела исчезают сами (sim.js) */
       const c = byId(o.claim); if (c && alive(c) && c.task === 'bury' && c.bt === o.id) continue;
       const d = Math.abs(o.x - e.x) + Math.abs(o.y - e.y); if (d < bd) { bd = d; best = o; }
     }
@@ -254,31 +263,31 @@ const Life = (function () {
        потом обелиск с оградой */
     let gr = S.graves.find((q) => Math.abs(q.x - gx) <= 1);
     if (gr) { gr.n = (gr.n || 1) + 1; gr.names = (gr.names || [gr.name]).concat(c.name); gy = gr.y; } else { gr = { x: gx, y: gy, name: c.name, names: [c.name], n: 1 }; S.graves.push(gr); }
-    const n = gr.n, set = (x, y, t) => { if (x < 2 || x >= W - 2 || y < 2) return; const i = y * W + x; const tt = A.type[i]; if (tt === E.AIR || tt === E.EARTH || tt === E.WOOD || tt === E.LEAF || tt === E.LITTER) S.put(i, t); };
-    const mw = n >= 5 ? 3 : n >= 2 ? 2 : 1;
-    for (let dx = -mw; dx <= mw; dx++) at(gx + dx, gy, E.EARTH);   /* холм */
-    for (let dx = -mw + 1; dx <= mw - 1; dx++) at(gx + dx, gy - 1, E.EARTH);
-    if (n >= 3) {   /* каменное надгробие, на нём крест */
-      const hh = n >= 5 ? 9 : 5;
-      for (let k = 1; k <= hh; k++) { set(gx, gy - 1 - k, E.STONE); if (n >= 5 && k <= hh - 2) set(gx + 1, gy - 1 - k, E.STONE); }
-      for (let k = 1; k <= 3; k++) set(gx, gy - 1 - hh - k, E.WOOD); set(gx - 1, gy - hh - 3, E.WOOD); set(gx + 1, gy - hh - 3, E.WOOD);
-      if (n >= 5) for (const fx of [gx - 5, gx + 5]) for (let k = 0; k < 3; k++) set(fx, gy - k, E.METAL);   /* ограда */
-    } else {
-      const ch = n >= 2 ? 7 : 5;
-      for (let k = 2; k <= ch; k++) at(gx, gy - k, E.WOOD);
-      at(gx - 1, gy - ch + 1, E.WOOD); at(gx + 1, gy - ch + 1, E.WOOD); if (n >= 2) { at(gx - 2, gy - ch + 1, E.WOOD); at(gx + 2, gy - ch + 1, E.WOOD); }
-    }
+    gr.v = (gr.v || 0) + 1; if (typeof Sky !== 'undefined') gr.d = Sky.day + Sky.time;   /* день последнего погребения: от него могила ветшает (Works.gravesStep) */   /* сама могила — фоновый рисунок (Works.drawBg): ходить и строить не мешает */
     if (S.sfx) S.sfx('pop', .6);
     emote(e, 'cry', 160); e.txt = 'Похоронил ' + c.name;
     for (const o of S.ents) if (o !== e && alive(o) && Math.abs(o.x - gx) < 20) { emote(o, 'cry', 120); if (o.fear > 0) o.fear = 0; }
   }
+  /* депрессия: потери близких копятся (e.lossN, со временем забываются — полураспад ~6 лет); три-четыре смерти родных подряд —
+     человек впадает в депрессию: грустит, меньше радуется и живёт меньше (Life.think — риск старости выше) */
+  function loss(o, k) {
+    if (!o || o.z || o.dying) return;
+    o.lossN = (o.lossN || 0) + k;
+    if (!o.depr && o.lossN >= 2.6 && o.age >= 10) { o.depr = 1; plog(o, 'Впал' + (o.fem ? 'а' : '') + ' в депрессию: слишком много смертей близких'); if (HAS()) Town.note(o.name + (o.fem ? ' впала' : ' впал') + ' в депрессию — слишком много потерь', Town.byId(o.soc)); }
+  }
+  function lossTick(e) {
+    if (!e.lossN) return;
+    e.lossN *= .9962; if (e.lossN < .05) e.lossN = 0;
+    if (e.depr && e.lossN < .9 && !(e.joyT > S.frame && rf() < .5)) { e.depr = 0; plog(e, 'Выбрал' + (e.fem ? 'ась' : 'ся') + ' из депрессии'); }
+  }
   /* смерть рядом: родные горюют, остальные пугаются */
   function onDeath(e, sim) {
     S = sim; if (e.z) return;
+    if (e.barb || (HAS() && e.soc != null && (Town.byId(e.soc) || {}).barb)) e.barbDead = 1;   /* погибший налётчик: хоронить не будут */
     if (typeof Sky !== 'undefined') S.lastDeathDay = Sky.day;   /* после смерти несколько дней праздников нет */
     e.txt = ''; e.task = null; e.chatWith = null;
-    if (e.name) for (const { o, rel } of family(e)) if (!o.dying) { plog(o, 'Не стало: ' + e.name); o.griefT = S.frame + 9000; }
-    for (const o of S.ents) if (o !== e && !o.dying && (o.rel[e.id] || 0) >= 3 && !(o.griefT > S.frame)) o.griefT = S.frame + 4000;   /* друзья тоже горюют, меньше */   /* родным — в личную летопись */
+    if (e.name) for (const { o, rel } of family(e)) if (!o.dying) { plog(o, 'Не стало: ' + e.name); o.griefT = S.frame + 9000; loss(o, 1); }
+    for (const o of S.ents) if (o !== e && !o.dying && (o.rel[e.id] || 0) >= 3) { if (!(o.griefT > S.frame)) o.griefT = S.frame + 4000; if (!family(e).some((f) => f.o === o)) loss(o, (o.rel[e.id] || 0) >= 6 ? .7 : .4); }   /* друзья тоже горюют, меньше */   /* родным — в личную летопись */
     if (typeof Town !== 'undefined' && e.name) Town.note(e.name + (e.fem ? ' погибла: ' : ' погиб: ') + femWhy(e, e.why || CAUSE[e.dying] || '—'), Town.byId(e.soc));
     for (const o of S.ents) {
       if (o === e || !alive(o)) continue;
@@ -357,6 +366,7 @@ const Life = (function () {
     const A = S.A, W = S.W, fy = Math.round(e.y); let best = null, bd = 1e9;
     for (let dx = -60; dx <= 60; dx++) {
       const x = Math.floor(e.x) + dx; if (x < 3 || x >= W - 3 || Math.abs(dx) < 2 || Math.abs(dx) >= bd) continue;
+      if (S.camps.some((c) => Math.abs(c.x - x) < 4) || S.ents.some((o) => o !== e && o.task === 'quarry' && Math.abs((o.tx || 0) - x) < 5)) continue;   /* не кострище и не тот камень, что уже рубит другой */
       for (let y = fy - 4; y <= fy + 2; y++) { const i = y * W + x; if (A.type[i] === E.STONE && A.type[i - W] === E.AIR) { best = { x, y }; bd = Math.abs(dx); break; } }
     }
     return best;
@@ -403,6 +413,7 @@ const Life = (function () {
     e.x = col + .5; e.sh.steps++;
     if (typeof Works !== 'undefined') {
       let m = Works.mines.find((q) => q.id === e.sh.mine);
+      if (!m && e.sh.mine) { e.sh.why = 'gone'; return false; }   /* вход шахты обрушился — дальше не копают */
       if (!m) { m = Works.newMine(e.soc, e.sh.x0, e.sh.g || fy + 1, e.sh.dir); e.sh.mine = m.id; Town.note(e.name + (e.fem ? ' заложила' : ' заложил') + ' шахту', Town.byId(e.soc)); }
       Works.addStep(m, col, fy + 1);
     }
@@ -435,6 +446,26 @@ const Life = (function () {
   const anyById = (id) => id == null ? null : (byId(id) || REG.get(id) || null);
   function parentsOf(e) { const a = anyById(e.par), b = anyById(e.par2 != null ? e.par2 : (a && a.mateAtBirth && a.mateAtBirth[e.id])); return [a, b].filter(Boolean); }
   /* родные: родители, дети, братья/сёстры, супруг — живые и умершие */
+  /* родословная за всю игру (REG помнит всех, и умерших): роды — от тех, у кого нет известных родителей, но есть дети.
+     Узел: человек, его пары (второй родитель детей) и дети от каждой пары, рекурсивно. Каждый человек входит в дерево один раз */
+  function lineage() {
+    const all = [...REG.values()].filter((o) => !o.z && o.name), kids = new Map();
+    for (const o of all) for (const p of [o.par, o.par2]) if (p != null && REG.has(p)) { if (!kids.has(p)) kids.set(p, []); if (kids.get(p).indexOf(o) < 0) kids.get(p).push(o); }
+    const known = (id) => id != null && REG.has(id), used = new Set();
+    const node = (o, depth) => {
+      used.add(o.id);
+      const ks = (kids.get(o.id) || []).slice().sort((a, b) => a.id - b.id), groups = new Map();
+      for (const k of ks) { const other = k.par === o.id ? k.par2 : k.par; const key = other != null ? other : -1; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(k); }
+      const pairs = [];
+      for (const [pid, ch] of groups) { const p = pid >= 0 ? REG.get(pid) : null; if (p) used.add(p.id); pairs.push({ p, kids: depth > 12 ? [] : ch.filter((k) => !used.has(k.id)).map((k) => node(k, depth + 1)) }); }
+      return { o, pairs };
+    };
+    const roots = [];
+    for (const o of all.sort((a, b) => a.id - b.id)) { if (used.has(o.id) || !kids.has(o.id) || known(o.par) || known(o.par2)) continue; roots.push(node(o, 0)); }
+    const count = (n) => 1 + n.pairs.reduce((s, q) => s + (q.p ? 1 : 0) + q.kids.reduce((t, k) => t + count(k), 0), 0);
+    const gens = (n) => 1 + Math.max(0, ...n.pairs.map((q) => Math.max(0, ...q.kids.map(gens))));
+    return { roots, people: roots.reduce((s, r) => s + count(r), 0), gens: roots.reduce((m, r) => Math.max(m, gens(r)), 0), sig: REG.size + ':' + all.filter((o) => o.dying || !S || S.ents.indexOf(o) < 0).length };
+  }
   function family(e) {
     const out = [], seen = new Set([e.id]), add = (o, rel) => { if (o && !seen.has(o.id)) { seen.add(o.id); out.push({ o, rel }); } };
     for (const p of parentsOf(e)) add(p, p.fem ? 'мама' : 'папа');
@@ -572,6 +603,14 @@ const Life = (function () {
       start(e, 'rest', 'Отдыхает', 120 + rr(120)); return;
     }
     const mate = byId(e.mate), opts = [['wander', 3], ['rest', elder ? 3 : 1.2]];
+    /* без общества — идёт искать своих: к ближайшей деревне (её жителю), а если деревень нет — к другому одиночке */
+    if (HAS() && e.soc == null && e.age >= 16 && !e.barb) {
+      let t = null, td = 400; for (const o of S.ents) { if (o === e || !alive(o) || o.z || o.soc == null) continue; const so = Town.byId(o.soc); if (!so || so.barb) continue; const d = Math.abs(o.x - e.x); if (d < td) { td = d; t = o; } }
+      if (!t) { let best = -1; const fr2 = S.ents.filter((o) => o !== e && alive(o) && !o.z && o.soc == null && !o.barb && o.age >= 16 && Math.abs(o.x - e.x) < 350);   /* к самой большой кучке одиночек (ближе — лучше) */
+        for (const o of fr2) { if (Math.abs(o.x - e.x) < 20) continue; const k = fr2.filter((q) => Math.abs(q.x - o.x) < 50).length - Math.abs(o.x - e.x) / 200; if (k > best) { best = k; t = o; } } }
+      if (t) opts.push(['seek', 8, t]);
+    }
+    if (e.age >= 10 && S.tod > .25 && S.tod < .76 && S.weather === 0) opts.push(['readwalk', ((e.seed | 0) % 4 === 0 ? 1.6 : .5) + (e.prof === 'scholar' ? 1.5 : 0) + (elder ? .6 : 0)]);   /* почитать на прогулке: книжники по характеру — чаще */
     const friend = someoneNear(e, 14); if (friend) { opts.push(['chat', 2.4]); if (friend.age >= 14 && !friend.preg) opts.push(['rps', .6, friend]); }
     { const bs = HAS() && typeof Works !== 'undefined' && Works.benchNear ? Works.benchNear(e.x, 90) : null; if (bs) opts.push(['bench', elder ? 3 : e.preg ? 2.5 : 1, bs]); }
     if (!dusk) { const fl = nearFlower(e); if (fl) opts.push(['flower', .8 + (mate && alive(mate) ? .9 : 0), fl]); }
@@ -581,7 +620,7 @@ const Life = (function () {
     if (e.prof === 'farmer' && !dusk && !elder && (S.plants || []).length < 18 && rf() < .12) { const sea = (typeof Sky !== 'undefined' && Sky.Y) ? Sky.Y.season : 1; if (sea === 0 || sea === 1) { const ts = treeSpot(e); if (ts) opts.push(['planttree', 1.5, ts]); } }
     if (e.gossip) { const g = e.gossip, to = byId(g.to), who = byId(g.who); if (!to || !who || !alive(to) || !alive(who) || who.mate !== to.id || S.frame - g.t > 6000) e.gossip = null; else opts.push(['tell', 8, to]); }
     if (mate && alive(mate) && e.age >= 18 && !dusk && Math.abs(mate.x - e.x) > 25) { const lv = S.ents.find((o) => o !== e && o !== mate && alive(o) && o.age >= 18 && o.fem !== e.fem && (e.rel[o.id] || 0) >= 3 && (o.rel[e.id] || 0) >= 2 && Math.abs(o.x - e.x) < 80 && !o.sleep && !o.fight && o.carriedBy == null); if (lv) opts.push(['affair', .35 + ((e.rel[mate.id] || 0) < 2 ? .9 : 0), lv]); }
-    if (mate && alive(mate)) { opts.push(['together', 2]); if (e.mst === 1 && (e.rel[mate.id] || 0) >= 5 && rf() < .6) { if (!e.engaged) opts.push(['propose', 7]); else if (S.homes.length) opts.push(['wed', 9]); } }
+    if (mate && alive(mate)) { opts.push(['together', 2]); if (e.mst === 1 && (e.rel[mate.id] || 0) >= 5 && rf() < .6) { if (!e.engaged) { if (!e.fem || mate.fem) opts.push(['propose', 12]); }   /* предложение делает парень (в паре парень+девушка девушка ждёт) */ else if (S.homes.length) opts.push(['wed', 9]); } }
     if (dusk) {
       const c = campNear(e), hh = hearth(e); if (hh) opts.push(['hearth', 6, hh]); if (c) { opts.push(['camp', 5]); opts.push(['dance', 2.5]); } else if (!elder && (safeFire(hx + 6, Math.round(e.y)) || safeFire(hx - 6, Math.round(e.y)))) opts.push(['fire', hh ? 1 : 4]);
     } else {
@@ -635,6 +674,8 @@ const Life = (function () {
     for (const o of opts) { r -= o[1]; if (r <= 0) { ch = o; break; } }
     switch (ch[0]) {
       case 'wander': start(e, 'wander', elder ? 'Гуляет с тростью' : 'Гуляет', 200 + rr(300)); break;
+      case 'seek': { const t = ch[2]; start(e, 'seek', t.soc != null ? 'Идёт к людям «' + ((Town.byId(t.soc) || {}).name || '') + '»' : 'Ищет, к кому прибиться', 1200, t.x + (e.x < t.x ? -6 : 6)); break; }
+      case 'readwalk': start(e, 'readwalk', 'Гуляет и читает книгу', 350 + rr(450)); e.rdSit = rf() < .35; if (e.rdSit) e.txt = 'Сел' + (e.fem ? 'а' : '') + ' почитать книгу'; e.t2 = 0; e.page = 0; e.fin = () => { e.smart = (e.smart || 0) + .15; }; e.phase = 'do'; break;
       case 'rest': start(e, 'rest', 'Отдыхает', 150 + rr(200)); e.restSit = rf() < .6; if (e.restSit) e.txt = 'Сидит на земле, отдыхает'; break;
       case 'rps': { const o = ch[2]; if (!alive(o) || o.sleep || o.fight) { start(e, 'rest', 'Отдыхает', 150); break; } pairRps(e, o); break; }
       case 'propose': { const m = mate; if (!alive(m) || m.sleep || m.fight) { start(e, 'wander', 'Гуляет', 200); break; }
@@ -649,7 +690,7 @@ const Life = (function () {
         let m0 = (e.x + o.x) / 2; const mt = byId(e.mate); if (mt && Math.abs(mt.x - m0) < 45) m0 = Math.max(8, Math.min(S.W - 9, m0 + (m0 >= mt.x ? 1 : -1) * 35));   /* подальше от партнёра */
         const sd = e.x < o.x ? -1 : 1; start(e, 'affair', 'Украдкой идёт к ' + o.name, 900, m0 + sd * 2); start(o, 'affair', 'Украдкой идёт к ' + e.name, 900, m0 - sd * 2);
         e.dur = o.dur = 260 + rr(160); e.lover = o.id; o.lover = e.id; e.sneak = o.sneak = 70; break; }
-      case 'bench': { const bs = ch[2], seats = [bs.x - 4.6, bs.x + 4.6], free = seats.filter((x) => !S.ents.some((o) => o !== e && alive(o) && o.task === 'bench' && Math.abs((o.goal != null ? o.goal : o.x) - x) < 1));
+      case 'bench': { const bs = ch[2], seats = [bs.x - 3.4, bs.x + 3.4], free = seats.filter((x) => !S.ents.some((o) => o !== e && alive(o) && o.task === 'bench' && Math.abs((o.goal != null ? o.goal : o.x) - x) < 1));
         if (!free.length) { start(e, 'rest', 'Отдыхает', 200); e.restSit = true; break; }
         start(e, 'bench', 'Идёт посидеть на лавочке', 800, free[rr(free.length)]); e.dur = 300 + rr(400); e.bdir = rf() < .5 ? -1 : 1; break; }
       case 'flower': { const f = ch[2]; start(e, 'flower', 'Идёт за цветком', 900, f.x + (e.x < f.x ? -2 : 2)); e.dur = 200; e.fl = f; e.hold = null; break; }
@@ -733,14 +774,18 @@ const Life = (function () {
   /* где можно развести костёр: не ближе 8 клеток к домам и без горючего рядом (дерево, листва, порох, масло, газ) */
   const FLAM = new Set([E.WOOD, E.LEAF, E.GUNP, E.OIL, E.GAS]);
   const GRASS = new Set([E.LITTER, E.SEED, E.CONE, E.FSEED, E.SPROUT, E.LEAF]);
-  function safeFire(x, y) {
+  /* место для костра: возвращает ряд, где лягут брёвна (воздух над землёй), или false. На склоне ряд берётся по настоящей
+     земле под кострищем, а не по ногам разжигающего: под обоими брёвнами земля на одной высоте, камни по бокам не ниже их */
+  function safeFire(x, y0) {
     if (x < 4 || x >= S.W - 4) return false;
+    const y = graveGround(x, y0); if (y < 0 || Math.abs(y - y0) > 4 || graveGround(x + 1, y) !== y) return false;
+    for (const sx of [x - 1, x + 2]) { const gs = graveGround(sx, y); if (gs < 0 || gs > y || gs < y - 2) return false; }
     if (S.ents.filter((o) => alive(o) && Math.abs(o.x - x) < 7 && Math.abs(o.y - y) < 8).length > 1) return false;   /* рядом стоит кто-то кроме разжигающего — не разводит */
     if (HAS() && Houses.list.some((b) => x > b.x0 - 9 && x < b.x0 + b.w + 9)) return false;
     for (let dy = -6; dy <= 1; dy++) for (let dx = -3; dx <= 3; dx++) { const i = (y + dy) * S.W + x + dx; if (FLAM.has(S.A.type[i]) && !(dy === 1)) return false; }
     /* над костром жар и искры поднимаются высоко: в 10 клетках вбок и 35 вверх не должно быть крон и стволов, иначе загорится лес */
     for (let dy = -40; dy <= 1; dy += 2) { if (y + dy < 1) break; for (let dx = -16; dx <= 16; dx += 2) { const xx = x + dx; if (xx < 1 || xx >= S.W - 1) continue; const t = S.A.type[(y + dy) * S.W + xx]; if (t === E.LEAF || t === E.WOOD) return false; } }
-    return true;
+    return y;
   }
   /* очаг в своём доме (жилая комната на первом этаже, над которой есть ещё жильё) */
   function hearth(e) {
@@ -768,6 +813,9 @@ const Life = (function () {
     }
     switch (e.task) {
       case 'wander': if (--e.t2 <= 0) { e.t2 = 50 + rr(160); e.dir = rf() < .5 ? -1 : 1; e.idle = rf() < .3 ? 1 : 0; } if (!e.trick && !e.preg && e.age >= 5 && e.age < 45 && rf() < .002) trick(e); break;
+      case 'readwalk': if (e.page > 0) e.page--; if (e.rdSit) { e.idle = 1; if (rf() < .006) e.page = 18; break; }
+        if (--e.t2 <= 0) { e.t2 = 80 + rr(160); e.idle = rf() < .35 ? 1 : 0; if (!e.idle && rf() < .4) e.dir = -e.dir; if (e.idle) e.page = 18; }
+        e.spdk *= .5; break;   /* бредёт медленно, иногда останавливается и перелистывает */
       case 'rest': e.idle = 1; break;
       case 'play': if (--e.t2 <= 0) { e.t2 = 30 + rr(80); e.dir = rf() < .5 ? -1 : 1; e.idle = 0; if (rf() < .25) e.jump = true; if (rf() < .25) emote(e, 'note', 70); } if (!e.trick && e.age >= 4 && rf() < .005) trick(e); break;
       case 'follow': { const p = byId(e.par); if (!alive(p)) { e.tt = 0; break; } const d = p.x - e.x; if (Math.abs(d) > 4) { e.dir = sgn(d); e.idle = 0; } else e.idle = 1; break; }
@@ -788,7 +836,7 @@ const Life = (function () {
         break; }
       case 'sleep': if (e.sitT > 0) { e.idle = 1; if (--e.sitT === 0) { e.sleep = 1; e.txt = 'Спит'; } } else if (e.sleep) { e.idle = 1; if (rf() < .004) emote(e, 'zzz', 100); } else if (e.goal == null) { if (--e.t2 <= 0) { e.t2 = 60 + rr(100); e.dir = rf() < .5 ? -1 : 1; e.idle = rf() < .5 ? 1 : 0; } if (S.tod !== undefined && rf() < .004) { e.sleep = 1; e.txt = 'Спит'; } } break;
       case 'camp': if (e.phase === 'do' || !e.room) { e.idle = 1; if (rf() < .002) emote(e, 'heart', 60); if (!e.room) { const c = campNear(e); if (!c) { e.tt = 0; e.txt = 'Костёр погас'; break; } e.dir = sgn(c.x - e.x); } } break;
-      case 'fire': if (e.phase === 'do') { e.idle = 1; e.act = 'dig'; e.at = 3; if (e.tt === 40) { const x = Math.floor(e.x) + e.dir * 5; let g = fy; if (!safeFire(x, g)) { emote(e, 'ask', 80); e.tt = 1; break; }
+      case 'fire': if (e.phase === 'do') { e.idle = 1; e.act = 'dig'; e.at = 3; if (e.tt === 40) { const x = Math.floor(e.x) + e.dir * 5, sg = safeFire(x, fy); if (!sg) { emote(e, 'ask', 80); e.tt = 1; break; } let g = sg;
           /* кострище: трава вокруг вырывается, в земле выкапывается ямка — костёр горит в ней и не расползается */
           for (let dy = -3; dy <= 0; dy++) for (let dx = -13; dx <= 13; dx++) { const j = (g + dy) * W + x + dx; if (GRASS.has(S.A.type[j])) S.put(j, E.AIR); }   /* трава вокруг вырвана шире: огонь не уползёт к людям */
           const soft = (j) => { const t = S.A.type[j]; return t === E.EARTH || t === E.SAND || t === E.MUD || t === E.ASH || t === E.SNOW; };
@@ -1023,7 +1071,11 @@ const Life = (function () {
     const kid = e.age < 14, elder = e.age >= 62;
     e.spdk = kid ? 1.12 : elder ? .6 : 1;
     if (e.emo && --e.emo.t <= 0) e.emo = null;
-    if (e.age > 80 && rf() < .0005) { S.die(e, 'old'); return; }
+    /* старость: риск растёт с возрастом (Гомпертц) — до 70 доживает меньше половины, до 80 — примерно каждый девятый;
+       депрессия старит: тот, кто пережил много смертей близких, живёт меньше */
+    { const da = e.age + (e.depr ? 6 : 0) + (e.deprY || 0) * 1.5 + (e.rough || 0);   /* rough — годы износа от жизни на улице (moodTick) */
+      if (da > 48) { const h = .0152 * Math.exp(.085 * (da - 50)) * (e.depr ? 1.8 : 1) * AGE_STEP; if (rf() < h || da > 95) { S.die(e, 'old'); return; } } }
+    if (e.depr) e.deprY = (e.deprY || 0) + AGE_STEP;
     if (e.carriedBy != null || e.heldBy != null || e.rideOn != null) { if (attached(e)) { if (e.doorT > 0) e.doorT--; return; } }
     if (e.age < 1.5) e.spdk = .35;
     if (e.preg) e.spdk *= .8;
@@ -1040,7 +1092,7 @@ const Life = (function () {
     /* беременность: живот растёт ~40 с, потом рождается ребёнок рядом с мамой */
     if (e.preg) {
       if (++e.preg >= 2400) { e.preg = 0; const m = byId(e.mate); S.spawnEnt(Math.round(e.x), e.y, false, People.randomForm(), null, { age: 0, par: e.id, par2: e.mate, kid: true }); { const kid = S.ents[S.ents.length - 1]; joy(e, 'родился ребёнок', 9000); joy(m, 'родился ребёнок', 9000); plog(e, 'Родился ребёнок: ' + (kid && kid.name || '')); if (m) plog(m, 'Родился ребёнок: ' + (kid && kid.name || '')); if (kid) plog(kid, 'Родился. Мама — ' + e.name + (m ? ', папа — ' + m.name : '')); } emote(e, 'heart', 200); if (m && alive(m)) emote(m, 'heart', 200); if (HAS()) Town.note(e.name + ' родила ребёнка', Town.byId(e.soc), true); }
-    } else if (e.fem && e.mate != null && e.mst === 2 && e.age > 19 && e.age < 44 && S.tod > .25 && S.tod < .7 && S.ents.length < 48 && rf() < 1 / 4500) {
+    } else if (e.fem && e.mate != null && e.mst === 2 && e.age > 19 && e.age < 44 && S.tod > .25 && S.tod < .7 && S.ents.length < 50 && rf() < 1 / 3700) {
       const m = byId(e.mate); if (alive(m) && Math.abs(m.x - e.x) < 30) { e.preg = 1; emote(e, 'heart', 120); emote(m, 'heart', 120); if (HAS()) Town.note(e.name + ' ждёт ребёнка', Town.byId(e.soc)); }
     }
     { const tod = S.tod === undefined ? .4 : S.tod; if ((tod > .85 || tod < .2) && e.task !== 'sleep' && e.task !== 'camp' && e.task !== 'fire' && e.task !== 'chat') e.tt = 0; }
@@ -1064,6 +1116,9 @@ const Life = (function () {
   }
   function step(sim) {
     S = sim;
+    /* память долгой игры: у ушедших из мира (похоронены, исчезли) стирается таблица отношений ко всем — она растёт как квадрат населения;
+       имя, родители, пары, личная летопись и портрет для родословной и карточки остаются */
+    if (S.frame % 600 === 37 && REG.size > 40) { const here = new Set(S.ents); for (const o of REG.values()) if (!here.has(o) && o.rel && !o._relGone) { o.rel = {}; o._relGone = 1; o._pal = null; o._spr = null; } }
     if (typeof Arms !== 'undefined') Arms.step(S);
     if (typeof Works !== 'undefined') Works.step(S);
     if (S.frame % 120 === 11) for (const c of S.camps) { const cx = Math.floor(c.x); for (let dy = -3; dy <= 0; dy++) for (let dx = -11; dx <= 11; dx++) { if (Math.abs(dx) < 2) continue; const j = (c.y + dy) * S.W + cx + dx; if (GRASS.has(S.A.type[j])) S.put(j, E.AIR); } }   /* у костра траву вытоптали */
@@ -1071,5 +1126,5 @@ const Life = (function () {
     if (HAS()) Town.step(S);
     else if ((S.frame & 255) === 0) for (let i = S.homes.length - 1; i >= 0; i--) { const h = S.homes[i]; if (S.A.type[h.ry * S.W + h.rx] !== E.WOOD) S.homes.splice(i, 1); }
   }
-  return { anyById, family, parentsOf, plog, init, think, step, describe, notice, ageScale, stageOf, byId, emote, onDeath, wake, CAUSE };
+  return { lineage, anyById, family, parentsOf, plog, init, think, step, describe, notice, ageScale, stageOf, byId, emote, onDeath, wake, CAUSE, safeFire: (x, y) => { S = S || Sim; return safeFire(x, y); } };
 })();

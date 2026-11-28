@@ -611,6 +611,23 @@ const People = (function () {
   const mul3 = (c, a) => [Math.min(255, Math.round(c[0] * a[0])), Math.min(255, Math.round(c[1] * a[1])), Math.min(255, Math.round(c[2] * a[2]))];
   const WCOL = [[200, 56, 52], [60, 110, 200], [232, 196, 64], [70, 160, 96], [170, 80, 190]];
   const BLANK = [[[168, 60, 56], [226, 196, 120]], [[56, 92, 150], [210, 214, 226]], [[70, 120, 70], [230, 200, 110]], [[120, 70, 130], [236, 190, 200]]];   /* шапка и шарф на холоде */
+  /* цвета знамени: в развитом обществе (Town: s.dev) жители частично одеваются в цвет своего общества —
+     по характеру (seed): ~45% красят верх (футболка, куртка, ряса), ~35% — штаны, остальные одеваются как хотят */
+  const hexRGB = (h) => { const n = parseInt(String(h).slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  function socTint(e) {
+    const fr = typeof Sim !== 'undefined' ? Sim.frame : 0; if (e._stF === fr && e._stA === api.T) return e._st;
+    e._stF = fr; e._stA = api.T; return (e._st = socTint0(e));
+  }
+  function socTint0(e) {
+    if (e.z || e.age < 4 || typeof Town === 'undefined' || e.soc == null) return null;
+    const s = Town.byId(e.soc); if (!s || !s.color) return null;
+    { const base = e.form || 'ref', F = FORMS[base]; if (!F || !(base === 'ref' || F.town)) return null;   /* образы из меню (рыцарь, космонавт…) не перекрашиваются */
+      const w = wear(e), ck = w.indexOf('#') >= 0 ? w.slice(w.indexOf('#') + 1).replace(/\d+$/, '') : '';
+      if (ck && (ck === 'bride' || ck === 'tux' || ck === 'gown' || (festival() && FEST[festival()].indexOf(ck) >= 0))) return null; }   /* свадебные наряды и карнавальные костюмы — в своих цветах */
+    /* у каждого члена общества — шейный платок цвета знамени (ворот 'n'); в развитом обществе ещё и верх или штаны */
+    const r = ((e.seed | 0) * 7 + 3) % 20, mode = !s.dev ? null : r < 9 ? 'top' : r < 16 ? 'legs' : null;
+    return { mode, col: hexRGB(s.color), key: (mode || 'n') + s.color };
+  }
   function basePal(e, z) {
     const F0 = FORMS[e.form] || FORMS.ref, F = FORMS[wear(e)] || F0, P = Object.assign({}, REF, F.pal || {});   /* палитра — от образа (с рабочей одеждой), женский вариант её не меняет */
     if ((F0.town || e.form === 'belle') && e.form !== 'ref' || (e.form === 'ref' && e.skinV)) { const s = SKIN[skinIdx(e)]; Object.assign(P, { S: s, L: mix(s, [255, 255, 255], .18), D: mul(s, .9), h: mix(s, [255, 240, 220], .25), o: mix(mul(s, .78), [200, 70, 30], .35) }); }
@@ -618,6 +635,9 @@ const People = (function () {
     { const g = Math.max(0, Math.min(1, ((e.age || 0) - 42) / 30)); if (g > 0 && !e.z) for (const k of ['a', 'b', 'c', 'd']) if (P[k]) P[k] = mix(P[k], k === 'a' ? [150, 150, 158] : [206, 206, 214], g * (k === 'd' ? .5 : .9)); }   /* седина с годами */
     { const wc = WCOL[(e.seed || 0) % 5]; P.Z = wc; P.z = mix(wc, [255, 255, 255], .35); P.Q = mul(wc, .85); }
     { const bl = BLANK[(e.seed | 0) % BLANK.length]; P.H = bl[0]; P.I = bl[1]; }   /* свой плед у каждого */
+    { const st = socTint(e); if (st) { const c = st.col, k = st.mode === 'top' ? .72 : .62; P.n = mix(c, [255, 255, 255], .12);   /* платок */   /* не чистый цвет, а с оттенком своей ткани */
+      if (st.mode === 'top') { for (const q of ['T', 'J', 'V']) if (P[q]) P[q] = mix(P[q], c, k); for (const q of ['t', 'j', 'v']) if (P[q]) P[q] = mix(P[q], mul(c, .74), k); if (P.q) P.q = mix(P.q, mul(c, .42), k); if (P.r) P.r = mix(P.r, mul(c, .8), k * .8); if (P.u) P.u = mix(P.u, mul(c, .58), k); }
+      else if (st.mode === 'legs') { if (P.P) P.P = mix(P.P, mul(c, .82), k); if (P.p) P.p = mix(P.p, mul(c, .55), k); } } }
     if (z) {
       const G = [132, 184, 104];
       for (const k in P) if (k !== 'k' && k !== 'eye') P[k] = mul(mix(P[k], [96, 108, 96], .45), .86);
@@ -626,7 +646,7 @@ const People = (function () {
     return P;
   }
   function palette(e, zk, amb, ak) {
-    const key = wear(e) + '|' + skinIdx(e) + '|' + zk + '|' + ak + '|' + Math.max(0, Math.min(8, Math.floor(((e.age || 0) - 42) / 4)));
+    const st = socTint(e), key = wear(e) + '|' + skinIdx(e) + '|' + zk + '|' + ak + '|' + Math.max(0, Math.min(8, Math.floor(((e.age || 0) - 42) / 4))) + (st ? '|' + st.key : '');
     let P = palCache.get(key); if (P) return P;
     if (zk <= 0) P = basePal(e, false); else if (zk >= 1) P = basePal(e, true);
     else { const a = basePal(e, false), b = basePal(e, true); P = {}; for (const k in a) P[k] = mix(a[k], b[k], zk); }
@@ -639,7 +659,7 @@ const People = (function () {
   const poseKey = (P) => [P.dy, P.hdy, P.hx, P.lean, P.look, P.blink, P.mouth, r5(P.al[0]), r5(P.al[1]), r5(P.ar[0]), r5(P.ar[1]), P.ll, P.lr, P.dl, P.dr, P.up, P.tool, P.sit | 0, P.belly | 0, P.blanket | 0].join(',');
   function sprite(e, P, burn, flip, sub, amb, ak, zk, char, sea) {
     if (sea === undefined) sea = -1;
-    const form = look(e), key = sea + '|' + form + '|' + skinIdx(e) + '|' + poseKey(P) + '|' + burn + '|' + (flip ? 1 : 0) + '|' + sub + '|' + ak + '|' + zk + '|' + char + '|' + Math.max(0, Math.min(8, Math.floor(((e.age || 0) - 42) / 4))) + '|' + (zk >= .5 ? (e.seed || 0) % 11 : '');
+    const form = look(e), key = sea + '|' + form + '|' + skinIdx(e) + '|' + poseKey(P) + '|' + burn + '|' + (flip ? 1 : 0) + '|' + sub + '|' + ak + '|' + zk + '|' + char + '|' + Math.max(0, Math.min(8, Math.floor(((e.age || 0) - 42) / 4))) + '|' + (zk >= .5 ? (e.seed || 0) % 11 : '') + (() => { const st = socTint(e); return st ? '|' + st.key : ''; })();
     let cv = cache.get(key); if (cv) return cv;
     if (cache.size > 3500) cache.clear();
     const Pal = palette(e, zk, amb, ak), fr = compose(form, P, sea);
@@ -717,7 +737,7 @@ const People = (function () {
     const t = e.task, doing = e.phase === 'do';
     if (SEAT_ROOM[t] && doing) return e.room ? SEAT_ROOM[t] : 'ground';
     if (t === 'camp' && (doing || !e.goal)) return e.room ? 'stool' : 'ground';
-    if (t === 'stars' || t === 'sulk' || (t === 'rest' && e.restSit)) return 'ground';
+    if (t === 'stars' || t === 'sulk' || (t === 'rest' && e.restSit) || (t === 'readwalk' && e.rdSit)) return 'ground';
     if (t === 'mourn' || (t === 'propose' && doing)) return 'kneel';
     if (t === 'bench' && doing) return 'bench';
     if (t === 'sleep' && e.sitT > 0) return 'bed';
@@ -735,6 +755,7 @@ const People = (function () {
     P.al = [2.2, 1.8]; P.ar = [2.4, 1.6];   /* руки на коленях */
     P.blink = ((T + sd * 7) % 230) < 7 ? 1 : 0;
     if (t === 'read' || t === 'study' || t === 'learn') { st.hold = 'book'; P.ar = [2.6, .6]; P.al = [2.4, .8]; P.hdy = 1; }
+    else if (t === 'readwalk') { st.hold = 'book2'; P.ar = [2.4, .5]; P.al = [2.2, .7]; P.hdy = 1; P.look = 1; }   /* сел почитать: раскрытая книга двумя руками */
     else if (t === 'drink') { const c = (T + sd * 11) % 110; st.hold = 'mug'; if (c < 26) { P.ar = [1.0, -1.4]; P.blink = 1; } else P.ar = [2.6, .8]; P.mouth = c > 40 && c < 70 ? (T >> 3) & 1 : 0; }
     else if (t === 'eat') { const c = (T + sd * 11) % 56; st.hold = 'food'; if (c < 14) { P.ar = [1.0, -1.2]; P.mouth = 2; } else { P.ar = [2.6, 1.0]; P.mouth = c % 12 < 6 ? 1 : 0; } }
     else if (t === 'visit' || t === 'bench') { const talk = (((T + e.id * 97) >> 7) & 1) === 0 && (t === 'visit' || S0near(e)); if (talk) { P.mouth = (T >> 3) & 1; P.ar = [2.0 + Math.sin(T / 22) * .5, 1.0 + Math.cos(T / 30) * .5]; } }
@@ -749,6 +770,7 @@ const People = (function () {
     else if (t === 'mourn') { P.ar = [1.0, -2.6]; P.al = [1.2, -2.4]; P.hdy = 1; P.blink = 1; }
     else if (t === 'propose') { st.hold = 'ring'; P.ar = [3.4, -.8]; P.al = [2.2, 2.4]; P.mouth = 3; }
     else if (t === 'rest') { P.mouth = 3; }
+    else if (t === 'readwalk') { st.hold = 'book2'; P.ar = [2.2, .9]; P.al = [2.0, 1.0]; P.hdy = 1; P.look = 1; P.mouth = 0; }   /* идёт и читает: книга у груди, голова опущена */
     else if (t === 'sleep') { const y = ((T + sd * 13) % 300) < 40; if (y) { P.ar = [1.0, -1.0]; P.mouth = 2; P.blink = 1; } }
     /* осенью и зимой у костра и под звёздами половина кутается в плед */
     if ((t === 'camp' || t === 'stars') && !e.room && typeof Sky !== 'undefined' && Sky.Y && Sky.Y.season >= 2 && (sd % 2) === 1) { P.blanket = 1; st.hold = null; }
@@ -793,6 +815,13 @@ const People = (function () {
     if (t === 'giveflower' && e.phase === 'do') { P.ar = [3.6, .4]; P.mouth = 3; st.hold = e.hold ? 'flower' : null; P.look = 1; return true; }
     if (t === 'planttree' && e.phase === 'do' && e.plantWater) { const w = Math.sin(T / 9) * .3; P.ar = [3.2, 1.4 + w]; P.al = [2.0, 1.4]; P.look = 1; P.hdy = 1; st.hold = 'can'; return true; }   /* поливает саженец */
     if (t === 'garden' && e.phase === 'do' && e.job && e.job.act === 'water') { const w = Math.sin(T / 9) * .3; P.ar = [3.2, 1.2 + w]; P.al = [2.0, 1.4]; P.look = 1; P.hdy = 1; st.hold = 'can'; return true; }   /* поливает из лейки */
+    if (t === 'snipe' && e.aimAt2 != null && typeof Life !== 'undefined') {   /* стрелок на войне: пригнулся и целится во врага */
+      const o = Life.byId(e.aimAt2);
+      if (o && !o.dying) { const d = e.dir < 0 ? -1 : 1, dx = Math.max(1, (o.x - e.x) * d), dy = (o.y - 7) - (e.y - 8), a = Math.atan2(dy, dx), c = Math.cos(a), sn = Math.sin(a);
+        P.dy = 2; P.hdy = 1; P.ll = 1; P.lr = 1; P.look = 1;
+        if (e.gun) { P.ar = [3.4 * c, 3.4 * sn]; P.al = [2.2 * c + .4, 2.2 * sn + .6]; st.gun = a; } else { P.ar = [3.6 * c, 3.6 * sn]; P.al = e.drawT > 0 ? [-1.0, 1.6] : [-2.2 * c + .6, 2.2 * sn + .8]; st.bow = a; }
+        return true; }
+    }
     if (t === 'hunt' && e.aimAt != null && typeof Works !== 'undefined') {   /* целится из лука в птицу: передняя рука с луком к цели, задняя натягивает тетиву */
       const b = Works.birdById(e.aimAt);
       if (b && !b.dead) { const d = e.dir < 0 ? -1 : 1, dx = Math.max(1, (b.x - e.x) * d), dy = b.y - (e.y - 8), a = Math.atan2(dy, dx), c = Math.cos(a), sn = Math.sin(a);
@@ -852,7 +881,14 @@ const People = (function () {
   function drawHeld(c, kind, hand, d, e, T) {
     const x = Math.round(hand[0]), y = Math.round(hand[1]), o = '#1a0e0a', P = e._pal || basePal(e, false), skin = 'rgb(' + P.S.join(',') + ')';
     const box = (x0, y0, w, h, col) => { c.fillStyle = o; c.fillRect(x0 - 1, y0 - 1, w + 2, h + 2); c.fillStyle = col; c.fillRect(x0, y0, w, h); };
-    if (kind === 'book') { box(x - (d > 0 ? 0 : 4), y - 3, 5, 3, '#f4efe0'); c.fillStyle = '#8a3a2a'; c.fillRect(x - (d > 0 ? 0 : 4), y, 5, 1); c.fillStyle = '#b8a888'; c.fillRect(x - (d > 0 ? -2 : 2), y - 3, 1, 3); }
+    if (kind === 'book2') {   /* раскрытая книга: обложка своего цвета (по характеру), две страницы со строчками, иногда перелистывает */
+      const CV = ['#a83a32', '#3a5aa8', '#3a7a4a', '#7a3a8a', '#a8782a'], cv = CV[(e.seed | 0) % CV.length], bx = x - (d > 0 ? 1 : 6);
+      c.fillStyle = o; c.fillRect(bx - 1, y - 4, 9, 6); c.fillStyle = cv; c.fillRect(bx, y - 3, 7, 4);
+      c.fillStyle = '#f6f0e0'; c.fillRect(bx + 1, y - 3, 2, 3); c.fillRect(bx + 4, y - 3, 2, 3); c.fillStyle = '#d8ccb0'; c.fillRect(bx + 3, y - 3, 1, 3);
+      c.fillStyle = '#9a9080'; c.fillRect(bx + 1, y - 2, 2, 1); c.fillRect(bx + 4, y - 2, 2, 1); c.fillRect(bx + 1, y, 1, 1); c.fillRect(bx + 4, y, 2, 1);
+      if (e.page > 0) { c.fillStyle = '#ffffff'; const k = e.page > 9 ? 1 : 3; c.fillRect(bx + k + 1, y - 4, 1, 3); }   /* переворачивает страницу */
+    }
+    else if (kind === 'book') { box(x - (d > 0 ? 0 : 4), y - 3, 5, 3, '#f4efe0'); c.fillStyle = '#8a3a2a'; c.fillRect(x - (d > 0 ? 0 : 4), y, 5, 1); c.fillStyle = '#b8a888'; c.fillRect(x - (d > 0 ? -2 : 2), y - 3, 1, 3); }
     else if (kind === 'mug') { box(x - 1, y - 3, 3, 3, '#8a5a32'); c.fillStyle = '#fff6e0'; c.fillRect(x - 1, y - 3, 3, 1); c.fillStyle = o; c.fillRect(x + (d > 0 ? -2 : 2), y - 2, 1, 2); }
     else if (kind === 'food') { box(x - 1, y - 2, 3, 2, '#d8a050'); c.fillStyle = '#a86a28'; c.fillRect(x - 1, y - 1, 3, 1); }
     else if (kind === 'ring') { box(x, y - 2, 2, 2, '#ffd040'); if ((T >> 3) & 1) { c.fillStyle = '#ffffff'; c.fillRect(x + 2, y - 4, 1, 1); c.fillRect(x - 1, y - 3, 1, 1); } }
@@ -962,7 +998,7 @@ const People = (function () {
       }
       /* тело остаётся: на нём видно, от чего умер; огонь обугливает, кислота съедает */
       if (k === 'drown' && dt > 36) st.char = 6; else if ((k === 'fall' || k === 'crush') && dt > 10) st.char = 7;
-      if (e.charred) { st.char = 2; st.burn = e.bburn > 0 && ((T >> 2) & 1) && e.bburn % 30 < 25 ? flame : 0; }
+      if (e.charred) { st.char = 2; st.burn = e.bfire > 0 ? flame : 0; }   /* пламя — только пока тело горит, без мигания */
       if (e.acid) st.melt = Math.max(st.melt || 0, Math.min(1, .3 + e.acid / 160));
       return st;
     }
@@ -1181,7 +1217,7 @@ const People = (function () {
     angry: { c: [255, 84, 60], g: ['x.x.x', '.xxx.', 'xxxxx', '.xxx.', 'x.x.x'] }, broken: { c: [190, 130, 235], g: ['.x.x.', 'xxxxx', 'xxxxx', '.xxx.', '..x..'] },
     shake: { c: [255, 200, 90], g: ['.x.x.', 'xxxxx', 'xxxxx', '.xxx.', '..x..'] }, ghost: { c: [236, 242, 255], g: ['.xxx.', 'xxxxx', 'xxxxx', 'xxxxx', 'x.x.x'] }
   };
-  let selId = null;
+  let selId = null, socMark = false;
   /* пузыри эмоций из присланного листа: ключ эмоции -> картинка */
   const BUB = { heart: ['emote', 'heart'], cry: ['emote', 'broken'], broken: ['emote', 'broken'], alert: ['emote', 'alert'], talk: ['emote', 'dots'], note: ['emote', 'note'], shake: ['emote', 'shake'], zzz: ['badge', 'zzz'], fire: ['badge', 'fire'],
     money: ['emote', 'money'], spark: ['emote', 'spark'], up: ['emote', 'up'], ask: ['emote', 'ask'], gift: ['emote', 'gift'], meat: ['emote', 'meat'], coffee: ['emote', 'coffee'], down: ['emote', 'down'] }, bubCache = {};
@@ -1254,6 +1290,11 @@ const People = (function () {
         if (st.prop && !e.dying) drawProp(lctx, st, cx, fy, dh, e.dir < 0 ? -1 : 1, T, e);
         if (st.tool && hand && spr.fore && !e.dying) drawTool(lctx, st.tool, hand, spr.fore);
         if (st.hold && hand && !e.dying) drawHeld(lctx, st.hold, hand, e.dir < 0 ? -1 : 1, e, T);
+        if (st.gun != null && hand && !e.dying) {   /* ружьё: тёмный ствол вдоль прицела, приклад у плеча, вспышка у дула после выстрела */
+          const d = e.dir < 0 ? -1 : 1, ux = Math.cos(st.gun) * d, uy = Math.sin(st.gun), hx = hand[0], hy = hand[1];
+          for (let k = -5; k <= 8; k++) { const x = Math.round(hx + ux * k), y = Math.round(hy + uy * k); lctx.fillStyle = '#1a120e'; lctx.fillRect(x, y - 1, 1, 3); lctx.fillStyle = k < -1 ? '#7a4a28' : k < 2 ? '#3a2a20' : '#5a5e68'; lctx.fillRect(x, y, 1, 1); }
+          if (e.flashT > 0) { const mx = hx + ux * 10, my = hy + uy * 10; lctx.fillStyle = '#fff2b0'; lctx.fillRect(Math.round(mx) - 1, Math.round(my) - 1, 3, 3); lctx.fillStyle = 'rgba(255,170,60,.8)'; lctx.fillRect(Math.round(mx + ux * 2) - 1, Math.round(my + uy * 2), 2, 1); }
+        }
         if (st.bow != null && hand && !e.dying) {   /* лук: дуга поперёк прицела, тетива оттянута к груди (после выстрела — прямая) */
           const d = e.dir < 0 ? -1 : 1, ux = Math.cos(st.bow) * d, uy = Math.sin(st.bow), px = -uy, py = ux, hx = hand[0], hy = hand[1];
           const tipA = [hx + px * 6 - ux * 2.2, hy + py * 6 - uy * 2.2], tipB = [hx - px * 6 - ux * 2.2, hy - py * 6 - uy * 2.2], pull = e.drawT > 0 ? 0 : 5;
@@ -1285,6 +1326,12 @@ const People = (function () {
         const bob = Math.round(Math.sin(T / 9 + e.seed) * 1), k = e.emo.k, a = Math.min(1, e.emo.t / 20), b = bubble(k), o = EMO[k];
         if (b) { lctx.globalAlpha = a; lctx.drawImage(b, Math.round(cx) - 10, Math.round(top) - 23 + bob, 20, 20); lctx.globalAlpha = 1; }
         else if (o) glyph(k, cx - (o.g[0].length >> 1), top - o.g.length - 1 + bob, a);
+      }
+      if (socMark && !e.dying && !e.z) {   /* открыта вкладка «Общества»: ромбик цвета общества над головой (у главы — золотая точка, без общества — серый) */
+        const so = typeof Town !== 'undefined' && e.soc != null ? Town.byId(e.soc) : null, col = so ? so.color : '#8a8494', y = Math.round(top) - 4, x = Math.round(cx);
+        lctx.fillStyle = 'rgba(20,16,28,.95)'; lctx.fillRect(x - 1, y - 4, 3, 1); lctx.fillRect(x - 2, y - 3, 5, 1); lctx.fillRect(x - 3, y - 2, 7, 1); lctx.fillRect(x - 2, y - 1, 5, 1); lctx.fillRect(x - 1, y, 3, 1);
+        lctx.fillStyle = col; lctx.fillRect(x, y - 3, 1, 1); lctx.fillRect(x - 1, y - 2, 3, 1); lctx.fillRect(x, y - 1, 1, 1);
+        if (so && so.leader === e.id) { lctx.fillStyle = '#ffd23c'; lctx.fillRect(x, y - 2, 1, 1); }
       }
       if (selId !== null && e.id === selId) {   /* стрелка над выбранным */
         const y = top - 10 + Math.round(Math.sin(T / 6) * 1.5); lctx.fillStyle = 'rgba(20,16,28,.9)'; lctx.fillRect(cx - 4, y - 1, 9, 3); lctx.fillRect(cx - 3, y + 2, 7, 2); lctx.fillRect(cx - 2, y + 4, 5, 2); lctx.fillRect(cx - 1, y + 6, 3, 1);
@@ -1323,6 +1370,6 @@ const People = (function () {
     x.drawImage(sprite(e, NEUTRAL, 0, false, 0, null, 'i', e.z ? 1 : 0, 0), 0, 2, SW, 16, 1, 0, SW, 16);
     u = c.toDataURL(); if (faceCache.size > 400) faceCache.clear(); faceCache.set(key, u); return u;
   }
-  const api = { init, draw, icon, iconFor: iconOf, look, wear, festival, randomForm, FORMS, compose, sprite, animate, NEUTRAL, T: 0, setSel(id) { selId = id; }, get canvas() { return lay; } };
+  const api = { init, draw, icon, iconFor: iconOf, look, wear, festival, randomForm, FORMS, compose, sprite, animate, NEUTRAL, T: 0, setSel(id) { selId = id; }, setSocMark(v) { socMark = !!v; }, get canvas() { return lay; } };
   return api;
 })();
