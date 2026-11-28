@@ -140,15 +140,17 @@ const Sim = (function () {
         const i = y * W + x, t = type[i], d = Math.sqrt(d2), f = 1 - d / R, s = f * power;
         Tm[i] += s * 520;
         if (t === AIR) { if (f > .55 && rnd() < s * .6) { put(i, FIRE); Tm[i] = 800; } continue; }
-        if (t === WALL || t === SKY || t === VOID || t === CLONE || t === METAL) continue;
+        if (t === WALL) {   /* гранит крепок: колется только в упор от сильного взрыва (ракета, метеорит, бомба в центре) — в камень и щебень */
+          if (s > .75 && rnd() < (s - .7) * 1.4) { if (rnd() < .55) { conv(i, STONE); continue; } conv(i, SAND); } else continue;
+        } else if (t === SKY || t === VOID || t === CLONE || t === METAL) continue;
         const k = KIND[t];
-        if (k === K.SOLID || k === K.SPEC) {
+        if ((k === K.SOLID || k === K.SPEC) && t !== WALL) {   /* расколотый гранит (теперь щебень) сразу летит */
           if (t === STONE) { if (s > .42 && rnd() < (s - .3) * 1.6) { if (rnd() < .4) { put(i, rnd() < .4 ? SMOKE : AIR); continue; } conv(i, SAND); } else continue; }   /* ядро взрыва дробит камень: часть в пыль, часть в песок и летит */
           else if (t === GLASS) { if (s > .18) conv(i, SAND); else continue; }
           else if (t === WOOD) { if (s > .4) { if (rnd() < .5) conv(i, ASH); else { put(i, FIRE); continue; } } else continue; }
           else if (t === ICE) { if (s > .5) conv(i, SNOW); else continue; }
           else { if (s > .22) { put(i, rnd() < .35 ? FIRE : AIR); } continue; }
-        } else if (f > .86 && rnd() < .65) { put(i, FIRE); Tm[i] = 850; continue; }
+        } else if (t !== WALL && f > .86 && rnd() < .65) { put(i, FIRE); Tm[i] = 850; continue; }
         const sp = s * 9 + rnd() * 1.5;
         let ux, uy;
         if (d < .8) { const a = rnd() * 6.283; ux = Math.cos(a); uy = Math.sin(a); } else { ux = dx / d; uy = dy / d; }
@@ -929,7 +931,7 @@ const Sim = (function () {
         const x = cx + dx; if (x < 1 || x >= W - 1) continue;
         if (!sq && dx * dx + dy * dy > rr) continue;
         const i = y * W + x, cur = type[i];
-        if (t === AIR) { if (cur !== WALL && cur !== SKY) put(i, AIR); continue; }
+        if (t === AIR) { if (cur !== SKY) put(i, AIR); continue; }   /* ластик стирает и гранит (граница мира под кисть не попадает: x, y от 1 до края−1) */
         if (dens < 1 && rnd() > dens) continue;
         if (cur === AIR || (KIND[cur] === K.GAS && KIND[t] !== K.GAS) || (replace && cur !== WALL && cur !== SKY)) put(i, t);
       }

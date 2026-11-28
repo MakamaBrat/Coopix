@@ -96,6 +96,43 @@ const Life = (function () {
     for (let y = c.y - 5; y <= c.y + 1; y++) for (let x = cx - 3; x <= cx + 3; x++) { if (x < 1 || x >= W - 1 || y < 1 || y >= S.H - 1) continue; const i = y * W + x; if (A.type[i] === E.FIRE || A.burn[i] !== 0) return true; }
     return false;
   }
+  /* сухая земля в столбце x около высоты y0: поверхность (твёрдое или сыпучее под воздухом), не под водой; null — нет */
+  function dryGround(x, y0) {
+    const A = S.A, W = S.W; x = Math.floor(x); if (x < 5 || x > W - 6) return null;
+    for (let y = Math.max(2, Math.round(y0) - 16); y < Math.min(S.H - 2, Math.round(y0) + 16); y++) {
+      const t = A.type[y * W + x], up = A.type[(y - 1) * W + x];
+      if ((KIND[t] === K.SOLID || KIND[t] === K.POWDER) && (up === E.AIR || KIND[up] === K.GAS)) return y;
+      if (KIND[t] === K.LIQUID) return null;
+    }
+    return null;
+  }
+  /* ночлег без своей комнаты. Раньше все бездомные шли «домой» к двери ближайшего дома (даже чужого) и каждую ночь
+     толпились в одной точке. Теперь у каждого своё место (разнос по id): у горящего костра — кругом, в шалаше — не больше
+     трёх, у своей деревни — по краю; только на сухой земле и не туда, куда в прошлые ночи не смог дойти (помнит ~3 дня) */
+  /* суша в столбце x: сверху первым идёт твёрдое или сыпучее (не вода) */
+  function dryTop(x) {
+    const A = S.A, W = S.W; x = Math.floor(x); if (x < 5 || x > W - 6) return null;
+    for (let y = 2; y < S.H - 2; y++) { const t = A.type[y * W + x]; if (t === E.AIR || KIND[t] === K.GAS) continue; return KIND[t] === K.LIQUID ? null : y; }
+    return null;
+  }
+  /* ближайший берег: столбец с сушей, на 3 клетки вглубь суши */
+  function shoreOf(e) {
+    for (let d = 1; d < 200; d++) for (const sd of [-1, 1]) { const x = Math.floor(e.x) + sd * d; if (dryTop(x) != null && dryTop(x + sd * 3) != null) return x + sd * 3; }
+    return null;
+  }
+  const inWater = (e) => { const i = Math.round(e.y - 3) * S.W + Math.floor(e.x); return KIND[S.A.type[i]] === K.LIQUID || KIND[S.A.type[i + S.W * 2]] === K.LIQUID; };
+  function sleepSpot(e) {
+    /* в воде спать нельзя — сначала к берегу (иначе всю ночь плавает «устраиваясь спать») */
+    if (inWater(e) || dryTop(e.x) == null) { const sx = shoreOf(e); if (sx != null) return { x: sx, why: 'Плывёт к берегу на ночлег' }; }
+    const bad = (x) => (e.badSleep || []).some((b) => Math.abs(b.x - x) < 7 && S.frame - b.f < 38000);
+    const slot = (((e.id * 7) % 9) - 4) * 2.4, ok = (x) => !bad(x) && dryGround(x, e.y) != null;
+    const c = S.camps.find((q) => !q.out && Math.abs(q.x - e.x) < 70);
+    if (c) { const x = c.x + (slot >= 0 ? 1 : -1) * (7 + Math.abs(slot) * .8); if (ok(x)) return { x, why: 'Ложится спать у костра' }; }
+    const h = S.homes.find((q) => q.b == null && Math.abs(q.x - e.x) < 90 && !bad(q.x) && S.ents.filter((o) => o !== e && o.task === 'sleep' && o.sleepAt != null && Math.abs(o.sleepAt - q.x) < 4).length < 3);
+    if (h) return { x: h.x + slot * .3, why: 'Идёт спать в шалаш' };
+    if (e.soc != null && typeof Town !== 'undefined' && Town.byId) { const s = Town.byId(e.soc); if (s && Town.members(s).length > 1) { const hs = HAS() ? Houses.list.filter((q) => q.soc === s.id && !q.ruin) : [], cx = hs.length ? hs.reduce((t, q) => t + q.x0 + q.w / 2, 0) / hs.length : Town.center(s);   /* у своих домов (середина жителей на войне уезжает к фронту) */ if (Math.abs(cx - e.x) < 120) { const x = cx + slot * 1.7; if (ok(x)) return { x, why: s.barb ? 'Устраивается на ночлег у своих' : 'Идёт спать к своим' }; } } }
+    return null;
+  }
   /* место у костра: 7–9 клеток от огня, на той стороне, где меньше людей, и не вплотную к соседу */
   function campSeat(e, c) {
     let best = null, bs = 1e9;
@@ -592,7 +629,7 @@ const Life = (function () {
     const hx = Math.floor(e.x);
     if (night && tod > .86 && tod < .93 && !kid && rf() < .08) { start(e, 'stars', 'Смотрит на звёзды', 300 + rr(200)); return; }
     if (night && HAS()) { const hh = Town.homeOf(e); if (hh) { goRoom(e, { b: hh.b, r: hh.r, ri: e.home.r }, 'sleep', 'Идёт домой спать', 99999, 99999, true); { const bx = bedSpot(e, hh.b, hh.r); if (e.nav) e.nav.x = bx; e.goal = bx; } return; } }
-    if (night) { const h = homeNear(e); start(e, 'sleep', h ? 'Идёт домой спать' : 'Устраивается спать', 99999, h ? h.x : null); return; }
+    if (night) { const sp = sleepSpot(e); start(e, 'sleep', sp ? sp.why : 'Устраивается спать', 99999, sp ? sp.x : null); e.sleepAt = sp ? sp.x : null; return; }
     if (kid) {
       const par = byId(e.par), r = rf();
       if (HAS() && e.age >= 6 && tod < .65 && r < .3) { const pl = Town.place(e, 'library'); if (pl) { goRoom(e, pl, 'learn', 'Учится в библиотеке', 1200, 360 + rr(200)); e.fin = () => { e.smart = (e.smart || 0) + 1; }; return; } }
@@ -804,7 +841,7 @@ const Life = (function () {
     if (e.goal != null && e.phase === 'go') {
       if (e.gx == null || Math.abs(e.x - e.gx) > 2 || Math.abs(e.y - e.gy) > 2) { e.gx = e.x; e.gy = e.y; e.gt = 0; }
       else if (++e.gt % 80 === 0 && e.gt < 400 && !e.air) e.jump = true;   /* упёрся — пробует перепрыгнуть */
-      else if (e.gt > 400) { e.gx = null; e.goal = null; e.nav = null; emote(e, 'ask', 70); if (e.task === 'bury' && e.grave != null) { rerouteGrave(e); return; } if (e.task === 'sleep') { e.phase = 'do'; e.sleep = 1; e.txt = 'Спит где пришлось'; } else e.tt = 0; return; }
+      else if (e.gt > 400) { e.gx = null; e.goal = null; e.nav = null; emote(e, 'ask', 70); if (e.task === 'bury' && e.grave != null) { rerouteGrave(e); return; } if (e.task === 'sleep') { if (e.sleepAt != null) { (e.badSleep = (e.badSleep || []).filter((b) => S.frame - b.f < 38000)).push({ x: e.sleepAt, f: S.frame }); e.sleepAt = null; } e.phase = 'do'; e.sleep = 1; e.txt = 'Спит где пришлось'; } else e.tt = 0; return; }   /* до ночлега не дойти — запомнил и в другие ночи туда не идёт */
     } else e.gx = null;
     if (e.goal != null && e.phase === 'go' && navStep(e)) return;
     if (e.goal != null && e.phase === 'go') {
@@ -812,7 +849,7 @@ const Life = (function () {
       else { e.dir = sgn(e.goal - e.x); e.idle = 0; return; }
     }
     switch (e.task) {
-      case 'wander': if (--e.t2 <= 0) { e.t2 = 50 + rr(160); e.dir = rf() < .5 ? -1 : 1; e.idle = rf() < .3 ? 1 : 0; } if (!e.trick && !e.preg && e.age >= 5 && e.age < 45 && rf() < .002) trick(e); break;
+      case 'wander': if (--e.t2 <= 0) { e.t2 = 50 + rr(160); e.dir = rf() < .5 ? -1 : 1; e.idle = rf() < .3 ? 1 : 0; } if (e.x < 8 && e.dir < 0 || e.x > S.W - 9 && e.dir > 0 || (e.bump | 0) > 40) { e.dir = -e.dir; e.bump = 0; e.t2 = 80 + rr(80); }   /* у края мира или упёрся — поворачивает */ if (!e.trick && !e.preg && e.age >= 5 && e.age < 45 && rf() < .002) trick(e); break;
       case 'readwalk': if (e.page > 0) e.page--; if (e.rdSit) { e.idle = 1; if (rf() < .006) e.page = 18; break; }
         if (--e.t2 <= 0) { e.t2 = 80 + rr(160); e.idle = rf() < .35 ? 1 : 0; if (!e.idle && rf() < .4) e.dir = -e.dir; if (e.idle) e.page = 18; }
         e.spdk *= .5; break;   /* бредёт медленно, иногда останавливается и перелистывает */
@@ -834,7 +871,8 @@ const Life = (function () {
         if (Math.abs(d) > 6.8) { e.idle = 0; } else { e.idle = 1; if (e.greetWait) { e.greetWait = false; e.greet = { t: 70 }; } if (rf() < .006) emote(e, rf() < .5 ? 'talk' : 'note', 60); }
         if (e.tt === 1) { e.rel[p.id] = (e.rel[p.id] || 0) + 1; p.rel[e.id] = (p.rel[e.id] || 0) + 1; romance(e, p); e.chatWith = null; }
         break; }
-      case 'sleep': if (e.sitT > 0) { e.idle = 1; if (--e.sitT === 0) { e.sleep = 1; e.txt = 'Спит'; } } else if (e.sleep) { e.idle = 1; if (rf() < .004) emote(e, 'zzz', 100); } else if (e.goal == null) { if (--e.t2 <= 0) { e.t2 = 60 + rr(100); e.dir = rf() < .5 ? -1 : 1; e.idle = rf() < .5 ? 1 : 0; } if (S.tod !== undefined && rf() < .004) { e.sleep = 1; e.txt = 'Спит'; } } break;
+      case 'sleep': if (e.goal == null && !e.sleep && !(e.sitT > 0) && (S.frame + e.id) % 60 === 0 && inWater(e)) { const sx = shoreOf(e); if (sx != null) { e.goal = sx; e.phase = 'go'; e.txt = 'Плывёт к берегу на ночлег'; } }   /* оказался в воде — к берегу */
+        if (e.sitT > 0) { e.idle = 1; if (--e.sitT === 0) { e.sleep = 1; e.txt = 'Спит'; } } else if (e.sleep) { e.idle = 1; if (rf() < .004) emote(e, 'zzz', 100); } else if (e.goal == null) { if (--e.t2 <= 0) { e.t2 = 60 + rr(100); e.dir = rf() < .5 ? -1 : 1; e.idle = rf() < .5 ? 1 : 0; } if (S.tod !== undefined && rf() < .004) { e.sleep = 1; e.txt = 'Спит'; } } break;
       case 'camp': if (e.phase === 'do' || !e.room) { e.idle = 1; if (rf() < .002) emote(e, 'heart', 60); if (!e.room) { const c = campNear(e); if (!c) { e.tt = 0; e.txt = 'Костёр погас'; break; } e.dir = sgn(c.x - e.x); } } break;
       case 'fire': if (e.phase === 'do') { e.idle = 1; e.act = 'dig'; e.at = 3; if (e.tt === 40) { const x = Math.floor(e.x) + e.dir * 5, sg = safeFire(x, fy); if (!sg) { emote(e, 'ask', 80); e.tt = 1; break; } let g = sg;
           /* кострище: трава вокруг вырывается, в земле выкапывается ямка — костёр горит в ней и не расползается */

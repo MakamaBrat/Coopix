@@ -53,7 +53,7 @@ def('STEAM', 'Пар', K.GAS, { dens: .04, cond: .02, loss: .01, t0: 110, rxp: 1
 def('SMOKE', 'Дым', K.GAS, { dens: .06, cond: .02, loss: .015, rxp: 1, rise: .55, color: [84, 84, 96], alpha: 150, hint: 'Уходит вверх и растворяется.' });
 def('GAS', 'Газ', K.GAS, { dens: .03, cond: .02, loss: .01, rise: .6, rxp: .3, color: [170, 235, 150], alpha: 90, flamm: .95, ign: 160, fuel: 1, bheat: 1100, hint: 'Взрывоопасный. Копится под потолком.' });
 /* --- твёрдое --- */
-def('WALL', 'Гранит', K.SOLID, { dens: 9, cond: .002, loss: 1, color: [86, 90, 104], vari: 10, hint: 'Несокрушимая стена.' });
+def('WALL', 'Гранит', K.SOLID, { dens: 9, cond: .002, loss: 1, color: [86, 90, 104], vari: 10, hint: 'Очень крепкий камень: не размывается, кислота не берёт, колется только от сильного взрыва в упор. Ластик стирает.' });
 def('SKY', '', K.SOLID, { dens: 9, cond: 0, loss: 1 });
 def('STONE', 'Камень', K.SOLID, { dens: 3, cond: .05, loss: .002, color: [134, 138, 150], vari: 18, rxp: .12, diss: .06, hint: 'Вода медленно размывает его в песок.' });
 def('METAL', 'Металл', K.SOLID, { dens: 7, cond: .22, loss: .002, color: [170, 184, 200], vari: 12, rxp: .1, diss: .25, cond_e: 1, hint: 'Проводит тепло и ток. Раскаляется докрасна.' });

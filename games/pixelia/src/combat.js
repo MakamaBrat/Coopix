@@ -103,6 +103,10 @@ const Combat = (function () {
     const my = Town.center(s), their = Town.center(fs), dir = Math.sign(their - my) || 1, ready = S.frame > ((s.warAt && s.warAt[fs.id]) || 0) + 700;
     const slot = ((e.id % 7) - 3) * 2.2, gx = ready ? their - dir * 6 + slot : my + dir * 14 + slot;
     e.task = 'march'; e.tt = 60; e.txt = ready ? 'Идёт в бой на «' + fs.name + '»' : 'Собирается на битву с «' + fs.name + '»';
+    /* упёрся (обрыв, стена, постройка): пробует перепрыгнуть, не вышло — держит позицию, через ~20 с пробует снова */
+    if ((e.bump | 0) > 0 && e.bump % 25 === 0 && !e.air) e.jump = true;
+    if ((e.bump | 0) > 90) { e.mHold = S.frame + 1200; e.bump = 0; }
+    if (e.mHold > S.frame) { e.idle = 1; e.dir = dir; e.face = dir; e.txt = 'Держит позицию: дальше к «' + fs.name + '» не пройти'; return true; }
     const dx = gx - e.x; if (Math.abs(dx) < 1.5) { e.idle = 1; e.dir = dir; e.face = dir; } else { e.idle = 0; e.dir = Math.sign(dx); e.spdk = ready ? 1.2 : 1; }
     return true;
   }
@@ -129,6 +133,8 @@ const Combat = (function () {
     e.snT = (gun ? 120 : 85) + ((Math.random() * 30) | 0); Works.shootAt(e, t, gun); e.drawT = 12; if (gun) e.flashT = 5;
     return true;
   }
+  const deepNight = () => { const t = S.tod === undefined ? .4 : S.tod; return t > .87 || t < .17; };
+  function foeNear(e, R) { for (const o of S.ents) if (o !== e && human(o) && alive(o) && !o.sleep && warWith(e, o) && Math.abs(o.x - e.x) < R && Math.abs(o.y - e.y) < 30) return true; return false; }
   /* у своих домов: в пределах деревни своего общества */
   function homeNear(e) { return typeof Houses !== 'undefined' && Houses.list.some((b) => b.soc === e.soc && !b.ruin && Math.abs(b.x0 + b.w / 2 - e.x) < b.w / 2 + 30); }
   /* вызывается из Life.think каждый такт; true — занятие на этот такт задал бой */
@@ -138,6 +144,8 @@ const Combat = (function () {
     if (e.fight) { if (step(e)) return true; }
     if (snipe(e)) return true;
     if (e.task === 'snipe') { e.task = null; e.tt = 0; } e.sneak = 0;
+    /* глубокой ночью без врага рядом войско не марширует — расходится на ночлег (утром снова в строй) */
+    if (e.march && deepNight() && !foeNear(e, 70)) { e.march = null; if (e.task === 'march') { e.task = null; e.tt = 0; } }
     if (e.march && (S.frame + e.id) % 15 !== 0) { if (march(e)) return true; }   /* раз в 15 тактов — осмотреться: нет ли врага рядом */
     if ((S.frame + e.id) % 15 || e.sleep) return false;
     /* опасность: безоружный взрослый бросает дела и идёт делать оружие (если есть из чего) */
@@ -154,7 +162,7 @@ const Combat = (function () {
       }
     }
     if (best) { e.march = null; start(e, best, true); return true; }
-    if (fighterOK(e) && town() && !e.march) { const s = Town.byId(e.soc), foe = s && s.war ? Object.keys(s.war).find((k) => s.war[k]) : null; if (foe != null) { e.march = { foe: +foe }; return march(e); } }
+    if (fighterOK(e) && town() && !e.march && !(deepNight() && !foeNear(e, 70))) { const s = Town.byId(e.soc), foe = s && s.war ? Object.keys(s.war).find((k) => s.war[k]) : null; if (foe != null) { e.march = { foe: +foe }; return march(e); } }
     /* задиры: «Боец» и «Рыцарь» сами задирают ближайших взрослых — драка до первой слабости (не насмерть), потом передышка */
     if ((e.form === 'fighter' || e.form === 'knight') && fighterOK(e) && S.frame > (e.aggT || 0) && Math.random() < .25) {
       if (e.form === 'knight' && !e.weapon) e.weapon = 'sword';
