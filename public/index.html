@@ -19,10 +19,12 @@ try{API=String((window.APP_CONFIG||{}).SUB_API||"").replace(/\/+$/,"")}catch(e){
 try{var hp=new URLSearchParams(location.hash.slice(1));init=hp.get("tgWebAppData")||"";sp=new URLSearchParams(location.search).get("tgWebAppStartParam")||hp.get("tgWebAppStartParam")||""}catch(e){}
 if(!init){try{var ss=JSON.parse(sessionStorage.getItem("__telegram__initParams")||"null");if(ss){init=ss.tgWebAppData||"";sp=sp||ss.tgWebAppStartParam||""}}catch(e){}}
 if(init&&!sp){try{sp=new URLSearchParams(init).get("start_param")||""}catch(e){}}
+/* ссылка-адрес …/<игра>R (web_app-кнопка стороннего бота): тоже быстрый запуск */
+if(!sp){try{var pth=decodeURIComponent(location.pathname).replace(/^\/+|\/+$/g,"");if(/^[A-Za-z0-9_-]{2,64}$/.test(pth)&&/R$/.test(pth))sp=pth}catch(e){}}
 try{if(sessionStorage.getItem("am.nosolo")){sessionStorage.removeItem("am.nosolo");skip=1}}catch(e){}
 if(skip||!API||!init||/^map_/.test(sp)){window.__SOLO=Promise.resolve(null);pre();return}
 if(!/^[A-Za-z0-9_-]{1,64}$/.test(sp))sp="_";
-var ac=window.AbortController?new AbortController():null,tm=setTimeout(function(){ac&&ac.abort()},3000),STOP=0;
+var ac=window.AbortController?new AbortController():null,tm=setTimeout(function(){ac&&ac.abort()},/R$/.test(sp)?15000:3000),STOP=0;
 var CK="solo:"+sp;
 window.__SOLO=GC.get(CK).then(function(c){return fetch(API+"/hub?r=launch&g="+encodeURIComponent(sp)+(c?"&h="+c.h:""),{headers:{"X-Tg-Init":init},signal:ac?ac.signal:undefined}).then(function(r){clearTimeout(tm);return r.ok?r.json():null}).then(function(j){if(j&&j.solo){if(j.same&&c)j.html=c.html;else if(j.html)GC.put(CK,j.h,j.html)}return j})})
   .then(function(j){if(!j||!j.solo||!j.html)return null;run(j);return j})
@@ -3406,7 +3408,7 @@ const catErr=e=>CAT_ERR[e&&e.code]||(e&&e.status===413?"Картинка сли�
 /* загружает каталог: у главного админа все игры (и скрытые), у остальных только видимые им */
 /* каталог из кэша прошлого запуска: маркет показывается сразу, свежий список приходит следом */
 function restoreCatalog(){const c=store.get(CATK,null);if(!Array.isArray(c)||!c.length)return false;
-  DATA=c.map(d=>({...d,cover:covOf(d.cover),bgimg:d.bref?COV[d.bref]||"":""}));CAT_OK=true;
+  DATA=c.filter(d=>d.access!=="link").map(d=>({...d,cover:covOf(d.cover),bgimg:d.bref?COV[d.bref]||"":""}));CAT_OK=true;
   const s=store.get(STK,null);if(s&&typeof s==="object")for(const k in s)if(!STATS[k])STATS[k]=s[k];return true}
 /* тот же порядок игр — обновляем карточки на месте (обложка, цифры), без пересборки списка */
 const reRender=()=>{if(!BOOTED||PGO||!(view===0||view===1))return;
@@ -3944,7 +3946,13 @@ async function spotGame(id){
   if(mp&&SUB_API){let seen="";try{seen=sessionStorage.getItem("am.mapdone")||""}catch(e){}
     if(seen!==mp){try{MAPLINK=await hub("mapget",{q:{id:mp}});try{sessionStorage.setItem("am.mapdone",mp)}catch(e){}}catch(e){setTimeout(()=>toast("Карта по ссылке не найдена или удалена"),2500)}}} /* после выхода из игры маркет перезагружается: второй раз ту же карту не запускаем */
   const dl=MAPLINK&&MAPLINK.game?MAPLINK.game+"R":deepSlug();if(dl&&!resolveDeep(dl)&&catP)await Promise.race([catP,wait(4000)]);
-  const dr=resolveDeep(dl),dg=dr&&dr.g,quick=!!(dr&&dr.quick);if(dg)DEEP_ID=dg.id;
+  const dr0=resolveDeep(dl),dr=dr0&&dr0.g.access==="link"?null:dr0,dg=dr&&dr.g,quick=!!(dr&&dr.quick);if(dg)DEEP_ID=dg.id;
+  /* …/играR, а игры нет в каталоге (доступ «только по ссылке»): файл отдаёт /hub?r=launch, сразу полная игра, без страницы */
+  if(dl&&!dg&&/R$/i.test(dl)&&SUB_API){
+    try{const j=await hub("launch",{q:{g:dl}});
+      if(j&&j.solo&&j.html){try{history.replaceState(null,"","/"+location.search)}catch(e){}
+        gameMode(j.html,j.title,j.id,await loadGameSave(j.id),j.items||[]);BOOTED=true;try{localStorage.setItem("am.seen","1")}catch(e){}$("#boot").remove();return}}
+    catch(e){setTimeout(()=>toast("Не удалось открыть игру по ссылке"+(e.status?" ("+e.status+")":"")),1200)}}
   if(dl){try{history.replaceState(null,"","/"+location.search)}catch(e){}} /* выход из игры перезагружает уже обычный маркет */
   /* …/играR: игрок уже зарегистрирован запросом /config выше; маркет не рисуем, сразу полная игра */
   if(quick&&dg.file&&SUB_API&&!isLocked(dg)){act("visit");flushActs();
