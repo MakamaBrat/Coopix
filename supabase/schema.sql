@@ -337,7 +337,8 @@ grant execute on function public.activity_series(timestamptz, int, int) to servi
 -- Выполнить один раз в SQL Editor (повторный запуск безопасен).
 -- =====================================================================================
 
--- access: public = видят все, staff = только админы и модераторы (проверка перед выходом), off = скрыта от всех.
+-- access: public = видят все, staff = только админы и модераторы (проверка перед выходом), off = скрыта от всех,
+--         link = не в каталоге ни у кого, открывается только R-ссылкой (t.me/<бот>?startapp=<игра>R).
 create table if not exists public.games (
   id          text primary key check (id ~ '^[a-z0-9_-]{1,32}$'),
   title       text   not null check (char_length(title) between 1 and 40),
@@ -352,7 +353,7 @@ create table if not exists public.games (
   tint        jsonb,                                          -- { h: 0..360, s: 0..1 } или null = авто
   bg          text   not null default 'auto' check (bg in ('auto','0','1','2','3')),
   link        text   not null default '' check (char_length(link) <= 300),
-  access      text   not null default 'staff' check (access in ('public','staff','off')),
+  access      text   not null default 'staff' check (access in ('public','staff','off','link')),
   sort        integer not null default 100,
   file_html   text,                                           -- HTML опубликованной игры игрока (null у встроенных)
   submission  uuid,
@@ -382,6 +383,9 @@ alter table public.games add column if not exists has_play boolean generated alw
 -- Новый вид предмета «Карты» (колода + две карты): расширяем проверку item. Повторный запуск безопасен.
 alter table public.games drop constraint if exists games_item_check;
 alter table public.games add constraint games_item_check check (item in ('cassette','cd','floppy','handheld','cards'));
+-- доступ «только по ссылке» (29.11.2026)
+alter table public.games drop constraint if exists games_access_check;
+alter table public.games add constraint games_access_check check (access in ('public','staff','off','link'));
 -- Скриншот игры (JPEG data URL до ~150 КБ): «телевизор» на странице игры показывает его, пока игра не запущена.
 alter table public.games add column if not exists shot_img text check (shot_img is null or char_length(shot_img) <= 150000);
 alter table public.games add column if not exists has_shot boolean generated always as (shot_img is not null) stored;

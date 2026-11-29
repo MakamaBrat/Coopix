@@ -3389,7 +3389,7 @@ let ROLE=null,CAT_OK=false,BOOTED=false,CFG_ROLE=false;
 const CATK="am.cat.v1",COVK="am.cov.v1";let COV=store.get(COVK,{})||{};
 const isMain=()=>SUB_API?ROLE==="main":isAdmin();
 const canEdit=m=>!!m&&(SUB_API?ROLE==="main"||!!m.mine:!m.built||isAdmin());
-const ACC_L={public:"Все игроки",staff:"Только админы (проверка)",off:"Скрыта от всех"};
+const ACC_L={public:"Все игроки",staff:"Только админы (проверка)",off:"Скрыта от всех",link:"Только по R-ссылке"};
 /* кэш картинок по хэшу: держим не больше ~3 МБ, старые выкидываем (они снова скачаются при надобности) */
 const saveCov=()=>{let ks=Object.keys(COV),sz=ks.reduce((t,k)=>t+COV[k].length,0);while(ks.length&&sz>3e6){sz-=COV[ks[0]].length;delete COV[ks.shift()]}
   for(let i=0;i<4&&!store.set(COVK,COV);i++){const k=Object.keys(COV);k.slice(0,Math.ceil(k.length/2)).forEach(x=>delete COV[x])}};
@@ -3420,7 +3420,7 @@ async function loadCatalog(){
   catch(e){if(!CAT_OK)restoreCatalog();return}
   if(!Array.isArray(list))return;
   const sig=JSON.stringify(list),same=CAT_OK&&sig===store.get("am.catsig",""); /* ничего не поменялось: без перерисовки */
-  DATA=list.map(g=>fromWire(g,prev.get(g.id)));CAT_OK=true;persist();store.set("am.catsig",sig);
+  DATA=list.filter(g=>g.access!=="link").map(g=>fromWire(g,prev.get(g.id)));CAT_OK=true;persist();store.set("am.catsig",sig); /* «только по ссылке» — не в каталоге ни у кого (правится в админ-панели) */
   /* обложки и фоны догружаются в фоне: на старте ждём их совсем недолго, потом перерисуем */
   const need=[...DATA.filter(d=>/^img:/.test(d.cref||"")&&!/^data:/.test(d.cover||"")).map(d=>[d,""]),...DATA.filter(d=>/^img:/.test(d.bref||"")&&!/^data:/.test(d.bgimg||"")).map(d=>[d,"bg"])];
   if(need.length){const p=Promise.all(need.map(async([d,k])=>{try{const j=await hub("cover",{q:k?{id:d.id,kind:k}:{id:d.id}});if(j.ref===(k?d.bref:d.cref)&&/^data:image\/jpeg/.test(j.img||"")){COV[j.ref]=j.img;if(k)d.bgimg=j.img;else d.cover=j.img}}catch(e){}}))

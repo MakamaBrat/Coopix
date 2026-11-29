@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 export const ITEMS = ["cassette", "cd", "floppy", "handheld", "cards"];
 export const COVERS = ["b:retro", "b:space", "b:toxic", "b:blocks"];
 export const BGS = ["auto", "0", "1", "2", "3"];
-export const ACCESS = ["public", "staff", "off"];
+export const ACCESS = ["public", "staff", "off", "link"];
 const COVER_BY_GENRE = { Arcade: "b:retro", Music: "b:space", Shooter: "b:toxic", Puzzle: "b:blocks" };
 export const coverFor = (genre) => COVER_BY_GENRE[genre] ?? "b:retro";
 
@@ -122,4 +122,8 @@ export function toPatch(f) {
   return out;
 }
 
-export const isVisible = (g, staff) => g.access === "public" || (staff && g.access === "staff");
+/* в каталоге магазина: public — всем, staff — админам и модераторам; off и link в каталоге нет ни у кого */
+export const isListed = (g, staff) => g.access === "public" || (staff && g.access === "staff");
+/* доступ к самой игре (файл, сохранения, покупки, рекорды): как в каталоге, плюс link — игра «только по ссылке»
+   (открывается R-ссылкой t.me/<бот>?startapp=<игра>R, в каталоге её не видно даже админам) */
+export const isVisible = (g, staff) => isListed(g, staff) || g.access === "link";

@@ -321,3 +321,10 @@ test("платная игра: без покупки нельзя скачать
   assert.equal((await w.hub("gamefile", "GET", BOB, { query: { id: game.id } })).status, 200);
   assert.equal((await w.adm("resetbuys", "POST", MOD, { body: {} })).status, 403);
 });
+test("каталог: доступ «только по ссылке» — нет в каталоге ни у кого, но игра открывается", async () => {
+  const { adm, hub } = await world();
+  const g = (await mk(adm, { title: "Hidden" })).body;
+  assert.equal((await adm("game", "PATCH", MAIN, { query: { id: g.id }, body: { access: "link" } })).body.access, "link");
+  for (const who of [ANN, MOD, MAIN]) assert.equal((await hub("games", "GET", who)).body.games.length, 0);
+  assert.equal((await adm("games", "GET", MAIN)).body.length, 1); // в админ-панели видна
+});

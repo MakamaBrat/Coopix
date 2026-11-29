@@ -1,5 +1,5 @@
 import { pidCodec } from "./pid.js";
-import { cleanGame, gameWire, isVisible, toPatch, AUTHOR_FIELDS, IMG_REF } from "./games.js";
+import { cleanGame, gameWire, isListed, isVisible, toPatch, AUTHOR_FIELDS, IMG_REF } from "./games.js";
 import { STAR_OPTIONS, makePayload, makeBuyPayload, makeItemPayload } from "./thanks.js";
 import { itemPrice } from "./items.js";
 import { cleanMod, modWire, MOD_ID, MODS_PENDING_MAX } from "./mods.js";
@@ -223,7 +223,7 @@ export function createHub({ store, botToken, notify = () => {}, adminIds = [], t
       if (r === "games") {
         if (m !== "GET") return bad();
         // apid: непрозрачный id автора-игрока (как в отзывах): по нажатию на автора открывается его профиль со списком игр
-        const list = (await store.listGames()).filter((g) => isVisible(g, staff));
+        const list = (await store.listGames()).filter((g) => isListed(g, staff));
         const own = list.some((g) => +g.price > 0) ? new Set(await store.ownedGames(uid)) : new Set();
         // owned: платная игра куплена этим игроком (или он автор) — её можно запускать и скачивать
         return json(200, { games: list.map((g) => ({ ...gameWire(g, uid), owned: own.has(g.id) || (g.author_id != null && Number(g.author_id) === uid), apid: g.author_id != null ? pid.encode(Number(g.author_id)) : "" })) });
@@ -278,10 +278,16 @@ export function createHub({ store, botToken, notify = () => {}, adminIds = [], t
         const raw = String(q.g ?? "");
         if (!/^[A-Za-z0-9_-]{1,64}$/.test(raw)) return json(200, { solo: false });
         const ids = (await store.getSetting("solo"))?.value?.ids ?? [];
-        if (via === "market" || !Array.isArray(ids) || !ids.includes(via)) return json(200, { solo: false }); // только если бот отмечен в админке
+        const allowed = via !== "market" && Array.isArray(ids) && ids.includes(via); // бот отмечен в админке «запускать отдельно»
+        const maybeLink = /r$/i.test(raw) && raw.length > 1;                         // R на конце — может быть игра «только по ссылке»
+        if (!allowed && !maybeLink) return json(200, { solo: false });              // обычное открытие маркета: без лишнего запроса каталога
         const all = await store.listGames();
         const find = (s) => all.find((x) => slug(x.id) === s) || all.find((x) => slug(x.title) === s) || all.find((x) => slug(x.title).replace(/-/g, "") === s.replace(/-/g, ""));
-        const g = find(slug(raw)) || (/r$/i.test(raw) && raw.length > 1 ? find(slug(raw.slice(0, -1))) : null) || all.find((x) => x.id === botGame);
+        // игра «только по ссылке» (access link): R-ссылка запускает её сразу из любого бота, в том числе из бота маркета
+        const rg = maybeLink ? find(slug(raw.slice(0, -1))) : null;
+        const linkOnly = !!rg && rg.access === "link";
+        if (!allowed && !linkOnly) return json(200, { solo: false });
+        const g = linkOnly ? rg : find(slug(raw)) || rg || all.find((x) => x.id === botGame);
         if (!g || !g.has_file || !isVisible(g, staff) || (await locked(g, uid, staff, isMain))) return json(200, { solo: false });
         // одним запросом: файл игры, купленные предметы, рекорды игрока и бот маркета; заход и запуск записываем сразу здесь
         const [html, items, st, bot] = await Promise.all([

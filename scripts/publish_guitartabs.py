@@ -1,5 +1,5 @@
 """Публикует Guitar Tabs в магазин: бесплатное приложение, Premium — предмет guitartabs.premium (цена в api/_lib/items.js),
-скачивание запрещено (вне магазина в файле есть тестовое включение Premium). Пока access="staff": видят только админы.
+скачивание запрещено (вне магазина в файле есть тестовое включение Premium). Доступ — ACCESS ниже («link»: только по R-ссылке).
 Мини-игры для «телевизора» нет: play_kind="music", маркет показывает стандартную.
 Запуск: python scripts/publish_guitartabs.py   (нужен .env.txt, как для upload_games.py). Перед загрузкой пересобирает GuitarTabs.html.
 Повторный запуск обновляет приложение. Чтобы открыть всем — поменять ACCESS на "public" и запустить снова."""
@@ -7,7 +7,7 @@ import base64, hashlib, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from upload_games import env, req, ROOT
 
-ACCESS = "staff"
+ACCESS = "link"   # «только по ссылке»: в каталоге нет ни у кого, открывается R-ссылкой t.me/<бот>?startapp=guitartabsR (нужен supabase/access_link.sql и деплой)
 D = os.path.join(ROOT, "games", "guitartabs")
 
 subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "build_guitartabs.py")], check=True)

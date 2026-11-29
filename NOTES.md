@@ -57,7 +57,7 @@ Coopix Market — Telegram Mini App: магазин мини-игр (кажда�
 - **Telegram.WebApp** внутри игры недоступен. Всё, что нужно от Telegram, делает маркет.
 - **Цены предметов** проверяет сервер по `api/_lib/items.js`; значение от клиента игнорируется.
 
-Чеклист новой игры в магазине (по `publish_noomicbot.py`): поля строки `games` — `id, title, tags (до 3), description, changes, version, author_name, item (cassette|cd|floppy|handheld|cards), cover + cover_img (JPEG 512×512, ≤280 КБ в base64), shot_img, access (public|staff|off), sort, play_kind, play_html (≤300 КБ), file_html, dl_off, price`. Безопаснее сначала `access: "staff"` (видят только админы), потом `public`.
+Чеклист новой игры в магазине (по `publish_noomicbot.py`): поля строки `games` — `id, title, tags (до 3), description, changes, version, author_name, item (cassette|cd|floppy|handheld|cards), cover + cover_img (JPEG 512×512, ≤280 КБ в base64), shot_img, access (public|staff|off|link), sort, play_kind, play_html (≤300 КБ), file_html, dl_off, price`. Безопаснее сначала `access: "staff"` (видят только админы), потом `public`. `link` — игры нет в каталоге ни у кого (даже у главного админа), открывается только R-ссылкой `t.me/<бот>?startapp=<игра>R` из любого бота (с 29.11, `supabase/access_link.sql`).
 
 ## 5. Подводные камни
 
