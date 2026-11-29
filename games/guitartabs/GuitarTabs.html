@@ -711,6 +711,59 @@ button.set-row.tg { padding: 12px 18px; }
 .pl.mini .ctl > .tr-row { order: -1; padding: 0; }   /* в мини-строке пуск слева */
 .pl.mini .ctl > .prog-row { padding: 0; }
 
+
+/* ================= экран Premium ================= */
+.ptop { position: relative; height: 280px; border-radius: var(--r-xl); overflow: hidden; background: #0d0d10; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5); margin-top: 4px; }
+.ptop .ptop-ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 38%; animation: phin 0.6s var(--ease) both, heroz 22s ease-in-out 0.6s infinite alternate; }
+.ptop:not(.hq) .ptop-ph { filter: blur(7px) saturate(1.3); transform: scale(1.15); animation: phin 0.6s var(--ease) both; }
+.ptop::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8, 9, 12, 0) 20%, rgba(8, 9, 12, 0.55) 52%, rgba(8, 9, 12, 0.96) 100%); }
+.ptop-tx { position: absolute; left: 20px; right: 20px; bottom: 18px; z-index: 1; }
+.crown-t { display: inline-grid; place-items: center; width: 46px; height: 46px; border-radius: 15px; margin-bottom: 10px; background: rgba(18, 15, 10, 0.6); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border: 1px solid rgba(255, 190, 100, 0.35); box-shadow: 0 8px 22px rgba(255, 140, 20, 0.25); }
+.crown-t .crown-ic { width: 26px; height: 26px; stroke: url(#gt-amber); filter: drop-shadow(0 0 6px rgba(255, 150, 30, 0.6)); }
+.ptop-k { font-size: 13px; font-weight: 600; letter-spacing: 1.6px; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); }
+.ptop-t { margin: 0 0 6px; font-size: 40px; line-height: 1.05; font-weight: 800; letter-spacing: -1px; background: linear-gradient(180deg, #ffd48a, #ffa12a 55%, #f07a00); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ptop-tx p { margin: 0; color: #d9d9df; font-size: 14px; line-height: 1.4; max-width: 340px; }
+.pcmp-title { margin: 22px 4px 10px; font-size: 18px; font-weight: 700; letter-spacing: -0.2px; }
+.pcmp { background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 4px 14px; margin-bottom: 18px; }
+.pcmp-h, .pcmp-r { display: grid; grid-template-columns: 40px minmax(0, 1fr) 70px 78px; align-items: center; gap: 10px; }
+.pcmp-h { padding: 10px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--tx3); }
+.pcmp-h span, .pcmp-r .fr, .pcmp-r .pr { text-align: center; }
+.pcmp-h .pr { color: var(--acc); }
+.pcmp-r { padding: 10px 0; border-top: 1px solid var(--line); }
+.pcmp-r b { font-size: 15px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pcmp-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(160deg, #1a1c21, #111216); border: 1px solid #23242a; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04); }
+.pcmp-ic .uic { width: 22px; height: 22px; }
+.pcmp-r .fr { color: var(--tx2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pcmp-r .pr { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; border-radius: 10px; padding: 6px 4px; background: rgba(255, 161, 42, 0.1); color: #ffb546; }
+.pcmp-r .pr .pc-ok { width: 18px; height: 18px; margin: 0 auto; stroke: url(#gt-amber); stroke-width: 2.4; }
+.pcmp.sm { padding: 2px 12px; margin: 12px 0 14px; text-align: left; }
+.pcmp.sm .pcmp-h, .pcmp.sm .pcmp-r { grid-template-columns: 34px minmax(0, 1fr) 62px 70px; gap: 8px; }
+.pcmp.sm .pcmp-ic { width: 34px; height: 34px; border-radius: 10px; }
+.pcmp.sm .pcmp-ic .uic { width: 19px; height: 19px; }
+.pcmp.sm .pcmp-r { padding: 8px 0; }
+.pw { text-align: center; }
+.pw .crown-t { margin: 6px auto 4px; }
+.pw .sh-t em { font-style: normal; background: linear-gradient(180deg, #ffd48a, #ffa12a 55%, #f07a00); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.view[class*="mv-"] .pcmp > * { animation: rise 0.42s var(--ease) both; }
+.view[class*="mv-"] .pcmp > :nth-child(2) { animation-delay: 0.05s; }
+.view[class*="mv-"] .pcmp > :nth-child(3) { animation-delay: 0.1s; }
+.view[class*="mv-"] .pcmp > :nth-child(4) { animation-delay: 0.15s; }
+.view[class*="mv-"] .pcmp > :nth-child(5) { animation-delay: 0.2s; }
+@media (orientation: landscape) and (min-width: 620px) {
+  .ptop { height: 240px; }
+}
+
+
+/* ================= главная без шапки и поиска ================= */
+.home-pad { padding-top: 12px; }
+.hero-menu { position: absolute; top: 12px; right: 12px; z-index: 3; width: 40px; height: 40px; border-radius: 14px; display: grid; place-items: center; color: #fff; background: rgba(12, 13, 16, 0.45); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.14); transition: transform 0.15s var(--spring), background 0.2s; }
+.hero-menu .ic { width: 22px; height: 22px; }
+.hero-menu:active { transform: scale(0.9); background: rgba(255, 161, 42, 0.3); }
+.home-pad .sec-h:first-of-type { margin-top: 18px; }
+.chlib.my { margin-top: 10px; }
+.chlib + .chlib { margin-top: 10px; }
+.chlib-gi.gi { width: 64px; height: 64px; border-radius: 18px; }
+
 </style>
 </head>
 <body>
@@ -3373,27 +3426,21 @@ window.GT.UIC = {"play":"<path d=\"M7 4.5 Q6 4 6 5.4 V18.6 Q6 20 7.2 19.3 L19 12
     }).join("");
     h += "</div>";
     const am = GT.chords.voicings("Am")[0];
+    h += '<button class="card chlib my" data-act="tab" data-tab="mysongs"><div class="chlib-ic">' + GT.art.gi("note", "chlib-gi", ic("mysongs")) + '</div><div class="chlib-tx"><div class="chlib-t">' + t("Мои песни", "My Songs") + '</div><div class="chlib-s">' + (S.mine.length ? GT.songsN(S.mine.length) : t("Добавьте песню с аккордами или табами", "Add a song with chords or tabs")) + '</div></div><span class="chev">' + ic("chev") + "</span></button>";
     h += '<button class="card chlib" data-act="chordlib"><div class="chlib-ic">' + GT.chords.diagram(am, { w: 78 }) + '</div><div class="chlib-tx"><div class="chlib-t">' + t("Библиотека аккордов", "Chords Library") + '</div><div class="chlib-s">' + t("Аккорды, аппликатуры и гармонические последовательности", "Browse guitar chords and chord progressions") + '</div></div><span class="chev">' + ic("chev") + "</span></button>";
     return h;
   }
 
   GT.screens.home = {
-    html(tp) {
+    /* без шапки и поиска (просьба владельца 29.11): сразу баннер; меню «⋯» — стеклянная кнопка в углу баннера */
+    html() {
       return (
-        GT.hdr({ title: '<span class="logo">' + GT.art.gi("guitar", "logo-ic", ic("guitar")) + "Guitar Tabs</span>", sub: "mini app", right: '<button class="ibtn o" data-act="menu" aria-label="Menu">' + ic("more") + "</button>" }) +
-        '<div class="pad">' +
-        '<div class="hero">' + GT.art.hero() + '<div class="hero-tx"><h1>' + t("Играй.", "Play.") + "<br>" + t("Учись.", "Learn.") + "<br><em>" + t("Зажигай.", "Rock.") + "</em></h1><p>" +
+        '<div class="pad home-pad">' +
+        '<div class="hero">' + GT.art.hero() + '<button class="hero-menu" data-act="menu" aria-label="Menu">' + ic("more") + "</button>" +
+        '<div class="hero-tx"><h1>' + t("Играй.", "Play.") + "<br>" + t("Учись.", "Learn.") + "<br><em>" + t("Зажигай.", "Rock.") + "</em></h1><p>" +
         t("Любимые песни по табам и аккордам — со звуком и подсветкой", "Play your favorite songs using guitar tabs") + "</p></div></div>" +
-        '<label class="search">' + ic("search") + '<input id="q" type="search" enterkeyhint="search" placeholder="' + t("Песни, исполнители, строчка…", "Search songs, artists...") + '" value="' + esc(tp.q || "") + '" autocomplete="off"></label>' +
-        '<div id="homeDyn">' + homeDyn(tp.q) + "</div></div>"
+        homeDyn("") + "</div>"
       );
-    },
-    mount(el, tp) {
-      const inp = $("#q");
-      inp.addEventListener("input", () => {
-        tp.q = inp.value;
-        $("#homeDyn").innerHTML = homeDyn(inp.value);
-      });
     },
   };
   GT.acts["see-all"] = () => GT.go("list", { kind: "all" });
@@ -3572,12 +3619,22 @@ window.GT.UIC = {"play":"<path d=\"M7 4.5 Q6 4 6 5.4 V18.6 Q6 20 7.2 19.3 L19 12
     );
 
   /* ================= Premium ================= */
-  const FEATS = () => [
-    ["star", t("Все песни каталога", "Every song in the catalog"), t("Закрытые песни отмечены короной", "Locked songs are marked with a crown")],
-    ["note", t("Свои песни без ограничений", "Unlimited own songs"), t("Бесплатно — до 3", "Free — up to 3")],
-    ["mixer", t("Скорость от 25% до 200%", "Speed from 25% to 200%"), t("Бесплатно — 50–150%", "Free — 50–150%")],
-    ["wave", t("Повтор фрагмента A–B", "A–B loop"), t("Зацикливайте любой кусок", "Loop any fragment")],
-  ];
+  /* сравнение «Бесплатно / Premium»: значок атласа, что даёт, сколько бесплатно, сколько с Premium */
+  const PLAN = () => {
+    const all = GT.catalog.SONGS.length, free = GT.catalog.SONGS.filter((x) => !x.premium).length;
+    return [
+      ["disc", t("Песни каталога", "Catalog songs"), String(free), String(all)],
+      ["playlist", t("Свои песни", "Own songs"), String(GT.FREE_MINE), "∞"],
+      ["next", t("Скорость", "Speed"), "50–150%", "25–200%"],
+      ["repeat", t("Повтор A–B", "A–B loop"), "—", ic("check", "pc-ok")],
+    ];
+  };
+  const planTable = (cls) =>
+    '<div class="pcmp' + (cls ? " " + cls : "") + '"><div class="pcmp-h"><span></span><span></span><span>' + t("Бесплатно", "Free") + '</span><span class="pr">Premium</span></div>' +
+    PLAN().map((r) => '<div class="pcmp-r"><span class="pcmp-ic">' + GT.art.ui(r[0]) + "</span><b>" + r[1] + '</b><span class="fr">' + r[2] + '</span><span class="pr">' + r[3] + "</span></div>").join("") + "</div>";
+  const buyBtn = (label, id) =>
+    '<button class="btn primary big buy" data-act="buy"' + (id ? ' id="' + id + '"' : "") + "><span>" + label + '</span><span class="buy-p">' + GT.art.ui("star") + "<b>" + price() + "</b></span></button>";
+  const crown = () => '<span class="crown-t">' + ic("crown", "crown-ic") + "</span>";
   const price = () => (GT.PRICES && GT.PRICES.premium) || 0;
   GT.screens.premium = {
     html() {
@@ -3586,12 +3643,13 @@ window.GT.UIC = {"play":"<path d=\"M7 4.5 Q6 4 6 5.4 V18.6 Q6 20 7.2 19.3 L19 12
       const testOn = local && GT.store.get("test_premium", false);
       return (
         GT.hdr({ title: "Premium" }) +
-        '<div class="pad"><div class="prem-hero' + (GT.IMG && GT.IMG.prem ? " ph-bg" + (GT.art.isHQ("prem") ? " hq" : "") : "") + '">' + GT.art.photo("prem", "prem-ph") + ic("crown", "big") + "<h2>Guitar Tabs <em>Premium</em></h2><p>" +
-        t("Одна покупка — навсегда. Привязана к вашему аккаунту Telegram в Coopix Market.", "One purchase, forever. Linked to your Telegram account in Coopix Market.") + "</p></div>" +
-        '<div class="feats">' + FEATS().map((f) => '<div class="feat">' + GT.art.gi(f[0], "", ic("check")) + "<div><b>" + f[1] + "</b><span>" + f[2] + "</span></div></div>").join("") + "</div>" +
+        '<div class="pad"><div class="ptop' + (GT.art.isHQ("prem") ? " hq" : "") + '">' + GT.art.photo("prem", "ptop-ph") +
+        '<div class="ptop-tx">' + crown() + '<div class="ptop-k">Guitar Tabs</div><h2 class="ptop-t">Premium</h2><p>' +
+        t("Одна покупка — навсегда. Привязана к вашему аккаунту Telegram в Coopix Market.", "One purchase, forever. Linked to your Telegram account in Coopix Market.") + "</p></div></div>" +
+        '<h3 class="pcmp-title">' + t("Что открывается", "What you get") + "</h3>" + planTable() +
         (on && !testOn
           ? '<div class="prem-on">' + ic("check") + t("Premium активен. Спасибо!", "Premium is active. Thank you!") + "</div>"
-          : '<button class="btn primary big buy" data-act="buy" id="buyBtn"><span>' + t("Купить Premium", "Get Premium") + '</span><span class="buy-p">' + GT.art.ui("star") + "<b>" + price() + "</b></span></button>" +
+          : buyBtn(t("Купить Premium", "Get Premium"), "buyBtn") +
             '<p class="fine">' + t("Оплата звёздами Telegram через магазин. Покупка сразу появится на всех ваших устройствах.", "Paid with Telegram Stars through the market. Shows up on all your devices right away.") + "</p>") +
         (local
           ? '<div class="card dev"><b>' + t("Вне магазина", "Outside the market") + "</b><p>" +
@@ -3640,9 +3698,9 @@ window.GT.UIC = {"play":"<path d=\"M7 4.5 Q6 4 6 5.4 V18.6 Q6 20 7.2 19.3 L19 12
 
   GT.paywall = (reason) =>
     GT.sheet(
-      '<div class="sh-pad pw">' + ic("crown", "big") + '<h3 class="sh-t">Guitar Tabs Premium</h3>' + (reason ? '<p class="sh-p">' + esc(reason) + "</p>" : "") +
-      '<div class="feats sm">' + FEATS().map((f) => '<div class="feat">' + GT.art.gi(f[0], "", ic("check")) + "<div><b>" + f[1] + "</b></div></div>").join("") + "</div>" +
-      '<button class="btn primary big buy" data-act="buy"><span>' + t("Открыть Premium", "Unlock Premium") + '</span><span class="buy-p">' + GT.art.ui("star") + "<b>" + price() + "</b></span></button>" +
+      '<div class="sh-pad pw">' + crown() + '<h3 class="sh-t">Guitar Tabs <em>Premium</em></h3>' + (reason ? '<p class="sh-p">' + esc(reason) + "</p>" : "") +
+      planTable("sm") +
+      buyBtn(t("Открыть Premium", "Unlock Premium")) +
       '<button class="btn ghost" data-act="sheet-close">' + t("Не сейчас", "Not now") + "</button></div>"
     );
 
