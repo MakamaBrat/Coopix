@@ -128,6 +128,10 @@
       render();
       return true;
     }
+    if (nav.tab === "mysongs") {
+      GT.tab(nav.fromMy && nav.fromMy !== "mysongs" ? nav.fromMy : "library");
+      return true;
+    }
     if (nav.tab === "player" && nav.from && nav.from !== "player") {
       GT.tab(nav.from);
       return true;
@@ -139,6 +143,7 @@
     saveScroll();
     if (name === nav.tab && nav.stacks[name].length > 1 && reset !== false) nav.stacks[name].length = 1, (nav.stacks[name][0].scroll = 0);
     if (name === "player" && nav.tab !== "player") nav.from = nav.tab;
+    if (name === "mysongs" && nav.tab !== "mysongs") nav.fromMy = nav.tab;   /* вкладки на панели нет — помним, куда вернуться */
     motion = name === nav.tab ? "" : "tab";
     nav.tab = name;
     render();
@@ -149,7 +154,6 @@
       ["library", "lib", t("Библиотека", "Library")],
       ["favorites", "heart", t("Избранное", "Favorites")],
       ["player", "guitar", t("Плеер", "Player")],
-      ["mysongs", "mysongs", t("Мои песни", "My Songs")],
       ["premium", "crown", "Premium"],
     ];
     $("#tabs").innerHTML = items

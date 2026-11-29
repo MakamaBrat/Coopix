@@ -594,7 +594,11 @@ button.set-row.tg { padding: 12px 18px; }
   .pl-art .ph { height: 100%; width: auto; max-width: 100%; max-height: 220px; aspect-ratio: 1; border-radius: var(--r-lg); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.06); }   /* не крупнее родных ~210–256 px обложки */
   .pl.mini .bbar { display: flex; }
   .pl.mini > .ctl { align-self: start; }
-  .pl-bg { right: 50%; height: 100%; }
+  /* размытая обложка на весь плеер с плавным угасанием от левой колонки — без резкой границы посередине
+     (раньше слой кончался на 50% ширины, а маска обрезала размытие по краю слоя) */
+  .pl-bg { left: -80px; right: -80px; top: -80px; bottom: -80px; height: auto; background-position: 25% 40%;
+    -webkit-mask-image: radial-gradient(ellipse 70% 90% at 16% 38%, #000 20%, rgba(0, 0, 0, 0.45) 48%, transparent 78%);
+    mask-image: radial-gradient(ellipse 70% 90% at 16% 38%, #000 20%, rgba(0, 0, 0, 0.45) 48%, transparent 78%); }
   .pl-body { padding-bottom: 30px; }
   .sheet { max-height: 94vh; }
 }
@@ -650,3 +654,51 @@ button.set-row.tg { padding: 12px 18px; }
   .pl .pbtn { width: 50px; height: 50px; border-radius: 17px; }
   .pl .tr-row .tbtn { width: 38px; height: 38px; border-radius: 12px; }
 }
+
+
+/* ================= только качественные картинки на больших местах =================
+   из оригиналов art/hq — на всю ширину и без размытия; плитки листа — не крупнее своего размера, иначе размыты намеренно */
+.hero-ph.hq .ph-full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 45%; animation: phin 0.6s var(--ease) both, heroz 20s ease-in-out 0.6s infinite alternate; }
+@keyframes heroz { from { transform: scale(1); } to { transform: scale(1.05); } }
+.hero-ph.hq::after { background: linear-gradient(90deg, rgba(7, 8, 11, 0.94) 18%, rgba(7, 8, 11, 0.55) 52%, rgba(7, 8, 11, 0.05) 85%), linear-gradient(0deg, rgba(7, 8, 11, 0.55), rgba(7, 8, 11, 0) 50%); }
+.prem-hero.hq .prem-ph { filter: none; transform: none; object-position: 50% 40%; animation: phin 0.6s var(--ease) both, heroz 20s ease-in-out 0.6s infinite alternate; }
+.prem-hero.hq::before { background: linear-gradient(rgba(10, 11, 15, 0.25), rgba(10, 11, 15, 0.9) 80%); }
+.col-soft { background: #0f0f12; overflow: hidden; }
+.col-soft .col-blur { position: absolute; inset: -12px; width: calc(100% + 24px); height: calc(100% + 24px); object-fit: cover; filter: blur(9px) saturate(1.3) brightness(0.8); }
+.col-ic { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; background: rgba(12, 13, 16, 0.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); border: 1px solid rgba(255, 190, 100, 0.25); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45); z-index: 1; }
+.col-ic .uic { width: 34px; height: 34px; filter: drop-shadow(0 0 8px rgba(255, 150, 30, 0.55)); }
+/* большая обложка в горизонтальном плеере: оригинал — до 220 px, плитка листа — не больше 120 px (её родные ~210–256 px на экране x2) */
+.pl-art .ph { max-height: 120px; }
+.pl-art.hq .ph { max-height: 220px; }
+.empty-img.ph { width: 72px; height: 72px; border-radius: 20px; }
+.gi.about-ic { width: 44px; height: 44px; border-radius: 12px; }
+
+
+/* ================= управление плеером — внизу экрана =================
+   порядок: шапка, части песни, табы/текст, гриф, темп и капо, плеер (прогресс → кнопки → строй/капо/темп/повтор) */
+.pl > .hdr { order: 0; }
+.pl > .vtabs { order: 1; }
+.pl > .pl-mid { order: 2; }
+.pl > .fretp { order: 3; }
+.pl > .bbar { order: 4; padding-bottom: 4px; }
+.pl > .ctl { order: 5; margin: 0 12px 8px; }
+.pl .ctl { display: flex; flex-direction: column; padding: 8px 10px 6px; }
+.pl .ctl > .prog-row { order: 0; padding-top: 2px; }
+.pl .ctl > .tr-row { order: 1; padding: 6px 4px 8px; }
+.pl .ctl > .ctl-row { order: 2; padding: 6px 0 0; border-bottom: 0; border-top: 1px solid var(--line); }
+.ctl.morph { transform-origin: bottom center; }
+/* стрелка: в полном виде «свернуть вниз», в мини — «развернуть вверх» */
+.pl-tg .ic { transform: none; }
+.pl.mini .pl-tg .ic { transform: rotate(180deg); }
+.pl.mini > .ctl { margin-bottom: 8px; }
+.pl.mini .ctl { flex-direction: row; }
+.pl-body { padding-bottom: 24px; }
+.pl .side { bottom: 8px; }
+@media (orientation: landscape) and (min-width: 620px) {
+  /* левая колонка: шапка, обложка, темп, плеер — тоже снизу */
+  .pl { grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "hdr vt" "art mid" "bb mid" "ctl fr"; }
+  .pl > .ctl { margin: 0 12px 10px; align-self: end; }
+  .pl.mini > .ctl { align-self: end; }
+}
+.pl.mini .ctl > .tr-row { order: -1; padding: 0; }   /* в мини-строке пуск слева */
+.pl.mini .ctl > .prog-row { padding: 0; }

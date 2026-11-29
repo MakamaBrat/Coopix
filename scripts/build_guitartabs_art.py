@@ -46,22 +46,27 @@ for v in set(COVERS.values()):
 # подборки (карточки ~150×196) и баннеры
 COLS = {"acoustic": "b_guitar", "paper": "b_notes", "crowd": "b_concert", "balalaika": "b_mic", "amp": "a_electric", "staff": "a_statue", "pick": "b_phones"}
 for tile in set(COLS.values()):
-    NEED["p:" + tile] = (tile, 0.62, None, 10, 0.5)
-NEED["hero"] = ("b_guitarist", None, None, 8, 0.5)
-NEED["prem"] = ("a_concert", None, None, 8, 0.5)
+    NEED["p:" + tile] = (tile, 0.62, 110, 10, 0.5)   # без оригинала постер идёт только размытым фоном — хватает малого размера
+# Большие места (баннер, фон Premium) — ТОЛЬКО из оригиналов art/hq (см. hq() ниже): лист даёт ~270 px, на экране это пиксели.
+# Если оригинала нет, берётся плитка листа, а приложение показывает её в «узком» режиме (родной размер + размытая подложка).
+BIG = {"hero": ("a_electric", 1.6, 1200, 0.42), "prem": ("b_guitar", 1.35, 960, 0.38)}
 for tile in ("i_phones", "i_note", "i_head"):
     NEED["e:" + tile] = (tile, 1.0, None, 6, 0.5)   # картинки пустых экранов (избранное, мои песни, плеер)
 
 
 # Оригиналы в хорошем качестве: art/hq/<плитка>.png заменяет плитку листа (та же картинка, но ~1000 px).
 # У присланных постеров тёмная рамка со скруглёнными углами — срезаем HQ_INSET точек с каждой стороны.
-HQ_INSET = 44
+HQ_INSET = 56   # рамка присланных постеров 7–24 px + скругление углов
 HQ_MAX = {"c": 384, "p": 360}   # из большого оригинала берём с запасом под плотные экраны, но не огромные
 
 
 def hq(tile):
     f = os.path.join(ART, "hq", tile + ".png")
     return f if os.path.exists(f) else None
+
+
+for key, (tile, aspect, maxw, anchor) in BIG.items():
+    NEED[key] = (tile, aspect, maxw, 8, anchor) if hq(tile) else ({"hero": "b_guitarist", "prem": "a_concert"}[key], None, None, 8, 0.5)
 
 
 def crop(tile, aspect, maxw, inset, anchor):
@@ -91,11 +96,11 @@ def uri(im, q=78):
 SHEETS = {1: Image.open(os.path.join(ART, "sheet1.png")).convert("RGB"), 2: Image.open(os.path.join(ART, "sheet2.png")).convert("RGB")}
 img, sizes = {}, {}
 for key, (tile, aspect, maxw, inset, anchor) in sorted(NEED.items()):
-    if hq(tile):
+    if hq(tile) and key not in BIG:
         maxw = HQ_MAX.get(key.split(":")[0], 560)
     im = crop(tile, aspect, maxw, inset, anchor)
     im = ImageEnhance.Contrast(im).enhance(1.04).filter(ImageFilter.UnsharpMask(radius=1.2, percent=60, threshold=2))
-    img[key] = uri(im, 80)
+    img[key] = uri(im, 72 if key in BIG else 80)
     sizes[key] = im.size
 
 # глянцевые плитки-иконки (лист 1, 4-й ряд): центр плитки по найденным границам, квадрат по короткой стороне
@@ -117,6 +122,7 @@ UIC = dict(zip(UI, glyphs))
 js = ("/* Генерируется scripts/build_guitartabs_art.py из games/guitartabs/art/sheet*.png — не править руками. */\n"
       "window.GT.IMG = " + json.dumps(img, separators=(",", ":")) + ";\n"
       "window.GT.IMG_MAP = " + json.dumps({"cover": COVERS, "col": COLS}, separators=(",", ":")) + ";\n"
+      "window.GT.IMG_HQ = " + json.dumps(sorted(k for k, v in NEED.items() if hq(v[0]))) + ";\n"
       "window.GT.UIC = " + json.dumps(UIC, separators=(",", ":"), ensure_ascii=False) + ";\n")
 with open(OUT, "w", encoding="utf-8", newline="\n") as f:
     f.write(js)

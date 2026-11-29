@@ -50,6 +50,12 @@
   const photo = (key, cls) => (IMG[key] ? '<img class="ph' + (cls ? " " + cls : "") + '" src="' + IMG[key] + '" alt="" decoding="async" draggable="false">' : "");
   const coverUrl = (song) => (song && MAP.cover[song.id] ? IMG["c:" + MAP.cover[song.id]] || null : null);
   const icon = (name) => photo("e:" + name, "empty-img");
+  /* картинки из качественных оригиналов (art/hq). Крупно показываем только их — плитки листа (~270 px) на большом месте дают пиксели */
+  const HQ = new Set(GT.IMG_HQ || []);
+  const isHQ = (key) => HQ.has(key);
+  const coverHQ = (song) => !!(song && MAP.cover[song.id] && HQ.has("c:" + MAP.cover[song.id]));
+  /* значок атласа для подборки без качественного постера */
+  const COL_IC = { acoustic: "guitar", paper: "playlist", crowd: "bars", balalaika: "mic", amp: "guitar", staff: "piano", pick: "star" };
   /* глянцевая плитка-иконка (лист 1) и светящийся значок интерфейса (лист 2, прозрачный фон); fb — запасной SVG-значок */
   const gi = (name, cls, fb) => (IMG["g:" + name] ? '<img class="gi' + (cls ? " " + cls : "") + '" src="' + IMG["g:" + name] + '" alt="" draggable="false">' : fb || "");
   /* значок атласа в фирменном янтарном градиенте (вектор: чёткий на любом экране) */
@@ -85,6 +91,7 @@
   /* баннер «Play. Learn. Rock.»: сцена с огнями и гриф электрогитары */
   function hero() {
     /* фото в родном размере справа (не растягивается), под ним — его же размытая копия на всю ширину баннера */
+    if (IMG.hero && HQ.has("hero")) return '<div class="hero-art hero-ph hq">' + photo("hero", "ph-full") + "</div>";   /* оригинал ~1000 px: на всю ширину */
     if (IMG.hero) return '<div class="hero-art hero-ph">' + photo("hero", "ph-amb") + photo("hero", "ph-main") + "</div>";
     let frets = "", strings = "", dots = "";
     let x = 0;
@@ -121,7 +128,10 @@
 
   /* картинки подборок */
   function collection(kind, color) {
-    if (MAP.col[kind] && IMG["p:" + MAP.col[kind]]) return photo("p:" + MAP.col[kind], "col-art");
+    const pk = MAP.col[kind] && "p:" + MAP.col[kind];
+    if (pk && IMG[pk] && HQ.has(pk)) return photo(pk, "col-art");
+    /* постер есть только в низком разрешении: он идёт размытым фоном (без пикселей), поверх — чёткий векторный значок */
+    if (pk && IMG[pk]) return '<div class="col-art col-soft">' + photo(pk, "col-blur") + '<span class="col-ic">' + ui(COL_IC[kind] || "disc") + "</span></div>";
     const bg = (a, b) => '<defs><linearGradient id="cg' + kind + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"/></linearGradient></defs><rect width="160" height="200" fill="url(#cg' + kind + ')"/>';
     let s = "";
     switch (kind) {
@@ -167,5 +177,5 @@
     return '<svg class="col-art" viewBox="0 0 160 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + s + "</svg>";
   }
 
-  GT.art = { cover, hero, collection, coverUrl, icon, photo, gi, ui };
+  GT.art = { cover, hero, collection, coverUrl, coverHQ, isHQ, icon, photo, gi, ui };
 })(window.GT);

@@ -148,7 +148,7 @@
     let h = '<div class="pl ' + (ch ? "pl-ch v-" + P.view : "pl-tab") + (S.set.mini ? " mini" : "") + '" id="plRoot">';
     const bgUrl = GT.art.coverUrl(s);
     if (bgUrl) h += '<div class="pl-bg" style="background-image:url(' + bgUrl + ')"></div>';
-    if (bgUrl) h += '<div class="pl-art"><img class="ph" src="' + bgUrl + '" alt="" draggable="false"></div>';   /* большая обложка — только в горизонтальном виде (левая колонка) */   /* атмосфера песни: размытая обложка за шапкой */
+    if (bgUrl) h += '<div class="pl-art' + (GT.art.coverHQ(s) ? " hq" : "") + '"><img class="ph" src="' + bgUrl + '" alt="" draggable="false"></div>';   /* большая обложка — только в горизонтальном виде (левая колонка) */   /* атмосфера песни: размытая обложка за шапкой */
     h += GT.hdr({
       left: GT.nav.from && GT.nav.from !== "player" ? GT.backBtn() : "",
       title: esc(GT.title(s)),

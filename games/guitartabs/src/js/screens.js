@@ -127,7 +127,7 @@
         )
         .join("");
       return (
-        GT.hdr({ title: t("Мои песни", "My Songs"), sub: l.length ? GT.songsN(l.length) : "", right: '<button class="ibtn o" data-act="my-menu" aria-label="Menu">' + ic("more") + "</button>" }) +
+        GT.hdr({ left: GT.backBtn(), title: t("Мои песни", "My Songs"), sub: l.length ? GT.songsN(l.length) : "", right: '<button class="ibtn o" data-act="my-menu" aria-label="Menu">' + ic("more") + "</button>" }) +
         '<div class="pad">' +
         '<div class="new-row"><button class="btn primary grow" data-act="new-song" data-type="chords">' + ic("plus") + t("Аккорды и текст", "Lyrics & chords") + '</button><button class="btn grow" data-act="new-song" data-type="tab">' + GT.art.ui("guitar", ic("plus")) + t("Табулатура", "Tablature") + "</button></div>" +
         lim +
@@ -259,7 +259,7 @@
       const testOn = local && GT.store.get("test_premium", false);
       return (
         GT.hdr({ title: "Premium" }) +
-        '<div class="pad"><div class="prem-hero' + (GT.IMG && GT.IMG.prem ? " ph-bg" : "") + '">' + GT.art.photo("prem", "prem-ph") + ic("crown", "big") + "<h2>Guitar Tabs <em>Premium</em></h2><p>" +
+        '<div class="pad"><div class="prem-hero' + (GT.IMG && GT.IMG.prem ? " ph-bg" + (GT.art.isHQ("prem") ? " hq" : "") : "") + '">' + GT.art.photo("prem", "prem-ph") + ic("crown", "big") + "<h2>Guitar Tabs <em>Premium</em></h2><p>" +
         t("Одна покупка — навсегда. Привязана к вашему аккаунту Telegram в Coopix Market.", "One purchase, forever. Linked to your Telegram account in Coopix Market.") + "</p></div>" +
         '<div class="feats">' + FEATS().map((f) => '<div class="feat">' + GT.art.gi(f[0], "", ic("check")) + "<div><b>" + f[1] + "</b><span>" + f[2] + "</span></div></div>").join("") + "</div>" +
         (on && !testOn
