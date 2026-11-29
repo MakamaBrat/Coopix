@@ -46,6 +46,10 @@ const Snd = (function () {
       case 'ok': tone(660, .08, .08, 'square'); setTimeout(() => tone(990, .12, .08, 'square'), 80); break;
       case 'nope': tone(180, .14, .08, 'square', 120); break;
       case 'pop': tone(520, .07, .07, 'triangle', 780); break;
+      case 'engine': burst(160, 'lowpass', .5, .16 * v, 90); tone(55, .4, .07 * v, 'sawtooth', 48); break;   /* гул мотора */
+      case 'sputter': [0, 110, 260, 330, 520].forEach((d) => setTimeout(() => burst(500, 'bandpass', .07, .2, 200), d)); break;   /* мотор чихает */
+      case 'chime': [880, 1109, 1319, 1760].forEach((f, i) => setTimeout(() => tone(f, .35, .05, 'sine'), i * 90)); break;   /* находка, чудо */
+      case 'ufo': tone(420, .6, .05 * v, 'sine', 640); setTimeout(() => tone(640, .5, .04 * v, 'sine', 380), 300); break;
     }
   }
   return { init, resume, update, sfx, set on(v) { on = !!v; }, get on() { return on; } };

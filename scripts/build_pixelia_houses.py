@@ -23,6 +23,7 @@ DEBUG = os.environ.get("UIA_DEBUG")
 
 # имя: (лист, (x0, y0, x1, y1), во сколько раз сжать). Координаты — рамки деталей на листе (найдены разметкой связных областей)
 M, HT, MD, FR, FH = "manor_parts.png", "houses_tiles.png", "mine_dock.png", "farm_res.png", "farm_hunt.png"
+SA, MO = "huts_stone.webp", "houses_modern.webp"   # чёрный фон без прозрачности — фон срезается заливкой от краёв (keyed)
 K = 4.0
 PARTS = {
     # стены (внутренний кусок без рамки — плитка для заливки задней стены комнаты)
@@ -143,8 +144,56 @@ PARTS = {
     "roof_blue": (HT, (178, 435, 306, 496), 4.4),
     "roof_green": (HT, (323, 435, 456, 496), 4.4),
     "roof_purple": (HT, (619, 436, 738, 498), 4.4),
+    # каменный век (huts_stone.webp): хижины целиком — («fit», ширина в точках): 116 — на две комнаты, 64 — на одну
+    "hut_hide": (SA, (8, 7, 504, 321), ("fit", 118)),
+    "hut_straw": (SA, (521, 8, 998, 320), ("fit", 114)),
+    "hut_cave": (SA, (1003, 9, 1528, 320), ("fit", 122)),
+    "hut_hide_s": (SA, (8, 7, 504, 321), ("fit", 66)),
+    "hut_straw_s": (SA, (521, 8, 998, 320), ("fit", 64)),
+    "hut_cave_s": (SA, (1003, 9, 1528, 320), ("fit", 68)),
+    "sa_fire": (SA, (1008, 348, 1070, 413), 4.6),
+    "sa_pot": (SA, (1074, 338, 1148, 416), 4.6),
+    "sa_torch": (SA, (1166, 332, 1209, 415), 4.6),
+    "sa_skull": (SA, (497, 719, 568, 785), 4.6),
+    "sa_meat": (SA, (1324, 706, 1522, 812), 4.8),
+    "sa_hides": (SA, (12, 715, 137, 812), 4.8),
+    "sa_frame": (SA, (145, 710, 257, 810), 4.8),
+    "sa_bones": (SA, (674, 729, 758, 789), 4.6),
+    "sa_rocks": (SA, (772, 723, 855, 786), 4.6),
+    # новое время (houses_modern.webp): окна, двери, крыша, свет, растения
+    "m_win": (MO, (654, 528, 743, 650), 4.4),
+    "m_win2": (MO, (851, 526, 949, 649), 4.4),
+    "m_winbox": (MO, (540, 528, 644, 650), 4.4),
+    "m_blinds": (MO, (960, 526, 1053, 649), 4.4),
+    "m_door": (MO, (1070, 527, 1168, 650), 4.7),
+    "m_door_wood": (MO, (1182, 526, 1283, 651), 4.7),
+    "m_door2": (MO, (1297, 527, 1394, 650), 4.7),
+    "m_chimney": (MO, (903, 330, 970, 424), 4.2),
+    "m_solar": (MO, (1190, 342, 1314, 423), 4.2),
+    "m_planter": (MO, (463, 431, 597, 514), 4.4),
+    "m_lamp_wall": (MO, (1437, 660, 1520, 741), 4.4),
+    "m_lantern": (MO, (1384, 659, 1429, 729), 4.4),
+    "m_lamppost": (MO, (1339, 654, 1376, 741), 4.4),
+    "m_bush": (MO, (1064, 654, 1148, 740), 4.4),
+    "m_bush2": (MO, (1150, 658, 1240, 740), 4.4),
+    "m_plant": (MO, (489, 740, 571, 831), 4.6),
+    "m_lavender": (MO, (576, 749, 664, 831), 4.6),
+    "m_flowers": (MO, (671, 745, 758, 831), 4.6),
+    "m_bench": (MO, (812, 656, 933, 740), 4.4),
+    "m_rail": (MO, (941, 661, 1058, 740), 4.4),
+    "m_slate": (MO, (16, 440, 160, 500), 4.4),
+    "m_boards": (MO, (422, 534, 524, 640), 4.4),
+    # интерьеры комнат (непрозрачные панели ровно на комнату 48x32 точки)
+    "p_liv": (MO, (145, 205, 283, 297), "panel"),
+    "p_din": (MO, (285, 205, 423, 297), "panel"),
+    "p_bed0": (MO, (262, 93, 400, 185), "panel"),
+    "p_bed1": (MO, (735, 92, 873, 184), "panel"),
+    "p_kit": (MO, (730, 205, 868, 297), "panel"),
+    "p_books": (MO, (800, 205, 938, 297), "panel"),
+    "p_cry": (MO, (1170, 208, 1308, 300), "panel"),
+    "p_bed2": (MO, (1255, 95, 1393, 187), "panel"),
 }
-TILES = {"wall_wood", "wall_plaster", "wall_stone", "roof_red", "roof_blue", "roof_green", "roof_purple"}
+TILES = {"m_slate", "m_boards", "wall_wood", "wall_plaster", "wall_stone", "roof_red", "roof_blue", "roof_green", "roof_purple"}
 
 
 def b64(im):
@@ -155,12 +204,29 @@ def b64(im):
     return "data:image/png;base64," + base64.b64encode(data).decode()
 
 
+def keyed(path):
+    """Лист на чёрном фоне без прозрачности: фон — почти чёрное, связанное с краем листа; остальное непрозрачно."""
+    import scipy.ndimage as nd
+    im = Image.open(path).convert("RGB"); a = np.asarray(im)
+    dark = a.max(2) < 22
+    lab, _ = nd.label(dark)
+    edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]])); edge = edge[edge > 0]
+    bg = np.isin(lab, edge)
+    rgba = np.dstack([a, np.where(bg, 0, 255).astype(np.uint8)])
+    return Image.fromarray(rgba, "RGBA")
+
+
 def main():
     sheets = {}
     out = {}
     for name, (sheet, box, k) in PARTS.items():
-        if sheet not in sheets: sheets[sheet] = Image.open(os.path.join(ART, sheet)).convert("RGBA")
+        if sheet not in sheets: sheets[sheet] = keyed(os.path.join(ART, sheet)) if sheet.endswith(".webp") else Image.open(os.path.join(ART, sheet)).convert("RGBA")
         c = sheets[sheet].crop(box)
+        if k == "panel":
+            out[name] = c.convert("RGB").resize((48, 32), Image.BOX).convert("RGBA"); continue
+        if isinstance(k, tuple):
+            c = tight(c); k = c.width / k[1]
+            out[name] = tight(pixelize(c, k)); continue
         if name in TILES:
             # плитка: без прозрачности, жёсткий край не нужен
             w, h = max(1, round(c.width / k)), max(1, round(c.height / k))

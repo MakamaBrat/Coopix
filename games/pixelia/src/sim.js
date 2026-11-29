@@ -7,7 +7,7 @@ const Sim = (function () {
   let W = 0, H = 0, N = 0;
   let type, Tm, life, aux, vv, burn, vy, fl, stamp, pr;
   let fr = 1, NB4, NB8, DIRS;
-  const S = { camps: [], homes: [], graves: [], tod: .3, wind: 0, weather: 0, shake: 0, pressure: true, A: {}, bolts: [], meteors: [], W: 0, H: 0, frame: 0, sfx: null,
+  const S = { realism: false, camps: [], homes: [], graves: [], tod: .3, wind: 0, weather: 0, shake: 0, pressure: true, A: {}, bolts: [], meteors: [], W: 0, H: 0, frame: 0, sfx: null,
     stats: { blasts: 0, lightning: 0, meteors: 0 }, act: { p: 0, l: 0, f: 0 } };
   const act = S.act;
   /* летящие обломки */
@@ -116,6 +116,7 @@ const Sim = (function () {
     S.shake = Math.max(S.shake, Math.min(14, power * R * 1.1)); S.stats.blasts++; if (S.ents.length) entBlast(cx, cy, R, power);
     if (typeof Arms !== 'undefined' && Arms.fx) Arms.fx(cx, cy, R, power);   /* огненный шар, искры, дым */
     if (typeof Houses !== 'undefined') Houses.blast(cx, cy, R, power);
+    if (typeof Flight !== 'undefined') Flight.blast(cx, cy, R, power);   /* корабли, гости, находки */
     sfx('boom', Math.min(1, power * R / 8));
     /* воронка в сыпучем: радиус чуть больше огненного шара (бомба R7 ×1,1 — ~8,7 клетки); в середине грунт выбивает весь,
        к краю всё реже — рваный край. Выбитое: большей частью распыляется (облако пыли), четверть вылетает комьями */
@@ -200,6 +201,7 @@ const Sim = (function () {
     while (y < H - 2) {
       const i = y * W + x, t = type[i];
       if (t !== AIR && KIND[t] !== K.GAS) { strike(i, x, y); break; }
+      if (typeof Flight !== 'undefined' && Flight.hit(x, y)) { cells.push(i); Flight.zap(x, y); break; }   /* молния бьёт в корабль */
       cells.push(i);
       if (rnd() < .4) x += rnd() < .5 ? -1 : 1;
       x = Math.max(1, Math.min(W - 2, x));
@@ -975,6 +977,10 @@ const Sim = (function () {
       let bump = Math.max(0, 1 - Math.pow((nx - .36) / .27, 2));
       if (kind === 'sea') bump = 0;
       const ridge = Math.sin(nx * 11 + p1) * .5 + Math.sin(nx * 5 + p2) * .5;
+      if (kind === 'camp') {   /* кампания: широкая равнина с пологими холмами, слева взгорье, справа залив (рыба, вода) */
+        const land = sea - 10 - ridge * 4 - Math.max(0, .22 - nx) * 45, t = Math.max(0, Math.min(1, (nx - .8) / .1)), sh = t * t * (3 - 2 * t);
+        hm[x] = Math.round(land + (floorY - 4 - land) * sh); continue;
+      }
       hm[x] = Math.round(floorY - bump * (floorY - peak) - bump * ridge * u * .03 - (kind === 'sea' ? ridge * 2 : 0));
     }
     const q1 = rnd() * 6.28, q2 = rnd() * 6.28;
@@ -1000,19 +1006,26 @@ const Sim = (function () {
       }
       if (rnd() < .65) { const x = 20 + rn(W - 40), y = Math.min(H - 8, hm[x] + 24 + rn(16)); for (let dy = -3; dy <= 3; dy++) for (let dx = -6; dx <= 6; dx++) if (dx * dx / 36 + dy * dy / 9 <= 1 && inStone(x + dx, y + dy)) put((y + dy) * W + x + dx, OIL); }
     }
-    if (kind === 'island' && !plain) {
-      const kinds = ['oak', 'spruce', 'bent', 'poplar', 'bushy', 'spruce'], used = [];
+    if (kind === 'camp') {   /* кампания: валуны на равнине и каменистое взгорье — каменщикам есть что бить (в реализме камень только из мира) */
+      for (let x = 14; x < W * .78; x += 16 + rn(14)) {
+        const top = hm[x], w = 3 + rn(3), hh = 2 + rn(2);
+        for (let dx = 0; dx < w; dx++) { const xx = x + dx, t2 = hm[xx]; if (t2 >= sea - 3) continue; const hk = hh - (dx === 0 || dx === w - 1 ? 1 : 0); for (let k = 0; k <= hk; k++) { const i = (t2 - k) * W + xx; put(i, STONE); vv[i] = 90 + rn(70); } }
+      }
+      for (let x = 2; x < W * .14; x++) for (let y = hm[x]; y < hm[x] + 6; y++) { if (rnd() < .7) { const i = y * W + x; put(i, STONE); vv[i] = 90 + rn(70); } }
+    }
+    if ((kind === 'island' || kind === 'camp') && !plain) {
+      const kinds = ['oak', 'spruce', 'bent', 'poplar', 'bushy', 'spruce'], used = [], nT = kind === 'camp' ? 11 : 5, nM = kind === 'camp' ? 20 : 8;
       let placed = 0;
-      for (let tries = 0; tries < 120 && placed < 5; tries++) {
+      for (let tries = 0; tries < 200 && placed < nT; tries++) {
         const x = 12 + rn(W - 24), top = hm[x];
-        if (top >= sea - 4 || top < 10) continue;
+        if (top >= sea - 4 || top < 10 || type[(top - 1) * W + x] !== AIR) continue;
         if (Math.abs(hm[x - 3] - top) > 3 || Math.abs(hm[x + 3] - top) > 3) continue;
         if (used.some((u) => Math.abs(u - x) < 17 * S.tscale)) continue;
         used.push(x); plantInstant(x, top - 1, kinds[placed % kinds.length]); placed++;
       }
-      for (let tries = 0; tries < 40 && placed < 8; tries++) {
+      for (let tries = 0; tries < 80 && placed < nM; tries++) {
         const x = 8 + rn(W - 16), top = hm[x];
-        if (top >= sea - 4 || top < 6 || used.some((u) => Math.abs(u - x) < 7)) continue;
+        if (top >= sea - 4 || top < 6 || type[(top - 1) * W + x] !== AIR || used.some((u) => Math.abs(u - x) < 7)) continue;
         used.push(x); plantInstant(x, top - 1, 'meadow'); placed++;
       }
     }
@@ -1135,7 +1148,7 @@ const Sim = (function () {
             e.hp -= .3; e.hurt = Math.max(e.hurt, 2);
             if (rnd() < .08 && type[(fy - HB) * W + cx] === AIR) { put((fy - HB) * W + cx, FIRE); }
             if (e.hp <= 0) dieEnt(e, 'burn', 'сгорел');
-          } else if (e.hp < 100 && !e.dying) e.hp = Math.min(100, e.hp + .03);
+          } else if (e.hp < 100 && !e.dying && !(S.realism && (e.starve || (e.cold | 0) > 0))) e.hp = Math.min(100, e.hp + .03);   /* в реализме на морозе и впроголодь раны не заживают */
           if (!ab.noDrown && KIND[type[(fy - HB + 1) * W + cx]] === K.LIQUID) { if (++e.drown > 420) dieEnt(e, 'drown'); } else e.drown = 0;
         }
       }
@@ -1177,17 +1190,18 @@ const Sim = (function () {
       const wasSwim = e.swim;
       if (e.jump) { e.jump = false; if (ground && inLiq < 6) { e.vy = -1.45 * (ab.jump || 1); ground = false; } }
       if (e.pop) { e.vy = e.pop; e.pop = 0; ground = false; }
-      if (e.climbOut > 0 && !e.dying) { e.climbOut--; e.vy = -.34; ground = false; }   /* вылезает из воды на высокий берег — подтягивается вверх */
+      if (e.climbOut > 0 && !e.dying) ground = false;   /* вылезает из воды на высокий берег (подъём — ниже, после плавучести и тяжести) */
       e.swim = inLiq >= 6; e.air = !ground && !e.swim;
       if (e.swim && !wasSwim && e.vy > .8 && !e.dying) splash(cx, fy, Math.min(1.5, e.vy / 2));
       if (e.swim && !e.dying) { e.vy = Math.max(-.28, e.vy - .05); if (ground && e.vy > 0) e.vy = 0; }
-      else if (!ground) e.vy = Math.min(e.swim ? .6 : 3.2, e.vy + (e.swim ? .04 : .2 * (ab.grav || 1)));
+      else if (!ground) e.vy = Math.min(e.swim ? .6 : e.para ? .28 : 3.2, e.vy + (e.swim ? .04 : .2 * (ab.grav || 1)));
       else {
         if (e.vy > 1.1 && !e.dying) e.land = Math.min(12, 4 + Math.round(e.vy * 3));
         if (e.vy > 2.5) { e.hp -= (e.vy - 2.3) * (e.tumble > 0 ? 40 : 80) / (ab.tough || 1); e.hurt = 14; if (!e.dying && e.hp > 0) e.stun = Math.max(e.stun, 12); }
         if (e.tumble > 0 && e.vy > .6 && !e.dying && !e.z && e.hp > 0) { e.ko = 84; e.stun = Math.max(e.stun, 84); e.tumble = 0; }   /* отбросило — лежит в нокдауне */
         e.vy = 0;
       }
+      if (e.climbOut > 0 && !e.dying) { e.climbOut--; e.vy = -.42; }   /* подтягивается, пока не выберется на берег */
       if (e.hp <= 0 && !e.dying) dieEnt(e, e.tumble > 0 ? 'blast' : 'fall');
       e.fy += e.vy;
       while (e.fy >= 1) { e.fy -= 1; if (!blockedC(cx, fy + 1)) fy++; else { e.vy = 0; e.fy = 0; } }
@@ -1273,7 +1287,7 @@ const Sim = (function () {
             break;
           }
           /* из воды на берег: стенка выше трёх клеток (пловец сидит в воде по грудь) — подтягивается и вылезает, если над стенкой свободно (до 11 клеток) */
-          if (!stepped && e.swim && !e.z && !e.dying) for (let up = 4; up <= 11; up++) if (bodyFree(ncx, fy - up) && bodyFree(lead, fy - up)) { if (bodyFree(cx, fy - 1)) { e.climbOut = 12; stepped = true; } break; }
+          if (!stepped && (e.swim || e.climbOut > 0) && !e.z && !e.dying) for (let up = 4; up <= 11; up++) if (bodyFree(ncx, fy - up) && bodyFree(lead, fy - up)) { if (bodyFree(cx, fy - 1)) { e.climbOut = 12; stepped = true; } break; }
           if (stepped || bodyFree(ncx, fy)) e.bump = 0; else e.bump = (e.bump | 0) + 1;
           if (!stepped && ab.dig && ground && !e.z) {
             /* шахтёр прокапывает проход: камень, землю, песок, снег — но не гранит */

@@ -77,13 +77,15 @@ const Town = (function () {
     return best;
   }
   /* дом для нового общества: брошенный целый дом рядом (b.soc == null) — или место под первый маленький дом */
+  const eraT = () => typeof Era !== 'undefined' ? Era.tier() : 1;
+  const hutH = (h) => eraT() === 0 ? Math.max(h, 40) : h;   /* хижина выше этажа: под неё нужно больше места */
   function houseFor(group) {
     const cx = group.reduce((a, e) => a + e.x, 0) / group.length;
     let best = null, bd = 150;
     for (const b of Houses.list) { if (b.soc != null || b.ruin || !b.done) continue; const d = Math.abs(b.x0 + b.w / 2 - cx); if (d < bd) { bd = d; best = b; } }
     if (best) return { b: best };
     if (Houses.list.filter((b) => !b.ruin).length >= 9) return null;
-    const site = Houses.findSite(cx, Houses.RW + 2, Houses.FH + 4, 140);
+    const site = Houses.findSite(cx, Houses.RW + 2, hutH(Houses.FH + 4), 140);
     return site ? { site } : null;
   }
   /* банды варваров: свои названия и тёмные цвета знамён */
@@ -93,15 +95,18 @@ const Town = (function () {
   function found(group, parent, hs, band) {
     const s = { id: nextId++, name: band ? (group.some((e) => e.form === 'pirate') ? 'Пиратская шайка ' : 'Орда ') + BNAMES[(bandK + ((Math.random() * BNAMES.length) | 0)) % BNAMES.length] : socName(), color: band ? BCOLORS[bandK++ % BCOLORS.length] : COLORS[(nextId - 2) % COLORS.length], roof: ROOFS[(nextId - 2) % ROOFS.length], barb: !!band, raidAt: 0,
       leader: null, bank: 0, wood: 0, stone: 0, food: 12, water: 12, plan: null, born: dayStr(), short: 0, ticks: 0, rel: {}, war: {}, warT: {}, lost: 0 };
+    if (S && S.realism) {   /* реализм: запасы — только то, что люди принесли в мешках (из пустоты ничего) */
+      s.food = s.water = 0; for (const e of group) { const st = e.stash; if (!st) continue; for (const k of ['food', 'water', 'wood', 'stone']) s[k] += st[k] || 0; e.stash = null; }
+    }
     socs.push(s);
-    for (const e of group) { e.soc = s.id; for (const o of group) if (o !== e) e.rel[o.id] = Math.max(e.rel[o.id] || 0, .5); const n = Math.min(e.money || 0, 6); e.money -= n; s.bank += n + 6; s.wood += 4; }
+    for (const e of group) { e.soc = s.id; for (const o of group) if (o !== e) e.rel[o.id] = Math.max(e.rel[o.id] || 0, .5); const n = Math.min(e.money || 0, 6); e.money -= n; s.bank += n + 6; if (!(S && S.realism)) s.wood += 4; }
     const L = elect(s);
     if (parent) { s.rel[parent.id] = parent.rel[s.id] = -4; }
     if (band) { note('Пришли варвары! ' + '«' + s.name + '»: ' + group.map((e) => e.name).join(', ') + ' — идут грабить деревни', s, true); for (const e of group) { e.prof = 'raider'; if (!e.weapon) e.weapon = Math.random() < .5 ? 'sword' : Math.random() < .5 ? 'axe' : 'spear'; } }
     else if (parent) note('Раскол: ' + L.name + (L.fem ? ' увела ' : ' увёл ') + (group.length - 1) + ' чел. из «' + parent.name + '» и основал' + (L.fem ? 'а' : '') + ' «' + s.name + '»', s, true);
     else note('Основано общество «' + s.name + '». Глава — ' + (L ? L.name : '—'), s, true);
     if (hs && hs.b) { hs.b.soc = s.id; hs.b.announced = true; hs.b.ver++; for (const r of hs.b.rooms) r.owners = []; note('«' + s.name + '» заняло ' + hs.b.name.toLowerCase() + ' и подняло над ним свой флаг', s); }
-    else if (hs && hs.site) { const b = Houses.create(s.id, hs.site, 1, ['home'], rf() < .5 ? 'wood' : 'plaster', s.roof); s.wood = Math.max(0, s.wood - 12); s.bank = Math.max(0, s.bank - 3); note((L ? L.name : 'Общество') + ' заложил' + (L && L.fem ? 'а' : '') + ' первый дом «' + s.name + '»', s); }
+    else if (hs && hs.site) { const b = Houses.create(s.id, hs.site, 1, ['home'], eraT() === 0 ? (rf() < .3 ? 'stone' : 'wood') : rf() < .5 ? 'wood' : 'plaster', s.roof); s.wood = Math.max(0, s.wood - 12); s.bank = Math.max(0, s.bank - 3); note((L ? L.name : 'Общество') + ' заложил' + (L && L.fem ? 'а' : '') + ' первый дом «' + s.name + '»', s); }
     for (const e of group) Life.emote(e, e === L ? 'spark' : 'note', 140);
     return s;
   }
@@ -138,7 +143,7 @@ const Town = (function () {
     }
     for (let k = socs.length - 1; k >= 0; k--) {
       const s = socs[k], m = members(s);
-      if (!m.length) { if (!S.ents.some((e) => e.soc === s.id && alive(e))) { note('Общество «' + s.name + '» опустело', s, true); socs.splice(k, 1); for (const b of Houses.list) if (b.soc === s.id) { b.soc = null; b.ver++; } } continue; }
+      if (!m.length) { if (!S.ents.some((e) => e.soc === s.id && alive(e)) && !(typeof Flight !== 'undefined' && Flight.aboard().some((e) => e.soc === s.id))) { note('Общество «' + s.name + '» опустело', s, true); socs.splice(k, 1); for (const b of Houses.list) if (b.soc === s.id) { b.soc = null; b.ver++; } } continue; }
       if (!alive(ent(s.leader)) || ent(s.leader).soc !== s.id) elect(s);
       /* развитое общество: людей много или уже несколько домов — жители начинают носить цвета своего знамени (People: socTint) */
       { const hs = Houses.list.filter((b) => b.soc === s.id && b.done && !b.ruin).length; if (!s.dev && (m.length >= 6 || (m.length >= 4 && hs >= 2))) { s.dev = true; note('«' + s.name + '» окрепло: жители начинают носить цвета своего знамени', s); } else if (s.dev && m.length < 3) s.dev = false; }
@@ -156,7 +161,8 @@ const Town = (function () {
         }
       }
       /* еда и вода понемногу тратятся (голодом не морит, но жители чаще идут за водой и едой) */
-      s.food = Math.max(0, (s.food || 0) - m.length * .015); s.water = Math.max(0, (s.water || 0) - m.length * .02);
+      if (!S.realism) s.food = Math.max(0, (s.food || 0) - m.length * .015);   /* в реализме едят по-настоящему (Life: eatNow) */
+      s.water = Math.max(0, (s.water || 0) - m.length * .02);
       /* профессии */
       for (const e of m) if (e.age >= 16 && (!e.prof || e.prof === 'none')) e.prof = chooseProf(e, s);
       /* иногда кто-то решает сменить дело: податься в пираты или шахтёры (или к другому ремеслу) */
@@ -169,7 +175,12 @@ const Town = (function () {
       /* пожертвования: у кого много монет, часть отдаёт в казну, когда идёт стройка */
       if (needBuild(s)) for (const e of m) if ((e.money || 0) > 8) { const n = Math.floor(e.money * .4); e.money -= n; s.bank += n; }
       /* закупка: если на стройку не хватает дерева или камня, а деньги в казне есть — покупают у соседей */
-      if (s.want) { const dw = s.want.wood - s.wood, ds = s.want.stone - s.stone; const keep = Math.min(s.want.bank, 4); if (dw > 0 && s.bank - keep >= 2) { const n = Math.min(dw, Math.floor((s.bank - keep) / 2)); s.wood += n; s.bank -= n * 2; } if (ds > 0 && s.bank - keep >= 2) { const n = Math.min(ds, Math.floor((s.bank - keep) / 2)); s.stone += n; s.bank -= n * 2; } }
+      if (s.want && S.realism) {   /* реализм: купить можно только у соседа, у которого есть лишнее (дерево и камень не берутся из пустоты) */
+        for (const k of ['wood', 'stone']) { const need = s.want[k] - s[k]; if (need <= 0 || s.bank < 4) continue;
+          const v = socs.find((o) => o !== s && !o.barb && !(s.war && s.war[o.id]) && (o[k] || 0) - ((o.want && o.want[k]) || 6) > 2); if (!v) continue;
+          const n = Math.min(need, (v[k] || 0) - ((v.want && v.want[k]) || 6), Math.floor((s.bank - 2) / 2)); if (n <= 0) continue;
+          v[k] -= n; s[k] += n; s.bank -= n * 2; v.bank += n * 2; note('«' + s.name + '» купило у «' + v.name + '» ' + (k === 'wood' ? 'дерево' : 'камень') + ': ' + n, s); }
+      } else if (s.want) { const dw = s.want.wood - s.wood, ds = s.want.stone - s.stone; const keep = Math.min(s.want.bank, 4); if (dw > 0 && s.bank - keep >= 2) { const n = Math.min(dw, Math.floor((s.bank - keep) / 2)); s.wood += n; s.bank -= n * 2; } if (ds > 0 && s.bank - keep >= 2) { const n = Math.min(ds, Math.floor((s.bank - keep) / 2)); s.stone += n; s.bank -= n * 2; } }
       settle(s, m);
       planBuilding(s, m);
     }
@@ -202,23 +213,31 @@ const Town = (function () {
   function homeless(s, m) {
     const fam = [], seen = new Set();
     for (const e of m) {
-      if (e.age < 16 || seen.has(e.id) || homeOf(e)) continue;
+      if (e.age < 16 || seen.has(e.id) || housed(e)) continue;
       const mate = Life.byId(e.mate); seen.add(e.id); const f = [e];
-      if (mate && alive(mate) && mate.soc === s.id && !homeOf(mate)) { f.push(mate); seen.add(mate.id); }
+      if (mate && alive(mate) && mate.soc === s.id && !housed(mate)) { f.push(mate); seen.add(mate.id); }
       fam.push(f);
     }
     return fam;
   }
   function homeOf(e) { if (!e.home) return null; const b = Houses.byId(e.home.b); const r = b && !b.ruin && b.rooms[e.home.r]; if (r && !Houses.floorOK(b, r.f)) return null; if (!r || r.owners.indexOf(e.id) < 0) { e.home = null; return null; } return { b, r }; }
-  const hasRole = (s, role) => Houses.list.some((b) => b.soc === s.id && b.rooms.some((r) => r.role === role));
+  const hasRole = (s, role) => Houses.list.some((b) => b.soc === s.id && !b.retire && b.rooms.some((r) => r.role === role));
+  /* есть жильё, и не в доме, который перестраивают (кампания: старый дом прошлой эпохи) */
+  const housed = (e) => { const h = homeOf(e); return !!(h && !h.b.retire); };
   function needBuild(s) { const m = members(s); return homeless(s, m).length > 0 || civicNeed(s, m).length > 0 || !!s.want; }
-  function civicNeed(s, m) { const n = m.length, out = []; if (n >= 5 && !hasRole(s, 'church')) out.push('church'); if (n >= 4 && !hasRole(s, 'workshop')) out.push('workshop'); if (n >= 6 && !hasRole(s, 'tavern')) out.push('tavern'); if (n >= 7 && !hasRole(s, 'library')) out.push('library'); return out; }
+  function civicNeed(s, m) { const n = m.length, out = []; if (typeof Era !== 'undefined' && !Era.civicOK()) return out; if (n >= 5 && !hasRole(s, 'church')) out.push('church'); if (n >= 4 && !hasRole(s, 'workshop')) out.push('workshop'); if (n >= 6 && !hasRole(s, 'tavern')) out.push('tavern'); if (n >= 7 && !hasRole(s, 'library')) out.push('library'); return out; }
   function planBuilding(s, m) {
     if (Houses.list.some((b) => b.soc === s.id && !b.done && !b.ruin)) { s.want = null; return; }
     if (Houses.list.length >= 9) return;
+    const T = eraT();
+    /* кампания: дом прошлой эпохи перестраивают — по одному за раз: его жильцы считаются бездомными, новый дом строят для них */
+    if (typeof Era !== 'undefined' && Era.on && !Houses.list.some((b) => b.soc === s.id && b.retire)) {
+      const ob = Houses.list.find((b) => b.soc === s.id && b.done && !b.ruin && b.old && (b.tier == null || b.tier < T));
+      if (ob) { ob.retire = true; note('«' + s.name + '» решило заменить ' + ob.name.toLowerCase() + ' домом новой эпохи', s); }
+    }
     /* бездомных семей больше, чем свободных жилых комнат в своих домах */
-    let vacant = 0; for (const b of Houses.list) if (b.soc === s.id && b.done && !b.ruin) for (const r of b.rooms) if (r.role === 'home' && !r.owners.length) vacant++;
-    const fam = homeless(s, m).slice(vacant), civ = civicNeed(s, m); if (!fam.length && !civ.length) { s.want = null; return; }
+    let vacant = 0; for (const b of Houses.list) if (b.soc === s.id && b.done && !b.ruin && !b.retire) for (const r of b.rooms) if (r.role === 'home' && !r.owners.length) vacant++;
+    const fam = homeless(s, m).slice(vacant), civ = Houses.list.some((b) => b.soc === s.id && b.retire) ? [] : civicNeed(s, m);   /* перестройка: сперва жильё переселенцам, общественное — потом */ if (!fam.length && !civ.length) { s.want = null; return; }
     let nr = S.W >= 170 && (fam.length + civ.length) > 1 ? 2 : 1;
     const roles = [];
     roles.push(...civ.slice(0, nr === 2 ? 2 : 1));
@@ -227,29 +246,31 @@ const Town = (function () {
     for (let k = 0; k < fam.length && roles.length < cap; k++) roles.push('home');
     if (!own && !roles.length && civ.length) roles.push(civ[0]);
     if (!roles.length) return;
-    while (roles.length % nr) roles.push(fam.length ? 'home' : 'workshop');
-    const stoneN = roles.filter((r) => r === 'church').length;
-    const want = { wood: 8 * roles.length + 4, stone: 2 * roles.length + 4 * stoneN, bank: 3 * roles.length };
-    s.want = want;
+    if (T === 0) { const k = roles.indexOf('home'); roles.length = Math.min(roles.length, nr); if (k < 0 && !roles.length) return; }   /* хижина — один этаж */
+    while (roles.length % nr) roles.push(fam.length || T === 0 ? 'home' : 'workshop');
+    const stoneN = roles.filter((r) => r === 'church').length, cave = T === 0 && rf() < ((typeof Era !== 'undefined' && Era.idx === 0) ? .4 : .25);
+    const want = T === 0 ? { wood: 6 * roles.length + 2, stone: cave ? 6 : 0, bank: 0 } : T === 2 ? { wood: 6 * roles.length + 4, stone: 4 * roles.length + 4 + 4 * stoneN, bank: 5 * roles.length } : { wood: 8 * roles.length + 4, stone: 2 * roles.length + 4 * stoneN, bank: 3 * roles.length };
+    s.want = want; want.n = roles.length;
     if (s.wood < want.wood || s.stone < want.stone || s.bank < want.bank) {
       /* долго не хватает — глава строит поменьше: одну комнату */
       /* долго не хватает — строят на столько комнат, на сколько хватает (сначала жилые) */
-      if (++s.short < 20 || roles.length === 1) return;
+      if (++s.short < 20 || roles.length === 1 || T !== 1) return;
       const can = Math.min(roles.length, Math.floor((s.wood - 4) / 8), Math.floor(s.stone / 2), Math.floor(s.bank / 3));
       if (can < 1) return;
       const keepR = roles.slice().sort((a, b) => (a !== 'home') - (b !== 'home')).slice(0, can);
       roles.length = 0; roles.push(...keepR); if (roles.length % nr) nr = 1;
     }
     const L = ent(s.leader) || m[0], sx = L ? L.x : center(s);
-    let nf = Math.ceil(roles.length / nr), site = Houses.findSite(sx, nr * Houses.RW + 2, nf * Houses.FH + 4, 140);
+    let nf = Math.ceil(roles.length / nr), site = Houses.findSite(sx, nr * Houses.RW + 2, hutH(nf * Houses.FH + 4), 140);
     /* широкий дом не встал (холмы, вода) — строят узкий, повыше: по комнате на этаж */
-    if (!site && nr === 2) { nr = 1; roles.length = Math.min(roles.length, 3); nf = roles.length; site = Houses.findSite(sx, Houses.RW + 2, nf * Houses.FH + 4, 160); }
-    if (!site && roles.length > 1) { roles.length = 1; nf = 1; site = Houses.findSite(sx, Houses.RW + 2, Houses.FH + 4, 180); }
+    if (!site && nr === 2) { nr = 1; roles.length = Math.min(roles.length, 3); nf = roles.length; site = Houses.findSite(sx, Houses.RW + 2, hutH(nf * Houses.FH + 4), 160); }
+    if (!site && roles.length > 1) { roles.length = 1; nf = 1; site = Houses.findSite(sx, Houses.RW + 2, hutH(Houses.FH + 4), 180); }
     if (!site) return;
-    const style = roles.indexOf('church') >= 0 && roles.length === 1 ? 'stone' : roles.indexOf('library') >= 0 ? 'plaster' : (rf() < .5 ? 'wood' : 'plaster');
-    const rooms2 = roles.length;
-    s.wood = Math.max(0, s.wood - (8 * rooms2 + 4)); s.stone = Math.max(0, s.stone - 2 * rooms2); s.bank = Math.max(0, s.bank - 3 * rooms2); s.short = 0; s.want = null;
+    const style = T === 0 ? (cave ? 'stone' : 'wood') : roles.indexOf('church') >= 0 && roles.length === 1 ? 'stone' : roles.indexOf('library') >= 0 ? 'plaster' : (rf() < .5 ? 'wood' : 'plaster');
+    const rooms2 = roles.length, k2 = rooms2 / want.n;
+    s.wood = Math.max(0, s.wood - Math.round((want.wood - 4) * k2 + 4)); s.stone = Math.max(0, s.stone - (T === 0 ? want.stone : 2 * rooms2)); s.bank = Math.max(0, s.bank - (T === 0 ? 0 : (T === 2 ? 5 : 3) * rooms2)); s.short = 0; s.want = null;
     /* роли по этажам: общественные — внизу, жилые — наверху */
+    if (T === 0) roles.length = Math.min(roles.length, nr);   /* хижина — всегда в один этаж */
     const order = roles.slice().sort((a, b) => (a === 'home') - (b === 'home'));
     const b = Houses.create(s.id, site, nr, order, style, roles.indexOf('church') >= 0 ? 'purple' : s.roof);
     note((L ? L.name : 'Общество') + ' заложил' + (L && L.fem ? 'а' : '') + ' ' + b.name.toLowerCase() + ': ' + order.map((r) => Houses.ROLES[r].n.toLowerCase()).join(', ') + ' (' + nf + ' эт.)', s);
@@ -257,9 +278,10 @@ const Town = (function () {
   }
   /* заселение готовых домов и назначение работников в общественные комнаты */
   function settle(s, m) {
-    for (const b of Houses.list) {
+    for (const b of Houses.list.slice()) {
       if (b.soc !== s.id || !b.done || b.ruin) continue;
-      if (!b.announced) { b.announced = true; note('Достроено: ' + b.name.toLowerCase() + ' («' + s.name + '»)', s, true); for (const e of m) if (Math.abs(e.x - (b.x0 + b.w / 2)) < 80) Life.emote(e, 'heart', 120); }
+      if (b.retire) { if (!b.rooms.some((r) => r.owners.some((id) => { const o = Life.byId(id); return alive(o) && o.home && o.home.b === b.id; }))) { note('Старое жильё «' + s.name + '» разобрали: ' + b.name.toLowerCase(), s); s.wood += Houses.dismantle(b); } continue; }
+      if (!b.announced) { b.announced = true; if (typeof Era !== 'undefined') Era.add(12); note('Достроено: ' + b.name.toLowerCase() + ' («' + s.name + '»)', s, true); for (const e of m) if (Math.abs(e.x - (b.x0 + b.w / 2)) < 80) Life.emote(e, 'heart', 120); }
       b.rooms.forEach((r, ri) => {
         r.owners = r.owners.filter((id) => { const o = Life.byId(id); return alive(o) && o.home && o.home.b === b.id && o.home.r === ri; });
         if (r.role === 'home' && !r.owners.length) {
@@ -268,7 +290,7 @@ const Town = (function () {
           if (!f) { const gk = m.find((p) => p.age >= 18 && p.mst !== 2 && p.home && p.par != null && (() => { const pa = Life.byId(p.par); return pa && pa.home && pa.home.b === p.home.b && pa.home.r === p.home.r; })()); if (gk) { const ob = Houses.byId(gk.home.b), orr = ob && ob.rooms[gk.home.r]; if (orr) orr.owners = orr.owners.filter((id) => id !== gk.id); gk.home = null; f = [gk]; } }
           if (!f) return;
           const kids = m.filter((k) => k.age < 16 && f.some((p) => p.id === k.par));
-          for (const p of f.concat(kids)) { p.home = { b: b.id, r: ri }; r.owners.push(p.id); }
+          for (const p of f.concat(kids)) { if (p.home) { const ob = Houses.byId(p.home.b), orr = ob && ob.rooms[p.home.r]; if (orr) orr.owners = orr.owners.filter((id) => id !== p.id); } p.home = { b: b.id, r: ri }; r.owners.push(p.id); }
           note(f.map((p) => p.name).join(' и ') + ' заселил' + (f.length > 1 ? 'ись' : (f[0].fem ? 'ась' : 'ся')) + ' в ' + b.name.toLowerCase(), s);
         }
         if (r.role !== 'home') {

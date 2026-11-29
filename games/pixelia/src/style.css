@@ -784,3 +784,46 @@ button.sdrow:hover{background:rgba(255,255,255,.06)}
   .pk-item{min-height:64px;font-size:11px}
   .pk-item img.el{width:32px;height:32px}
 }
+/* значок режима «Реализм» на кнопке «Мир» */
+#hud .slot .rbadge{position:absolute;right:-3px;top:-4px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:#c8423a;color:#fff;font:800 10px/15px system-ui,sans-serif;box-shadow:0 0 0 1.5px #1a0f1c}
+
+/* §55. Кампания «От пещеры до города»: плашка эпохи под верхней полкой, окно кампании */
+.erachip{position:absolute;left:10px;top:calc(var(--hudh,74px) + 8px);z-index:7;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:8px;row-gap:5px;align-items:center;padding:7px 12px 8px 8px;border-radius:12px;color:#f4ead8;text-align:left;cursor:pointer;min-width:170px;max-width:240px}
+.erachip .ic{width:26px;height:26px;grid-row:1/3}
+.erachip b{display:block;font-size:13px;line-height:1.1}
+.erachip small{display:block;font-size:11px;opacity:.8;line-height:1.2}
+.erachip i,.erabar i{display:block;height:5px;border-radius:3px;background:rgba(0,0,0,.4);overflow:hidden;grid-column:2}
+.erachip i em,.erabar i em{display:block;height:100%;background:linear-gradient(90deg,#e8b04a,#ffd977);border-radius:3px}
+.erahead{display:flex;gap:10px;align-items:center;margin:2px 0 6px}
+.erahead .ic{width:34px;height:34px}
+.erahead b{display:block;font-size:17px}.erahead small{display:block;opacity:.75;font-size:12px}
+.erabar{display:flex;flex-direction:column;gap:4px;margin:6px 0;font-size:13px}
+.erabar.ok span:after{content:" — готово";color:#9fe08a}
+.erabar.ok i em{background:linear-gradient(90deg,#5aa85a,#9fe08a)}
+.eralist{margin:4px 0 8px 18px;padding:0;font-size:13px;line-height:1.5}
+.eraladder{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.erastep{display:flex;gap:6px;align-items:center;padding:6px 8px;border-radius:9px;background:rgba(0,0,0,.25);font-size:12px;opacity:.6}
+.erastep .ic{width:18px;height:18px}
+.erastep.done{opacity:.85}.erastep.now{opacity:1;outline:2px solid #e8b04a}
+@media (max-width:430px){.erachip{min-width:0;max-width:190px;padding:5px 9px 6px 6px}.erachip .ic{width:20px;height:20px}.erachip b{font-size:12px}}
+
+/* 56. Небо: летательные аппараты, открытки (flight.js) */
+.flcall{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translateX(-50%);z-index:62;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 12px;max-width:min(560px,94vw);border-radius:14px;color:var(--text);background:linear-gradient(var(--pl1),var(--pl2));box-shadow:0 0 0 2px var(--au1),0 0 0 4px var(--ink),0 10px 20px rgba(0,0,0,.45);font-weight:700;font-size:14px;line-height:1.25}
+.flcall img{width:24px;height:24px;image-rendering:pixelated;flex:0 0 auto}
+.flcall span{flex:1 1 auto}
+.flcall .btn{flex:0 0 auto}
+.flcall .flx{flex:0 0 auto;width:30px;height:30px;border-radius:8px;color:var(--muted);background:rgba(0,0,0,.25);font-size:15px}
+.flcard{position:absolute;left:12px;bottom:calc(env(safe-area-inset-bottom) + 96px);z-index:61;display:flex;align-items:center;gap:10px;padding:6px 12px 6px 6px;max-width:min(360px,90vw);border-radius:12px;text-align:left;color:var(--text);background:linear-gradient(var(--pl1),var(--pl2));box-shadow:0 0 0 2px var(--au1),0 0 0 4px var(--ink),0 10px 20px rgba(0,0,0,.45);animation:flIn .5s ease-out}
+.flcard .flpic{width:80px;height:auto;flex:0 0 auto}
+.flcard b{display:block;font-size:14px}
+.flcard small{display:block;color:var(--muted);font-size:12px}
+@keyframes flIn{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
+.flpic{image-rendering:pixelated;display:block;border-radius:4px}
+.fltrip{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}
+.fltrip .flpic{width:120px;height:auto;flex:0 0 auto}
+.fltrip.big{flex-direction:column;align-items:center;border-top:0}
+.fltrip.big .flpic{width:min(320px,80vw)}
+.fltx b{display:block;font-size:14px}
+.fltx small{display:block;color:var(--muted);font-size:12px;margin-bottom:4px}
+.flgift{font-size:13px;margin-top:4px;padding-left:10px;border-left:2px solid var(--au1)}
+@media (max-width:520px){ .fltrip{flex-direction:column} .fltrip .flpic{width:100%;max-width:240px} }

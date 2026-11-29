@@ -66,6 +66,7 @@ const Houses = (function () {
       if (!d && sg < 0) continue;
       const x0 = Math.round(x - w / 2 + sg * d); if (x0 < 4 || x0 + w > W - 4) continue;
       if (list.some((b) => x0 < b.x0 + b.w + 5 && x0 + w + 5 > b.x0)) continue;
+      if (typeof Flight !== 'undefined' && Flight.blocks(x0, x0 + w)) continue;   /* на площадке летательных аппаратов не строят */
       if (S.camps && S.camps.some((c) => c.x > x0 - 12 && c.x < x0 + w + 12)) continue;
       if (typeof Works !== 'undefined' && Works.gardens && Works.gardens.some((g) => g.beds.some((q) => q.x > x0 - 5 && q.x < x0 + w + 5) || (g.wx != null && g.wx > x0 - 8 && g.wx < x0 + w + 8))) continue;   /* огород и поленницу не застраивают */   /* у горящего костра дом не строят: загорится */
       const gs = []; let ok = true;
@@ -92,11 +93,15 @@ const Houses = (function () {
     const nf = Math.ceil(roles.length / nr), w = nr * RW + 2;
     const b = { id: nextId++, soc, x0: site.x0, g: site.g, nr, nf, w, style, roof, prog: 0, done: false, placed: 0, ver: 0, doors: {}, mask: '', name: '', cache: null, seed: (Math.random() * 1e6) | 0,
       rooms: roles.map((role, k) => ({ f: (k / nr) | 0, i: k % nr, role, owners: [] })) };
+    /* эпоха (кампания): 0 — хижина каменного века (одна картинка, один этаж), 1 — дом с черепицей, 2 — современный дом */
+    b.tier = typeof Era !== 'undefined' ? Era.tier() : 1; b.kind = b.tier === 0 ? 'hut' : b.tier === 2 ? 'modern' : null;
+    if (b.kind === 'hut') b.hv = style === 'stone' ? 'cave' : (typeof Era !== 'undefined' && Era.idx === 0 ? 'hide' : 'straw');
     b.name = nameOf(b);
-    level(b, site.gs, nf * FH + 2);
+    level(b, site.gs, b.kind === 'hut' ? 38 : nf * FH + 2);
     list.push(b); bgDirty = true; return b;
   }
   function nameOf(b) {
+    if (b.kind === 'hut') return b.hv === 'cave' ? 'Каменное жилище' : b.hv === 'straw' ? 'Соломенный дом' : 'Жилище из шкур';   /* в винительном так же: «заселился в жилище из шкур» */
     const rs = b.rooms.map((r) => r.role), uniq = [...new Set(rs)];
     if (uniq.length === 1) return uniq[0] === 'home' ? (b.rooms.length > 1 ? 'Большой дом' : 'Домик') : ROLES[uniq[0]].n;
     const civ = uniq.filter((r) => r !== 'home');
@@ -104,7 +109,7 @@ const Houses = (function () {
     return 'Дом с ' + civ.map((r) => ROLES[r].ins).join(' и ');
   }
   /* клетки перекрытий по порядку укладки: этаж за этажом, слева направо */
-  function slabCells(b) { const out = []; for (let f = 1; f <= b.nf; f++) { const y = floorRow(b, f); for (let x = b.x0; x < b.x0 + b.w; x++) out.push(y * S.W + x); } return out; }
+  function slabCells(b) { const out = []; if (b.kind === 'hut') return out; for (let f = 1; f <= b.nf; f++) { const y = floorRow(b, f); for (let x = b.x0; x < b.x0 + b.w; x++) out.push(y * S.W + x); } return out; }
   /* стройка: prog 0..1; перекрытия кладутся по мере готовности, крыша и обстановка — в конце */
   function build(b, dp) {
     if (b.done) return true;
@@ -116,6 +121,13 @@ const Houses = (function () {
     return false;
   }
   function remove(b) { const k = list.indexOf(b); if (k >= 0) list.splice(k, 1); bgDirty = true; }
+  /* разобрать дом (кампания: старое жильё прошлой эпохи) — перекрытия убираются, пыль; возвращает дерево (четверть досок) */
+  function dismantle(b) {
+    let n = 0; const W = S.W;
+    for (const i of slabCells(b).slice(0, b.placed)) if (S.A.type[i] === E.WOOD && S.A.aux[i] === 0) { S.put(i, E.AIR); n++; }
+    if (typeof Arms !== 'undefined' && Arms.puffs) for (let q = 0; q < 14; q++) Arms.puffs.push({ x: b.x0 + Math.random() * b.w, y: b.g - 2 - Math.random() * 14, vx: (Math.random() - .5) * .3, vy: -.05 - Math.random() * .1, r: 1 + Math.random() * 1.5, l: 50 + ((Math.random() * 30) | 0), L: 80, dust: 1 });
+    remove(b); return Math.round(n / 4) + (b.kind === 'hut' ? 3 : 0);
+  }
   /* шаг: двери закрываются, обломки летят; у готовых домов — огонь (раз в 6 тактов) и опора (раз в 12); у недостроенных —
      целы ли уложенные перекрытия. Перекрытия сверяются раз в полсекунды, чтобы доски рисовались только над целыми клетками */
   /* силуэт дома: стены и скат крыши (скат — 1 клетка вверх на 1 вбок, свес 4 клетки). Деревья не растут внутрь силуэта,
@@ -187,7 +199,7 @@ const Houses = (function () {
       const r = b.rooms.find((q) => q.f === f && q.i === ri);
       /* камень: фундамент и цоколь (нижние 8 точек над землёй), каменные комнаты; угловые столбы — дерево, но горят втрое медленнее (2) */
       const post = lx < b.x0 * 2 + 5 || lx > (b.x0 + b.w) * 2 - 5;
-      mat[j * nx + i] = ly >= b.g * 2 - 9 || (r && (r.role === 'church' || b.style === 'stone')) ? 1 : post ? 2 : 0;
+      mat[j * nx + i] = ly >= b.g * 2 - 9 || (b.kind === 'hut' && b.hv === 'cave') || (r && (r.role === 'church' || b.style === 'stone')) ? 1 : post ? 2 : 0;
     }
     let total = 0; for (const v of has) total += v;
     b.ch = { nx, ny, has, mat, alive: has.slice(), heat: new Float32Array(nx * ny), char: new Uint8Array(nx * ny), total, left: total };
@@ -256,7 +268,7 @@ const Houses = (function () {
     if (img2) { const i = k % C.nx, j = (k / C.nx) | 0; debris.push({ cv: img2, x: b.cache.x + i * CH, y: b.cache.y + j * CH, vx: fly[0], vy: fly[1], r: 0, vr: (Math.random() - .5) * .2, mat: burnt || C.char[k] ? 3 : C.mat[k] === 1 ? 1 : 0, t: 0 }); }
     b.chDirty = true; b.cache.tint = {}; bgDirty = true;   /* перерисовка разрушения — один раз за кадр (drawFg/drawBg) */
   }
-  const isSlab = (b, x, y) => x >= b.x0 && x < b.x0 + b.w && (b.g - y) % FH === 0 && y < b.g && y >= b.g - b.nf * FH;
+  const isSlab = (b, x, y) => b.kind !== 'hut' && x >= b.x0 && x < b.x0 + b.w && (b.g - y) % FH === 0 && y < b.g && y >= b.g - b.nf * FH;
   const hotAt = (x, y) => { if (x < 1 || x >= S.W - 1 || y < 1 || y >= S.H - 1) return false; const i = y * S.W + x, t = S.A.type[i]; return t === E.FIRE || t === E.LAVA || S.A.burn[i] !== 0; };   /* горячий воздух не считаем: иначе пламя перескакивает через всю комнату */
   const solidCell = (x, y) => { if (x < 1 || x >= S.W - 1 || y < 1) return true; if (y >= S.H - 1) return true; const t = S.A.type[y * S.W + x]; return t !== E.AIR && (KIND[t] === K.SOLID || KIND[t] === K.POWDER); };
   /* огонь: раз в 6 тактов */
@@ -377,7 +389,7 @@ const Houses = (function () {
     }
   }
   function settle(d, x, y) {
-    const W = S.W, t = d.mat === 1 ? E.STONE : d.mat === 3 ? E.ASH : E.WOOD;
+    const W = S.W, t = d.mat === 1 ? E.STONE : d.mat === 2 ? E.METAL : d.mat === 3 ? E.ASH : E.WOOD;
     for (const [dx, dy] of [[0, 0], [1, 0], [0, -1]]) {
       const xx = x + dx, yy = y + dy; if (xx < 1 || xx >= W - 1 || yy < 1 || yy >= S.H - 1) continue;
       const i = yy * W + xx; if (S.A.type[i] === E.AIR && (dy === 0 || Math.random() < .5)) { S.put(i, t); if (t === E.WOOD) S.A.aux[i] = 0; }
@@ -492,7 +504,70 @@ const Houses = (function () {
   const banIcons = {};
   function bannerIcon(col) { if (banIcons[col]) return banIcons[col]; const c = document.createElement('canvas'); c.width = 12; c.height = 15; banner(c.getContext('2d'), 6, 1, col); return banIcons[col] = c.toDataURL(); }
   function roofBox(b) { const L = b.x0 * 2 - 8, R = (b.x0 + b.w) * 2 + 8, half = (R - L) >> 1; return { L, R, half, h: Math.round(half * RS) + 10 }; }
+  /* ---------- хижина каменного века: целая картинка с листа (huts_stone.webp), людям видно нутро — очаг, лежанку, шкуры ---------- */
+  const HUT_FIRE = { hide: [.35, .82], straw: [.30, .84], cave: [.32, .83] };
+  function renderHut(b) {
+    const im = img['hut_' + b.hv + (b.nr === 1 ? '_s' : '')], ok = im && im.complete && im.width;
+    const iw = ok ? im.width : b.w * 2 + 16, ih = ok ? im.height : 60, cxp = (b.x0 + b.w / 2) * 2, bot = b.g * 2 + 5;
+    const left = Math.round(cxp - iw / 2) - 4, top = bot - ih - 8, W2 = iw + 8, H2 = ih + 12;
+    const mk = () => { const c = document.createElement('canvas'); c.width = W2; c.height = H2; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; return [c, x]; };
+    const [bgc, bg] = mk(), [fgc] = mk(), glows = [], x0 = 4, y0 = 8;
+    if (ok) {
+      if (b.done) bg.drawImage(im, x0, y0);
+      else {   /* стройка: бледный контур будущей хижины, собирается снизу вверх, поверх — жерди */
+        bg.globalAlpha = .2; bg.drawImage(im, x0, y0); bg.globalAlpha = 1;
+        const hh = Math.round(ih * Math.min(1, b.prog / .9)); if (hh > 0) bg.drawImage(im, 0, ih - hh, iw, hh, x0, y0 + ih - hh, iw, hh);
+        bg.fillStyle = 'rgba(150,104,60,.9)'; for (let k = 0; k < 5; k++) { const x = Math.round(x0 + iw * (.14 + k * .18)); bg.fillRect(x, y0 + Math.round(ih * .2), 1, Math.round(ih * .8)); }
+      }
+    }
+    if (b.done) { const f = HUT_FIRE[b.hv] || HUT_FIRE.hide; glows.push([Math.round(x0 + iw * f[0]) - 4, Math.round(y0 + ih * f[1]) - 6, 8, 8, 2]); }
+    b.smoke = b.done && b.hv !== 'cave' ? [left + x0 + Math.round(iw / 2), top + y0 + 4] : null;
+    const cl = (cv) => { const q = document.createElement('canvas'); q.width = cv.width; q.height = cv.height; q.getContext('2d').drawImage(cv, 0, 0); return q; };
+    b.cache = { bg: bgc, fg: fgc, bg0: cl(bgc), fg0: cl(fgc), x: left, y: top, glows, glowsAll: glows, ver: b.ver, tint: {} };
+    if (b.done && ready) { if (!b.ch) initChunks(b, bgc, fgc); applyChunks(b); b.chDirty = false; }
+  }
+  /* ---------- современный дом: комнаты — интерьеры с листа (houses_modern.webp), бетонные перекрытия, деревянная обшивка по краям ---------- */
+  function panelOf(b, r) {
+    if (r.role === 'library') return 'p_books'; if (r.role === 'church') return 'p_cry'; if (r.role === 'tavern') return 'p_kit'; if (r.role === 'workshop') return 'p_din';
+    const living = r.f === 0 && b.rooms.some((q) => q.role === 'home' && q.f > 0);
+    if (living) return r.i === 0 ? 'p_liv' : 'p_din';
+    return ['p_bed0', 'p_bed1', 'p_bed2'][(b.seed + r.i + r.f) % 3];
+  }
+  function mcol(c, x, y0, y1, w) {   /* колонна с деревянной обшивкой */
+    const h = y1 - y0; if (h <= 0) return;
+    c.fillStyle = '#2a1c16'; c.fillRect(x - 1, y0, w + 2, h);
+    for (let k = 0; k < w; k++) { c.fillStyle = k === 0 ? '#d29a62' : k === w - 1 ? '#7c4a2a' : (k & 1) ? '#a86c3e' : '#b87c48'; c.fillRect(x + k, y0, 1, h); }
+  }
+  function mslab(c, x, y, w) {   /* бетонная плита перекрытия */
+    c.fillStyle = '#2a2430'; c.fillRect(x, y - 1, w, 6);
+    c.fillStyle = '#f0eadf'; c.fillRect(x, y, w, 1); c.fillStyle = '#ddd5c8'; c.fillRect(x, y + 1, w, 2); c.fillStyle = '#b4aa9c'; c.fillRect(x, y + 3, w, 1);
+  }
+  /* крыша нового времени: плоская плита с солнечной панелью и цветником или односкатная из тёмного сланца над обшитым деревом фронтоном */
+  function roofModern(c, b, L, R, baseY, chimX) {
+    const w = R - L, flat = (b.seed % 2) === 0, put = (k, x, y) => { const im = img[k]; if (im && im.complete) c.drawImage(im, Math.round(x), Math.round(y - im.height)); return im; };
+    if (flat) {
+      if (chimX != null) put('m_chimney', Math.max(L + 4, Math.min(R - 20, chimX)), baseY - 6);
+      const sp = img.m_solar; if (sp && sp.complete && w > 70) put('m_solar', L + Math.round(w * .56), baseY - 5);
+      const pl = img.m_planter; if (pl && pl.complete) put('m_planter', L + 6, baseY - 5);
+      c.fillStyle = '#1e1a24'; c.fillRect(L, baseY - 8, w, 9);
+      c.fillStyle = '#4a4656'; c.fillRect(L + 1, baseY - 7, w - 2, 1);
+      c.fillStyle = '#f2ece2'; c.fillRect(L + 1, baseY - 6, w - 2, 1); c.fillStyle = '#e0d8cc'; c.fillRect(L + 1, baseY - 5, w - 2, 3); c.fillStyle = '#c4baad'; c.fillRect(L + 1, baseY - 2, w - 2, 1); c.fillStyle = '#9a9083'; c.fillRect(L + 1, baseY - 1, w - 2, 1);
+      return;
+    }
+    const rise = Math.round(w * .3), topY = (x) => baseY - 6 - Math.round(x / w * rise);
+    for (let x = 0; x < w; x++) {
+      const yT = topY(x);
+      for (let y = yT + 4; y < baseY; y++) { c.fillStyle = y >= baseY - 2 ? '#e8e0d4' : (x % 4) === 0 ? '#6e4226' : (x % 4) === 1 ? '#c08450' : '#a96f40'; c.fillRect(L + x, y, 1, 1); }
+      c.fillStyle = '#1e1c26'; c.fillRect(L + x, yT - 1, 1, 1);
+      c.fillStyle = (x % 5) === 0 ? '#2a2834' : '#44424f'; c.fillRect(L + x, yT, 1, 3); c.fillStyle = '#5c5a6a'; c.fillRect(L + x, yT, 1, 1);
+      c.fillStyle = '#1e1c26'; c.fillRect(L + x, yT + 3, 1, 1);
+    }
+    for (const x of [0, w - 1]) { c.fillStyle = '#1e1c26'; c.fillRect(L + x, topY(x) - 1, 1, baseY - topY(x) + 1); }
+    if (chimX != null) { const cx2 = Math.max(L + 4, Math.min(R - 20, chimX)); put('m_chimney', cx2, topY(cx2 - L + 8) + 3); }
+  }
   function render(b) {
+    if (b.kind === 'hut') return renderHut(b);
+    const MOD = b.kind === 'modern';
     const rb = roofBox(b), top = floorRow(b, b.nf) * 2 - rb.h - 30, left = rb.L - 4, W2 = rb.R - rb.L + 8, bot = b.g * 2 + 8, H2 = bot - top;
     const mk = () => { const c = document.createElement('canvas'); c.width = W2; c.height = H2; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; return [c, x]; };
     const [bgc, bg] = mk(), [fgc, fg] = mk(), glows = [];
@@ -503,6 +578,15 @@ const Houses = (function () {
       const floor = floorRow(b, r.f) * 2 + oy, ceil = floor - FH * 2 + 2, rx = X0 + 2 + r.i * room;
       const wallA = b.done ? 1 : Math.max(0, Math.min(1, (b.prog - .2) / .5)); if (wallA <= 0) continue;
       bg.globalAlpha = wallA;
+      if (MOD) {
+        const pk = panelOf(b, r), pi = img[pk]; if (pi && pi.complete) bg.drawImage(pi, rx, ceil);
+        bg.fillStyle = 'rgba(20,8,14,.3)'; bg.fillRect(rx, ceil, room, 2); bg.globalAlpha = 1;
+        if (!b.done) continue;
+        if (b.nf > 1 && r.i === 0) { const di = img.m_door; if (di && di.complete) { const dx = rx + 3, dy = floor - di.height; bg.drawImage(di, dx, dy); if (b.doors[r.f] > 0) { bg.fillStyle = '#1c1620'; bg.fillRect(dx + 3, dy + 3, di.width - 6, di.height - 4); } } }
+        glows.push([rx + 4, ceil + 4, room - 8, 20, 1]); glows.push([rx + 20, ceil + 2, 8, 6, 3]);
+        if (pk === 'p_liv') { glows.push([rx + 6, ceil + 18, 12, 10, 2]); r.chim = rx + 6; }
+        continue;
+      }
       const st = r.role === 'church' ? 'wall_stone' : 'wall_' + b.style, p = pattern(bg, st);
       if (p) { bg.save(); bg.translate(rx, ceil); bg.fillStyle = p; bg.fillRect(0, 0, room, FH * 2 - 2); bg.restore(); }
       bg.fillStyle = 'rgba(28,14,20,.2)'; bg.fillRect(rx, ceil, room, FH * 2 - 2);
@@ -518,21 +602,23 @@ const Houses = (function () {
       furnish(bg, b, r, rx, ceil, floor, hasDoor, glows);
     }
     /* столбы между комнатами (на фоне) */
-    for (let f = 0; f < builtF || (f === 0 && b.prog > .05 && f < b.nf); f++) for (let i = 1; i < b.nr; i++) tileV(bg, 'post', X0 + i * room - 1, floorRow(b, f + 1) * 2 + oy + 2, floorRow(b, f) * 2 + oy);
+    for (let f = 0; f < builtF || (f === 0 && b.prog > .05 && f < b.nf); f++) for (let i = 1; i < b.nr; i++) if (MOD) mcol(bg, X0 + i * room - 1, floorRow(b, f + 1) * 2 + oy + 2, floorRow(b, f) * 2 + oy, 2); else tileV(bg, 'post', X0 + i * room - 1, floorRow(b, f + 1) * 2 + oy + 2, floorRow(b, f) * 2 + oy);
     /* фундамент и пол первого этажа */
-    { const p = pattern(fg, 'wall_stone'); if (p) { fg.save(); fg.translate(X0 - 2, b.g * 2 + oy); fg.fillStyle = p; fg.fillRect(0, 0, Wp + 4, 5); fg.restore(); fg.fillStyle = 'rgba(0,0,0,.25)'; fg.fillRect(X0 - 2, b.g * 2 + oy, Wp + 4, 1); } }
-    tileH(fg, 'floor', X0, b.g * 2 + oy - 2, Wp, 3);
+    if (MOD) { fg.fillStyle = '#2a2430'; fg.fillRect(X0 - 3, b.g * 2 + oy - 1, Wp + 6, 6); fg.fillStyle = '#cfc6b8'; fg.fillRect(X0 - 2, b.g * 2 + oy, Wp + 4, 4); fg.fillStyle = '#e6dfd3'; fg.fillRect(X0 - 2, b.g * 2 + oy, Wp + 4, 1); }
+    else { const p = pattern(fg, 'wall_stone'); if (p) { fg.save(); fg.translate(X0 - 2, b.g * 2 + oy); fg.fillStyle = p; fg.fillRect(0, 0, Wp + 4, 5); fg.restore(); fg.fillStyle = 'rgba(0,0,0,.25)'; fg.fillRect(X0 - 2, b.g * 2 + oy, Wp + 4, 1); } }
+    if (!MOD) tileH(fg, 'floor', X0, b.g * 2 + oy - 2, Wp, 3);
     /* перекрытия: доски там, где клетки дерева ещё целы */
     for (let f = 1; f <= b.nf; f++) {
       const row = floorRow(b, f);
       for (let x = 0; x < b.w; x += 2) {
         const i = row * S.W + b.x0 + x, ok = S.A.type[i] === E.WOOD || S.A.type[i + 1] === E.WOOD; if (!ok) continue;
+        if (MOD) { mslab(fg, X0 + x * 2, row * 2 + oy - 1, 4); continue; }
         const im = img.floor; if (im && im.complete) fg.drawImage(im, (x * 2) % (im.width - 4), 0, 4, im.height, X0 + x * 2, row * 2 + oy - 1, 4, im.height);
       }
     }
     /* наружные столбы */
     const hTop = floorRow(b, Math.max(builtF, b.prog > .05 ? 1 : 0)) * 2 + oy;
-    if (b.prog > .05) { tileV(fg, 'post', X0 - 2, hTop, b.g * 2 + oy); tileV(fg, 'post', X0 + Wp - 4, hTop, b.g * 2 + oy); }
+    if (b.prog > .05) { if (MOD) { mcol(fg, X0 - 2, hTop, b.g * 2 + oy, 4); mcol(fg, X0 + Wp - 3, hTop, b.g * 2 + oy, 4); } else { tileV(fg, 'post', X0 - 2, hTop, b.g * 2 + oy); tileV(fg, 'post', X0 + Wp - 4, hTop, b.g * 2 + oy); } }
     /* леса, пока строится: тонкие жерди до будущей крыши */
     if (!b.done) {
       fg.fillStyle = 'rgba(214,170,110,.85)'; const yT = floorRow(b, b.nf) * 2 + oy;
@@ -543,10 +629,11 @@ const Houses = (function () {
     if (b.done || b.prog > .82) {
       const baseY = floorRow(b, b.nf) * 2 + oy + 1, L = rb.L + ox, R = rb.R + ox;
       const ch = b.rooms.find((r) => r.chim != null);
-      if (ch) { const im = img.chimney; if (im && im.complete) { const x = ch.chim + ox * 0, cxp = Math.max(L + 14, Math.min(R - 26, x)), d = rb.half - Math.abs(cxp + 7 - (L + R) / 2), yr = baseY - d * RS; fg.drawImage(im, cxp, Math.round(yr - im.height + 10)); b.smoke = [cxp + 7 - ox, Math.round(yr - im.height + 10) - oy]; } }
-      roof(fg, b, L, R, baseY);
+      if (MOD) { roofModern(fg, b, L, R, baseY, ch ? ch.chim : null); b.smoke = ch ? [Math.max(L + 4, Math.min(R - 20, ch.chim)) + 7 - ox, baseY - 30 - oy] : null; }
+      else if (ch) { const im = img.chimney; if (im && im.complete) { const x = ch.chim + ox * 0, cxp = Math.max(L + 14, Math.min(R - 26, x)), d = rb.half - Math.abs(cxp + 7 - (L + R) / 2), yr = baseY - d * RS; fg.drawImage(im, cxp, Math.round(yr - im.height + 10)); b.smoke = [cxp + 7 - ox, Math.round(yr - im.height + 10) - oy]; } }
+      if (!MOD) roof(fg, b, L, R, baseY);
     }
-    if (b.done && b.rooms.some((r) => r.role === 'church')) { const im = img.crystal; if (im && im.complete) { const apex = floorRow(b, b.nf) * 2 + oy + 1 - Math.round((rb.half - 1) * RS) - 2; fg.drawImage(im, Math.round((rb.L + rb.R) / 2 + ox - im.width / 2), apex - im.height + 3); } }
+    if (b.done && !MOD && b.rooms.some((r) => r.role === 'church')) { const im = img.crystal; if (im && im.complete) { const apex = floorRow(b, b.nf) * 2 + oy + 1 - Math.round((rb.half - 1) * RS) - 2; fg.drawImage(im, Math.round((rb.L + rb.R) / 2 + ox - im.width / 2), apex - im.height + 3); } }
     /* знамя общества: полотнище цвета хозяев висит на правом угловом столбе под карнизом (часть рисунка дома — ломается и темнеет вместе с ним) */
     /* знамя: на фронтоне под крышей рядом с круглым окном (или под коньком, если окна нет), а если фронтон мал —
        на стене верхнего этажа у правого угла, под самым карнизом и не выступая за край дома */
@@ -555,10 +642,14 @@ const Houses = (function () {
       const wr = wi && wi.complete && half * RS - Tr > 22 ? Math.ceil(wi.width / 2) : -4;
       const under = (px) => { const x = px - L; return baseY - Math.floor(Math.min(x, w - 1 - x) * RS) + Tr; };
       const gx = L + half + wr + 7, gy = under(gx + 3) + 1;
-      if (baseY - 4 - gy >= 14) banner(fg, gx, gy, so.color);
+      if (!MOD && baseY - 4 - gy >= 14) banner(fg, gx, gy, so.color);
       else banner(fg, X0 + Wp - 10, floorRow(b, b.nf) * 2 + oy + 3, so.color);
     } }
-    if (b.done) { const im = img.lantern_wall; if (im && im.complete) { const lx = X0 - im.width + 2, ly = b.g * 2 + oy - 26; fg.save(); fg.translate(lx + im.width, ly); fg.scale(-1, 1); fg.drawImage(im, 0, 0); fg.restore(); glows.push([lx, ly, im.width, im.height, 3]); } }
+    if (b.done && MOD) {   /* фонарь у входа и кусты у углов */
+      const lm = img.m_lamp_wall; if (lm && lm.complete) { const lx = X0 - lm.width + 3, ly = b.g * 2 + oy - 24; fg.drawImage(lm, lx, ly); glows.push([lx + lm.width - 8, ly + 2, 6, lm.height - 4, 3]); }
+      for (const [k, x] of [['m_bush', X0 - 12], ['m_bush2', X0 + Wp - 6]]) { const bi = img[k]; if (bi && bi.complete) fg.drawImage(bi, x, b.g * 2 + oy - bi.height + 2); }
+    }
+    if (b.done && !MOD) { const im = img.lantern_wall; if (im && im.complete) { const lx = X0 - im.width + 2, ly = b.g * 2 + oy - 26; fg.save(); fg.translate(lx + im.width, ly); fg.scale(-1, 1); fg.drawImage(im, 0, 0); fg.restore(); glows.push([lx, ly, im.width, im.height, 3]); } }
     const cl = (cv) => { const q = document.createElement('canvas'); q.width = cv.width; q.height = cv.height; q.getContext('2d').drawImage(cv, 0, 0); return q; };
     b.cache = { bg: bgc, fg: fgc, bg0: cl(bgc), fg0: cl(fgc), x: left, y: top, glows, glowsAll: glows, ver: b.ver, tint: {} };
     if (b.done && ready) { if (!b.ch) initChunks(b, bgc, fgc); applyChunks(b); b.chDirty = false; }
@@ -668,5 +759,5 @@ const Houses = (function () {
     cv = canvas; LW = W * 2; LH = H * 2; if (cv) { cv.width = LW; cv.height = LH; cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false; }
     S = S || Sim; load(); for (const b of list) b.ver++; bgDirty = true;
   }
-  return { bannerIcon, blocks, zone, init, img: (k) => img[k], list, byId, create, build, remove, step, clear, blast, debris, rescale, findSite, floorOf, where, standY, floorRow, doorX, roomX, useDoor, drawBg, drawFg, lights, lightFor, nameOf, floorOK, damaged, repair, ROLES, RW, FH, get ready() { return ready; }, set sim(v) { S = v; } };
+  return { dismantle, bannerIcon, blocks, zone, init, img: (k) => img[k], list, byId, create, build, remove, step, clear, blast, debris, rescale, findSite, floorOf, where, standY, floorRow, doorX, roomX, useDoor, drawBg, drawFg, lights, lightFor, nameOf, floorOK, damaged, repair, ROLES, RW, FH, get ready() { return ready; }, set sim(v) { S = v; } };
 })();

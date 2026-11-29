@@ -35,7 +35,7 @@ const Combat = (function () {
   function craft(e, s) {
     if (!s) return null;
     let w = null;
-    if (s.stone >= 3 && s.wood >= 2 && (e.prof === 'crafter' || Math.random() < .35)) { w = 'sword'; s.stone -= 3; s.wood -= 2; }
+    if (s.stone >= 3 && s.wood >= 2 && (typeof Era === 'undefined' || Era.swords()) && (e.prof === 'crafter' || Math.random() < .35)) { w = 'sword'; s.stone -= 3; s.wood -= 2; }
     else if (s.wood >= 3) { w = Math.random() < .55 ? 'spear' : 'club'; s.wood -= 3; }
     if (w) e.weapon = w;
     return w;
@@ -113,7 +113,7 @@ const Combat = (function () {
   /* стрелки: охотники (каждый третий по характеру и фермеры) на войне не лезут в свалку, а пригибаются и стреляют издалека;
      в развитом обществе и у пиратов — ружьё вместо лука. Враги дальше 35 клеток стрелка не замечают */
   const hunter = (e) => e.age >= 16 && ((e.seed | 0) % 3 === 0 || e.prof === 'farmer' || e.form === 'pirate');
-  function gunOf(e) { if (e.form === 'pirate') return true; const s = town() && Town.byId(e.soc); return !!(s && s.dev); }
+  function gunOf(e) { if (typeof Era !== 'undefined' && !Era.guns()) return false; if (e.form === 'pirate') return true; const s = town() && Town.byId(e.soc); return !!(s && s.dev); }
   function snipe(e) {
     if (!town() || !hunter(e) || !fighterOK(e) || typeof Works === 'undefined' || !Works.shootAt) return false;
     let t = e.task === 'snipe' ? Life.byId(e.aimAt2) : null;

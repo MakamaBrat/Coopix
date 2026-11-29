@@ -45,9 +45,6 @@
       return '<button class="col" data-act="col" data-col="' + c.id + '">' + GT.art.collection(c.art, c.color) + '<div class="col-tx"><div class="col-t">' + esc(colTitle(c)) + '</div><div class="col-n" style="color:' + c.color + '">' + GT.songsN(n) + "</div></div></button>";
     }).join("");
     h += "</div>";
-    const am = GT.chords.voicings("Am")[0];
-    h += '<button class="card chlib my" data-act="tab" data-tab="mysongs"><div class="chlib-ic">' + GT.art.gi("note", "chlib-gi", ic("mysongs")) + '</div><div class="chlib-tx"><div class="chlib-t">' + t("Мои песни", "My Songs") + '</div><div class="chlib-s">' + (S.mine.length ? GT.songsN(S.mine.length) : t("Добавьте песню с аккордами или табами", "Add a song with chords or tabs")) + '</div></div><span class="chev">' + ic("chev") + "</span></button>";
-    h += '<button class="card chlib" data-act="chordlib"><div class="chlib-ic">' + GT.chords.diagram(am, { w: 78 }) + '</div><div class="chlib-tx"><div class="chlib-t">' + t("Библиотека аккордов", "Chords Library") + '</div><div class="chlib-s">' + t("Аккорды, аппликатуры и гармонические последовательности", "Browse guitar chords and chord progressions") + '</div></div><span class="chev">' + ic("chev") + "</span></button>";
     return h;
   }
 

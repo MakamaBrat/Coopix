@@ -14,9 +14,9 @@ const Life = (function () {
   const stageOf = (a) => a < 4 ? 'малыш' : a < 14 ? 'ребёнок' : a < 20 ? 'подросток' : a < 62 ? 'взрослый' : 'пожилой';
   const yearsWord = (n) => { const m = n % 100, d = n % 10; return (m > 10 && m < 15) ? 'лет' : d === 1 ? 'год' : (d >= 2 && d <= 4) ? 'года' : 'лет'; };
   const sgn = (v) => v < 0 ? -1 : 1;
-  const byId = (id) => { if (id == null) return null; const L = S.ents; for (let i = 0; i < L.length; i++) if (L[i].id === id) return L[i]; return null; };
+  const byId = (id) => { if (id == null) return null; const L = S.ents; for (let i = 0; i < L.length; i++) if (L[i].id === id) return L[i]; return typeof Flight !== 'undefined' ? Flight.crewById(id) : null; };   /* экипаж в полёте — не в мире, но жив: дом и семья за ним */
   const alive = (o) => o && !o.dying && !o.z;
-  const CAUSE = { gas: 'отравлен газом', slain: 'убит в бою', burn: 'сгорел', drown: 'утонул', fall: 'разбился при падении', crush: 'раздавлен', blast: 'погиб от взрыва', shock: 'убит током', melt: 'растворился в кислоте', freeze: 'замёрз', old: 'умер от старости' };
+  const CAUSE = { gas: 'отравлен газом', slain: 'убит в бою', burn: 'сгорел', drown: 'утонул', fall: 'разбился при падении', crush: 'раздавлен', blast: 'погиб от взрыва', shock: 'убит током', melt: 'растворился в кислоте', freeze: 'замёрз', hunger: 'умер от голода', old: 'умер от старости' };
   const emote = (e, k, t) => { e.emo = { k, t: t || 90 }; };
   /* причина смерти в женском роде: сгорел → сгорела, разбился → разбилась, убит → убита */
   const femWhy = (e, w) => !e.fem ? w : w.replace(/погиб(?=\s|$)/g, 'погибла').replace(/ился(?=\s|$)/g, 'илась').replace(/(ел|ул|ер|ёрз)(?=\s|$)/g, (m) => m === 'ёрз' ? 'ёрзла' : m === 'ер' ? 'ерла' : m + 'а').replace(/(ен|ит)(?=\s|$)/g, '$1а');
@@ -90,6 +90,64 @@ const Life = (function () {
   }
   const homeNear = (e) => S.homes.find((h) => Math.abs(h.x - e.x) < 90);
   const campNear = (e) => S.camps.find((c) => Math.abs(c.x - e.x) < 70 && !c.out);
+  /* ---------- режим «Реализм» (Sim.realism; в «Аркаде» всё как раньше) ----------
+     Ничего из пустоты: дерево — сколько древесины в срубленном дереве, камень — сколько выбили, еда — птицы, рыба
+     (только в большом водоёме), огород, съедобные травы и цветы (срываются), вода убывает из водоёма, костру нужны дрова.
+     Голод и холод ранят и убивают; голодный бросает дела ради еды, замёрзший ищет тепло; запасы общества — общие */
+  const REAL = () => !!(S && S.realism);
+  const nowDay = () => (typeof Sky !== 'undefined' ? Sky.day + Sky.time : 0);
+  const hungerOf = (e) => { const n = nowDay(); if (e.meal == null) e.meal = n; return n - e.meal; };
+  /* добыча: в общество, а у одиночки — в свой мешок */
+  function gain(e, res, n) { if (n <= 0) return; if (HAS() && e.soc != null && Town.byId(e.soc)) Town.give(e, res, n); else { e.stash = e.stash || {}; e.stash[res] = (e.stash[res] || 0) + n; } }
+  function foodFor(e) { const sc = HAS() && e.soc != null ? Town.byId(e.soc) : null; return (sc ? sc.food || 0 : 0) + ((e.stash && e.stash.food) || 0); }
+  function eatNow(e) {
+    const sc = HAS() && e.soc != null ? Town.byId(e.soc) : null;
+    if (e.stash && e.stash.food >= 1) e.stash.food -= 1; else if (sc && (sc.food || 0) >= .6) sc.food -= .6; else return false;
+    e.meal = nowDay(); e.hp = Math.min((e.ab && e.ab.hp) || 100, e.hp + 6); emote(e, 'meat', 60); return true;
+  }
+  /* температура у тела: воздух вокруг (костёр греет воздух), в своём доме теплее */
+  function bodyT(e) {
+    const W = S.W, x = Math.floor(e.x), y = Math.round(e.y) - 6; if (x < 1 || x >= W - 1 || y < 1 || y >= S.H - 1) return AMB;
+    let t = S.A.Tm[y * W + x]; if (e.room || (HAS() && Houses.where && (() => { const w = Houses.where(e); return w && w.b && w.b.done && !w.b.ruin; })())) t += 12;
+    return t;
+  }
+  /* раз в полсекунды: голод (после ~1,2 дня без еды) и холод (тело ниже +4°) ранят; дети и старики мёрзнут сильнее */
+  function survive(e) {
+    const h = hungerOf(e), T = bodyT(e), frail = e.age < 12 || e.age >= 62 ? 1.35 : 1;
+    if (h > .7 && (e.age < 14 || e.sleep || e.fight || h > 1.4) && foodFor(e) >= .6) eatNow(e);   /* детей кормят взрослые; сильно голодный ест на ходу */   /* детей кормят взрослые; спящего будят поесть утром — пусть ест */
+    else if (h > .7 && e.stash && e.stash.food >= 1 && e.task !== 'eat') eatNow(e);
+    const hd = h > 1.2 ? (.2 + (h - 1.2) * .3) : 0, cd = T < 4 ? (4 - T) * .03 * frail : 0;   /* мороз −1° без тепла: ~0,3 здоровья в секунду (полтора дня без огня) */
+    e.cold = cd > 0 ? Math.min(10, (e.cold || 0) + 1) : Math.max(0, (e.cold || 0) - 2); e.starve = hd > 0;
+    if (!hd && !cd) return;
+    e.hp -= hd + cd; if ((S.frame + e.id) % 600 === 0) emote(e, cd > hd ? 'down' : 'meat', 60);
+    if (e.hp <= 0 && !e.dying) { if (cd >= hd) S.die(e, 'freeze', 'замёрз'); else S.die(e, 'old', 'умер от голода'); }
+  }
+  /* место для костра: ровная безопасная площадка в 6–24 клетках (раньше — только ровно в 6, на склонах почти никогда) */
+  function firePlace(e) { const hx = Math.floor(e.x), y = Math.round(e.y), lax = REAL() && (e.cold | 0) > 0; for (let d = 6; d <= (lax ? 40 : 24); d += 2) for (const sg of [1, -1]) { const x = hx + sg * d; if (x > 6 && x < S.W - 7 && safeFire(x, y, lax)) return x; } return null; }
+  /* топливо для костра: дрова общества (2) или валежник рядом (опавшие листья и ветки) */
+  function fuelFor(e, take) {
+    const sc = HAS() && e.soc != null ? Town.byId(e.soc) : null;
+    if (sc && (sc.wood || 0) >= 2) { if (take) sc.wood -= 2; return true; }
+    if (e.stash && (e.stash.wood || 0) >= 2) { if (take) e.stash.wood -= 2; return true; }
+    const A = S.A, W = S.W, fy = Math.round(e.y), got = [];
+    for (let dx = -16; dx <= 16 && got.length < 4; dx++) for (let y = fy - 4; y <= fy + 1 && got.length < 4; y++) { const x = Math.floor(e.x) + dx; if (x < 1 || x >= W - 1) continue; const i = y * W + x; if (A.type[i] === E.LITTER || (A.type[i] === E.WOOD && A.aux[i] === 0 && !(HAS() && Houses.blocks && Houses.blocks(x, y)))) got.push(i); }
+    if (got.length < 3) return false;
+    if (take) for (const i of got) S.put(i, E.AIR);
+    return true;
+  }
+  /* съедобное рядом: травы и цветы у земли (листва 6..17) — в 60 клетках */
+  function nearForage(e) {
+    const A = S.A, W = S.W, fy = Math.round(e.y); let best = null, bd = 61;
+    for (let dx = -60; dx <= 60; dx++) { const x = Math.floor(e.x) + dx; if (x < 2 || x >= W - 2 || Math.abs(dx) >= bd) continue;
+      for (let y = fy - 5; y <= fy + 1; y++) { const i = y * W + x; if (A.type[i] === E.LEAF && A.aux[i] >= 6 && A.aux[i] <= 17) { best = { x, y }; bd = Math.abs(dx); break; } } }
+    return best;
+  }
+  /* связная вода у точки (для рыбалки в реализме: рыба живёт только в большом водоёме) */
+  function waterBody(x, y, cap) {
+    const A = S.A, W = S.W, i0 = y * W + x; if (A.type[i0] !== E.WATER && A.type[i0] !== E.BRINE) return 0;
+    const seen = new Set([i0]), q = [i0]; while (q.length && seen.size < cap) { const i = q.pop(); for (const j of [i - 1, i + 1, i - W, i + W]) if (!seen.has(j) && (A.type[j] === E.WATER || A.type[j] === E.BRINE)) { seen.add(j); q.push(j); } }
+    return seen.size;
+  }
   /* горит ли костёр на самом деле: пламя или тлеющие поленья рядом с местом */
   function campLit(c) {
     const A = S.A, W = S.W, cx = Math.floor(c.x);
@@ -213,6 +271,7 @@ const Life = (function () {
     if (e.joyT > S.frame) add(1 + 3 * (e.joyT - S.frame) / 4000, e.joyWhy || 'радость');
     if (e.hp < 60) add(e.hp < 35 ? -4 : -2, 'ранен' + (e.fem ? 'а' : ''));
     if (e.fear > 0) add(-3, 'страх');
+    if ((e.cold || 0) > 3) add(-3, 'мёрзнет');
     if (e.task === 'sulk' || e.task === 'quarrel') add(-3, 'ссора');
     if (S.weather > 0 && !e.room && e.task !== 'shelter' && e.task !== 'shelterH') add(-.8, 'мокнет под дождём');
     if (sea === 3 && !e.room && e.task !== 'camp') add(-.7, 'мёрзнет');
@@ -368,7 +427,7 @@ const Life = (function () {
   }
   function someoneNear(e, r) {
     let best = null, bd = r;
-    for (const o of S.ents) { if (o === e || !alive(o) || o.sleep || o.task === 'chat' || o.fear > 0) continue; const d = Math.abs(o.x - e.x) + Math.abs(o.y - e.y) * .5; if (d < bd) { bd = d; best = o; } }
+    for (const o of S.ents) { if (o === e || !alive(o) || o.sleep || o.task === 'chat' || o.task === 'fl' || o.fear > 0) continue; const d = Math.abs(o.x - e.x) + Math.abs(o.y - e.y) * .5; if (d < bd) { bd = d; best = o; } }
     return best;
   }
 
@@ -454,7 +513,7 @@ const Life = (function () {
   }
   function oreFound(e, t) {
     const m = Works.mines.find((q) => q.id === e.sh.mine); if (!m || m.found) return; m.found = true;
-    emote(e, 'spark', 120); Town.note(e.name + (e.fem ? ' нашла ' : ' нашёл ') + (ORE_RU[t] || 'залежь') + ' в шахте', Town.byId(e.soc), true);
+    emote(e, 'spark', 120); Town.note(e.name + (e.fem ? ' нашла ' : ' нашёл ') + (ORE_RU[t] || 'залежь') + ' в шахте', Town.byId(e.soc), true); if (typeof Era !== 'undefined') Era.add(15);
   }
   /* нефть: связная залежь откачивается (до 80 клеток) — в казну общества */
   function pumpOil(e, i0) {
@@ -713,7 +772,7 @@ const Life = (function () {
     if (mate && alive(mate) && e.age >= 18 && !dusk && Math.abs(mate.x - e.x) > 25) { const lv = S.ents.find((o) => o !== e && o !== mate && alive(o) && o.age >= 18 && o.fem !== e.fem && (e.rel[o.id] || 0) >= 3 && (o.rel[e.id] || 0) >= 2 && Math.abs(o.x - e.x) < 80 && !o.sleep && !o.fight && o.carriedBy == null); if (lv) opts.push(['affair', .35 + ((e.rel[mate.id] || 0) < 2 ? .9 : 0), lv]); }
     if (mate && alive(mate)) { opts.push(['together', 2]); if (e.mst === 1 && (e.rel[mate.id] || 0) >= 5 && rf() < .6) { if (!e.engaged) { if (!e.fem || mate.fem) opts.push(['propose', 12]); }   /* предложение делает парень (в паре парень+девушка девушка ждёт) */ else if (S.homes.length) opts.push(['wed', 9]); } }
     if (dusk) {
-      const c = campNear(e), hh = hearth(e); if (hh) opts.push(['hearth', 6, hh]); if (c) { opts.push(['camp', 5]); opts.push(['dance', 2.5]); } else if (!elder && (safeFire(hx + 6, Math.round(e.y)) || safeFire(hx - 6, Math.round(e.y)))) opts.push(['fire', hh ? 1 : 4]);
+      const c = campNear(e), hh = hearth(e); if (hh) opts.push(['hearth', 6, hh]); if (c) { opts.push(['camp', 5]); opts.push(['dance', 2.5]); } else if (!elder && firePlace(e) != null) opts.push(['fire', hh ? 1 : 4]);
     } else {
       if (!elder) { const tr = nearTree(e); if (tr) { const sc = HAS() && Town.byId(e.soc), need = sc && ((sc.want && sc.wood < sc.want.wood) || sc.wood < 20); opts.push(['chop', 2.4 + (need ? 3 : 0), tr]); } }
       const wt = nearWater(e); if (wt) opts.push(['fish', e.form === 'pirate' ? 4 : 1, wt]);
@@ -746,6 +805,7 @@ const Life = (function () {
       }
       const pr = e.prof || 'none', st = Town.site(e);
       if (st && !elder) opts.push(['house', pr === 'builder' ? 10 : 2.2, st]);
+      if (typeof Flight !== 'undefined') Flight.opts(e, opts, dusk, elder);   /* летательный аппарат: стройка, ремонт, обломки */
       if (!dusk) {
         if (pr === 'mason') { const sn = nearStone(e); if (sn) opts.push(['quarry', 5, sn]); }
         if (pr === 'trader') opts.push(['trade', 4]);
@@ -756,10 +816,30 @@ const Life = (function () {
     }
     /* время года и погода меняют привычки: зимой — костры, летом — купание, весной — посадки, в дождь — под крышу */
     { const sea = (typeof Sky !== 'undefined' && Sky.Y) ? Sky.Y.season : 1, wet = S.weather > 0;
-      if (sea === 3 && !dusk) { const c = campNear(e), hh = hearth(e); if (hh) opts.push(['hearth', 4, hh]); if (c) opts.push(['camp', 3.5]); else if (!elder && (safeFire(hx + 6, Math.round(e.y)) || safeFire(hx - 6, Math.round(e.y)))) opts.push(['fire', hh ? .6 : 2.2]); }
+      if (sea === 3 && !dusk) { const c = campNear(e), hh = hearth(e); if (hh) opts.push(['hearth', 4, hh]); if (c) opts.push(['camp', 3.5]); else if (!elder && firePlace(e) != null) opts.push(['fire', hh ? .6 : 2.2]); }
       if (sea === 1 && !dusk && !wet) { const w2 = nearWater(e); if (w2) opts.push(['swim', 3.2, w2]); }
       if (wet) { const hh = HAS() && Town.homeOf(e); if (hh) opts.push(['shelterH', 6, hh]); else { const hm = homeNear(e); if (hm) opts.push(['shelter', 6, hm]); } }
       for (const o of opts) { if (o[0] === 'chop' && sea === 2) o[1] *= 2.4; if (o[0] === 'fish' && sea === 3) o[1] *= .25; if (o[0] === 'chop' && e.prof === 'lumber') o[1] *= 3.5; if (o[0] === 'fish' && e.prof === 'fisher') o[1] *= 3.5; } }
+    if (REAL()) {   /* реализм: сначала выжить. Голоден и есть еда — ест; еды нет — все добывают; замёрз — к теплу */
+      const h = hungerOf(e), food = foodFor(e), T = bodyT(e);
+      if (h > .7 && food >= .6) opts.length = 0, opts.push(['eat', 50]);
+      else {
+        if (h > .7 || (HAS() && e.soc != null && Town.byId(e.soc) && (Town.byId(e.soc).food || 0) < Town.members(Town.byId(e.soc)).length * 1.5)) {
+          const k = h > 1 ? 6 : 2.5;
+          for (const o of opts) if (['hunt', 'fish', 'dockfish', 'garden', 'forage'].includes(o[0])) o[1] *= k;
+          if (!kid && !elder && !opts.some((o) => o[0] === 'hunt') && typeof Works !== 'undefined') { const bd = Works.birdNear(e.x, 90); if (bd && !S.ents.some((o) => o.task === 'hunt' && o.bird === bd.id)) opts.push(['hunt', 4 * k, bd]); }   /* голод: охотится каждый взрослый */
+          const fg = nearForage(e); if (fg && !opts.some((o) => o[0] === 'forage')) opts.push(['forage', 2 * k, fg]);
+          if (!opts.some((o) => o[0] === 'fish')) { const wt = nearWater(e); if (wt) opts.push(['fish', 1.5 * k, wt]); }
+        }
+        if (T < 6) {   /* холодно: к своему очагу, к костру или развести огонь (если есть дрова или валежник) */
+          const c = campNear(e), hh = hearth(e), k = T < 2 ? 3 : 1; if (hh) opts.push(['hearth', 25 * k, hh]); if (c) opts.push(['camp', 25 * k]);
+          else if (!elder && fuelFor(e, false) && firePlace(e) != null) opts.push(['fire', 30 * k]);
+          for (const o of opts) if (['swim', 'readwalk', 'exercise', 'stars', 'flower', 'wander', 'chat', 'rps', 'explore', 'rest', 'together'].includes(o[0])) o[1] *= .1;
+        }
+      }
+    }
+    if (typeof Era !== 'undefined' && Era.on) for (let k = opts.length - 1; k >= 0; k--) if (!Era.ok(opts[k][0])) opts.splice(k, 1);   /* кампания: чего ещё не придумали в эту эпоху */
+    if (!opts.length) opts.push(['wander', 1]);
     if (e.preg) for (const o of opts) if (['chop', 'quarry', 'shaft', 'house', 'repair', 'dockwork', 'dock', 'arm', 'explore', 'build', 'rod'].includes(o[0])) o[1] *= .15;
     let tot = 0; for (const o of opts) tot += o[1]; let r = rf() * tot, ch = opts[0];
     for (const o of opts) { r -= o[1]; if (r <= 0) { ch = o; break; } }
@@ -795,7 +875,7 @@ const Life = (function () {
         break;
       }
       case 'camp': { const c = campNear(e); start(e, 'camp', 'Греется у костра', 500 + rr(400), campSeat(e, c)); break; }
-      case 'fire': { const sd = safeFire(hx + 6, Math.round(e.y)) ? 1 : -1; start(e, 'fire', 'Разжигает костёр', 200, hx + sd * 6); e.dur = 90; break; }
+      case 'fire': { if (REAL() && !fuelFor(e, false)) { start(e, 'rest', 'Нет дров на костёр', 120); emote(e, 'down', 60); break; } const fx = firePlace(e); if (fx == null) { start(e, 'rest', 'Негде развести костёр', 120); break; } const sd = fx > e.x ? 1 : -1; start(e, 'fire', REAL() ? 'Несёт дрова и разжигает костёр' : 'Разжигает костёр', 400, fx - sd * 5); e.fireX = fx; e.dur = 90; break; }   /* реализм: дрова из запасов или валежник */
       case 'hearth': goRoom(e, ch[2], 'camp', 'Греется у очага', 1200, 500 + rr(400)); break;
       case 'chop': { const tr = ch[2]; start(e, 'chop', 'Идёт рубить дерево', 700, tr.x + (e.x < tr.x ? -2 : 2)); e.tx = tr.x; e.dur = 200; break; }
       case 'fish': { const w = ch[2]; start(e, 'fish', 'Идёт на рыбалку', 900, w.x); e.dur = 420; e.wx = w.wx; break; }
@@ -803,6 +883,7 @@ const Life = (function () {
       case 'sow': start(e, 'sow', 'Сажает семена', 420); break;
       case 'shelter': { const hm = ch[2]; start(e, 'shelter', 'Прячется от дождя', 600, hm.x + (rf() < .5 ? -2 : 2)); e.dur = 500; break; }
       case 'bury': { const b = ch[2]; start(e, 'bury', 'Идёт хоронить ' + b.name, 900, b.x + (e.x < b.x ? -2.5 : 2.5)); e.bt = b.id; e.grave = null; e.dur = 160; b.claim = e.id; break; }
+      case 'fl': Flight.begin(e, ch[2]); break;
       case 'house': { const b = ch[2]; start(e, 'house', 'Идёт на стройку', 900, b.x0 + 3 + rf() * (b.w - 6)); e.dur = 420 + rr(200); e.bid = b.id; break; }
       case 'quarry': { const sn = ch[2]; start(e, 'quarry', 'Идёт добывать камень', 800, sn.x + (e.x < sn.x ? -2 : 2)); e.dur = 180; e.tx = sn.x; e.ty = sn.y; break; }
       case 'trade': {
@@ -819,8 +900,11 @@ const Life = (function () {
       }
       case 'rod': { const rs = ch[2]; start(e, 'rod', 'Идёт ставить громоотвод', 1500, rs.x + (e.x < rs.x ? -1.5 : 1.5)); e.dur = 260;
         e.fin = () => { const sc = Town.byId(e.soc); if (!sc || Works.rods.some((r) => r.soc === sc.id)) return; if (Works.buildRod(sc.id, rs.x)) { if (sc.stone >= 3) sc.stone -= 3; else sc.bank = Math.max(0, sc.bank - 6); Town.note(e.name + (e.fem ? ' поставила' : ' поставил') + ' громоотвод за деревней', sc); emote(e, 'spark', 100); } }; break; }
-      case 'water': { const w = ch[2]; start(e, 'water', 'Идёт за водой', 900, w.x); e.dur = 140; e.fin = () => { Town.give(e, 'water', 5); emote(e, 'note', 60); }; break; }
-      case 'forage': { const l = ch[2]; start(e, 'forage', 'Собирает ягоды', 900, l.x + (e.x < l.x ? -1 : 1)); e.dur = 220; e.fin = () => { Town.give(e, 'food', 4); emote(e, 'meat', 70); }; break; }
+      case 'water': { const w = ch[2]; start(e, 'water', 'Идёт за водой', 900, w.x); e.dur = 140; e.fin = () => { if (REAL()) { let n = 0; const W2 = S.W; for (let dx = -3; dx <= 3 && n < 2; dx++) for (let y = Math.round(e.y) - 4; y <= Math.round(e.y) + 6 && n < 2; y++) { const i = y * W2 + Math.floor(e.x) + dx; if (S.A.type[i] === E.WATER) { S.put(i, E.AIR); n++; } } if (!n) { emote(e, 'down', 50); return; } } gain(e, 'water', 5); emote(e, 'note', 60); }; break; }   /* реализм: воду черпают из водоёма */
+      case 'forage': { const l = ch[2]; start(e, 'forage', 'Собирает съедобные травы', 900, l.x + (e.x < l.x ? -1 : 1)); e.dur = 220;
+        e.fin = () => { if (!REAL()) { gain(e, 'food', 4); emote(e, 'meat', 70); return; }   /* реализм: срывает настоящие растения рядом — еда по числу сорванного */
+          const A = S.A, W2 = S.W; let n = 0; for (let dx = -4; dx <= 4 && n < 8; dx++) for (let y = l.y - 4; y <= l.y + 2 && n < 8; y++) { const i = y * W2 + l.x + dx; if (A.type[i] === E.LEAF && A.aux[i] >= 6 && A.aux[i] <= 17) { S.put(i, E.AIR); n++; } }
+          if (n) { gain(e, 'food', Math.ceil(n / 3)); emote(e, 'meat', 70); } else emote(e, 'down', 50); }; break; }
       case 'shaft': {
         const mine = typeof Works !== 'undefined' ? Works.mineNear(e.soc, e.x) : null;
         if (mine && !mine.done && mine.steps.length && mine.steps.length < 70) { const end = mine.steps[mine.steps.length - 1]; start(e, 'shaft', 'Спускается в шахту', 1600, end[0] + .5); e.dur = 3000; e.sh = { x0: mine.x0, dir: mine.dir, steps: 0, max: 8 + rr(16), mine: mine.id, per: mine.per || 6, ore: mine.ore, tx: mine.tx, ty: mine.ty }; }
@@ -840,7 +924,7 @@ const Life = (function () {
       case 'dockwork': { const o = ch[2]; start(e, 'dockwork', 'Строит причал', 900, o.x0 + .5); e.dur = 700; e.did = o.id; break; }
       case 'dockfish': { const ds = ch[2]; start(e, 'fish', 'Идёт рыбачить на причал', 1200, ds.x); e.dur = 480; e.wx = ds.wx; e.dockSit = !!ds.edge; break; }
       case 'exercise': start(e, 'exercise', 'Делает зарядку', 200 + rr(80)); break;
-      case 'eat': { const hh = Town.homeOf(e), hr = hearth(e); if (hr) goRoom(e, hr, 'eat', 'Обедает', 900, 220); else if (hh) goRoom(e, { b: hh.b, r: hh.r, ri: e.home.r }, 'eat', 'Ест дома', 900, 220); else start(e, 'eat', 'Перекусывает', 200); e.fin = () => { const sc = Town.byId(e.soc); if (sc && (sc.food || 0) < .6) { emote(e, 'down', 70); e.txt = 'Нечего есть'; return; } if (sc) sc.food = Math.max(0, (sc.food || 0) - .6); e.meal = (typeof Sky !== 'undefined' ? Sky.day + Sky.time : 0); emote(e, 'meat', 70); e.hp = Math.min((e.ab && e.ab.hp) || 100, e.hp + 8); }; break; }
+      case 'eat': { const hh = Town.homeOf(e), hr = hearth(e); if (hr) goRoom(e, hr, 'eat', 'Обедает', 900, 220); else if (hh) goRoom(e, { b: hh.b, r: hh.r, ri: e.home.r }, 'eat', 'Ест дома', 900, 220); else start(e, 'eat', 'Перекусывает', 200); e.fin = () => { if (!eatNow(e)) { emote(e, 'down', 70); e.txt = 'Нечего есть'; } }; break; }
       case 'visit': { const o = ch[2], hh = Town.homeOf(o); goRoom(e, { b: hh.b, r: hh.r, ri: o.home.r }, 'visit', 'В гостях у ' + o.name, 1200, 300 + rr(200)); e.fin = () => { e.rel[o.id] = (e.rel[o.id] || 0) + .7; o.rel[e.id] = (o.rel[e.id] || 0) + .4; emote(e, 'heart', 70); }; break; }
       case 'dance': { const c = campNear(e); start(e, 'dance', 'Танцует у костра', 600, campSeat(e, c)); e.dspot = e.goal; e.dur = 260 + rr(160); e.fin = () => { for (const o of S.ents) if (o !== e && alive(o) && o.task === 'dance' && Math.abs(o.x - e.x) < 20) e.rel[o.id] = (e.rel[o.id] || 0) + .4; }; break; }
       case 'stars': start(e, 'stars', 'Смотрит на звёзды', 300 + rr(200)); break;
@@ -869,15 +953,15 @@ const Life = (function () {
   const GRASS = new Set([E.LITTER, E.SEED, E.CONE, E.FSEED, E.SPROUT, E.LEAF]);
   /* место для костра: возвращает ряд, где лягут брёвна (воздух над землёй), или false. На склоне ряд берётся по настоящей
      земле под кострищем, а не по ногам разжигающего: под обоими брёвнами земля на одной высоте, камни по бокам не ниже их */
-  function safeFire(x, y0) {
+  function safeFire(x, y0, lax) {   /* lax — замерзают (реализм): можно ближе к людям и деревьям */
     if (x < 4 || x >= S.W - 4) return false;
-    const y = graveGround(x, y0); if (y < 0 || Math.abs(y - y0) > 4 || graveGround(x + 1, y) !== y) return false;
-    for (const sx of [x - 1, x + 2]) { const gs = graveGround(sx, y); if (gs < 0 || gs > y || gs < y - 2) return false; }
-    if (S.ents.filter((o) => alive(o) && Math.abs(o.x - x) < 7 && Math.abs(o.y - y) < 8).length > 1) return false;   /* рядом стоит кто-то кроме разжигающего — не разводит */
+    const y = graveGround(x, y0); if (y < 0 || Math.abs(y - y0) > (lax ? 8 : 4)) return false; { const g2 = graveGround(x + 1, y); if (lax ? (g2 < 0 || Math.abs(g2 - y) > 1) : g2 !== y) return false; }
+    for (const sx of [x - 1, x + 2]) { const gs = graveGround(sx, y); if (gs < 0 || gs > y + (lax ? 1 : 0) || gs < y - (lax ? 3 : 2)) return false; }
+    if (S.ents.filter((o) => alive(o) && Math.abs(o.x - x) < (lax ? 4 : 7) && Math.abs(o.y - y) < 8).length > (lax ? 2 : 1)) return false;   /* рядом стоит кто-то кроме разжигающего — не разводит */
     if (HAS() && Houses.list.some((b) => x > b.x0 - 9 && x < b.x0 + b.w + 9)) return false;
-    for (let dy = -6; dy <= 1; dy++) for (let dx = -3; dx <= 3; dx++) { const i = (y + dy) * S.W + x + dx; if (FLAM.has(S.A.type[i]) && !(dy === 1)) return false; }
+    for (let dy = -6; dy <= 1; dy++) for (let dx = -3; dx <= 3; dx++) { const i = (y + dy) * S.W + x + dx; const ft = S.A.type[i]; if (FLAM.has(ft) && !(dy === 1) && !(lax && (ft === E.LEAF || ft === E.LITTER || ft === E.SEED || ft === E.SPROUT || ft === E.FSEED))) return false; }   /* замерзающие разводят и в траве — её вокруг вырывают */
     /* над костром жар и искры поднимаются высоко: в 10 клетках вбок и 35 вверх не должно быть крон и стволов, иначе загорится лес */
-    for (let dy = -40; dy <= 1; dy += 2) { if (y + dy < 1) break; for (let dx = -16; dx <= 16; dx += 2) { const xx = x + dx; if (xx < 1 || xx >= S.W - 1) continue; const t = S.A.type[(y + dy) * S.W + xx]; if (t === E.LEAF || t === E.WOOD) return false; } }
+    for (let dy = lax ? -22 : -40; dy <= 1; dy += 2) { if (y + dy < 1) break; for (let dx = lax ? -9 : -16; dx <= (lax ? 9 : 16); dx += 2) { const xx = x + dx; if (xx < 1 || xx >= S.W - 1) continue; const t = S.A.type[(y + dy) * S.W + xx]; if ((t === E.LEAF && !(lax && dy >= -3)) || t === E.WOOD) return false; } }
     return y;
   }
   /* очаг в своём доме (жилая комната на первом этаже, над которой есть ещё жильё) */
@@ -930,7 +1014,7 @@ const Life = (function () {
       case 'sleep': if (e.goal == null && !e.sleep && !(e.sitT > 0) && (S.frame + e.id) % 60 === 0 && inWater(e)) { const sx = shoreOf(e); if (sx != null) { e.goal = sx; e.phase = 'go'; e.txt = 'Плывёт к берегу на ночлег'; } }   /* оказался в воде — к берегу */
         if (e.sitT > 0) { e.idle = 1; if (--e.sitT === 0) { e.sleep = 1; e.txt = 'Спит'; } } else if (e.sleep) { e.idle = 1; if (rf() < .004) emote(e, 'zzz', 100); } else if (e.goal == null) { if (--e.t2 <= 0) { e.t2 = 60 + rr(100); e.dir = rf() < .5 ? -1 : 1; e.idle = rf() < .5 ? 1 : 0; } if (S.tod !== undefined && rf() < .004) { e.sleep = 1; e.txt = 'Спит'; } } break;
       case 'camp': if (e.phase === 'do' || !e.room) { e.idle = 1; if (rf() < .002) emote(e, 'heart', 60); if (!e.room) { const c = campNear(e); if (!c) { e.tt = 0; e.txt = 'Костёр погас'; break; } e.dir = sgn(c.x - e.x); } } break;
-      case 'fire': if (e.phase === 'do') { e.idle = 1; e.act = 'dig'; e.at = 3; if (e.tt === 40) { const x = Math.floor(e.x) + e.dir * 5, sg = safeFire(x, fy); if (!sg) { emote(e, 'ask', 80); e.tt = 1; break; } let g = sg;
+      case 'fire': if (e.phase === 'do') { e.idle = 1; e.act = 'dig'; e.at = 3; if (e.tt === 40) { const x = e.fireX != null ? e.fireX : Math.floor(e.x) + e.dir * 5, sg = safeFire(x, fy, REAL() && (e.cold | 0) > 0); e.fireX = null; e.dir = sgn(x - e.x) || e.dir; if (!sg || (REAL() && !fuelFor(e, true))) { emote(e, 'ask', 80); e.tt = 1; break; } let g = sg;   /* дрова тратятся, только когда костёр правда разводят */
           /* кострище: трава вокруг вырывается, в земле выкапывается ямка — костёр горит в ней и не расползается */
           for (let dy = -3; dy <= 0; dy++) for (let dx = -13; dx <= 13; dx++) { const j = (g + dy) * W + x + dx; if (GRASS.has(S.A.type[j])) S.put(j, E.AIR); }   /* трава вокруг вырвана шире: огонь не уползёт к людям */
           const soft = (j) => { const t = S.A.type[j]; return t === E.EARTH || t === E.SAND || t === E.MUD || t === E.ASH || t === E.SNOW; };
@@ -941,7 +1025,13 @@ const Life = (function () {
         if (e.tt === 1) {   /* спиливаем ствол у земли: дальше дерево падает само */
           const A = S.A; let n = 0; for (let dx = -1; dx <= 1; dx++) for (let y = fy - 3; y <= fy + 2; y++) { const i = y * W + e.tx + dx; if (A.type[i] === E.WOOD && A.aux[i] !== 0 && solidAt(i + W)) { S.put(i, E.AIR); n++; } }
           emote(e, n ? 'alert' : 'talk', 70);
-          if (n && HAS()) { Town.give(e, 'wood', n + 4); Town.earn(e, e.prof === 'lumber' ? 3 : 1); }
+          if (n && REAL()) {   /* реализм: дерево разделывают целиком — сколько в нём древесины, столько дров (половина клеток); листва осыпается */
+            const q = []; for (let dx = -2; dx <= 2; dx++) for (let y = fy - 4; y >= 2 && y >= fy - 60; y--) { const i = y * W + e.tx + dx; if (A.type[i] === E.WOOD && A.aux[i] !== 0) { q.push(i); break; } }
+            const seen = new Set(q); let nw = 0;
+            while (q.length && seen.size < 700) { const i = q.pop(); const t = A.type[i]; if (t === E.WOOD && A.aux[i] !== 0) { S.put(i, E.AIR); nw++; } else if (t === E.LEAF) { S.put(i, E.LITTER); continue; } else continue;
+              for (const j of [i - 1, i + 1, i - W, i + W, i - W - 1, i - W + 1, i + W - 1, i + W + 1]) if (!seen.has(j) && ((A.type[j] === E.WOOD && A.aux[j] !== 0) || A.type[j] === E.LEAF)) { seen.add(j); q.push(j); } }
+            gain(e, 'wood', Math.max(1, Math.round((n + nw) * .5))); if (HAS()) Town.earn(e, e.prof === 'lumber' ? 3 : 1);
+          } else if (n && HAS()) { Town.give(e, 'wood', n + 4); Town.earn(e, e.prof === 'lumber' ? 3 : 1); }
         }
       } break;
       case 'bury': if (e.phase === 'do') {
@@ -990,7 +1080,7 @@ const Life = (function () {
           e.aimAt = null; if (!bd.ground) { e.idle = 1; e.dir = sgn(bd.x - e.x) || e.dir; if (e.tt < 60) e.tt = 60; break; }
           if (Math.abs(bd.x - e.x) > 1.6) { e.goal = bd.x; e.phase = 'go'; e.txt = 'Идёт за подбитой птицей'; if (e.tt < 300) e.tt = 300; break; }
           e.idle = 1; e.act = 'seed'; e.at = 3; if (e.tt < 60) e.tt = 60;
-          if (++e.pickT >= 30) { Works.takeBird(bd); e.hold = { k: 'bird' }; e.holdT = 700; if (HAS()) { Town.give(e, 'food', 3); Town.earn(e, 1); } emote(e, 'meat', 90); plog(e, (e.fem ? 'Подстрелила' : 'Подстрелил') + ' птицу'); e.tt = 1; }
+          if (++e.pickT >= 30) { Works.takeBird(bd); e.hold = { k: 'bird' }; e.holdT = 700; gain(e, 'food', 3); if (HAS()) Town.earn(e, 1); emote(e, 'meat', 90); plog(e, (e.fem ? 'Подстрелила' : 'Подстрелил') + ' птицу'); e.tt = 1; }
           break;
         }
         if (e.phase === 'go' && Math.abs(bd.x - e.x) < 34) { e.goal = null; e.nav = null; e.phase = 'do'; e.t2 = 10; }   /* птица в досягаемости — останавливается и целится */
@@ -1028,15 +1118,16 @@ const Life = (function () {
         }
         if (f.ph === 'cast' && f.t >= 34) { f.ph = 'wait'; f.t = 0; }
         else if (f.ph === 'wait' && f.t >= f.wait) { f.ph = 'bite'; f.t = 0; emote(e, 'alert', 40); }
-        else if (f.ph === 'bite' && f.t >= 26) { f.ph = 'pull'; f.t = 0; f.got = rf() < (e.prof === 'fisher' || e.prof === 'pirate' ? .8 : .6); f.big = rf() < .2; }
+        else if (f.ph === 'bite' && f.t >= 26) { f.ph = 'pull'; f.t = 0; f.got = rf() < (e.prof === 'fisher' || e.prof === 'pirate' ? .8 : .6) * (REAL() ? (waterBody(f.bx, f.by, 200) >= 200 ? .7 : 0) : 1); f.big = rf() < .2; }   /* реализм: в луже рыбы нет, в большом водоёме клюёт реже */
         else if (f.ph === 'pull' && f.t >= 24) {
           f.ph = 'show'; f.t = 0;
-          if (f.got) { f.n++; emote(e, f.big ? 'spark' : 'meat', 60); if (HAS()) { const k = (e.prof === 'fisher' ? 2 : 1) * (f.big ? 2 : 1); Town.earn(e, k); Town.give(e, 'food', k); } }
+          if (f.got) { f.n++; emote(e, f.big ? 'spark' : 'meat', 60); const k = (e.prof === 'fisher' ? 2 : 1) * (f.big ? 2 : 1); if (HAS()) Town.earn(e, k); if (HAS() || REAL()) gain(e, 'food', k); }
           else emote(e, 'down', 50);
         }
         else if (f.ph === 'show' && f.t >= (f.got ? 70 : 30)) { f.ph = 'cast'; f.t = 0; }
         if (e.tt === 1) { e.fsh = null; if (f.n && HAS()) emote(e, 'money', 70); }
       } else e.fsh = null; break;
+      case 'fl': if (typeof Flight !== 'undefined') Flight.work(e); break;
       case 'house': if (e.phase === 'do') {
         const b = Houses.byId(e.bid); if (!b || b.done) { e.tt = Math.min(e.tt, 2); break; }
         e.idle = 1; e.act = 'dig'; e.at = 3; if (rf() < .01) e.dir = -e.dir;
@@ -1045,7 +1136,7 @@ const Life = (function () {
       } break;
       case 'quarry': if (e.phase === 'do') {
         e.idle = 1; e.dir = sgn(e.tx - e.x); e.act = 'dig'; e.at = 3;
-        if (e.tt === 1) { const A = S.A; let n = 0; for (let dx = -1; dx <= 1; dx++) for (let y = e.ty; y <= e.ty + 2; y++) { const i = y * W + e.tx + dx; if (A.type[i] === E.STONE && n < 5) { S.put(i, E.AIR); n++; } } if (n) { Town.give(e, 'stone', n + 2); Town.earn(e, 2); emote(e, 'money', 70); } }
+        if (e.tt === 1) { const A = S.A; let n = 0; for (let dx = -1; dx <= 1; dx++) for (let y = e.ty; y <= e.ty + 2; y++) { const i = y * W + e.tx + dx; if (A.type[i] === E.STONE && n < 5) { S.put(i, E.AIR); n++; } } if (n) { gain(e, 'stone', REAL() ? n : n + 2); if (HAS()) Town.earn(e, 2); emote(e, 'money', 70); } }   /* в реализме — ровно сколько выбили */
       } break;
       case 'arm': if (e.phase === 'do') { e.idle = 1; e.act = 'dig'; e.at = 3; } break;
       case 'repair': if (e.phase === 'do') {
@@ -1178,6 +1269,7 @@ const Life = (function () {
       (e.task === 'wander' || e.task === 'rest' || e.task === 'readwalk' || e.task === 'explore' || e.task === 'stroll' || e.task === 'idle') && S.tod > .27 && S.tod < .7) {
       const bd = Works.birdNear(e.x, 70); if (bd && (bd.vx > 0 ? bd.x < e.x + 10 : bd.x > e.x - 10) && !S.ents.some((o) => o.task === 'hunt' && o.bird === bd.id)) { start(e, 'hunt', 'Заметил птицу — берёт лук', 1400, null); e.bird = bd.id; e.shots = 0; e.t2 = 16; e.pickT = 0; }
     }
+    if (REAL() && !e.dying && (S.frame + e.id) % 30 === 0) { survive(e); if (e.dying) return; }
     if (e.carriedBy != null || e.heldBy != null || e.rideOn != null) { if (attached(e)) { if (e.doorT > 0) e.doorT--; return; } }
     if (e.age < 1.5) e.spdk = .35;
     if (e.preg) e.spdk *= .8;
@@ -1193,7 +1285,7 @@ const Life = (function () {
     /* пара: рождение ребёнка */
     /* беременность: живот растёт ~40 с, потом рождается ребёнок рядом с мамой */
     if (e.preg) {
-      if (++e.preg >= 2400) { e.preg = 0; const m = byId(e.mate); S.spawnEnt(Math.round(e.x), e.y, false, People.randomForm(), null, { age: 0, par: e.id, par2: e.mate, kid: true }); { const kid = S.ents[S.ents.length - 1]; joy(e, 'родился ребёнок', 9000); joy(m, 'родился ребёнок', 9000); plog(e, 'Родился ребёнок: ' + (kid && kid.name || '')); if (m) plog(m, 'Родился ребёнок: ' + (kid && kid.name || '')); if (kid) plog(kid, 'Родился. Мама — ' + e.name + (m ? ', папа — ' + m.name : '')); } emote(e, 'heart', 200); if (m && alive(m)) emote(m, 'heart', 200); if (HAS()) Town.note(e.name + ' родила ребёнка', Town.byId(e.soc), true); }
+      if (++e.preg >= 2400) { e.preg = 0; const m = byId(e.mate); S.spawnEnt(Math.round(e.x), e.y, false, People.randomForm(), null, { age: 0, par: e.id, par2: e.mate, kid: true }); { const kid = S.ents[S.ents.length - 1]; if (kid && typeof Era !== 'undefined') Era.born(kid, e, m); joy(e, 'родился ребёнок', 9000); joy(m, 'родился ребёнок', 9000); plog(e, 'Родился ребёнок: ' + (kid && kid.name || '')); if (m) plog(m, 'Родился ребёнок: ' + (kid && kid.name || '')); if (kid) plog(kid, 'Родился. Мама — ' + e.name + (m ? ', папа — ' + m.name : '')); } emote(e, 'heart', 200); if (m && alive(m)) emote(m, 'heart', 200); if (HAS()) Town.note(e.name + ' родила ребёнка', Town.byId(e.soc), true); }
     } else if (e.fem && e.mate != null && e.mst === 2 && e.age > 19 && e.age < 44 && S.tod > .25 && S.tod < .7 && S.ents.length < 50 && rf() < 1 / 3700) {
       const m = byId(e.mate); if (alive(m) && Math.abs(m.x - e.x) < 30) { e.preg = 1; emote(e, 'heart', 120); emote(m, 'heart', 120); if (HAS()) Town.note(e.name + ' ждёт ребёнка', Town.byId(e.soc)); }
     }
@@ -1220,13 +1312,15 @@ const Life = (function () {
     S = sim;
     /* память долгой игры: у ушедших из мира (похоронены, исчезли) стирается таблица отношений ко всем — она растёт как квадрат населения;
        имя, родители, пары, личная летопись и портрет для родословной и карточки остаются */
-    if (S.frame % 600 === 37 && REG.size > 40) { const here = new Set(S.ents); for (const o of REG.values()) if (!here.has(o) && o.rel && !o._relGone) { o.rel = {}; o._relGone = 1; o._pal = null; o._spr = null; } }
+    if (S.frame % 600 === 37 && REG.size > 40) { const here = new Set(S.ents); for (const o of REG.values()) if (!here.has(o) && o.rel && !o._relGone && !o.away) { o.rel = {}; o._relGone = 1; o._pal = null; o._spr = null; } }
     if (typeof Arms !== 'undefined') Arms.step(S);
     if (typeof Works !== 'undefined') Works.step(S);
+    if (typeof Flight !== 'undefined') Flight.step(S);
     if (S.frame % 120 === 11) for (const c of S.camps) { const cx = Math.floor(c.x); for (let dy = -3; dy <= 0; dy++) for (let dx = -11; dx <= 11; dx++) { if (Math.abs(dx) < 2) continue; const j = (c.y + dy) * S.W + cx + dx; if (GRASS.has(S.A.type[j])) S.put(j, E.AIR); } }   /* у костра траву вытоптали */
     for (let i = S.camps.length - 1; i >= 0; i--) { const c = S.camps[i]; c.age = (c.age || 0) + 1; if (--c.t <= 0 || (c.age > 60 && (S.frame + i) % 30 === 0 && !campLit(c))) S.camps.splice(i, 1); }
+    if (typeof Era !== 'undefined') Era.tick(S);
     if (HAS()) Town.step(S);
     else if ((S.frame & 255) === 0) for (let i = S.homes.length - 1; i >= 0; i--) { const h = S.homes[i]; if (S.A.type[h.ry * S.W + h.rx] !== E.WOOD) S.homes.splice(i, 1); }
   }
-  return { lineage, anyById, family, parentsOf, plog, init, think, step, describe, notice, ageScale, stageOf, byId, emote, onDeath, wake, CAUSE, safeFire: (x, y) => { S = S || Sim; return safeFire(x, y); } };
+  return { start, lineage, anyById, family, parentsOf, plog, init, think, step, describe, notice, ageScale, stageOf, byId, emote, onDeath, wake, CAUSE, safeFire: (x, y) => { S = S || Sim; return safeFire(x, y); } };
 })();

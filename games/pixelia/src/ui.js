@@ -19,7 +19,7 @@
   /* человечек всегда под рукой на нижней полке */
   G.paused = false; G.lens = false; G.weather = 0; G.wind = 0; G.camp = false;
   let prog = store.get('prog', null) || { day: 1, unlocked: ['EARTH', 'WATER', 'STONE', 't:HUMAN'], done: {}, finished: false };
-  const saveSet = () => store.set('set', { sel: G.sel, size: G.size, shape: G.shape, mode: G.mode, replace: G.replace, speed: 1, cs: G.cs, sound: G.sound, time: Sky.time, tcycle: G.tcycle, biome: G.biome, sday: Sky.day, dsec: Sky.Y.daySec, slen: Sky.Y.slen, cal3: 1, cal2: 1, wauto: G.wauto, lastEl: G.lastEl, recent: G.recent, cat: G.cat, big: G.big, calm: G.calm });
+  const saveSet = () => store.set('set', { sel: G.sel, size: G.size, shape: G.shape, mode: G.mode, replace: G.replace, speed: 1, cs: G.cs, sound: G.sound, time: Sky.time, tcycle: G.tcycle, biome: G.biome, sday: Sky.day, dsec: Sky.Y.daySec, slen: Sky.Y.slen, cal3: 1, cal2: 1, wauto: G.wauto, lastEl: G.lastEl, recent: G.recent, real: !!G.real, cat: G.cat, big: G.big, calm: G.calm });
   if (prog.unlocked && prog.unlocked.indexOf('t:HUMAN') < 0) prog.unlocked.push('t:HUMAN');
   const saveProg = () => store.set('prog', prog);
   /* доступность: крупный интерфейс и меньше анимаций (настройки) */
@@ -167,6 +167,7 @@
       Sim.unpack(d, g.w, g.h);
       keep.ents.forEach((e) => { e.x *= kx; e.y = Math.round(e.y * ky); Sim.ents.push(e); });
       if (typeof Houses !== 'undefined') { Houses.sim = Sim; Houses.rescale(kx, ky); }
+      if (typeof Flight !== 'undefined') Flight.rescale(kx, ky);
       [['camps', ['x', 'y']], ['homes', ['x', 'y', 'rx', 'ry']], ['graves', ['x', 'y']]].forEach(([k, fs]) => keep[k].forEach((o) => { fs.forEach((f) => { o[f] = Math.round(o[f] * (f === 'x' || f === 'rx' ? kx : ky)); }); Sim[k].push(o); }));
     }
     W = g.w; H = g.h; cs = g.c;
@@ -186,8 +187,10 @@
     return c.toDataURL();
   }
   function newWorld(kind) {
+    if (typeof Era !== 'undefined' && Era.on) { Era.stop(); Sim.realism = !!G.real; }
     if (typeof Arms !== 'undefined') Arms.list.length = 0;
     if (typeof Town !== 'undefined') Town.clear();
+    if (typeof Flight !== 'undefined') Flight.clear();
     Sim.generate(kind, { plain: G.camp && prog.day === 1 && !prog.finished });
     Sim.stats.blasts = Sim.stats.lightning = Sim.stats.meteors = 0;
     G.weather = Sim.weather = 0; Sim.wind = G.wind = 0; undoStack.length = 0;
@@ -214,6 +217,7 @@
     { const t = 'Предмет: ' + nameOf(G.sel) + ' — нажми, чтобы выбрать другой'; slotEls.it.title = t; slotEls.it.setAttribute('aria-label', t); slotEls.it.setAttribute('aria-expanded', picker.classList.contains('open') ? 'true' : 'false'); if (!slotEls.it.querySelector('.caret')) slotEls.it.appendChild(h('span', 'caret')); slotEls.it.classList.toggle('open', picker.classList.contains('open')); }
     slotEls.er.classList.toggle('on', G.sel === 't:ERASE'); slotEls.mv.classList.toggle('on', !!G.panMode);
     slotEls.pl.classList.toggle('on', G.paused); slotEls.sp.classList.toggle('on', G.speed !== 1); slotEls.br.classList.toggle('on', openedPanel === 'brush');
+    { let rb = slotEls.wo.querySelector('.badge'); if (G.real) { if (!rb) { rb = h('span', 'badge rbadge'); slotEls.wo.appendChild(rb); } rb.textContent = 'Р'; slotEls.wo.title = 'Мир (режим «Реализм»): новый, галерея, настройки'; } else if (rb) { rb.remove(); slotEls.wo.title = 'Мир: новый, галерея, настройки'; } }
     slotEls.we.classList.toggle('on', openedPanel === 'weather' || G.weather > 0); slotEls.wo.classList.toggle('on', openedPanel === 'world'); slotEls.pe.classList.toggle('on', openedPanel === 'people');
     let sb = slotEls.sp.querySelector('.badge'); if (!sb) { sb = h('span', 'badge'); slotEls.sp.appendChild(sb); } sb.textContent = '×' + G.speed;
     { const t = G.speed > 1 ? 'Скорость ×' + G.speed + ' — нажми для обычной' : 'Скорость ×1 — нажми, чтобы ускорить'; slotEls.sp.title = t; slotEls.sp.setAttribute('aria-label', t); const p = G.paused ? 'Продолжить' : 'Пауза'; slotEls.pl.title = p; slotEls.pl.setAttribute('aria-label', p); slotEls.pl.setAttribute('aria-pressed', G.paused ? 'true' : 'false'); }
@@ -295,7 +299,7 @@
     Snd.sfx('tap');
   }
   function pushUndo() { undoStack.push({ cells: Sim.pack(), ents: entSnap() }); if (undoStack.length > 8) undoStack.shift(); }
-  function loadPack(d) { Sim.unpack(d, W, H); }
+  function loadPack(d) { Sim.unpack(d, W, H); if (typeof Flight !== 'undefined') Flight.clear(); }
 
   /* ---------- жители: список с фильтрами, карточка жителя (обзор и отношения), общества, летопись ----------
      Значки — из листа people_icons.png (UIA.pi). Панель не пересобирается сама: раз в полсекунды обновляются только
@@ -307,7 +311,7 @@
   const icon = (k, cls) => { const i = img(PI(k), 'pi ' + (cls || '')); return i; };
   const PROF_ICON = { pirate: 'a_fish', lumber: 'p_lumber', mason: 'p_mason', builder: 'p_builder', fisher: 'p_fisher', farmer: 'p_farmer', trader: 'p_bow', priest: 'p_priest', scholar: 'p_scholar', barkeep: 'p_barkeep', crafter: 'p_crafter', none: 'p_none' };
   const TASK_ICON = { sleep: 'a_sleep', camp: 'a_fire', fire: 'a_fire', house: 'build', build: 'build', chat: 'a_talk', together: 'a_love', wed: 'a_love', rest: 'smile', wander: 'a_run', play: 'a_run', follow: 'a_run', mourn: 'm_sad', bury: 'm_sad', quarrel: 'm_angry', sulk: 'm_sad',
-    preach: 'p_priest', pray: 'p_priest', study: 'a_read', read: 'a_read', learn: 'grad', drink: 'a_music', serve: 'a_music', craft: 'a_craft', trade: 'a_talk', work: 'build', quarry: 'a_quarry', shaft: 'a_quarry', climb: 'a_run', dockwork: 'build', exercise: 'health', eat: 'a_eat', visit: 'a_talk', dance: 'a_music', stars: 'star', tag: 'a_run', explore: 'search', water: 'drop', forage: 'food', repair: 'build', gawk: 'search', shelter: 'house', chop: 'a_chop', fish: 'a_fish', sow: 'a_sow', swim: 'drop', arm: 'sword', fight: 'sword', hearth: 'a_fire' };
+    preach: 'p_priest', pray: 'p_priest', study: 'a_read', read: 'a_read', learn: 'grad', drink: 'a_music', serve: 'a_music', craft: 'a_craft', trade: 'a_talk', work: 'build', quarry: 'a_quarry', shaft: 'a_quarry', climb: 'a_run', dockwork: 'build', exercise: 'health', eat: 'a_eat', visit: 'a_talk', dance: 'a_music', stars: 'star', fl: 'star', tag: 'a_run', explore: 'search', water: 'drop', forage: 'food', repair: 'build', gawk: 'search', shelter: 'house', chop: 'a_chop', fish: 'a_fish', sow: 'a_sow', swim: 'drop', arm: 'sword', fight: 'sword', hearth: 'a_fire' };
   const taskIcon = (e) => e.dying ? 'm_sad' : e.burn > 0 ? 'a_fire' : e.fear > 0 ? 'a_run' : TASK_ICON[e.task] || 'smile';
   /* лицо-настроение по тому, что сейчас происходит */
   function moodOf(e) {
@@ -727,13 +731,20 @@
   /* ---------- слежка камерой ---------- */
   const followChip = h('button', 'follow'); followChip.style.display = 'none'; stage.appendChild(followChip);
   followChip.onclick = () => setFollow(null);
+  let followFl = false, flLost = 0;
+  function followFlight() { setFollow(null); followFl = true; flLost = 0; followChip.innerHTML = ''; followChip.appendChild(img(Icons.ui('star'))); followChip.appendChild(h('span', '', 'Слежу за полётом')); followChip.appendChild(h('em', '', '✕')); followChip.style.display = 'flex'; }
   function setFollow(id) {
-    followId = id; const e = id != null ? Life.byId(id) : null;
+    followFl = false; followId = id; const e = id != null ? Life.byId(id) : null;
     if (e) { People.setSel(e.id); followChip.innerHTML = ''; followChip.appendChild(face(e, 'rf')); followChip.appendChild(h('span', '', 'Слежу: ' + e.name)); followChip.appendChild(h('em', '', '✕')); followChip.style.display = 'flex'; }
     else { followChip.style.display = 'none'; }
   }
   /* камера плавно держит выбранного в середине видимой части сцены (над открытой панелью) */
   function followStep() {
+    if (followFl) {   /* камера за летательным аппаратом: держит его в середине, пока он в воздухе или на старте */
+      const f = typeof Flight !== 'undefined' ? Flight.focus() : null; if (!f) { if (++flLost > 240) setFollow(null); return; } flLost = 0;
+      const z = Math.max(view.z, 1.8), px = (f.x / W - .5) * W * cs, py = (f.y / H - .5) * H * cs;
+      view.z += (z - view.z) * .08; view.x += (-px * view.z - view.x) * .08; view.y += (-py * view.z - gapOY - view.y) * .08; applyView(); return;
+    }
     if (followId == null) return;
     const e = Life.byId(followId); if (!e || e.dying) { setFollow(null); return; }
     const st = stage.getBoundingClientRect(), pr = panel.classList.contains('open') ? panel.getBoundingClientRect() : null;
@@ -748,14 +759,14 @@
   function openPanel(name, force) {
     if (!force && openedPanel === name) { closePanel(); return; }
     closePicker(); openedPanel = name; panel.innerHTML = ''; panel.dataset.kind = name;
-    const titles = { elements: 'Элементы', brush: 'Кисть', weather: 'Небо и погода', world: 'Мир', goals: G.camp ? 'Цели дня' : 'Мудрец', settings: 'Настройки', people: 'Жители' };
+    const titles = { fly: 'Небо и полёты', era: 'Кампания', elements: 'Элементы', brush: 'Кисть', weather: 'Небо и погода', world: 'Мир', goals: G.camp ? 'Цели дня' : 'Мудрец', settings: 'Настройки', people: 'Жители' };
     const hd = h('div', 'phead'); hd.appendChild(h('span', '', titles[name])); const x = h('button', 'x'); x.title = 'Закрыть'; x.setAttribute('aria-label', 'Закрыть'); x.appendChild(img(Icons.ui('close'))); x.onclick = closePanel; hd.appendChild(x);
     const body = h('div', 'pbody'); panel.append(hd, body);
     /* ручка шторки: потянуть вниз — закрыть (удобно на телефоне) */
     const grip = h('div', 'pgrip'); panel.prepend(grip);
     let sy = null; const down = (ev) => { sy = ev.clientY; }, upf = (ev) => { if (sy != null && ev.clientY - sy > 50) closePanel(); sy = null; };
     for (const el of [grip, hd]) { el.addEventListener('pointerdown', down); el.addEventListener('pointerup', upf); }
-    ({ elements: pElements, brush: pBrush, weather: pWeather, world: pWorld, goals: pGoals, settings: pSettings, people: pPeople })[name](body);
+    ({ fly: pFly, era: pEra, elements: pElements, brush: pBrush, weather: pWeather, world: pWorld, goals: pGoals, settings: pSettings, people: pPeople })[name](body);
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', titles[name] || '');
     tidyRows(panel);
     if (People.setSocMark) People.setSocMark(name === 'people' && pv.tab === 'soc');   /* метки обществ над людьми — пока смотрим «Общества» */
@@ -855,15 +866,82 @@
     calEl = true; showModal(w);
   }
   function pWorld(body) {
+    flyRow(body, false);
+    /* режим мира: «Аркада» (как было) или «Реализм» — ничего из пустоты, голод и холод ранят, выживать приходится вместе */
+    if (typeof Era !== 'undefined' && Era.on) { const r = h('div', 'row'); r.appendChild(h('div', 'lbl', 'Кампания')); const b = btn('Эпоха: ' + Era.LIST[Era.idx].n, false, 'wide gold', Era.LIST[Era.idx].ic); b.onclick = () => openPanel('era', true); r.appendChild(b); body.appendChild(r); body.appendChild(h('div', 'hint', 'В кампании мир всегда в режиме «Реализм»: ничего из пустоты, голод и холод убивают. Если умрут все — игра окончена.')); }
+    else { const r = h('div', 'row'); r.appendChild(h('div', 'lbl', 'Режим мира'));
+      [[false, 'Аркада', 'star'], [true, 'Реализм', 'flame']].forEach(([v, t, ic]) => { const b = btn(t, !!G.real === v, '', ic); b.onclick = () => { setReal(v); Snd.sfx('tap'); openPanel('world', true); }; r.appendChild(b); });
+      body.appendChild(r);
+      body.appendChild(h('div', 'hint', G.real ? 'Реализм: дерево, камень и еду добывают только из мира (рубят деревья, бьют камень, охотятся, рыбачат, собирают травы, растят огороды). Голод и холод ранят и убивают — греться у очага или костра, запасы общие.' : 'Аркада: жители получают ресурсы с запасом, голод и холод только портят настроение.')); }
     const col = h('div', 'row'); body.appendChild(col);
     const add = (t, ic, f, cls) => { const b = btn(t, false, 'wide ' + (cls || ''), ic); b.onclick = f; col.appendChild(b); };
-    add('Новый мир', 'globe', () => confirmBox('Начать новый пустой мир? Текущий пропадёт (его можно сохранить в галерею).', () => { pushUndo(); newWorld('void'); closePanel(); }));
+    add('Новый мир', 'globe', () => confirmBox((typeof Era !== 'undefined' && Era.on ? 'Кампания закончится. ' : '') + 'Начать новый пустой мир? Текущий пропадёт (его можно сохранить в галерею).', () => { pushUndo(); newWorld('void'); closePanel(); }));
     { const zr = h('div', 'row zrow'); zr.appendChild(h('div', 'lbl', 'Масштаб')); [['−', 'Отдалить', () => zoomBtn(1 / 1.5)], ['Весь мир', 'Показать весь мир', () => { view.z = 1; view.x = 0; view.y = 0; applyView(); }], ['+', 'Приблизить', () => zoomBtn(1.5)]].forEach((q) => { const b = btn(q[0], false, ''); b.title = q[1]; b.setAttribute('aria-label', q[1]); b.onclick = () => { q[2](); Snd.sfx('tap'); }; zr.appendChild(b); }); zr.appendChild(h('div', 'hint', 'Колесо мыши или щипок — приблизить. Двигать: два пальца, правая кнопка мыши, стрелки или WASD, «Рука» сверху. Клавиша 0 — весь мир.')); body.appendChild(zr); }
     add('Сохранить в галерею', 'save', () => { closePanel(); galleryModal(true); });
     add('Галерея', 'folder', () => { closePanel(); galleryModal(false); });
     add('Настройки', 'gear', () => openPanel('settings', true));
     add('Главное меню', 'home', () => { closePanel(); showTitle(); });
   }
+  /* ---------- кампания «От пещеры до города» (era.js) ---------- */
+  function pEra(body) {
+    if (typeof Era === 'undefined' || !Era.on) { body.appendChild(h('div', 'hint', 'Кампания не идёт. Начать её можно в главном меню.')); return; }
+    const L = Era.LIST[Era.idx], g = Era.goal();
+    const top = h('div', 'erahead'); top.appendChild(img(Icons.ui(L.ic))); top.appendChild(h('div', '', '<b>' + L.n + '</b><small>Эпоха ' + (Era.idx + 1) + ' из 4</small>')); body.appendChild(top);
+    body.appendChild(h('div', 'hint', L.d));
+    if (g) {
+      body.appendChild(h('div', 'lbl', 'До эпохи «' + g.next.n + '»'));
+      const bar = (t, v, ok) => { const r = h('div', 'erabar' + (ok ? ' ok' : '')); r.appendChild(h('span', '', t)); const q = h('i'); const f = h('em'); f.style.width = Math.round(v * 100) + '%'; q.appendChild(f); r.appendChild(q); body.appendChild(r); };
+      bar('Знания: ' + g.knowN + ' из ' + g.needN, g.know, g.know >= 1);
+      bar('Поколение: нужны взрослые ' + g.genNeed + '-го, сейчас старшее взрослое — ' + g.gen + '-е', Math.min(1, g.gen / g.genNeed), g.gen >= g.genNeed);
+      body.appendChild(h('div', 'hint', 'Знания копят взрослые, дома, рождения и находки в шахтах. Новое поколение вырастает примерно за 8 минут игры (быстрее на ускорении).'));
+      const ul = h('ul', 'eralist'); for (const t of g.next.open) ul.appendChild(h('li', '', t)); body.appendChild(h('div', 'lbl', 'Откроется')); body.appendChild(ul);
+    } else { body.appendChild(h('div', 'hint', 'Род дошёл до Нового времени. Кампания пройдена — мир живёт дальше.')); flyRow(body, true); }
+    const live = Sim.ents.filter((e) => !e.z && !e.dying && !e.dead && e.name).length;
+    body.appendChild(h('div', 'hint', 'Жителей: ' + live + ' · прошло лет: ' + Era.years() + ' · старшее поколение: ' + Era.gen));
+    const lad = h('div', 'eraladder'); Era.LIST.forEach((q, i) => { const r = h('div', 'erastep' + (i < Era.idx ? ' done' : i === Era.idx ? ' now' : '')); r.appendChild(img(Icons.ui(i < Era.idx ? 'check' : q.ic))); r.appendChild(h('span', '', q.n)); lad.appendChild(r); }); body.appendChild(lad);
+    const rr = h('div', 'row'); const b = btn('Начать кампанию заново', false, 'wide', 'undo'); b.onclick = () => confirmBox('Начать кампанию сначала? Текущий род пропадёт.', () => startCampaign()); rr.appendChild(b); body.appendChild(rr);
+  }
+  const eraChip = h('button', 'erachip pb'); eraChip.title = 'Кампания: эпоха и что нужно до следующей'; eraChip.onclick = () => { Snd.sfx('tap'); openPanel('era'); };
+  $('#app').appendChild(eraChip);
+  function eraChipUpdate() {
+    const on = typeof Era !== 'undefined' && Era.on && title.classList.contains('hide'); eraChip.style.display = on ? '' : 'none'; if (!on) return;
+    const L = Era.LIST[Era.idx], g = Era.goal(), p = g ? Math.min(g.know, g.gen / g.genNeed) : 1;
+    eraChip.innerHTML = ''; eraChip.appendChild(img(Icons.ui(L.ic)));
+    const t = h('div', '', '<b>' + L.n + '</b><small>' + (g ? 'поколение ' + Era.gen + ' · ' + Math.round(p * 100) + '%' : 'кампания пройдена') + '</small>'); eraChip.appendChild(t);
+    const q = h('i'); const f = h('em'); f.style.width = Math.round(p * 100) + '%'; q.appendChild(f); eraChip.appendChild(q);
+  }
+  setInterval(() => { eraChipUpdate(); if (openedPanel === 'era' && !G.paused) { const sc = panel.querySelector('.pbody'), st = sc ? sc.scrollTop : 0; openPanel('era', true); const sc2 = panel.querySelector('.pbody'); if (sc2) sc2.scrollTop = st; } }, 1000);
+  function startCampaign() {
+    G.camp = false; lastMode = 'era'; title.classList.add('hide'); $('#app').classList.remove('intitle'); hideModal(); closePanel();
+    pushUndo(); newWorld('camp'); undoStack.length = 0;
+    Sky.set({ day: Sky.Y.year * 4 * Sky.Y.slen, time: .28 }); G.time = .28; seasonTick();   /* начало — весеннее утро */
+    Era.start(Sim); view.z = 1; view.x = 0; view.y = 0; applyView();
+    updateHud(); renderBar(); eraChipUpdate();
+    const w = h('div'); w.appendChild(h('div', 'phead', '<span>От пещеры до города</span>'));
+    w.appendChild(h('div', 'hint', 'Десять человек каменного века. Им предстоит пережить зимы и голод, завести семьи и через четыре поколения дойти до Нового времени: от хижин из шкур — к домам с черепицей и современным домам с большими окнами.'));
+    w.appendChild(h('div', 'hint', 'Мир всегда в режиме «Реализм»: еду, дерево и камень добывают только из мира, холод и голод убивают. Новых людей ставить нельзя — только рождаются. Если умрут все — игра окончена.'));
+    const r = h('div', 'row'); const a = btn('Начать', false, 'gold wide', 'play'); a.onclick = hideModal; r.appendChild(a); w.appendChild(r); showModal(w);
+  }
+  if (typeof Era !== 'undefined') {
+    Era.cb.change = (L, i) => {
+      eraChipUpdate(); Snd.sfx('ok');
+      const w = h('div'); w.appendChild(h('div', 'phead', '<span>Новая эпоха: ' + L.n + '</span>')); w.appendChild(h('div', 'hint', L.d));
+      const ul = h('ul', 'eralist'); for (const t of L.open) ul.appendChild(h('li', '', t)); w.appendChild(ul);
+      if (i >= 3) w.appendChild(h('div', 'hint', '<b>Кампания пройдена!</b> Род дошёл до Нового времени за ' + Era.gen + ' поколений. Мир живёт дальше.'));
+      const r = h('div', 'row'); const a = btn('Дальше', false, 'gold wide', 'play'); a.onclick = hideModal; r.appendChild(a); w.appendChild(r); showModal(w);
+    };
+    Era.cb.over = (sm) => {
+      eraChipUpdate();
+      const w = h('div'); w.appendChild(h('div', 'phead', '<span>Род угас</span>'));
+      w.appendChild(h('div', 'hint', 'Не осталось ни одного человека. Игра окончена.'));
+      w.appendChild(h('div', 'hint', 'Эпоха: ' + sm.era + ' · поколений: ' + sm.gen + ' · прожито лет: ' + sm.years + ' · больше всего жителей: ' + sm.peak + ' · родилось: ' + sm.born));
+      const r = h('div', 'row');
+      const a = btn('Новая кампания', false, 'gold', 'undo'); a.onclick = () => startCampaign();
+      const b = btn('Главное меню', false, '', 'home'); b.onclick = () => { hideModal(); if (typeof Era !== 'undefined') { Era.stop(); Sim.realism = !!G.real; } showTitle(); };
+      r.append(a, b); w.appendChild(r); showModal(w);
+    };
+  }
+  function setReal(v) { G.real = !!v; Sim.realism = G.real; saveSet(); updateHud(); toast(G.real ? 'Реализм: ничего из пустоты, голод и холод опасны' : 'Аркада: ресурсы с запасом, без голода и холода'); }
   function pSettings(body) {
     const mk = (title, opts, cur, set) => { const r = h('div', 'row'); r.appendChild(h('div', 'lbl', title)); opts.forEach((o) => { const b = btn(o[1], cur() === o[0], '', o[2]); b.onclick = () => { set(o[0]); Snd.sfx('tap'); openPanel('settings', true); }; r.appendChild(b); }); body.appendChild(r); };
     mk('Звук', [[true, 'Вкл', 'sound'], [false, 'Выкл', 'mute']], () => G.sound, (v) => { G.sound = v; Snd.on = v; saveSet(); });
@@ -889,6 +967,52 @@
   /* ---------- окна ---------- */
   const modal = $('#modal');
   function showModal(node) { modal.innerHTML = ''; const box = h('div', 'box pb gold'); box.appendChild(node); modal.appendChild(box); modal.classList.add('on'); }
+  /* ---------- небо: летательные аппараты, открытки из полётов (flight.js) ---------- */
+  function flyRow(body, always) {
+    if (typeof Flight === 'undefined' || (!always && !Flight.crafts.length && !Flight.st.trips.length)) return;
+    const r = h('div', 'row'); r.appendChild(h('div', 'lbl', 'Небо'));
+    const L = Flight.status(), b = btn(L.length ? L.map((q) => q.kind + ' «' + q.name + '» — ' + q.st).join('; ') : 'Летательных аппаратов пока нет', false, 'wide', 'star');
+    b.onclick = () => openPanel('fly', true); r.appendChild(b); body.appendChild(r);
+  }
+  function cardImg(k, cls) { const im = h('img', 'flpic' + (cls ? ' ' + cls : '')); if (typeof FLA !== 'undefined' && FLA[k]) im.src = FLA[k]; im.alt = ''; return im; }
+  function tripView(t, big) {
+    const w = h('div', 'fltrip' + (big ? ' big' : ''));
+    if (t.card) w.appendChild(cardImg(t.card, big ? 'big' : ''));
+    const tx = h('div', 'fltx'); tx.appendChild(h('b', '', t.kind + ' «' + t.ship + '» — ' + t.dest)); tx.appendChild(h('small', '', (t.day ? t.day + ' · ' : '') + 'экипаж: ' + (t.crew.join(', ') || '—')));
+    tx.appendChild(h('div', 'hint', t.story)); for (const g of t.gifts) tx.appendChild(h('div', 'flgift', g));
+    if (t.next) tx.appendChild(h('div', 'flgift', 'Удачный полёт: учёные взялись за новый аппарат — ' + t.next.toLowerCase() + '.'));
+    w.appendChild(tx); return w;
+  }
+  function pFly(body) {
+    if (typeof Flight === 'undefined') return;
+    const L = Flight.status();
+    body.appendChild(h('div', 'hint', 'Когда люди станут достаточно развиты' + (typeof Era !== 'undefined' && Era.on ? ' (Новое время)' : ' (своё общество, дом с библиотекой или мастерской, четверо взрослых)') + ', изобретатель задумает летательный аппарат: махолёт, потом дирижабль, потом звездолёт. Испытания бывают неудачными: глохнет мотор, бьют птицы, молнии и метеориты. Улетевший возвращается через день-два — с открыткой и гостинцами.'));
+    if (L.length) { body.appendChild(h('div', 'lbl', 'Аппараты')); const ul = h('ul', 'eralist'); for (const q of L) ul.appendChild(h('li', '', '<b>' + q.kind + ' «' + q.name + '»</b> — ' + q.st + (q.prog != null ? ' ' + Math.round(q.prog * 100) + '%' + (q.stall ? ', ждут стройматериалы' : '') : '') + (q.fix ? ', нужен ремонт' : '') + (q.burn ? ', горит!' : '') + (q.crew.length ? ' · на борту: ' + q.crew.join(', ') : '') + (q.trips ? ' · полётов: ' + q.trips : ''))); body.appendChild(ul); }
+    if (Flight.focus()) { const r = h('div', 'row'); const b = btn('Смотреть полёт', false, 'gold wide', 'lens'); b.onclick = () => { closePanel(); followFlight(); }; r.appendChild(b); body.appendChild(r); }
+    body.appendChild(h('div', 'lbl', 'Альбом полётов'));
+    if (!Flight.st.trips.length) body.appendChild(h('div', 'hint', 'Пока никто не возвращался из полёта.'));
+    for (const t of Flight.st.trips) body.appendChild(tripView(t, false));
+  }
+  /* приглашение посмотреть: испытание началось или корабль возвращается */
+  let flCall = null;
+  function flyCall(c, msg) {
+    if (!title.classList.contains('hide')) return;
+    if (flCall) flCall.remove();
+    const el = h('div', 'flcall pb'); el.appendChild(img(Icons.ui('star'))); el.appendChild(h('span', '', msg));
+    const b = btn('Смотреть', false, 'gold', 'lens'); b.onclick = () => { Snd.sfx('tap'); followFlight(); el.remove(); flCall = null; }; el.appendChild(b);
+    const x = h('button', 'flx', '✕'); x.onclick = () => { el.remove(); flCall = null; }; el.appendChild(x);
+    $('#app').appendChild(el); flCall = el; setTimeout(() => { if (flCall === el) { el.remove(); flCall = null; } }, 12000);
+  }
+  /* открытка: вернулись из полёта — карточка в углу, по нажатию открывается целиком */
+  let flCard = null;
+  function flyTrip(t) {
+    if (!title.classList.contains('hide')) return;
+    if (flCard) flCard.remove();
+    const el = h('button', 'flcard pb'); if (t.card) el.appendChild(cardImg(t.card)); const tx = h('div', ''); tx.appendChild(h('b', '', t.kind + ' «' + t.ship + '» вернулся')); tx.appendChild(h('small', '', t.dest + ' · открыть открытку')); el.appendChild(tx);
+    el.onclick = () => { Snd.sfx('tap'); el.remove(); flCard = null; const w = h('div'); w.appendChild(h('div', 'phead', '<span>Открытка из полёта</span>')); w.appendChild(tripView(t, true)); const r = h('div', 'row'); const a = btn('Альбом полётов', false, '', 'star'); a.onclick = () => { hideModal(); openPanel('fly'); }; const ok2 = btn('Закрыть', false, 'gold', 'check'); ok2.onclick = hideModal; r.append(a, ok2); w.appendChild(r); showModal(w); };
+    $('#app').appendChild(el); flCard = el; setTimeout(() => { if (flCard === el) { el.remove(); flCard = null; } }, 25000);
+  }
+  if (typeof Flight !== 'undefined') { Flight.cb.watch = flyCall; Flight.cb.trip = flyTrip; }
   function hideModal() { modal.classList.remove('on'); modal.innerHTML = ''; }
   modal.addEventListener('pointerdown', (e) => { if (e.target === modal) hideModal(); });
   /* выбор отношений двух обществ */
@@ -958,6 +1082,7 @@
     if (isTool(k)) {
       const t = k.slice(2);
       if (t === 'ERASE') Sim.paint(x, y, G.size, 0, sq, true, 1);
+      else if ((t === 'CHILD' || t === 'HUMAN' || (TOOLS[t] && TOOLS[t].form)) && typeof Era !== 'undefined' && Era.on) { if (first) toast('В кампании новые люди только рождаются'); }
       else if (t === 'CHILD') { if (first || ptr.held % 36 === 0) Sim.spawnEnt(x, y, false, People.randomForm(), null, { kid: true }); }
       else if (t === 'LIGHTNING') { if (first || ptr.held % 28 === 0) Sim.lightning(x); }
       else if (t === 'METEOR') { if (first || ptr.held % 40 === 0) { const vx = (Math.random() < .5 ? -1 : 1) * (1 + Math.random() * .6), vy = 2; const x0 = x - vx * (y / vy); Sim.meteor(Math.max(3, Math.min(W - 4, x0)), vx > 0 ? 1 : -1, vx); } }
@@ -1070,7 +1195,8 @@
     hero.append(bub, cv);
     const menu = h('div', 'menu');
     const mb = (txt, ic, sm, f, cls) => { const b = h('button', 'btn pb ' + (cls || '')); b.appendChild(img(Icons.ui(ic))); b.appendChild(document.createTextNode(txt)); if (sm) b.appendChild(h('small', '', sm)); b.onclick = () => { Snd.init(); Snd.resume(); Snd.sfx('tap'); f(); }; menu.appendChild(b); };
-    mb('Свободный режим', 'pencil', '', () => startGame(false), 'gold');
+    mb('Кампания', 'flame', 'от пещеры до города', () => startCampaign(), 'gold');
+    mb('Свободный режим', 'pencil', '', () => startGame(false));
     mb('Галерея', 'folder', '', () => { galleryModal(false); });
     const tb = h('div', 'tbar'); const snd = h('button', 'mini pb'); const sIc = img(Icons.ui(G.sound ? 'sound' : 'mute')); snd.appendChild(sIc);
     snd.onclick = () => { G.sound = !G.sound; Snd.on = G.sound; sIc.src = Icons.ui(G.sound ? 'sound' : 'mute'); saveSet(); Snd.init(); };
@@ -1082,6 +1208,7 @@
   /* игра всегда начинается с пустой карты; из главного меню в тот же режим возвращаемся в тот же мир, смена режима начинает с пустоты */
   let lastMode = null;
   function startGame(camp, keepWorld) {
+    if (typeof Era !== 'undefined' && Era.on) { Era.stop(); Sim.realism = !!G.real; }
     G.camp = !!camp; title.classList.add('hide'); $('#app').classList.remove('intitle'); hideModal();
     if (!keepWorld && lastMode !== !!camp) { newWorld('void'); undoStack.length = 0; }
     lastMode = !!camp;
@@ -1157,6 +1284,7 @@
   Sky.set({ time: G.time, auto: G.tcycle, lock: G.biome, slen: G.slen, day: G.sday, dsec: G.dsec });
   layout(true); newWorld('void'); seasonTick();
   if (!exists(G.sel)) G.sel = 'WATER';
+  Sim.realism = !!G.real;   /* режим мира из настроек */
   renderBar(); updateHud(); buildTitle(); $('#app').classList.add('intitle'); fixK(document.body);
   if (window.Telegram && Telegram.WebApp) { try { Telegram.WebApp.ready(); Telegram.WebApp.expand(); } catch (e) { } }
   requestAnimationFrame(loop);

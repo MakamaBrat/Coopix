@@ -99,7 +99,11 @@ const People = (function () {
     vest: ['.kJJnnJJk.', '.kjJWWJjk.', '.kjJWWJjk.', '.kYYWWYYk.', '.khJWWJhk.', '.khjWWjhk.', '.kopppPok.'],
     suit: ['.kXXXXXXk.', '.kxXRbXxk.', '.kxXXXXxk.', '.kxXXXXxk.', '.kxXXXXxk.', '.kXXXXXXk.', '.kxXXXXxk.'],
     gi: ['.kNNNNNNk.', '.kNNNNNNk.', '.kNNNNNNk.', '.kNNNNNNk.', '.khRRRRhk.', '.khNNNNhk.', '.koNNNNok.'],
-    leather: ['.kJJnnJJk.', '.kjYWWYjk.', '.kjJWWJjk.', '.kjYWWYjk.', '.khJWWJhk.', '.khjWWjhk.', '.kopppPok.']
+    leather: ['.kJJnnJJk.', '.kjYWWYjk.', '.kjJWWJjk.', '.kjYWWYjk.', '.khJWWJhk.', '.khjWWjhk.', '.kopppPok.'],
+    hide: ['.kSFFFFFk.', '.kSSFfFFk.', '.kSFFEFfk.', '.kSFfFEFk.', '.khFEFfhk.', '.khFfFEhk.', '.kfFMfMfk.'],       /* каменный век: шкура через плечо */
+    hidef: ['.kSFFFFSk.', '.kSFfFFSk.', '.kSFEFfSk.', '.kSfFFEfk.', '.khFEFfhk.', '.khFfFEhk.', '.kfFMMMfk.'],      /* шкура у женщин: на обоих плечах */
+    furcoat: ['.kEEEEEEk.', '.kFfFFfFk.', '.kFFEFfFk.', '.kfFFfFFk.', '.khFfFFhk.', '.khFFfFhk.', '.kEEEEEEk.'],    /* зимняя меховая накидка */
+    tunic: ['.kTTnnTTk.', '.kTTTTTTk.', '.kTTTTTtk.', '.kTTTTTtk.', '.khTTTthk.', '.khMMMMhk.', '.kTTTTTtk.']      /* льняная туника с поясом */
   };
   const LEGS = {
     jeans: ['..kPppPk..', '..kPppPk..', '..kPppPk..', '..kPppPk..', '..kgppgk..', '..kkkkkk..'],
@@ -123,7 +127,10 @@ const People = (function () {
     armor: ['..kXxXxk..', '..kXxXxk..', '..kXxXxk..', '..kXxXxk..', '..kxxxxk..', '..kkkkkk..'],
     robe: ['..kVVVvk..', '..kVVVvk..', '..kVVVvk..', '..kVVVvk..', '..kvVVvk..', '..kkkkkk..'],
     suit: ['..kXXxXk..', '..kXXxXk..', '..kXXxXk..', '..kXXxXk..', '..kxxxxk..', '..kkkkkk..'],
-    gi: ['..kNNNNk..', '..kNNNNk..', '..kNNNNk..', '..kNNNNk..', '..kxxxxk..', '..kkkkkk..']
+    gi: ['..kNNNNk..', '..kNNNNk..', '..kNNNNk..', '..kNNNNk..', '..kxxxxk..', '..kkkkkk..'],
+    hidel: ['.kFfEFfFk.', '.kfkFkfFk.', '..kSDSDk..', '..kSDSDk..', '..kMMMMk..', '..kkkkkk..'],   /* юбка из шкуры с бахромой, босые ноги в обмотках */
+    furlegs: ['..kFffFk..', '..kFffFk..', '..kfFFfk..', '..kFffFk..', '..kEEEEk..', '..kkkkkk..'],   /* меховые штаны */
+    tunicl: ['..kTttTk..', '..kSDSDk..', '..kSDSDk..', '..kSDSDk..', '..kMBMBk..', '..kkkkkk..']   /* подол туники, сандалии */
   };
   /* предметы поверх: [строка, столбец в 14-сетке, символ] */
   const STAFF = []; for (let r = 4; r <= 21; r++) STAFF.push([r, 11, 'M']); STAFF.push([1, 10, 'O'], [1, 11, 'O'], [1, 12, 'O'], [2, 10, 'O'], [2, 11, 'O'], [2, 12, 'O'], [0, 11, 'O'], [3, 11, 'O']);
@@ -205,8 +212,8 @@ const People = (function () {
     const sk = skirt && (F.legs === 'jeans' || F.legs === 'slacks'), key = form + '~f' + (sk ? 's' : '');
     if (!FORMS[key]) {
       /* обычная горожанка: своя причёска (хвост, пучок, каре, кудри), у части — платье; в рабочей каске и капюшоне — как у всех */
-      const own = F.femHead && F.head === F.normHead, fh = own ? F.femHead : (F.head === 'spiky' ? 'bob' : F.head), updo = own && fh === 'tail', dress = own && F.femDress && F.body === F.normBody;
-      FORMS[key] = Object.assign({}, F, { head: femHead(fh, updo), body: dress ? 'dress' : F.body, legs: dress ? 'dress' : sk ? 'skirt' : F.legs, props: (NO_HAIR[fh] || updo ? [] : HAIR_PROPS).concat(F.props || []), town: false, fem: true });
+      const own = F.femHead && F.head === F.normHead, fh = own ? F.femHead : (F.head === 'spiky' ? 'bob' : F.head), updo = own && fh === 'tail', dress = (own || F.femBody) && F.femDress && F.body === F.normBody;
+      FORMS[key] = Object.assign({}, F, { head: femHead(fh, updo), body: dress ? (F.femBody || 'dress') : F.body, legs: dress ? (F.femLegs || 'dress') : sk ? 'skirt' : F.legs, props: (NO_HAIR[fh] || updo ? [] : HAIR_PROPS).concat(F.props || []), town: false, fem: true });
     }
     return key;
   }
@@ -322,6 +329,7 @@ const People = (function () {
   }
   function festival() {
     if (typeof Sky === 'undefined' || !Sky.Y) return 0; const Y = Sky.Y;
+    if (typeof Era !== 'undefined' && Era.on && Era.idx < 3) return 0;   /* кампания: карнавал и Новый год с костюмами — только в Новое время */
     if (Y.dos !== Y.slen - 1 || Y.time < .4) return 0;
     const kind = Y.season === 3 ? 1 : Y.season === 2 ? 2 : 0; if (!kind) return 0;
     if (fest.day !== Y.day) { fest.day = Y.day; fest.v = festOK(kind, Y) ? kind : 0; }
@@ -363,9 +371,55 @@ const People = (function () {
     if (e.dead || e.dying) return e._wk && FORMS[e._wk] ? e._wk : base;   /* тело остаётся в той одежде, в которой человек умер */
     return e._wk = wear0(e, base, F);
   }
+  /* ---------- кампания: одежда эпохи (Era.idx 0–2; в Новое время — обычная современная) ----------
+     каменный век — шкуры (зимой меховая накидка и штаны), древний мир — льняные туники и длинные платья (зимой плащ),
+     средневековье — крашеные туники и жилеты с сапогами, платья и передники; на войне — латы. Голова, причёска, борода — свои. */
+  const HIDE = [[150, 100, 60], [120, 84, 52], [172, 128, 84], [98, 72, 50], [140, 110, 80]];
+  const LINEN = [[216, 198, 160], [198, 178, 140], [176, 156, 120], [160, 120, 86], [150, 154, 110]];
+  const DYED = [[128, 42, 44], [52, 72, 124], [72, 104, 62], [136, 104, 52], [94, 62, 106], [112, 80, 52], [40, 84, 96]];
+  const WOOL = [[92, 100, 70], [110, 80, 56], [70, 70, 84], [120, 60, 50]];
+  function eraForm(base, F, ei, v, winter, war) {
+    const key = base + '@era' + ei + (winter ? 'w' : '') + (war ? 'a' : '') + ':' + (v % 35);
+    if (FORMS[key]) return key;
+    const at = (L, k) => L[k % L.length], cream = [236, 220, 190];
+    let body, legs, pal, femBody, femLegs;
+    if (ei === 0) {
+      const h = at(HIDE, v), hp = { F: h, f: mul(h, .72), E: mix(h, cream, .5), M: [84, 54, 32], B: [70, 46, 30] };
+      if (winter) { body = 'furcoat'; legs = 'furlegs'; pal = Object.assign(hp, { E: mix(h, [250, 246, 236], .7) }); femBody = 'furcoat'; femLegs = 'furlegs'; }
+      else { body = 'hide'; legs = 'hidel'; pal = hp; femBody = 'hidef'; femLegs = 'hidel'; }
+    } else if (ei === 1) {
+      const t = at(LINEN, v), lp = { T: t, t: mul(t, .8), n: mix(t, cream, .5), M: [110, 74, 44], B: [90, 60, 36] };
+      if (winter) { const w = at(WOOL, v >> 2); body = 'cloak'; legs = 'boots'; pal = Object.assign(lp, { G: w, e: mul(w, .72), M: [110, 74, 44], J: [96, 70, 48], j: [70, 50, 34], n: w }); femBody = 'cloak'; femLegs = 'gown'; }
+      else { body = 'tunic'; legs = 'tunicl'; pal = lp; femBody = 'gown'; femLegs = 'gown'; }
+    } else {
+      const d = at(DYED, v), l = at(LINEN, v >> 3), hose = at([[70, 56, 44], [60, 60, 70], [96, 74, 50], [50, 62, 50]], v >> 1);
+      const mp = { T: d, t: mul(d, .74), n: mix(l, cream, .4), J: hose, j: mul(hose, .75), M: [70, 46, 30], W: l, w: mul(l, .85), N: d, B: [60, 40, 30] };
+      if (war) { body = 'armor'; legs = 'armor'; pal = Object.assign(mp, { h: [128, 138, 158], o: [96, 104, 124] }); }
+      else if (winter) { const w = at(WOOL, v >> 2); body = 'cloak'; legs = 'boots'; pal = Object.assign(mp, { G: w, e: mul(w, .72), n: w }); femBody = 'cloak'; femLegs = 'gown'; }
+      else {
+        if ((v >> 2) % 2) { body = 'vest'; pal = Object.assign(mp, jacketPal(d), { W: l, w: mul(l, .85), Y: d }); } else { body = 'tunic'; pal = mp; }
+        legs = 'boots';
+        if ((v >> 3) % 2) { femBody = 'apron'; femLegs = 'maidskirt'; } else { femBody = 'gown'; femLegs = 'gown'; }
+      }
+    }
+    FORMS[key] = Object.assign({}, F, { body, legs, normBody: body, femDress: !!femBody, femBody, femLegs, pal: Object.assign({}, F.pal || {}, pal), beard: ei === 0 ? (v % 3) !== 0 : F.beard, town: false, costume: false });
+    return key;
+  }
+  function eraWear(e, base, F, ei) {
+    const age = e.age || 0, v = e.seed | 0, sea = (typeof Sky !== 'undefined' && Sky.Y) ? Sky.Y.season : 1;
+    const winter = sea === 3 && !(e.room && e.phase === 'do') && age >= 2;
+    const war = ei === 2 && age >= 18 && e.weapon && atWar(e);
+    let k = eraForm(base, F, ei, v, winter, war);
+    if (ei === 2 && age >= 18 && !e.fem && (e.task === 'wed' || (e.wedDay != null && typeof Sky !== 'undefined' && Sky.day === e.wedDay))) k = k;   /* у жениха — своя лучшая одежда */
+    if (ei === 2 && age >= 18 && e.fem && (e.task === 'wed' || (e.wedDay != null && typeof Sky !== 'undefined' && Sky.day === e.wedDay))) return dressAs(base, 'bride');
+    if (ei === 2 && age >= 16) { const o = TASK_OUT[e.task]; if (o === 'priest' || o === 'scholar' || o === 'farmer') { const O = OUTFIT[o], key = base + '@' + o; if (!FORMS[key]) FORMS[key] = Object.assign({}, F, { head: O.head || F.head, hat: O.head ? O.hat : F.hat, body: O.body, legs: O.legs, props: O.head ? [] : F.props, pal: Object.assign({}, F.pal || {}, O.pal || {}), town: false }); return key; } }
+    if (age >= 70) { const key = k + '@old'; if (!FORMS[key]) FORMS[key] = Object.assign({}, FORMS[k], { props: (FORMS[k].props || []).concat(CANE), town: false }); k = key; }
+    return ei === 2 ? crowned(e, k) : k;
+  }
   /* порядок: купание → сон → свадьба → урок → работа → война → праздник → зима на улице → возраст и лето; глава — в короне */
   function wear0(e, base, F) {
     if (!(base === 'ref' || F.town)) return base;   /* рыцарь, космонавт, костюмы из меню — не переодеваются */
+    if (typeof Era !== 'undefined' && Era.on && Era.idx < 3) return eraWear(e, base, F, Era.idx);   /* кампания: одежда своей эпохи */
     const age = e.age || 0, v = e.seed | 0, sea = (typeof Sky !== 'undefined' && Sky.Y) ? Sky.Y.season : 1;
     if (e.task === 'swim') {   /* купается: плавки / купальник; дети и девочки до 18 — слитный */
       const w = v % SWIMC.length, kind = e.fem ? (age >= 18 ? 'b' : 'o') : 'm', key = base + '@swim' + kind + w;
@@ -422,7 +476,7 @@ const People = (function () {
   const rigCache = {};
   function rig(form) {
     if (rigCache[form]) return rigCache[form];
-    const F = FORMS[form] || FORMS.ref, g = base(form), at = (r) => g[r + HAT], skirt = ({ dress: 2, skirt: 2, maidskirt: 2, coatlegs: 2, gown: 5 })[F.legs] || 0;
+    const F = FORMS[form] || FORMS.ref, g = base(form), at = (r) => g[r + HAT], skirt = ({ dress: 2, skirt: 2, maidskirt: 2, coatlegs: 2, gown: 5, hidel: 2 })[F.legs] || 0;
     const R = { head: [], torso: [], armSym: [[], []], legs: [[], []], props: F.props || [], back: F.back || [], skirt, noBlink: !!F.noBlink };
     for (let r = -3; r <= 9; r++) R.head.push(at(r).slice());
     for (let r = 10; r <= 16 + skirt; r++) { const row = at(r).slice(); if (r >= 11 && r <= 15) for (const x of [3, 4, 9, 10]) row[x] = '.';
@@ -468,7 +522,7 @@ const People = (function () {
     return eyes;
   }
   const NEUTRAL = { dy: 0, hdy: 0, hx: 0, lean: 0, look: 0, blink: 0, mouth: 0, al: [.2, 4], ar: [.2, 4], ll: 0, lr: 0, dl: 0, dr: 0, up: 0, tool: 0, sit: 0, belly: 0, blanket: 0 };
-  const SLEEVED = { jacket: 1, tee: 1, hoodie: 1, vest: 1, leather: 1, pirate: 1 }, NOHAT = { straw: 1, helm: 1, wizard: 1, space: 1, ninja: 1, hardhat: 1, cap: 1, bandana: 1 };
+  const SLEEVED = { jacket: 1, tee: 1, hoodie: 1, vest: 1, leather: 1, pirate: 1, tunic: 1 }, NOHAT = { straw: 1, helm: 1, wizard: 1, space: 1, ninja: 1, hardhat: 1, cap: 1, bandana: 1 };
   /* сидячие ноги. sit: 1 — на стуле/лавке/кровати (бедро вперёд, голень вниз), 2 — на земле (ноги вытянуты), 3 — на одном колене */
   function sitLegs(R, P, put, hip) {
     const pick = (rows, last) => { const rr = last ? [rows[rows.length - 2] || ''] : rows; for (const row of rr) for (const ch of row) if (ch !== '.' && ch !== 'k') return ch; return last ? 'B' : 'P'; };
@@ -860,6 +914,8 @@ const People = (function () {
     if (!st.rot) {
       if (e.carry != null) { const p = Life.byId(e.carry); if (p && p.carriedBy === e.id) { P.al = [2.8, 1.2]; P.ar = [2.8, .8]; } }
       if (e.task === 'carrykid' && e.kidId != null) { const k = Life.byId(e.kidId); if (k && k.heldBy === e.id) { P.al = [2.0, 1.8]; P.ar = [2.4, 1.4]; } else if (k && k.rideOn === e.id) { P.al = [1.0, -1.4]; P.ar = [1.2, -1.6]; } }
+      if (e.para) { P.al = [1.0, -3.4]; P.ar = [1.0, -3.4]; P.look = -1; P.mouth = 1; }   /* на парашюте: держится за стропы */
+      else if (e.gaze > 0 && !P.sit && !e.walk && !(e.cheerT > 0) && !(e.waveT > 0)) { P.look = -1; P.mouth = 1; if ((e.id & 1) && e.age >= 3) P.ar = [3.0, -2.6]; }   /* смотрит в небо, показывает рукой */
       if (e.waveT > 0 && !(e.waveDelay > 0) && !P.sit) { const w = Math.sin(T / 8 + e.id); P.ar = [2.6 + w * .8, -2.8]; if (e.waveTwo) P.al = [2.6 - w * .8, -2.8]; P.mouth = 3; }   /* рука поднята сбоку от головы и качается */
       if (e.greet && e.greet.t > 0 && !e.walk) { P.ar = [3.8, 1.4 + Math.sin(T / 5) * .5]; P.mouth = 3; P.look = 1; }
       if (e.hugT > 0 && e.hugWith != null && !P.sit && !e.walk) {   /* объятия (и поцелуй): шаг навстречу, передняя рука обнимает за спину, задняя — через грудь */
@@ -1255,6 +1311,7 @@ const People = (function () {
     if (typeof Houses !== 'undefined') Houses.drawFg(lctx, amb, ambKey, T, night);
     if (typeof Works !== 'undefined') Works.drawFg(lctx, T, amb);
     if (typeof Arms !== 'undefined') Arms.draw(lctx, T);
+    if (typeof Flight !== 'undefined') Flight.draw(lctx, T, amb, ambKey, night);   /* площадки, корабли, гости, тарелка (за людьми) */
     /* порядок: кто на плечах — позади взрослого, кого несут на руках — впереди */
     const order = ents.filter((o) => o.rideOn != null).concat(ents.filter((o) => o.rideOn == null && o.heldBy == null && o.carriedBy == null), ents.filter((o) => o.heldBy != null || o.carriedBy != null));
     for (const e of order) {
