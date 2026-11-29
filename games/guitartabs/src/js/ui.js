@@ -89,12 +89,19 @@
     const el = sc && sc.scroller ? sc.scroller() : $("#view");
     if (el) tp.scroll = el.scrollTop;
   }
+  /* анимация смены экрана: push — вперёд по стеку, pop — назад, tab — другая вкладка; refresh без анимации */
+  let motion = "";
+  const RM = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)");
   function render() {
     const tp = top();
     const sc = GT.screens[tp.s];
     if (GT.curScreen && GT.curScreen.unmount) GT.curScreen.unmount();
     const view = $("#view");
-    view.className = "view v-" + tp.s;
+    const mv = RM && RM.matches ? "" : motion;
+    motion = "";
+    view.className = "view v-" + tp.s + (mv ? " mv-" + mv : "");
+    /* класс снимается по окончании анимации (или через 0,7 с, если анимации не шли — например, вкладка в фоне) */
+    if (mv) setTimeout(() => view.classList.remove("mv-" + mv), 700);
     view.innerHTML = sc.html(tp);
     GT.curScreen = sc;
     if (sc.mount) sc.mount(view, tp);
@@ -110,12 +117,14 @@
   GT.go = (s, params) => {
     saveScroll();
     nav.stacks[nav.tab].push(Object.assign({ s }, params || {}));
+    motion = "push";
     render();
   };
   GT.back = () => {
     const st = nav.stacks[nav.tab];
     if (st.length > 1) {
       st.pop();
+      motion = "pop";
       render();
       return true;
     }
@@ -130,6 +139,7 @@
     saveScroll();
     if (name === nav.tab && nav.stacks[name].length > 1 && reset !== false) nav.stacks[name].length = 1, (nav.stacks[name][0].scroll = 0);
     if (name === "player" && nav.tab !== "player") nav.from = nav.tab;
+    motion = name === nav.tab ? "" : "tab";
     nav.tab = name;
     render();
   };
@@ -165,9 +175,9 @@
     return (
       '<div class="row" data-act="open" data-id="' + esc(s.id) + '">' +
       '<div class="cover">' + GT.art.cover(s) + "</div>" +
-      '<div class="meta"><div class="tt">' + esc(GT.title(s)) + lock + '</div><div class="ar">' + esc(GT.artist(s)) + (opts.kind ? ' <span class="kind">· ' + kind + "</span>" : "") + "</div></div>" +
+      '<div class="meta"><div class="tt"><span class="tt-x">' + esc(GT.title(s)) + "</span>" + lock + '</div><div class="ar">' + esc(GT.artist(s)) + (opts.kind ? ' <span class="kind">· ' + kind + "</span>" : "") + "</div></div>" +
       '<button class="ibtn star' + (GT.isFav(s.id) ? " on" : "") + '" data-act="fav" data-id="' + esc(s.id) + '" aria-label="' + t("В избранное", "Favorite") + '">' + ic("star", "", GT.isFav(s.id)) + "</button>" +
-      (r ? '<div class="pill">' + r.toFixed(1) + "</div>" : '<div class="pill dim">—</div>') +
+      (r ? '<div class="pill">' + GT.art.ui("star") + r.toFixed(1) + "</div>" : "") +
       "</div>"
     );
   };
@@ -247,6 +257,7 @@
     GT.$$('[data-act="fav"][data-id="' + CSS.escape(el.dataset.id) + '"]').forEach((b) => {
       b.classList.toggle("on", on);
       b.innerHTML = ic("star", "", on);
+      if (on) { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
     });
     GT.toast(on ? t("Добавлено в избранное", "Added to favorites") : t("Убрано из избранного", "Removed from favorites"), 1400);
     if (top().s === "favorites") GT.refresh();

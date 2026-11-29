@@ -97,7 +97,17 @@
     hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11"/><path d="M11 10.5V4a1.5 1.5 0 0 1 3 0v6.5"/><path d="M14 10.5V5.5a1.5 1.5 0 0 1 3 0V13"/><path d="M17 9.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1a7 7 0 0 1-5.6-2.8L3.8 15a1.6 1.6 0 0 1 2.4-2.1L8 14.5"/>',
     folder: '<path d="M3.5 6.5a2 2 0 0 1 2-2H10l2 2.5h6.5a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
   };
+  /* значок из атласа владельца (GT.UIC, генерируется в img.js) вместо своего: имя у нас -> имя в атласе; prev = зеркальный next */
+  const UMAP = { heart: "heart", star: "star", play: "play", pause: "pause", next: "next", prev: "next", loop: "repeat", guitar: "guitar", mysongs: "playlist", download: "download" };
+  const fromAtlas = (name, cls, filled) => {
+    const g = GT.UIC && UMAP[name] && GT.UIC[UMAP[name]];
+    if (!g) return null;
+    let body = g.replace(/fill="url\(#amber\)"/g, 'class="f"').replace(/url\(#amber\)|#ffbe72/g, "currentColor");
+    if (name === "prev") body = '<g transform="matrix(-1 0 0 1 24 0)">' + body + "</g>";
+    return '<svg class="ic ' + (cls || "") + '" viewBox="0 0 24 24" fill="' + (filled ? "currentColor" : "none") + '" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + "</svg>";
+  };
   GT.ic = (name, cls, filled) =>
+    fromAtlas(name, cls, filled) ||
     '<svg class="ic ' + (cls || "") + '" viewBox="0 0 24 24" fill="' + (filled ? "currentColor" : "none") +
     '" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[name] || "") + "</svg>";
 })();

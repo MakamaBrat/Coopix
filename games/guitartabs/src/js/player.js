@@ -140,12 +140,15 @@
   function html() {
     if (!P.song) {
       return GT.hdr({ title: t("Плеер", "Player") }) +
-        '<div class="pad"><div class="empty">' + ic("guitar") + "<h3>" + t("Ничего не играет", "Nothing playing") + "</h3><p>" + t("Выберите песню в библиотеке — здесь появятся табы, аккорды и управление.", "Pick a song in the library — tabs, chords and controls will show up here.") +
+        '<div class="pad"><div class="empty">' + (GT.art.icon("i_head") || ic("guitar")) + "<h3>" + t("Ничего не играет", "Nothing playing") + "</h3><p>" + t("Выберите песню в библиотеке — здесь появятся табы, аккорды и управление.", "Pick a song in the library — tabs, chords and controls will show up here.") +
         '</p><button class="btn primary" data-act="tab" data-tab="library">' + t("В библиотеку", "Browse library") + "</button></div></div>";
     }
     const s = P.song, ch = isCh();
     const fav = GT.isFav(s.id);
     let h = '<div class="pl ' + (ch ? "pl-ch v-" + P.view : "pl-tab") + (S.set.mini ? " mini" : "") + '" id="plRoot">';
+    const bgUrl = GT.art.coverUrl(s);
+    if (bgUrl) h += '<div class="pl-bg" style="background-image:url(' + bgUrl + ')"></div>';
+    if (bgUrl) h += '<div class="pl-art"><img class="ph" src="' + bgUrl + '" alt="" draggable="false"></div>';   /* большая обложка — только в горизонтальном виде (левая колонка) */   /* атмосфера песни: размытая обложка за шапкой */
     h += GT.hdr({
       left: GT.nav.from && GT.nav.from !== "player" ? GT.backBtn() : "",
       title: esc(GT.title(s)),
@@ -154,13 +157,13 @@
     });
     h += '<div class="ctl card"><div class="ctl-row">' +
       ctlItem("tune", th.tuningLabel(P.tuning), esc(tunName()), "pl-tuning", ic("chevd", "tiny")) +
-      ctlItem("capo", t("Каподастр", "Capo"), P.capo, "pl-capo") +
+      ctlItem("capo", t("Капо", "Capo"), P.capo, "pl-capo") +
       ctlItem("speed", t("Темп", "Speed"), Math.round(P.speed * 100) + "%", "pl-speed") +
       ctlItem("loop", t("Повтор", "Loop"), loopLabel(), "pl-loop") +
       '</div><div class="tr-row">' +
       '<button class="tbtn" data-act="pl-prev" aria-label="Previous section">' + ic("prev") + "</button>" +
       '<button class="tbtn" data-act="pl-rw" aria-label="Back 15 s">' + ic("rw") + "</button>" +
-      '<button class="pbtn" data-act="pl-play" id="plPlay" aria-label="Play">' + ic(E.playing ? "pause" : "play") + "</button>" +
+      '<button class="pbtn' + (E.playing ? " playing" : "") + '" data-act="pl-play" id="plPlay" aria-label="Play">' + ic(E.playing ? "pause" : "play") + "</button>" +
       '<button class="tbtn" data-act="pl-ff" aria-label="Forward 15 s">' + ic("ff") + "</button>" +
       '<button class="tbtn" data-act="pl-next" aria-label="Next section">' + ic("next") + "</button>" +
       '</div><div class="prog-row"><span id="plT">0:00</span><div class="bar" id="plBar"><div class="bar-loop" id="plLoop"></div><div class="bar-f" id="plFill"></div><div class="bar-k" id="plKnob"></div></div><span id="plD">' + GT.fmtTime(E.secs(P.tl.total)) + "</span>" +
@@ -253,7 +256,10 @@
     if (E.playing !== P.lastPlaying || force) {
       P.lastPlaying = E.playing;
       const pb = $("#plPlay");
-      if (pb) pb.innerHTML = ic(E.playing ? "pause" : "play");
+      if (pb) {
+        pb.innerHTML = ic(E.playing ? "pause" : "play");
+        pb.classList.toggle("playing", !!E.playing);
+      }
     }
     const i = E.playing || force || P.cur >= 0 ? E.at(b) : -1;
     if (i !== P.cur || force) setCur(i, force);
@@ -298,7 +304,14 @@
       $$("[data-si].cur", body).forEach((x) => x.classList.remove("cur"));
       const sec = body.querySelector('section[data-si="' + si + '"]');
       if (sec) sec.classList.add("cur");
-      $$(".sec-chips .chip").forEach((c) => c.classList.toggle("on", +c.dataset.si === (e ? e.si : -1)));
+      $$(".sec-chips .chip").forEach((c) => {
+        const on = +c.dataset.si === (e ? e.si : -1);
+        c.classList.toggle("on", on);
+        if (on && c.parentElement) {
+          const p = c.parentElement, l = c.offsetLeft - p.offsetLeft;
+          if (l < p.scrollLeft || l + c.offsetWidth > p.scrollLeft + p.clientWidth) p.scrollTo({ left: l - 12, behavior: "smooth" });
+        }
+      });
     }
     if (P.fret) paintFret(e);
     if (focus && E.playing && S.set.autoscroll && Date.now() - P.userAt > 2500) follow(body, focus);
@@ -793,7 +806,15 @@
     S.set.mini = !S.set.mini;
     GT.saveSet();
     const r = $("#plRoot");
-    if (r) r.classList.toggle("mini", !!S.set.mini);
+    if (!r) return;
+    r.classList.toggle("mini", !!S.set.mini);
+    /* карточка плеера «перестраивается» с короткой анимацией (класс снимается, чтобы сработать и в следующий раз) */
+    const c = r.querySelector(".ctl");
+    if (c) {
+      c.classList.remove("morph");
+      void c.offsetWidth;
+      c.classList.add("morph");
+    }
   };
   A["set-tog"] = (el) => {
     const k = el.dataset.k;
@@ -834,8 +855,8 @@
       [1, 2, 3, 4, 5].map((v) => '<button class="ibtn rs' + (v <= my ? " on" : "") + '" data-act="pl-rate" data-v="' + v + '" aria-label="' + v + '">' + ic("star", "", v <= my) + "</button>").join("") +
       '</div><p class="sh-p dim c">' + (my ? t("Ваша оценка: ", "Your rating: ") + my : t("Оцените песню", "Rate this song")) + "</p></div>" +
       '<div class="menu">' +
-      (s.user ? '<button data-act="pl-edit">' + ic("edit") + t("Редактировать", "Edit") + "</button>" : '<button data-act="pl-copy">' + ic("copy") + t("Копия в «Мои песни»", "Copy to My Songs") + "</button>") +
-      '<button data-act="pl-reset">' + ic("sliders") + t("Сбросить капо, темп и строй", "Reset capo, speed and tuning") + "</button>" +
+      (s.user ? '<button data-act="pl-edit">' + ic("edit") + t("Редактировать", "Edit") + "</button>" : '<button data-act="pl-copy">' + GT.art.ui("playlist", ic("copy")) + t("Копия в «Мои песни»", "Copy to My Songs") + "</button>") +
+      '<button data-act="pl-reset">' + GT.art.ui("repeat", ic("sliders")) + t("Сбросить капо, темп и строй", "Reset capo, speed and tuning") + "</button>" +
       (s.user ? '<button data-act="pl-del" class="danger">' + ic("trash") + t("Удалить песню", "Delete song") + "</button>" : "") +
       '<button data-act="sheet-close" class="dim">' + t("Закрыть", "Close") + "</button></div>"
     );

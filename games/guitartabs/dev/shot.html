@@ -1,11 +1,14 @@
 <!doctype html>
 <!-- Стенд для скриншотов: открывает приложение в окне телефона и выполняет сценарий из ?js=...
      Пример: chrome --headless=new --window-size=375,812 --screenshot=out.png "http://127.0.0.1:5183/dev/shot.html?js=GT.tab('mysongs')" -->
-<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}iframe{border:0;width:375px;height:812px;display:block}</style></head>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}iframe{border:0;display:block}</style></head>
 <body><iframe id="f" src="../src/index.html"></iframe>
 <script>
 const js = new URLSearchParams(location.search).get("js") || "";
 const f = document.getElementById("f");
+const Q = new URLSearchParams(location.search);
+f.style.width = (Q.get("w") || 375) + "px";
+f.style.height = (Q.get("h") || 812) + "px";
 f.addEventListener("load", () => setTimeout(() => {
   try { f.contentWindow.eval("(async()=>{" + js + "})()"); } catch (e) { document.title = "ERR " + e.message; }
 }, 300));

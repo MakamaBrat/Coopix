@@ -45,8 +45,23 @@
     pick: (c) => '<path d="M50 84C34 70 22 50 24 34c1-10 12-16 26-16s25 6 26 16c2 16-10 36-26 50z" fill="' + c + '"/>',
   };
 
-  /* обложка песни */
+  /* фото из GT.IMG (нарезаны из присланных листов, scripts/build_guitartabs_art.py) */
+  const IMG = GT.IMG || {}, MAP = GT.IMG_MAP || { cover: {}, col: {} };
+  const photo = (key, cls) => (IMG[key] ? '<img class="ph' + (cls ? " " + cls : "") + '" src="' + IMG[key] + '" alt="" decoding="async" draggable="false">' : "");
+  const coverUrl = (song) => (song && MAP.cover[song.id] ? IMG["c:" + MAP.cover[song.id]] || null : null);
+  const icon = (name) => photo("e:" + name, "empty-img");
+  /* глянцевая плитка-иконка (лист 1) и светящийся значок интерфейса (лист 2, прозрачный фон); fb — запасной SVG-значок */
+  const gi = (name, cls, fb) => (IMG["g:" + name] ? '<img class="gi' + (cls ? " " + cls : "") + '" src="' + IMG["g:" + name] + '" alt="" draggable="false">' : fb || "");
+  /* значок атласа в фирменном янтарном градиенте (вектор: чёткий на любом экране) */
+  const ui = (name, fb) => {
+    const g = GT.UIC && GT.UIC[name];
+    if (!g) return fb || "";
+    return '<svg class="ic uic" viewBox="0 0 24 24" fill="none" stroke="url(#gt-amber)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + g.replace(/url\(#amber\)/g, "url(#gt-amber)") + "</svg>";
+  };
+
+  /* обложка песни: фото для каталога, нарисованная — для своих песен */
   function cover(song) {
+    if (coverUrl(song)) return photo("c:" + MAP.cover[song.id]);
     const cv = song.cover || { hue: (hash(song.id) % 360), motif: "pick" };
     const h = cv.hue;
     const id = "cv" + String(song.id).replace(/[^a-z0-9]/gi, "");
@@ -69,6 +84,8 @@
 
   /* баннер «Play. Learn. Rock.»: сцена с огнями и гриф электрогитары */
   function hero() {
+    /* фото в родном размере справа (не растягивается), под ним — его же размытая копия на всю ширину баннера */
+    if (IMG.hero) return '<div class="hero-art hero-ph">' + photo("hero", "ph-amb") + photo("hero", "ph-main") + "</div>";
     let frets = "", strings = "", dots = "";
     let x = 0;
     for (let i = 0; i < 16; i++) {
@@ -79,7 +96,7 @@
     }
     for (let i = 0; i < 6; i++) strings += '<line x1="-70" y1="' + (-11 + i * 4.4) + '" x2="470" y2="' + (-11 + i * 4.4) + '" stroke="#d9d4c8" stroke-opacity=".75" stroke-width="' + (1.4 - i * 0.12) + '"/>';
     const bokeh = [[300, 40, 9, "#ff6a2a"], [338, 120, 7, "#4aa8ff"], [372, 92, 5, "#56b6ff"], [262, 22, 5, "#ffb35a"], [388, 30, 4, "#ff8b3d"], [230, 70, 3, "#7cc4ff"], [356, 160, 4, "#3e8ef0"]]
-      .map((b) => '<circle cx="' + b[0] + '" cy="' + b[1] + '" r="' + b[2] * 2.2 + '" fill="' + b[3] + '" opacity=".16"/><circle cx="' + b[0] + '" cy="' + b[1] + '" r="' + b[2] + '" fill="' + b[3] + '" opacity=".85" filter="url(#hblur)"/>')
+      .map((b, i) => '<g class="bk" style="--i:' + i + '"><circle cx="' + b[0] + '" cy="' + b[1] + '" r="' + b[2] * 2.2 + '" fill="' + b[3] + '" opacity=".16"/><circle cx="' + b[0] + '" cy="' + b[1] + '" r="' + b[2] + '" fill="' + b[3] + '" opacity=".85" filter="url(#hblur)"/></g>')
       .join("");
     return (
       '<svg class="hero-art" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>' +
@@ -104,6 +121,7 @@
 
   /* картинки подборок */
   function collection(kind, color) {
+    if (MAP.col[kind] && IMG["p:" + MAP.col[kind]]) return photo("p:" + MAP.col[kind], "col-art");
     const bg = (a, b) => '<defs><linearGradient id="cg' + kind + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"/></linearGradient></defs><rect width="160" height="200" fill="url(#cg' + kind + ')"/>';
     let s = "";
     switch (kind) {
@@ -149,5 +167,5 @@
     return '<svg class="col-art" viewBox="0 0 160 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + s + "</svg>";
   }
 
-  GT.art = { cover, hero, collection };
+  GT.art = { cover, hero, collection, coverUrl, icon, photo, gi, ui };
 })(window.GT);

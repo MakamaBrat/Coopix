@@ -16,12 +16,19 @@
 | `src/js/art.js`, `render.js` | Обложки и баннер (SVG), табулатура, текст с аккордами, гриф (`GT.draw`) |
 | `src/js/audio.js`, `engine.js` | Синтез струны (Карплус — Стронг), тембры, метроном; планировщик воспроизведения |
 | `src/js/ui.js`, `screens.js`, `player.js`, `editor.js`, `app.js` | Навигация и экраны |
+| `art/sheet1.png`, `art/sheet2.png` → `src/js/img.js` | Фото-постеры и иконки (листы от владельца, 29.11). `python scripts/build_guitartabs_art.py` режет их и пишет `GT.IMG` (WebP data:); кому какая картинка — таблицы `COVERS`/`COLS` в скрипте. Свои песни пользователя остаются с нарисованными обложками |
 | `items.json` | Цены предметов в звёздах (`premium`) |
 | `dev/market_test.html` | Стенд: запускает сборку как маркет (песочница без `allow-same-origin`), имитирует оплату. `#auto` — автосценарий |
 
+## Вид
+
+- Портрет: колонка до 560 px, вкладки снизу. Горизонтально (`orientation: landscape`, ширина от 620 px) — вкладки слева, списки в сетку, плеер в две колонки (слева управление, большая обложка и темп; справа табы/текст). Телефон боком (высота до 520 px) — компактный вариант. Всё в конце `app.css`.
+- Иконки из листов: глянцевые плитки `g:*` (логотип, меню, Premium), векторные значки из атласа владельца `art/ui_icons.svg` → `GT.UIC` (play, pause, next, repeat, heart, star, download, playlist, guitar…). `GT.art.ui(имя)` — янтарный градиент `#gt-amber` (заголовки разделов, рейтинг, кнопки); `GT.ic()` с теми же именами (heart, star, play, pause, next/prev, loop, guitar, mysongs) берёт форму из атласа в `currentColor` — вкладки, плеер, избранное. Эмодзи в интерфейсе не использовать (просьба владельца): вместо ⭐ — `ic("star", "price-st", true)`.
+- Скриншоты для проверки: `dev/shot.html?w=375&h=812&js=...` в Chrome без окна (`--headless=new --screenshot`).
+
 ## Команды
 
-- Сборка: `python scripts/build_guitartabs.py` → `games/guitartabs/GuitarTabs.html` (≈220 КБ, без внешних запросов).
+- Сборка: `python scripts/build_guitartabs.py` → `games/guitartabs/GuitarTabs.html` (≈500 КБ вместе с фото, без внешних запросов; предел файла в магазине 1,5 МБ). После правки картинок сначала `build_guitartabs_art.py`.
 - Локально: конфиг `guitartabs` в `.claude/launch.json` (порт 5183, папка `games/guitartabs`): `/src/index.html` — исходники, `/dev/market_test.html` — стенд магазина.
 
 ## Контракт с магазином

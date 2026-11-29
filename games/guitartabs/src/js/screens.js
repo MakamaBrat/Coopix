@@ -34,12 +34,12 @@
     let h = "";
     const rec = S.recent.map(GT.getSong).filter(Boolean);
     if (rec.length) {
-      h += '<div class="sec-h"><h2>' + t("Продолжить", "Continue") + "</h2></div><div class=\"hscroll recent\">" +
+      h += '<div class="sec-h"><h2>' + GT.art.ui("play") + t("Продолжить", "Continue") + "</h2></div><div class=\"hscroll recent\">" +
         rec.map((s) => '<button class="rc" data-act="open" data-id="' + esc(s.id) + '"><div class="cover">' + GT.art.cover(s) + '</div><div class="rc-t">' + esc(GT.title(s)) + "</div></button>").join("") + "</div>";
     }
-    h += '<div class="sec-h"><h2>' + t("Популярное", "Popular") + '</h2><button class="link" data-act="see-all">' + t("Все", "See all") + "</button></div>";
+    h += '<div class="sec-h"><h2>' + GT.art.ui("bars") + t("Популярное", "Popular") + '</h2><button class="link" data-act="see-all">' + t("Все", "See all") + "</button></div>";
     h += '<div class="list">' + pop.map((s) => GT.songRow(s)).join("") + "</div>";
-    h += '<div class="sec-h"><h2>' + t("Подборки", "Collections") + '</h2></div><div class="hscroll cols">';
+    h += '<div class="sec-h"><h2>' + GT.art.ui("playlist") + t("Подборки", "Collections") + '</h2></div><div class="hscroll cols">';
     h += C.COLLECTIONS.map((c) => {
       const n = colSongs(c).length;
       return '<button class="col" data-act="col" data-col="' + c.id + '">' + GT.art.collection(c.art, c.color) + '<div class="col-tx"><div class="col-t">' + esc(colTitle(c)) + '</div><div class="col-n" style="color:' + c.color + '">' + GT.songsN(n) + "</div></div></button>";
@@ -53,7 +53,7 @@
   GT.screens.home = {
     html(tp) {
       return (
-        GT.hdr({ title: 'Guitar Tabs <span class="emo">🎸</span>', sub: "mini app", right: '<button class="ibtn o" data-act="menu" aria-label="Menu">' + ic("more") + "</button>" }) +
+        GT.hdr({ title: '<span class="logo">' + GT.art.gi("guitar", "logo-ic", ic("guitar")) + "Guitar Tabs</span>", sub: "mini app", right: '<button class="ibtn o" data-act="menu" aria-label="Menu">' + ic("more") + "</button>" }) +
         '<div class="pad">' +
         '<div class="hero">' + GT.art.hero() + '<div class="hero-tx"><h1>' + t("Играй.", "Play.") + "<br>" + t("Учись.", "Learn.") + "<br><em>" + t("Зажигай.", "Rock.") + "</em></h1><p>" +
         t("Любимые песни по табам и аккордам — со звуком и подсветкой", "Play your favorite songs using guitar tabs") + "</p></div></div>" +
@@ -109,7 +109,7 @@
         '<div class="pad">' +
         (songs.length
           ? '<div class="list">' + songs.map((s) => GT.songRow(s, { kind: true })).join("") + "</div>"
-          : '<div class="empty">' + ic("heart") + "<h3>" + t("Пока пусто", "No favorites yet") + "</h3><p>" + t("Нажмите на звёздочку у песни, и она появится здесь.", "Tap the star next to a song and it will show up here.") + '</p><button class="btn primary" data-act="tab" data-tab="library">' + t("В библиотеку", "Browse library") + "</button></div>") +
+          : '<div class="empty">' + (GT.art.icon("i_phones") || ic("heart")) + "<h3>" + t("Пока пусто", "No favorites yet") + "</h3><p>" + t("Нажмите на звёздочку у песни, и она появится здесь.", "Tap the star next to a song and it will show up here.") + '</p><button class="btn primary" data-act="tab" data-tab="library">' + t("В библиотеку", "Browse library") + "</button></div>") +
         "</div>"
       );
     },
@@ -122,20 +122,20 @@
       const lim = GT.isPremium() ? "" : '<div class="quota">' + t("Бесплатно: ", "Free: ") + Math.min(l.length, GT.FREE_MINE) + " / " + GT.FREE_MINE + ' · <button class="link" data-act="tab" data-tab="premium">' + t("Без ограничений с Premium", "Unlimited with Premium") + "</button></div>";
       const rows = l
         .map((s) =>
-          '<div class="row" data-act="open" data-id="' + esc(s.id) + '"><div class="cover">' + GT.art.cover(s) + '</div><div class="meta"><div class="tt">' + esc(GT.title(s)) + '</div><div class="ar">' + esc(s.artist || t("Без исполнителя", "No artist")) + ' <span class="kind">· ' + (s.type === "chords" ? t("аккорды", "chords") : t("табы", "tabs")) + "</span></div></div>" +
+          '<div class="row" data-act="open" data-id="' + esc(s.id) + '"><div class="cover">' + GT.art.cover(s) + '</div><div class="meta"><div class="tt"><span class="tt-x">' + esc(GT.title(s)) + '</span></div><div class="ar">' + esc(s.artist || t("Без исполнителя", "No artist")) + ' <span class="kind">· ' + (s.type === "chords" ? t("аккорды", "chords") : t("табы", "tabs")) + "</span></div></div>" +
           '<button class="ibtn" data-act="edit-song" data-id="' + esc(s.id) + '" aria-label="Edit">' + ic("edit") + "</button></div>"
         )
         .join("");
       return (
         GT.hdr({ title: t("Мои песни", "My Songs"), sub: l.length ? GT.songsN(l.length) : "", right: '<button class="ibtn o" data-act="my-menu" aria-label="Menu">' + ic("more") + "</button>" }) +
         '<div class="pad">' +
-        '<div class="new-row"><button class="btn primary grow" data-act="new-song" data-type="chords">' + ic("plus") + t("Аккорды и текст", "Lyrics & chords") + '</button><button class="btn grow" data-act="new-song" data-type="tab">' + ic("plus") + t("Табулатура", "Tablature") + "</button></div>" +
+        '<div class="new-row"><button class="btn primary grow" data-act="new-song" data-type="chords">' + ic("plus") + t("Аккорды и текст", "Lyrics & chords") + '</button><button class="btn grow" data-act="new-song" data-type="tab">' + GT.art.ui("guitar", ic("plus")) + t("Табулатура", "Tablature") + "</button></div>" +
         lim +
         (l.length
           ? '<div class="list">' + rows + "</div>"
-          : '<div class="empty">' + ic("mysongs") + "<h3>" + t("Добавьте свою песню", "Add your own song") + "</h3><p>" +
+          : '<div class="empty">' + (GT.art.icon("i_note") || ic("mysongs")) + "<h3>" + t("Добавьте свою песню", "Add your own song") + "</h3><p>" +
             t("Вставьте текст с аккордами (над строками или в квадратных скобках) или табулатуру из любого сайта — приложение покажет аккорды, сыграет бой и подсветит текст.", "Paste lyrics with chords (above lines or in [brackets]) or an ASCII tab from any site — the app will draw chords, play it and highlight along.") +
-            '</p><button class="btn" data-act="import-file">' + ic("upload") + t("Загрузить файл", "Load a file") + "</button></div>") +
+            '</p><button class="btn" data-act="import-file">' + GT.art.ui("download", ic("upload")) + t("Загрузить файл", "Load a file") + "</button></div>") +
         '<input type="file" id="fileIn" accept=".txt,.pro,.cho,.chopro,.crd,.json,.tab,text/plain,application/json" hidden></div>'
       );
     },
@@ -211,10 +211,10 @@
       '<div class="sh-pad"><h3 class="sh-t">Guitar Tabs</h3>' +
       '<div class="set-row"><span>' + ic("globe") + t("Язык", "Language") + '</span><div class="seg">' + opt("auto", t("Авто", "Auto")) + opt("ru", "RU") + opt("en", "EN") + "</div></div></div>" +
       '<div class="menu">' +
-      '<button data-act="tab" data-tab="mysongs">' + ic("mysongs") + t("Мои песни", "My Songs") + "</button>" +
-      '<button data-act="chordlib-m">' + ic("fret") + t("Библиотека аккордов", "Chords Library") + "</button>" +
-      (GT.store.market ? '<button data-act="market">' + ic("store") + t("Другие игры и приложения", "More games & apps") + "</button>" : "") +
-      '<button data-act="about">' + ic("info") + t("О приложении", "About") + "</button>" +
+      '<button data-act="tab" data-tab="mysongs">' + GT.art.gi("note", "", ic("mysongs")) + t("Мои песни", "My Songs") + "</button>" +
+      '<button data-act="chordlib-m">' + GT.art.gi("clef", "", ic("fret")) + t("Библиотека аккордов", "Chords Library") + "</button>" +
+      (GT.store.market ? '<button data-act="market">' + GT.art.gi("disc", "", ic("store")) + t("Другие игры и приложения", "More games & apps") + "</button>" : "") +
+      '<button data-act="about">' + GT.art.gi("radio", "", ic("info")) + t("О приложении", "About") + "</button>" +
       '<button data-act="sheet-close" class="dim">' + t("Закрыть", "Close") + "</button></div>"
     );
   };
@@ -236,7 +236,7 @@
   };
   GT.acts.about = () =>
     GT.sheet(
-      '<div class="sh-pad"><h3 class="sh-t">Guitar Tabs 🎸</h3><p class="sh-p">' +
+      '<div class="sh-pad"><h3 class="sh-t">' + GT.art.gi("guitar", "about-ic") + 'Guitar Tabs</h3><p class="sh-p">' +
       t("Табы и аккорды со звуком: живой синтез гитары, подсветка нот и текста, скорость, повтор, каподастр, строи и метроном.", "Tabs and chords with sound: a synthesized guitar, note and lyric highlighting, speed, loop, capo, tunings and a metronome.") +
       "</p><p class=\"sh-p dim\">" +
       t("Встроенные песни — классика и народные песни в общественном достоянии. Свои песни, избранное и оценки хранятся в вашем профиле ", "Built-in songs are classical and folk works in the public domain. Your songs, favorites and ratings are stored in your ") +
@@ -246,10 +246,10 @@
 
   /* ================= Premium ================= */
   const FEATS = () => [
-    ["lock", t("Все песни каталога", "Every song in the catalog"), t("Закрытые песни отмечены короной", "Locked songs are marked with a crown")],
-    ["mysongs", t("Свои песни без ограничений", "Unlimited own songs"), t("Бесплатно — до 3", "Free — up to 3")],
-    ["speed", t("Скорость от 25% до 200%", "Speed from 25% to 200%"), t("Бесплатно — 50–150%", "Free — 50–150%")],
-    ["loop", t("Повтор фрагмента A–B", "A–B loop"), t("Зацикливайте любой кусок", "Loop any fragment")],
+    ["star", t("Все песни каталога", "Every song in the catalog"), t("Закрытые песни отмечены короной", "Locked songs are marked with a crown")],
+    ["note", t("Свои песни без ограничений", "Unlimited own songs"), t("Бесплатно — до 3", "Free — up to 3")],
+    ["mixer", t("Скорость от 25% до 200%", "Speed from 25% to 200%"), t("Бесплатно — 50–150%", "Free — 50–150%")],
+    ["wave", t("Повтор фрагмента A–B", "A–B loop"), t("Зацикливайте любой кусок", "Loop any fragment")],
   ];
   const price = () => (GT.PRICES && GT.PRICES.premium) || 0;
   GT.screens.premium = {
@@ -259,12 +259,12 @@
       const testOn = local && GT.store.get("test_premium", false);
       return (
         GT.hdr({ title: "Premium" }) +
-        '<div class="pad"><div class="prem-hero">' + ic("crown", "big") + "<h2>Guitar Tabs <em>Premium</em></h2><p>" +
+        '<div class="pad"><div class="prem-hero' + (GT.IMG && GT.IMG.prem ? " ph-bg" : "") + '">' + GT.art.photo("prem", "prem-ph") + ic("crown", "big") + "<h2>Guitar Tabs <em>Premium</em></h2><p>" +
         t("Одна покупка — навсегда. Привязана к вашему аккаунту Telegram в Coopix Market.", "One purchase, forever. Linked to your Telegram account in Coopix Market.") + "</p></div>" +
-        '<div class="feats">' + FEATS().map((f) => '<div class="feat">' + ic(f[0]) + "<div><b>" + f[1] + "</b><span>" + f[2] + "</span></div></div>").join("") + "</div>" +
+        '<div class="feats">' + FEATS().map((f) => '<div class="feat">' + GT.art.gi(f[0], "", ic("check")) + "<div><b>" + f[1] + "</b><span>" + f[2] + "</span></div></div>").join("") + "</div>" +
         (on && !testOn
           ? '<div class="prem-on">' + ic("check") + t("Premium активен. Спасибо!", "Premium is active. Thank you!") + "</div>"
-          : '<button class="btn primary big" data-act="buy" id="buyBtn">' + t("Купить за ", "Buy for ") + "⭐ " + price() + "</button>" +
+          : '<button class="btn primary big buy" data-act="buy" id="buyBtn"><span>' + t("Купить Premium", "Get Premium") + '</span><span class="buy-p">' + GT.art.ui("star") + "<b>" + price() + "</b></span></button>" +
             '<p class="fine">' + t("Оплата звёздами Telegram через магазин. Покупка сразу появится на всех ваших устройствах.", "Paid with Telegram Stars through the market. Shows up on all your devices right away.") + "</p>") +
         (local
           ? '<div class="card dev"><b>' + t("Вне магазина", "Outside the market") + "</b><p>" +
@@ -293,7 +293,7 @@
     btns.forEach((b) => ((b.disabled = false), b.classList.remove("busy")));
     if (r.ok) {
       GT.closeSheet(true);
-      GT.toast(t("Premium активирован! 🎸", "Premium unlocked! 🎸"), 3000);
+      GT.toast(t("Premium активирован!", "Premium unlocked!"), 3000);
       GT.emit("premium");
       GT.refresh();
       return;
@@ -314,8 +314,8 @@
   GT.paywall = (reason) =>
     GT.sheet(
       '<div class="sh-pad pw">' + ic("crown", "big") + '<h3 class="sh-t">Guitar Tabs Premium</h3>' + (reason ? '<p class="sh-p">' + esc(reason) + "</p>" : "") +
-      '<div class="feats sm">' + FEATS().map((f) => '<div class="feat">' + ic(f[0]) + "<div><b>" + f[1] + "</b></div></div>").join("") + "</div>" +
-      '<button class="btn primary big" data-act="buy">' + t("Открыть за ", "Unlock for ") + "⭐ " + price() + "</button>" +
+      '<div class="feats sm">' + FEATS().map((f) => '<div class="feat">' + GT.art.gi(f[0], "", ic("check")) + "<div><b>" + f[1] + "</b></div></div>").join("") + "</div>" +
+      '<button class="btn primary big buy" data-act="buy"><span>' + t("Открыть Premium", "Unlock Premium") + '</span><span class="buy-p">' + GT.art.ui("star") + "<b>" + price() + "</b></span></button>" +
       '<button class="btn ghost" data-act="sheet-close">' + t("Не сейчас", "Not now") + "</button></div>"
     );
 
