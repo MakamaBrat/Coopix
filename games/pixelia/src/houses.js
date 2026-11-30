@@ -203,6 +203,8 @@ const Houses = (function () {
     }
     let total = 0; for (const v of has) total += v;
     b.ch = { nx, ny, has, mat, alive: has.slice(), heat: new Float32Array(nx * ny), char: new Uint8Array(nx * ny), total, left: total };
+    const sv = b.chSave; b.chSave = null;   /* загруженная игра: какие куски уже выбиты и обуглены */
+    if (sv && sv.nx === nx && sv.ny === ny) { let left = 0; for (let k = 0; k < nx * ny; k++) { b.ch.alive[k] = has[k] && sv.alive[k] ? 1 : 0; b.ch.char[k] = sv.char[k] | 0; left += b.ch.alive[k]; } b.ch.left = left; b.chDirty = true; }
   }
   /* разрушение рисуется от нетронутой копии (bg0/fg0): дыра — не квадрат куска, а рваный пролом. Поле «разрушенности»
      плавно тянется между соседними кусками (билинейно по сетке кусков) + шум по клеткам мира (2×2 точки): выше порога —
@@ -384,7 +386,7 @@ const Houses = (function () {
       d.x += d.vx; d.y = ny;
       /* по людям */
       const sp = Math.hypot(d.vx, d.vy);
-      if (sp > 1.6 && S.ents) for (const e of S.ents) { if (e.dying || e.hitBy === d) continue; if (Math.abs(e.x - cx) < 2 && by > e.y - 13 && by <= e.y + 1) { e.hitBy = d; e.hp -= 9 * sp; e.hurt = 12; e.stun = Math.max(e.stun || 0, 10); e.kx = (e.kx || 0) + d.vx * .3; if (e.hp <= 0 && S.die) S.die(e, 'crush', 'завалило обломками'); } }
+      if (sp > 1.6 && S.ents) for (const e of S.ents) { if (e.dying || e.hitBy === d || e.para || e.noDebris > S.frame) continue; if (Math.abs(e.x - cx) < 2 && by > e.y - 13 && by <= e.y + 1) { e.hitBy = d; e.hp -= 9 * sp; e.hurt = 12; e.stun = Math.max(e.stun || 0, 10); e.kx = (e.kx || 0) + d.vx * .3; if (e.hp <= 0 && S.die) S.die(e, 'crush', 'завалило обломками'); } }
       if (d.y > S.H * 2 + 20) debris.splice(n, 1);
     }
   }
@@ -759,5 +761,7 @@ const Houses = (function () {
     cv = canvas; LW = W * 2; LH = H * 2; if (cv) { cv.width = LW; cv.height = LH; cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false; }
     S = S || Sim; load(); for (const b of list) b.ver++; bgDirty = true;
   }
-  return { dismantle, bannerIcon, blocks, zone, init, img: (k) => img[k], list, byId, create, build, remove, step, clear, blast, debris, rescale, findSite, floorOf, where, standY, floorRow, doorX, roomX, useDoor, drawBg, drawFg, lights, lightFor, nameOf, floorOK, damaged, repair, ROLES, RW, FH, get ready() { return ready; }, set sim(v) { S = v; } };
+  function exportState() { return { nextId, list: list.map((b) => { const o = Object.assign({}, b); delete o.cache; delete o.ch; delete o.chDirty; if (b.ch) o.chSave = { alive: Array.from(b.ch.alive), char: Array.from(b.ch.char), nx: b.ch.nx, ny: b.ch.ny }; return o; }) }; }
+  function importState(d) { list.length = 0; debris.length = 0; for (const b of d.list || []) { b.cache = null; b.ch = null; b.chDirty = false; b.ver = (b.ver | 0) + 1; list.push(b); } nextId = d.nextId || 1; bgDirty = true; }
+  return { exportState, importState, dismantle, bannerIcon, blocks, zone, init, img: (k) => img[k], list, byId, create, build, remove, step, clear, blast, debris, rescale, findSite, floorOf, where, standY, floorRow, doorX, roomX, useDoor, drawBg, drawFg, lights, lightFor, nameOf, floorOK, damaged, repair, ROLES, RW, FH, get ready() { return ready; }, set sim(v) { S = v; } };
 })();

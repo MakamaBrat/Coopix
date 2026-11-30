@@ -97,6 +97,13 @@ function start(j,w){var gid=j.id,MB=/^[A-Za-z0-9_]{3,64}$/.test(j.bot||"")?j.bot
         else if(d.op==="share"){openTg("https://t.me/share/url?url="+encodeURIComponent("https://t.me/"+MB+"?startapp=map_"+id)+"&text="+encodeURIComponent(String(d.text||"").slice(0,120)));p=Promise.resolve({ok:true})}
         else p=Promise.resolve({ok:false,err:"bad_op"});
         p.then(sm,function(x){sm({ok:false,err:(x&&x.code)||(x&&x.status===429?"rate_limit":"err")})});return}
+      if(d.coopix==="slots"&&typeof d.op==="string"){var sl=String(d.slot||"").slice(0,12),ps,ss=function(m){m.coopix="slots";m.op=d.op;m.rid=d.rid;send(m)};
+        if(d.op==="list")ps=hub("slots",{q:{game:gid}}).then(function(r){return{ok:true,slots:r.slots||[],max:r.max||0}});
+        else if(d.op==="get")ps=hub("slotget",{q:{game:gid,slot:sl}}).then(function(r){return{ok:true,slot:sl,data:r.data}});
+        else if(d.op==="put")ps=hub("slotput",{method:"POST",body:{game:gid,slot:sl,data:String(d.data||""),name:String(d.name||"").slice(0,40),info:String(d.info||"").slice(0,200),thumb:String(d.thumb||"").slice(0,20000)}}).then(function(r){return{ok:true,slot:sl,meta:r.meta}});
+        else if(d.op==="del")ps=hub("slotdel",{method:"DELETE",q:{game:gid,slot:sl}}).then(function(){return{ok:true,slot:sl}});
+        else ps=Promise.resolve({ok:false,err:"bad_op"});
+        ps.then(ss,function(x){ss({ok:false,err:(x&&x.code)||(x&&x.status===429?"rate_limit":"err")})});return}
       if(d.coopix==="stats"){hub("statput",{method:"POST",body:{game:gid,regrabs:Math.trunc(+d.regrabs)||0,best:Math.trunc(+d.best)||0}})
         .then(function(r){send({coopix:"stats",ok:true,regrabs:r.regrabs,best:r.best})},function(){send({coopix:"stats",ok:false})});return}
       if(d.coopix==="menuok"){menuTip();return}
@@ -3492,6 +3499,17 @@ function mapShare(id,text){
     link="https://t.me/share/url?url="+encodeURIComponent(url)+"&text="+encodeURIComponent(text);
   try{if(TGW&&TGW.openTelegramLink){TGW.openTelegramLink(link);return}}catch(e){}
   try{window.open(link,"_blank","noopener")}catch(e){}}
+/* облачные слоты сохранений игры (сервер: /api/hub?r=slots|slotget|slotput|slotdel; платные слоты — предметы игры за звёзды) */
+async function gameSlots(gid,msg,frame){
+  const send=m=>{try{frame.contentWindow.postMessage(Object.assign({coopix:"slots",op:msg.op,rid:msg.rid},m),"*")}catch(e){}};
+  const slot=String(msg.slot||"").slice(0,12);
+  try{
+    if(msg.op==="list"){const j=await hub("slots",{q:{game:gid}});send({ok:true,slots:j.slots||[],max:j.max||0});return}
+    if(msg.op==="get"){const j=await hub("slotget",{q:{game:gid,slot}});send({ok:true,slot,data:j.data});return}
+    if(msg.op==="put"){const j=await hub("slotput",{method:"POST",body:{game:gid,slot,data:String(msg.data||""),name:String(msg.name||"").slice(0,40),info:String(msg.info||"").slice(0,200),thumb:String(msg.thumb||"").slice(0,20000)}});send({ok:true,slot,meta:j.meta});return}
+    if(msg.op==="del"){await hub("slotdel",{method:"DELETE",q:{game:gid,slot}});send({ok:true,slot});return}
+    send({ok:false,err:"bad_op"})}
+  catch(e){send({ok:false,err:(e&&e.code)||(e&&e.status===429?"rate_limit":"err")})}}
 async function gameMaps(gid,msg,frame){
   const send=m=>{try{frame.contentWindow.postMessage(Object.assign({coopix:"maps",op:msg.op,rid:msg.rid},m),"*")}catch(e){}};
   const id=String(msg.id||"").slice(0,20);
@@ -3528,6 +3546,7 @@ function gameMode(html,title,gid,saved,items){window.__gm=1;
     if(e.data.coopix==="file"&&gid&&typeof e.data.name==="string"&&typeof e.data.data==="string"){gameSaveFile(gid,e.data.name.slice(0,80),e.data.data,f);return}
     if(e.data.coopix==="buy"&&gid&&typeof e.data.item==="string"){gameBuyItem(gid,e.data.item.slice(0,40),String(e.data.name||"").slice(0,40),f);return}
     if(e.data.coopix==="maps"&&gid&&typeof e.data.op==="string"){gameMaps(gid,e.data,f);return}
+    if(e.data.coopix==="slots"&&gid&&typeof e.data.op==="string"){gameSlots(gid,e.data,f);return}
     if(e.data.coopix==="stats"&&gid){gameStatPut(gid,e.data,f);return}
     if(e.data.coopix==="menuok"){gameMenuTip(o,f);return} /* игра умеет уходить в главное меню по сообщению — показываем «Настроить игру» */
     if(e.data.coopix!=="market")return;const url="https://t.me/"+MARKET_BOT+"?startapp";

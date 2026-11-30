@@ -103,12 +103,13 @@ def build(debug=None):
 PRICE_FILES = [
     ("noomicbot", os.path.join(D, "items.json")),
     ("guitartabs", os.path.join(ROOT, "games", "guitartabs", "items.json")),
+    ("pixelia", os.path.join(ROOT, "games", "pixelia", "items.json")),   # слоты сохранений: slot_<camp|free><2–5>
 ]
 
 def write_server_prices():
     lines = [
         "/** Цены предметов внутри игр в звёздах Telegram (задаются в games/<игра>/items.json). Сервер сверяет цену с этой таблицей, клиенту не верит.",
-        " * Генерируется scripts/build_noomic_plus.py (write_server_prices) из games/noomicbot/items.json и games/guitartabs/items.json. */",
+        " * Генерируется scripts/build_noomic_plus.py (write_server_prices) из games/noomicbot/items.json, games/guitartabs/items.json и games/pixelia/items.json. */",
         "export const ITEM_PRICES = {",
     ]
     for gid, path in PRICE_FILES:

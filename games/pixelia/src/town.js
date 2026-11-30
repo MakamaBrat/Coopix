@@ -480,5 +480,7 @@ const Town = (function () {
     if (r <= -3) return 'Враг'; if (r < 0) return 'Неприязнь'; if (r >= 6) return 'Лучший друг'; if (r >= 2) return 'Друг'; if (r > 0) return 'Знакомый';
     return 'Не знакомы';
   }
-  return { setRelation, dayStr, step, clear, earn, give, pay, place, site, homeOf, members, byId, socs, log, PROF, relLabel, center, note, onSlain, incident, relSocLabel, set onNote(f) { onNote = f; } };
+  function exportState() { return { socs, log, nextId, nameK, bandK, festWas }; }
+  function importState(d) { socs.length = 0; log.length = 0; for (const s of d.socs || []) socs.push(s); for (const l of d.log || []) log.push(l); nextId = d.nextId || 1; nameK = d.nameK || 0; bandK = d.bandK || 0; festWas = d.festWas || 0; }
+  return { exportState, importState, setRelation, dayStr, step, clear, earn, give, pay, place, site, homeOf, members, byId, socs, log, PROF, relLabel, center, note, onSlain, incident, relSocLabel, set onNote(f) { onNote = f; } };
 })();

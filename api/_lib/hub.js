@@ -5,6 +5,7 @@ import { itemPrice } from "./items.js";
 import { cleanMod, modWire, MOD_ID, MODS_PENDING_MAX } from "./mods.js";
 import { cleanMapCode, mapWire, MAP_ID, MAPS_PER_GAME, MAP_PUTS_PER_MIN } from "./maps.js";
 import { mergeGameStats, statsWire, STATS_PUTS_PER_MIN } from "./stats.js";
+import { SLOT_RULES, SLOT_DATA_MAX, SLOT_PUTS_PER_MIN, parseSlot, slotMeta, slotsWire } from "./slots.js";
 import { randomBytes, createHash } from "node:crypto";
 
 /**
@@ -71,6 +72,7 @@ export function createHub({ store, botToken, notify = () => {}, adminIds = [], t
    * Наименьший размер от 128 px, только JPEG до 200 КБ. tgFile(path) -> Buffer.
    */
   const statPutAt = new Map(); // записи перехватов за последнюю минуту по игрокам
+  const slotPutAt = new Map(); // записи слотов сохранений за минуту по игрокам
   const mapPutAt = new Map();// записи карт за последнюю минуту по игрокам (защита от цикла запросов, в пределах экземпляра функции)
   const tgPhotoAt = new Map(); // не чаще раза в 10 с на игрока в пределах одного экземпляра функции
   async function tgPhoto(uid) {
@@ -454,6 +456,40 @@ export function createHub({ store, botToken, notify = () => {}, adminIds = [], t
         if ((await store.listGameMaps({ authorId: uid, gameId: gid })).length >= MAPS_PER_GAME) return json(409, { error: "limit" });
         const row = await store.createGameMap({ id: randomBytes(6).toString("hex"), game_id: gid, author_id: uid, name: c.name, code: c.code, pieces: c.pieces });
         return json(201, mapWire(row));
+      }
+      // облачные слоты сохранений (сейчас — Пикселия): первые слоты режима бесплатные, остальные — предметы slot_<режим><номер> за звёзды
+      if (r === "slots" || r === "slotget" || r === "slotput" || r === "slotdel") {
+        const b = m === "POST" ? parseBody(req.body) : null, gid = String((b ? b.game : q.game) ?? "");
+        const g = GAME_ID.test(gid) && SLOT_RULES[gid] ? await store.getGame(gid) : null;
+        if (!g || !isVisible(g, staff)) return json(404, { error: "not_found" });
+        if (r === "slots") {
+          if (m !== "GET") return bad();
+          const [idx, owned] = await Promise.all([store.slotIndex(uid, gid), store.ownedItems(uid, gid)]);
+          return json(200, { slots: slotsWire(gid, idx, owned), max: SLOT_DATA_MAX });
+        }
+        const s = parseSlot(gid, b ? b.slot : q.slot);
+        if (!s) return json(400, { error: "bad_slot" });
+        if (r === "slotget") {
+          if (m !== "GET") return bad();
+          const data = await store.slotGet(uid, gid, s.slot);
+          return data == null ? json(404, { error: "empty" }) : json(200, { slot: s.slot, data });
+        }
+        if (r === "slotdel") {
+          if (m !== "DELETE") return bad();
+          await store.slotDel(uid, gid, s.slot);
+          return json(200, { ok: true, slot: s.slot });
+        }
+        if (m !== "POST") return bad();
+        if (s.paid && !(await store.ownedItems(uid, gid)).includes(s.item)) return json(402, { error: "locked", item: s.item });
+        const data = typeof b?.data === "string" ? b.data : "";
+        if (!data) return json(400, { error: "empty" });
+        if (data.length > SLOT_DATA_MAX) return json(413, { error: "too_big" });
+        const now = Date.now(), hist = (slotPutAt.get(uid) ?? []).filter((t) => t > now - 60e3);
+        if (hist.length >= SLOT_PUTS_PER_MIN) return json(429, { error: "rate_limit" });
+        hist.push(now); slotPutAt.set(uid, hist);
+        const meta = slotMeta(b, data.length);
+        await store.slotPut(uid, gid, s.slot, data, meta);
+        return json(200, { ok: true, slot: s.slot, meta });
       }
       if (r === "mapdel" && m === "DELETE") {
         const id = String(q.id ?? "");

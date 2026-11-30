@@ -478,5 +478,7 @@ const Works = (function () {
   }
   /* свет фонарей в шахтах ночью */
   function lights(fn, night) { for (const r of rods) if (r.hit > 0) fn(r.x, r.g - ROD_H, 1.6 * r.hit / 30, 1.5 * r.hit / 30, 1 * r.hit / 30); if (night < .05) return; for (const m of mines) m.steps.forEach(([x, y], k) => { if (k % 7 === 5) fn(x, y - 10, .8 * night, .6 * night, .3 * night); }); for (const m of mines) fn(m.x0 + m.dir * 3, m.g - 10, .6 * night, .45 * night, .2 * night); }
-  return { gardens, gardenJob, bedOf, bedDo, CROP_RU, birds, birdNear, birdById, takeBird, shoot, mines, docks, rods, benches, benchNear, rodSite, buildRod, rodFor, mineNear, newMine, addStep, findShore, newDock, buildDock, fishSpot, shootAt, step, clear, drawBg, drawFg, lights, get ver() { return ver; } };
+  function exportState() { return { mines, docks, rods, gardens, nextId, birdId }; }
+  function importState(d) { for (const [L, k] of [[mines, 'mines'], [docks, 'docks'], [rods, 'rods'], [gardens, 'gardens']]) { L.length = 0; for (const o of d[k] || []) L.push(o); } birds.length = 0; arrows.length = 0; nextId = d.nextId || 1; birdId = d.birdId || 1; ver++; graveSig = ''; }
+  return { exportState, importState, gardens, gardenJob, bedOf, bedDo, CROP_RU, birds, birdNear, birdById, takeBird, shoot, mines, docks, rods, benches, benchNear, rodSite, buildRod, rodFor, mineNear, newMine, addStep, findShore, newDock, buildDock, fishSpot, shootAt, step, clear, drawBg, drawFg, lights, get ver() { return ver; } };
 })();

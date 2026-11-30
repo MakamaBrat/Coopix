@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { SLOT_BUCKET } from "./slots.js";
 
 const COLS = "id,author_id,author,tg,title,genre,description,version,contact,file_name,file_size,status,comment,created_at,updated_at";
 const UCOLS = "tg_id,first_name,username,registered_at,last_seen_at,banned,ban_reason,banned_at,banned_by,via_market,via_game";
@@ -13,6 +14,7 @@ export function supabaseStore(url, serviceKey) {
   const db = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const T = "submissions";
   const ok = (r) => { if (r.error) throw new Error(r.error.message); return r.data; };
+  let slotReady = false;   // корзина слотов проверена (раз на холодный старт функции)
 
   return {
     async list(authorId) {
@@ -162,6 +164,42 @@ export function supabaseStore(url, serviceKey) {
     async createGameMap(row) { return ok(await db.from("game_maps").insert(row).select("id,game_id,author_id,name,pieces,created_at,updated_at").maybeSingle()); },
     async updateGameMap(id, p) { return ok(await db.from("game_maps").update({ ...p, updated_at: new Date().toISOString() }).eq("id", id).select("id,game_id,author_id,name,pieces,created_at,updated_at").maybeSingle()); },
     async deleteGameMap(id) { ok(await db.from("game_maps").delete().eq("id", id)); },
+    // ---------- облачные слоты сохранений (Storage, закрытая корзина; создаётся сама при первом обращении) ----------
+    async slotBucket() {
+      if (slotReady) return;
+      const g = await db.storage.getBucket(SLOT_BUCKET);
+      if (g.error) { const c = await db.storage.createBucket(SLOT_BUCKET, { public: false, fileSizeLimit: 4 * 1024 * 1024 }); if (c.error && !/exist/i.test(c.error.message || "")) throw new Error(c.error.message); }
+      slotReady = true;
+    },
+    async slotIndex(uid, game) {
+      await this.slotBucket();
+      const r = await db.storage.from(SLOT_BUCKET).download(`${game}/${uid}/index.json`);
+      if (r.error || !r.data) return {};
+      try { const o = JSON.parse(await r.data.text()); return o && typeof o === "object" ? o : {}; } catch { return {}; }
+    },
+    async slotGet(uid, game, slot) {
+      await this.slotBucket();
+      const r = await db.storage.from(SLOT_BUCKET).download(`${game}/${uid}/${slot}.txt`);
+      return r.error || !r.data ? null : await r.data.text();
+    },
+    async slotPut(uid, game, slot, data, meta) {
+      await this.slotBucket();
+      const S = db.storage.from(SLOT_BUCKET), up = await S.upload(`${game}/${uid}/${slot}.txt`, data, { upsert: true, contentType: "text/plain;charset=utf-8" });
+      if (up.error) throw new Error(up.error.message);
+      const idx = await this.slotIndex(uid, game); idx[slot] = meta;
+      const w = await S.upload(`${game}/${uid}/index.json`, JSON.stringify(idx), { upsert: true, contentType: "application/json" });
+      if (w.error) throw new Error(w.error.message);
+      return idx;
+    },
+    async slotDel(uid, game, slot) {
+      await this.slotBucket();
+      const S = db.storage.from(SLOT_BUCKET);
+      await S.remove([`${game}/${uid}/${slot}.txt`]);
+      const idx = await this.slotIndex(uid, game); delete idx[slot];
+      const w = await S.upload(`${game}/${uid}/index.json`, JSON.stringify(idx), { upsert: true, contentType: "application/json" });
+      if (w.error) throw new Error(w.error.message);
+      return idx;
+    },
     // перехваты и рекорд серии игрока в игре (одна строка на пару игрок—игра)
     async getGameStats(uid, gid) { return ok(await db.from("game_stats").select("regrabs,best_streak,updated_at").eq("user_id", uid).eq("game_id", gid).maybeSingle()); },
     async putGameStats(row) { return ok(await db.from("game_stats").upsert({ ...row, updated_at: new Date().toISOString() }, { onConflict: "user_id,game_id" }).select("regrabs,best_streak,updated_at").maybeSingle()); },

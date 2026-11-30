@@ -803,7 +803,24 @@ const Sim = (function () {
   }
   /* листва без опоры: от живого дерева (ствол, который стоит на земле) по стволу и листьям — заливка; листья, до которых она
      не дошла (дерево срубили, разрушили, ствол сгорел), осыпаются опавшей листвой — постепенно, а не висят в воздухе */
-  let sup = null, stk = null;
+  let sup = null, stk = null, gdep = null, dcq = null; const rootX = []; let woodN = 0;
+  /* лес возобновляется: не зимой, раз в ~25 с рядом с живым деревом (в 8–26 клетках) может взойти росток и постепенно вырасти.
+     Не на домах, площадках кораблей, у костров и не вплотную к другим деревьям; леса не больше ~2,5 исходного (по клеткам ствола) */
+  function reseed() {
+    if (!rootX.length || plants.length >= 6 || woodN > 900) return;
+    const sea = typeof Sky !== 'undefined' && Sky.Y ? Sky.Y.season : 1; if (sea === 3) return;
+    const r0 = rootX[rn(rootX.length)], x = (r0 % W) + (rnd() < .5 ? -1 : 1) * (8 + rn(19));
+    if (x < 4 || x >= W - 4) return;
+    let y = 4; while (y < H - 2) { const t = type[y * W + x]; if (t !== AIR && KIND[t] !== K.GAS && t !== LITTER && t !== SEED && t !== FSEED && t !== CONE) break; y++; }
+    if (y >= H - 2 || type[y * W + x] !== EARTH) return;
+    for (let dx = -6; dx <= 6; dx++) for (let dy = -24; dy <= 0; dy++) { const yy = y + dy, xx = x + dx; if (yy < 1 || xx < 1 || xx >= W - 1) continue; const t = type[yy * W + xx]; if ((t === WOOD && aux[yy * W + xx] !== 0) || t === SPROUT) return; }
+    if (typeof Houses !== 'undefined' && Houses.list.some((b) => x > b.x0 - 8 && x < b.x0 + b.w + 8)) return;
+    if (typeof Flight !== 'undefined' && Flight.blocks(x - 8, x + 8)) return;
+    if (S.camps && S.camps.some((c) => Math.abs(c.x - x) < 12)) return;
+    if (typeof Works !== 'undefined' && ((Works.gardens && Works.gardens.some((g) => g.beds.some((q) => Math.abs(q.x - x) < 8))) || Works.mines.some((m) => Math.abs(m.x0 - x) < 10) || Works.rods.some((q) => Math.abs(q.x - x) < 6))) return;
+    const r = rnd(), kind = r < .3 ? 'oak' : r < .5 ? 'bent' : r < .66 ? 'poplar' : r < .84 ? 'bushy' : 'spruce';
+    startPlan((y - 1) * W + x, kind);
+  }
   /* ---------- самоочистка мира ----------
      1) клетка с флагом «летит», которой нет в списке летящих, — обычная (иначе висит в воздухе вечно: огонь, камень, стекло);
      2) маленький кусок твёрдого (до 6 клеток), который ни на что не опирается, через несколько секунд отрывается и падает;
@@ -886,24 +903,57 @@ const Sim = (function () {
       }
     }
   }
+  /* листва и дерево: живое дерево — то, что по стволу и веткам (только дерево) соединено с корнем на земле; упавшее или подрубленное
+     (life = 1 у ствола, или не держится на корне) — мёртвое, даже если висит на кронах соседей. Каждый лист относится к ближайшей
+     ветке (поиск в ширину от всех веток сразу): листья мёртвого дерева и листья совсем без дерева сохнут — желтеют, буреют и осыпаются
+     сухой листвой (LITTER), а опавшая листва темнеет и за минуту-другую истлевает. Остов, с которого осыпалась листва и который
+     больше не держится на соседях, падает сам (supportScan) и ложится бревном. Растущие деревья (plants) не трогаются */
   function leafSupport() {
     const N2 = W * H; if (!sup || sup.length !== N2) { sup = new Uint8Array(N2); stk = new Int32Array(N2); } else sup.fill(0);
-    const tree = (j) => { const t = type[j]; return t === LEAF || (t === WOOD && aux[j] !== 0) || t === SPROUT; };
-    let sp = 0;
+    const nw = (j) => (type[j] === WOOD && aux[j] !== 0) || type[j] === SPROUT;
+    let sp = 0; rootX.length = 0; woodN = 0; for (let i = W; i < N2 - W; i++) if (type[i] === WOOD && aux[i] !== 0) woodN++;
     for (let i = W; i < N2 - W; i++) {
-      const t = type[i]; if (!((t === WOOD && aux[i] !== 0) || t === SPROUT)) continue;
-      const below = type[i + W]; if (below === AIR || KIND[below] === K.GAS || KIND[below] === K.LIQUID || tree(i + W)) continue;
-      sup[i] = 1; stk[sp++] = i;   /* корень: ствол или росток стоит на земле, камне, стене */
+      const t = type[i]; if (!((t === WOOD && aux[i] !== 0 && life[i] === 0) || t === SPROUT)) continue;
+      const below = type[i + W]; if (below === AIR || KIND[below] === K.GAS || KIND[below] === K.LIQUID || below === LEAF || below === LITTER || nw(i + W)) continue;
+      sup[i] = 1; stk[sp++] = i;   /* корень: живой ствол или росток стоит на земле, камне, стене */
+      if (rootX.length < 400 && t === WOOD) rootX.push(i);
     }
-    while (sp) { const i = stk[--sp]; for (const d of NB8) { const j = i + d; if (j < W || j >= N2 - W || sup[j] || !tree(j)) continue; sup[j] = 1; stk[sp++] = j; } }
+    while (sp) { const i = stk[--sp]; for (const d of NB8) { const j = i + d; if (j < W || j >= N2 - W || sup[j] || !nw(j)) continue; sup[j] = 1; stk[sp++] = j; } }
+    /* листья — к ближайшей ветке: очередь по слоям от всех веток (живых — 1, мёртвых — 2) */
+    /* мёртвое дерево — только крупное (ствол, большая ветка от 8 клеток): щепка, упавшая в чужую крону, листья себе не забирает */
+    if (!dcq || dcq.length !== N2) dcq = new Int32Array(N2);
     for (let i = W; i < N2 - W; i++) {
-      const t = type[i]; if (sup[i] || !(t === LEAF || (t === WOOD && aux[i] !== 0))) continue;
-      if (rnd() < .35) { put(i, rnd() < .55 ? LITTER : AIR); }   /* листья и оторванные ветки осыпаются опавшей листвой */
+      if (sup[i] || !nw(i)) continue;
+      let h = 0, t2 = 0; dcq[t2++] = i; sup[i] = 3;
+      while (h < t2) { const c = dcq[h++]; for (const d of NB8) { const j = c + d; if (j < W || j >= N2 - W || sup[j] || !nw(j)) continue; sup[j] = 3; dcq[t2++] = j; } }
+      if (t2 >= 8) for (let q = 0; q < t2; q++) sup[dcq[q]] = 2;
+    }
+    let qh = 0, qt = 0;
+    for (let i = W; i < N2 - W; i++) if (sup[i] === 1 || sup[i] === 2) stk[qt++] = i;
+    while (qh < qt) { const i = stk[qh++], m = sup[i]; for (const d of NB8) { const j = i + d; if (j < W || j >= N2 - W || sup[j] || type[j] !== LEAF) continue; sup[j] = m; stk[qt++] = j; } }
+    /* трава и луговые цветы — листва без дерева, растущая от земли: столбик листьев до земли не выше 12 клеток (и лепестки рядом) живой */
+    if (!gdep || gdep.length !== N2) gdep = new Uint8Array(N2);
+    qh = 0; qt = 0;
+    for (let i = W; i < N2 - W; i++) {
+      if (type[i] !== LEAF || sup[i]) continue;
+      let j = i + W, k = 0; while (k < 12 && j < N2 - W && (type[j] === LEAF || type[j] === LITTER)) { j += W; k++; }
+      const tb = type[j]; if (k < 12 && j < N2 - W && tb !== AIR && (KIND[tb] === K.SOLID || KIND[tb] === K.POWDER) && !nw(j)) { sup[i] = 1; gdep[i] = 0; stk[qt++] = i; }
+    }
+    while (qh < qt) { const i = stk[qh++]; if (gdep[i] >= 3) continue; for (const d of NB8) { const j = i + d; if (j < W || j >= N2 - W || sup[j] || type[j] !== LEAF) continue; sup[j] = 1; gdep[j] = gdep[i] + 1; stk[qt++] = j; } }
+    for (let i = W; i < N2 - W; i++) {
+      const t = type[i];
+      if (t === LITTER) { if (rnd() < .8 && ++life[i] >= 70) put(i, AIR); continue; }   /* опавшая листва темнеет и истлевает (~40 с) */
+      if (t !== LEAF) continue;
+      if (sup[i] === 1) { if (life[i]) life[i] = 0; continue; }
+      if (plants.length) { const x = i % W, y = (i / W) | 0; let grow = false; for (let q = 0; q < plants.length; q++) { const p = plants[q]; if (x >= p.x0 - 2 && x <= p.x1 + 2 && y >= p.y0 - 2 && y <= p.y1 + 2) { grow = true; break; } } if (grow) continue; }
+      const dd = life[i] + 1 + (rnd() < .5 ? 1 : 0); life[i] = Math.min(255, dd);   /* сохнет: желтеет, потом буреет */
+      if (dd >= 26) { if (rnd() < .3) { conv(i, LITTER); life[i] = 34; } else put(i, AIR); }   /* сухой лист: треть опадает, остальное рассыпается в труху */
     }
   }
   function step() {
     fr = (fr + 1) & 0xffff; if (fr === 0) fr = 1; S.frame++; eqBudget = 10;
     if (S.frame % 45 === 17) leafSupport();
+    if (S.frame % 1500 === 733) reseed();
     if (S.frame % 120 === 61) healFlying();
     if (S.frame % 6 === 2) tidyBand();
     if (S.frame % 8 === 5) floodBand();
@@ -1336,12 +1386,14 @@ const Sim = (function () {
       const n = i + (q === 0 ? W : q === 1 ? -1 : q === 2 ? 1 : q === 3 ? W - 1 : W + 1), t = type[n];
       if (t === undefined) continue;
       const k = KIND[t];
-      if (t === ASH || t === SNOW || t === SALT || t === GUNP || t === SEED || t === CONE || t === FSEED) continue;
+      if (t === ASH || t === SNOW || t === SALT || t === GUNP || t === SEED || t === CONE || t === FSEED || t === LITTER) continue;   /* на куче листьев дерево не держится */
       if ((k === K.SOLID || k === K.POWDER) && !((t === WOOD || t === LEAF) && aux[n] !== 0)) return true;
     }
     return false;
   }
   let unMark = null;
+  /* живое дерево и мёртвое (подрубленное, упавшее — метки leafSupport) не держат друг друга: голый ствол не висит на кроне соседа */
+  const cls = (i) => !sup || sup.length !== N ? 0 : sup[i] === 1 ? 1 : (sup[i] === 2 || sup[i] === 3) ? 2 : 0;
   function supportScan() {
     if (!svis || svis.length !== N) { svis = new Uint32Array(N); unMark = new Uint32Array(N); }
     if (!bmark || bmark.length !== N) bmark = new Uint32Array(N);
@@ -1356,7 +1408,7 @@ const Sim = (function () {
         if (bmark[c] !== 0) skip = true;
         if (!anch && groundSupport(c)) anch = true;
         if (!skip && plants.length) { const cx = c % W, cy = (c / W) | 0; for (let q = 0; q < plants.length; q++) { const p = plants[q]; if (cx >= p.x0 && cx <= p.x1 && cy >= p.y0 && cy <= p.y1) { skip = true; break; } } }
-        for (let k = 0; k < 8; k++) { const nn = c + NB8[k]; if (svis[nn] !== svStamp && isNat(nn)) { if (qt < bq2.length - 8) { svis[nn] = svStamp; bq2[qt++] = nn; } else anch = true; } }
+        for (let k = 0; k < 8; k++) { const nn = c + NB8[k]; if (svis[nn] !== svStamp && isNat(nn) && cls(nn) === cls(c)) { if (qt < bq2.length - 8) { svis[nn] = svStamp; bq2[qt++] = nn; } else anch = true; } }
       }
       if (anch || skip) continue;
       const key = minI;
@@ -1402,10 +1454,11 @@ const Sim = (function () {
     for (const c of cells) if (type[c] === LEAF && rnd() < .07 * power) launch(c, (rnd() - .5) * 2.6, -.5 - rnd() * 1.6);
   }
   /* то, что не может ни упасть, ни завалиться, рассыпается: листва осыпается, ветки разлетаются */
+  function deadTree(list) { for (const c of list) { const t = type[c]; if ((t === WOOD && aux[c] !== 0) || t === LEAF) life[c] = Math.max(1, life[c]); } }
   function crumble(list) {
     for (const c of list) {
       bmark[c] = 0; const t = type[c];
-      if (t === LEAF) conv(c, LITTER);
+      if (t === LEAF) { if (rnd() < .3) conv(c, LITTER); else put(c, AIR); }   /* крона рассыпается: треть — опавшая листва, остальное — труха */
       else if (t === WOOD) { if (rnd() < .35) conv(c, ASH); else launch(c, (rnd() - .5) * 1.8, -.3 - rnd() * .9); }
     }
     sfx('crack', .4);
@@ -1463,7 +1516,7 @@ const Sim = (function () {
           const hgt = maxY - minY + 1;
           if (b.dist === 0) { crumble(b.cells); bodies.splice(bi, 1); }
           else if (hgt >= 9 && b.cells.length >= 14) startTopple(b);
-          else { if (b.dist >= 3) scatter(b.cells, Math.min(8, b.dist * .6)); endBody(b, bi); }
+          else { if (b.dist >= 3) scatter(b.cells, Math.min(8, b.dist * .6)); if (b.dist >= 2) deadTree(b.cells); endBody(b, bi); }   /* оторвалось от корней — сухостой: листва засохнет */
         }
       } else {
         for (let k = 0; k < b.cur.length; k++) { const c = b.cur[k], r = b.curRecs[k]; if (type[c] === r.t) { r.b = burn[c]; r.T = Tm[c]; r.a = aux[c]; } else r.dead = true; }
@@ -1472,11 +1525,11 @@ const Sim = (function () {
         const res = rotRaster(b, nt);
         if (res.hit) {
           const back = rotRaster(b, b.theta); placeRaster(b, back);
-          if (b.theta === 0) crumble(b.cur); else { scatter(b.cur, Math.min(8, b.theta * 6)); for (const c of b.cur) bmark[c] = 0; }
+          if (b.theta === 0) crumble(b.cur); else { scatter(b.cur, Math.min(8, b.theta * 6)); for (const c of b.cur) bmark[c] = 0; deadTree(b.cur); }
           bodies.splice(bi, 1);
         } else {
           placeRaster(b, res); b.theta = nt;
-          if (nt >= Math.PI / 2 - 1e-6) { scatter(b.cur, 5); for (const c of b.cur) bmark[c] = 0; bodies.splice(bi, 1); }
+          if (nt >= Math.PI / 2 - 1e-6) { scatter(b.cur, 5); for (const c of b.cur) bmark[c] = 0; deadTree(b.cur); bodies.splice(bi, 1); }
         }
       }
     }

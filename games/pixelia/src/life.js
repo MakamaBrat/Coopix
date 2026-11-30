@@ -526,7 +526,7 @@ const Life = (function () {
   function shaftStep(e) {
     const W = S.W, A = S.A, cx = Math.floor(e.x), fy = Math.round(e.y), col = cx + e.sh.dir;
     if (col < 3 || col + e.sh.dir < 2 || col + e.sh.dir >= W - 2 || fy + 3 >= S.H - 2 || fy - 14 < 2) { e.sh.why = 'edge'; return false; }
-    if (Houses.list.some((b) => col >= b.x0 - 3 && col <= b.x0 + b.w + 3)) { e.sh.why = 'house'; return false; }   /* под домами не копают */
+    if (Houses.list.some((b) => col >= b.x0 - 3 && col <= b.x0 + b.w + 3) || (typeof Flight !== 'undefined' && Flight.blocks(col - 4, col + 4))) { e.sh.why = 'house'; return false; }   /* под домами и площадкой летательных аппаратов не копают */
     const powder = (t) => KIND[t] === K.POWDER;
     let stone = 0;
     const mm = Works.mines.find((q) => q.id === e.sh.mine), total = mm ? mm.steps.length : e.sh.steps;
@@ -1028,7 +1028,7 @@ const Life = (function () {
           if (n && REAL()) {   /* реализм: дерево разделывают целиком — сколько в нём древесины, столько дров (половина клеток); листва осыпается */
             const q = []; for (let dx = -2; dx <= 2; dx++) for (let y = fy - 4; y >= 2 && y >= fy - 60; y--) { const i = y * W + e.tx + dx; if (A.type[i] === E.WOOD && A.aux[i] !== 0) { q.push(i); break; } }
             const seen = new Set(q); let nw = 0;
-            while (q.length && seen.size < 700) { const i = q.pop(); const t = A.type[i]; if (t === E.WOOD && A.aux[i] !== 0) { S.put(i, E.AIR); nw++; } else if (t === E.LEAF) { S.put(i, E.LITTER); continue; } else continue;
+            while (q.length && seen.size < 700) { const i = q.pop(); const t = A.type[i]; if (t === E.WOOD && A.aux[i] !== 0) { S.put(i, E.AIR); nw++; } else if (t === E.LEAF) { S.put(i, rf() < .3 ? E.LITTER : E.AIR); continue; }   /* крона срубленного: часть опадает, остальное — труха */ else continue;
               for (const j of [i - 1, i + 1, i - W, i + W, i - W - 1, i - W + 1, i + W - 1, i + W + 1]) if (!seen.has(j) && ((A.type[j] === E.WOOD && A.aux[j] !== 0) || A.type[j] === E.LEAF)) { seen.add(j); q.push(j); } }
             gain(e, 'wood', Math.max(1, Math.round((n + nw) * .5))); if (HAS()) Town.earn(e, e.prof === 'lumber' ? 3 : 1);
           } else if (n && HAS()) { Town.give(e, 'wood', n + 4); Town.earn(e, e.prof === 'lumber' ? 3 : 1); }
@@ -1322,5 +1322,8 @@ const Life = (function () {
     if (HAS()) Town.step(S);
     else if ((S.frame & 255) === 0) for (let i = S.homes.length - 1; i >= 0; i--) { const h = S.homes[i]; if (S.A.type[h.ry * S.W + h.rx] !== E.WOOD) S.homes.splice(i, 1); }
   }
-  return { start, lineage, anyById, family, parentsOf, plog, init, think, step, describe, notice, ageScale, stageOf, byId, emote, onDeath, wake, CAUSE, safeFire: (x, y) => { S = S || Sim; return safeFire(x, y); } };
+  /* сохранение игры (saves.js): все люди, когда-либо жившие (REG), и счётчик номеров */
+  function exportState() { return { nextId, reg: [...REG.values()] }; }
+  function importState(d, people) { REG.clear(); for (const p of people) REG.set(p.id, p); nextId = Math.max(d && d.nextId || 1, ...people.map((p) => (p.id | 0) + 1), 1); oreF = -1e9; }
+  return { exportState, importState, start, lineage, anyById, family, parentsOf, plog, init, think, step, describe, notice, ageScale, stageOf, byId, emote, onDeath, wake, CAUSE, safeFire: (x, y) => { S = S || Sim; return safeFire(x, y); } };
 })();

@@ -877,6 +877,7 @@
     const add = (t, ic, f, cls) => { const b = btn(t, false, 'wide ' + (cls || ''), ic); b.onclick = f; col.appendChild(b); };
     add('Новый мир', 'globe', () => confirmBox((typeof Era !== 'undefined' && Era.on ? 'Кампания закончится. ' : '') + 'Начать новый пустой мир? Текущий пропадёт (его можно сохранить в галерею).', () => { pushUndo(); newWorld('void'); closePanel(); }));
     { const zr = h('div', 'row zrow'); zr.appendChild(h('div', 'lbl', 'Масштаб')); [['−', 'Отдалить', () => zoomBtn(1 / 1.5)], ['Весь мир', 'Показать весь мир', () => { view.z = 1; view.x = 0; view.y = 0; applyView(); }], ['+', 'Приблизить', () => zoomBtn(1.5)]].forEach((q) => { const b = btn(q[0], false, ''); b.title = q[1]; b.setAttribute('aria-label', q[1]); b.onclick = () => { q[2](); Snd.sfx('tap'); }; zr.appendChild(b); }); zr.appendChild(h('div', 'hint', 'Колесо мыши или щипок — приблизить. Двигать: два пальца, правая кнопка мыши, стрелки или WASD, «Рука» сверху. Клавиша 0 — весь мир.')); body.appendChild(zr); }
+    if (typeof SaveKit !== 'undefined') add('Сохранения: игра целиком', 'save', () => { closePanel(); slotsModal(true); });
     add('Сохранить в галерею', 'save', () => { closePanel(); galleryModal(true); });
     add('Галерея', 'folder', () => { closePanel(); galleryModal(false); });
     add('Настройки', 'gear', () => openPanel('settings', true));
@@ -1050,6 +1051,88 @@
     };
     fill(); showModal(w);
   }
+  /* ---------- сохранения игры целиком: слоты кампании и свободной игры (saves.js) ----------
+     В магазине — облако: первый слот каждого режима бесплатный, остальные открываются за звёзды; вне магазина — память браузера */
+  let slotTab = null;
+  const SLOT_ERR = { locked: 'Слот закрыт — его нужно открыть', too_big: 'Сохранение слишком большое', rate_limit: 'Слишком часто — подожди минуту', timeout: 'Сервер не ответил, попробуй ещё раз',
+    no_space: 'В браузере не хватает места', not_found: 'Сохранения на сервере пока недоступны', empty: 'Слот пуст', bad_save: 'Сохранение повреждено', no_gzip: 'Это устройство не умеет открыть сохранение', offline: 'Покупка работает только в магазине',
+    cancel: 'Оплата отменена', pay: 'Оплата не прошла', tg: 'Оплата недоступна' };
+  const slotErr = (e) => SLOT_ERR[(e && e.message) || e] || 'Не получилось';
+  const whenStr = (t) => { const d = new Date(t), z = (n) => (n < 10 ? '0' : '') + n; return z(d.getDate()) + '.' + z(d.getMonth() + 1) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); };
+  function slotMetaNow() {
+    const cm = SaveKit.mode() === 'camp', live = Sim.ents.filter((e) => !e.dying && !e.z && e.name).length, sc = typeof Town !== 'undefined' && Town.socs.find((s) => !s.barb);
+    const name = cm ? 'Кампания: ' + Era.LIST[Era.idx].n : sc ? '«' + sc.name + '»' : 'Мой мир';
+    const info = 'Год ' + Sky.Y.year + ' · жителей ' + live + (cm ? ' · поколение ' + Era.gen : '');
+    let thumb = ''; try { thumb = Render.snapshot(96, Math.max(32, Math.round(96 * H / W))).toDataURL('image/jpeg', .72); if (thumb.length > 19000) thumb = ''; } catch (e) { /* без картинки */ }
+    return { name, info, thumb };
+  }
+  function slotsModal(saving) {
+    if (typeof SaveKit === 'undefined') return;
+    const inGame = title.classList.contains('hide'), cur = SaveKit.mode();
+    if (!inGame) saving = false;
+    let tab = saving ? cur : (slotTab || cur), L = null, busy = false;
+    const w = h('div', 'slotsm'); const hd = h('div', 'phead'); hd.appendChild(h('span', '', saving ? 'Сохранить игру' : 'Сохранения')); const x = h('button', 'x'); x.appendChild(img(Icons.ui('close'))); x.onclick = hideModal; hd.appendChild(x); w.appendChild(hd);
+    const tabs = h('div', 'row svtabs'), body = h('div', 'svlist pbody'), note = h('div', 'hint'); w.append(tabs, body, note);
+    const say = (t) => { note.textContent = t; };
+    const sure = (b, label, f) => () => { if (busy) return; if (!b.dataset.sure) { b.dataset.sure = '1'; b.lastChild.textContent = label; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.lastChild.textContent = b.dataset.t; } }, 3000); return; } f(); };
+    function draw() {
+      tabs.innerHTML = '';
+      for (const m of SaveKit.MODES) { const b = btn(m === 'camp' ? 'Кампания' : 'Свободная игра', tab === m, '', m === 'camp' ? 'flame' : 'pencil'); b.onclick = () => { tab = slotTab = m; draw(); }; tabs.appendChild(b); }
+      body.innerHTML = '';
+      if (!L) { body.appendChild(h('div', 'hint', 'Загружаем список…')); return; }
+      for (const s of L.filter((q) => q.mode === tab)) {
+        const el = h('div', 'svslot pb' + (s.open ? '' : ' locked'));
+        if (s.thumb) { const im = new Image(); im.src = s.thumb; im.className = 'svth'; im.alt = ''; el.appendChild(im); }
+        else { const e2 = h('div', 'svth empty'); e2.appendChild(img(Icons.ui(s.open ? 'folder' : 'lock'))); el.appendChild(e2); }
+        const tx = h('div', 'svtx'); tx.appendChild(h('b', '', s.at ? (s.name || 'Слот ' + s.n) : 'Слот ' + s.n));
+        tx.appendChild(h('small', '', s.at ? (s.info ? s.info + ' · ' : '') + whenStr(s.at) : s.open ? (s.n === 1 ? 'Пусто · бесплатный' : 'Пусто') : 'Закрыт'));
+        el.appendChild(tx);
+        const acts = h('div', 'svacts');
+        if (!s.open) { const b = btn('Открыть: ' + SaveKit.PRICE, false, 'gold', 'star'); b.title = 'Открыть слот за ' + SaveKit.PRICE + ' звёзд Telegram'; b.onclick = () => buySlot(s); acts.appendChild(b); }
+        else {
+          if (saving && tab === cur) { const t = s.at ? 'Перезаписать' : 'Сохранить', b = btn(t, false, 'gold', 'save'); b.dataset.t = t; b.onclick = s.at ? sure(b, 'Точно?', () => doSave(s)) : () => doSave(s); acts.appendChild(b); }
+          if (s.at) {
+            const b = btn('Загрузить', false, saving ? '' : 'gold', 'folder'); b.dataset.t = 'Загрузить'; b.onclick = inGame ? sure(b, 'Текущая пропадёт', () => doLoad(s)) : () => doLoad(s); acts.appendChild(b);
+            const d = btn('Удалить', false, 'red', 'trash'); d.dataset.t = 'Удалить'; d.onclick = sure(d, 'Точно?', () => doDel(s)); acts.appendChild(d);
+          }
+        }
+        el.appendChild(acts); body.appendChild(el);
+      }
+      say((SaveKit.cloud ? 'Сохранения хранятся на сервере магазина — их видно с любого устройства. Первый слот каждого режима бесплатный, остальные открываются за ' + SaveKit.PRICE + ' звёзд.' : 'Сохранения хранятся в этом браузере.') +
+        (saving && tab !== cur ? ' Сюда можно сохранить только ' + (tab === 'camp' ? 'кампанию' : 'свободную игру') + '.' : ''));
+    }
+    function refresh() { SaveKit.list().then((r) => { L = r; busy = false; draw(); }, (e) => { L = []; busy = false; draw(); say('Не удалось получить сохранения: ' + slotErr(e)); }); }
+    function doSave(s) {
+      if (busy) return; busy = true; say('Сохраняем…');
+      SaveKit.put(s.slot, slotMetaNow()).then(() => { toast('Игра сохранена', true); Snd.sfx('ok'); refresh(); }, (e) => { busy = false; say('Не сохранилось: ' + slotErr(e)); Snd.sfx('nope'); });
+    }
+    function doLoad(s) {
+      if (busy) return; busy = true; say('Загружаем…');
+      SaveKit.get(s.slot).then((d) => { busy = false; applySave(d); }, (e) => { busy = false; say('Не загрузилось: ' + slotErr(e)); Snd.sfx('nope'); });
+    }
+    function doDel(s) {
+      if (busy) return; busy = true; say('Удаляем…');
+      SaveKit.del(s.slot).then(() => { toast('Сохранение удалено'); refresh(); }, (e) => { busy = false; say('Не удалилось: ' + slotErr(e)); });
+    }
+    function buySlot(s) {
+      if (busy) return; busy = true; say('Открываем оплату в Telegram…');
+      SaveKit.buy(s.item, 'Слот сохранения ' + (s.mode === 'camp' ? 'кампании' : 'свободной игры') + ' №' + s.n).then((r) => {
+        busy = false; if (r.ok) { toast('Слот открыт', true); Snd.sfx('ok'); L = null; draw(); refresh(); } else say(slotErr(r.err));
+      });
+    }
+    draw(); showModal(w); refresh();
+  }
+  /* загрузить сохранённую игру: мир, люди, общества, кампания; режим берётся из сохранения */
+  function applySave(d) {
+    hideModal(); closePanel();
+    try { SaveKit.restore(d); } catch (e) { toast('Не удалось загрузить: ' + slotErr(e)); return; }
+    title.classList.add('hide'); $('#app').classList.remove('intitle');
+    G.camp = false; lastMode = d.mode === 'camp' ? 'era' : false;
+    if (d.mode !== 'camp') G.real = !!d.real;
+    G.weather = Sim.weather; G.wind = Sim.wind | 0; G.wauto = true; undoStack.length = 0; G.paused = false;
+    view.z = 1; view.x = 0; view.y = 0; applyView();
+    updateHud(); renderBar(); eraChipUpdate(); toast('Игра загружена', true); Snd.sfx('ok');
+  }
   function saveSlot(i) {
     try {
       const c = Render.snapshot(192, Math.round(192 * H / W)); const slots = store.get('gal', []);
@@ -1196,6 +1279,7 @@
     const menu = h('div', 'menu');
     const mb = (txt, ic, sm, f, cls) => { const b = h('button', 'btn pb ' + (cls || '')); b.appendChild(img(Icons.ui(ic))); b.appendChild(document.createTextNode(txt)); if (sm) b.appendChild(h('small', '', sm)); b.onclick = () => { Snd.init(); Snd.resume(); Snd.sfx('tap'); f(); }; menu.appendChild(b); };
     mb('Кампания', 'flame', 'от пещеры до города', () => startCampaign(), 'gold');
+    if (typeof SaveKit !== 'undefined') mb('Сохранения', 'folder', 'продолжить игру', () => slotsModal(false));
     mb('Свободный режим', 'pencil', '', () => startGame(false));
     mb('Галерея', 'folder', '', () => { galleryModal(false); });
     const tb = h('div', 'tbar'); const snd = h('button', 'mini pb'); const sIc = img(Icons.ui(G.sound ? 'sound' : 'mute')); snd.appendChild(sIc);

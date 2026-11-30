@@ -53,7 +53,7 @@ Coopix Market — Telegram Mini App: магазин мини-игр (кажда�
 
 - **Нет `localStorage`.** Песочница без `allow-same-origin`: обращение к хранилищу бросает исключение. Решение в Noomic Bot — shim в начале `<head>` (`SHIM` в `scripts/build_noomic_plus.py`): `window.__CPX_SAVE` (стартовые данные) + `parent.postMessage({coopix:"save", data}, "*")` с задержкой 120 мс и сбросом при скрытии страницы.
 - **Что маркет вставляет в игру:** `__CPX_LANG`, `__CPX_SAVE`, `__CPX_ITEMS` (купленное), `__CPX_STATS`, `__CPX_MAP` (карта из ссылки), `__CPX_TOP` / `__CPX_BOT` (высота интерфейса Telegram сверху и снизу).
-- **Сообщения игры → маркет:** `coopix:"save" | "items" | "maps" | "stats"`; ответ приходит тем же `rid`. В коде клиента ещё встречаются `"market"` и `"filedone"`.
+- **Сообщения игры → маркет:** `coopix:"save" | "items" | "maps" | "stats" | "slots"`; ответ приходит тем же `rid`. `slots` (с 30.11) — облачные слоты сохранений игры: `op: list|get|put|del`, сервер `hub?r=slots|slotget|slotput|slotdel`, данные в Supabase Storage (корзина `game-saves`), правила по играм — `api/_lib/slots.js` (сейчас только Пикселия: 5 слотов на режим, первый бесплатный, остальные — предметы за звёзды). В коде клиента ещё встречаются `"market"` и `"filedone"`.
 - **Telegram.WebApp** внутри игры недоступен. Всё, что нужно от Telegram, делает маркет.
 - **Цены предметов** проверяет сервер по `api/_lib/items.js`; значение от клиента игнорируется.
 

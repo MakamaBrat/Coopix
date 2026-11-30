@@ -92,6 +92,7 @@ const Era = (function () {
   }
   function born(kid, mom, dad) { kid.gen = Math.max(genOf(mom), genOf(dad)) + 1; if (st.on) { st.born++; add(6); } }
   return {
+    exportState: () => Object.assign({}, st), importState: (d) => { Object.assign(st, d || {}); S = Sim; },
     LIST, start, stop, tick, tier, ok, civicOK, swords, guns, add, goal, born, summary, years, genOf, cb,
     get on() { return st.on; }, get idx() { return st.idx; }, get over() { return st.over; }, get won() { return st.won; }, get gen() { return st.gen; }
   };

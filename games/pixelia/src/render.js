@@ -2,7 +2,7 @@
 /* ПИКСЕЛИЯ — отрисовка: пиксель-арт, мягкое свечение, небо со звёздами и облаками */
 const Render = (function () {
   const { AIR, WALL, SKY, EARTH, SAND, SNOW, SALT, GUNP, ASH, WATER, BRINE, OIL, LAVA, ACID, MUD, FIRE, STEAM, SMOKE, GAS, STONE, METAL, GLASS,
-    WOOD, ICE, LEAF, SEED, SPROUT, SPARK, BATT, LAMP, CLONE, VOID, FLY } = E;
+    WOOD, ICE, LEAF, SEED, SPROUT, SPARK, BATT, LAMP, CLONE, VOID, FLY, LITTER } = E;
   const R = { lens: false, relief: true, W: 0, H: 0 };
   let cv, ctx, img, u32, gcv, gctx, gimg, gu32, lw, lh, light, lit, ltmp, wid, bgcv, tick = 0, litKey = -1;
   const clamp = (v) => v < 0 ? 0 : v > 255 ? 255 : v | 0;
@@ -262,9 +262,10 @@ const Render = (function () {
           }
           case SNOW: case SALT: if (((x * 3 + y * 7 + wave) & 31) === 0) c = px(255, 255, 255, 255); break;
           case GUNP: if (aux[i] & 1) c = mix(c, 20, 22, 32, .45); break;
-          case LEAF: { const a = aux[i]; if (a > 0 && a < LEAFPAL.length) c = LEAFPAL[a]; else if (type[i - W] === AIR) c = mix(c, 180, 255, 120, .22); break; }
+          case LEAF: { const a = aux[i]; if (a > 0 && a < LEAFPAL.length) c = LEAFPAL[a]; else if (type[i - W] === AIR) c = mix(c, 180, 255, 120, .22); const d = life[i]; if (d > 0) c = d < 13 ? mix(c, 214, 178, 60, d / 14) : mix(mix(c, 214, 178, 60, .93), 140, 86, 40, Math.min(.9, (d - 13) / 13)); break; }   /* сохнет: желтеет, потом буреет */
           case SPROUT: c = mix(c, 220, 255, 160, ((wave + x) & 7) < 3 ? .35 : 0); break;
-          case WOOD: { const a = aux[i]; if (a > 0 && a < WOODPAL.length) c = WOODPAL[a]; else if ((x & 3) === 0) c = mix(c, 60, 34, 14, .22); break; }
+          case WOOD: { const a = aux[i]; if (a > 0 && a < WOODPAL.length) c = WOODPAL[a]; else if ((x & 3) === 0) c = mix(c, 60, 34, 14, .22); if (a > 0 && life[i] !== 0) c = mix(c, 120, 108, 96, .3); break; }   /* бревно упавшего дерева — серее */
+          case LITTER: { const d = life[i]; if (d > 0) c = mix(c, 112, 78, 40, Math.min(.85, d / 60)); break; }   /* опавшая листва буреет и истлевает */
           case LAMP: {
             const l = life[i];
             if (l > 0) { const k = Math.min(1, l / 10); c = px(clamp(220 + 35 * k), clamp(214 + 30 * k), clamp(190 - 40 * k + 100 * (1 - k)), 255); er = 1.3 * k; eg = 1.1 * k; eb = .6 * k; }

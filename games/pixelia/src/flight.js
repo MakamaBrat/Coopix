@@ -72,7 +72,7 @@ const Flight = (function () {
   const img = {}, cache = new Map();
   function load() { if (typeof FLA === 'undefined' || img.ship_plane) return; for (const k in FLA) { const im = new Image(); im.src = FLA[k]; img[k] = im; } }
   const ok = (k) => img[k] && img[k].complete && img[k].naturalWidth > 0;
-  const sizeOf = (K) => ok(K.im) ? [img[K.im].naturalWidth, img[K.im].naturalHeight] : [{ plane: 104, air: 108, star: 90 }[K.k], { plane: 64, air: 77, star: 76 }[K.k]];
+  const sizeOf = (K) => ok(K.im) ? [img[K.im].naturalWidth, img[K.im].naturalHeight] : [{ plane: 84, air: 86, star: 72 }[K.k], { plane: 52, air: 61, star: 60 }[K.k]];
   /* картинка с освещением (умножение на цвет окружающего света) и отражением; кэш по ключу */
   function sprite(k, amb, key, flip) {
     const ck = k + (flip ? '<' : '>') + key; let c = cache.get(ck); if (c) return c;
@@ -106,15 +106,15 @@ const Flight = (function () {
 
   /* площадка: ровно, сухо, над ней открытое небо, не на домах, огородах, шахтах и у костров */
   function findPad(x, K) {
-    const [w, h] = sizeOf(K), pw = Math.ceil(w / 2) + 6, hh = Math.ceil(h / 2) + 10, W = S.W; let best = null;
+    const [w, h] = sizeOf(K), pw = Math.ceil(w / 2) + 2, hh = Math.ceil(h / 2) + 10, W = S.W; let best = null;
     for (let d = 0; d <= 200; d += 4) for (const sg of [1, -1]) {
       if (!d && sg < 0) continue;
       const x0 = Math.round(x - pw / 2 + sg * d); if (x0 < 6 || x0 + pw > W - 6) continue;
-      if (typeof Houses !== 'undefined' && Houses.list.some((b) => x0 < b.x0 + b.w + 6 && x0 + pw + 6 > b.x0)) continue;
-      if (pads.some((p) => x0 < p.x0 + p.w + 4 && x0 + pw + 4 > p.x0)) continue;
+      if (typeof Houses !== 'undefined' && Houses.list.some((b) => x0 < b.x0 + b.w + 4 && x0 + pw + 4 > b.x0)) continue;
+      if (pads.some((p) => x0 < p.x0 + p.w + 3 && x0 + pw + 3 > p.x0)) continue;
       if (crafts.some((c) => c.st !== 'away' && Math.abs(c.x - (x0 + pw / 2)) < (pw + c.wc) / 2 + 3)) continue;
       if (S.camps && S.camps.some((c) => c.x > x0 - 10 && c.x < x0 + pw + 10)) continue;
-      if (typeof Works !== 'undefined' && (Works.mines.some((m) => m.x0 > x0 - 14 && m.x0 < x0 + pw + 14) || Works.rods.some((r) => r.x > x0 - 4 && r.x < x0 + pw + 4) || (Works.gardens && Works.gardens.some((g) => g.beds.some((q) => q.x > x0 - 5 && q.x < x0 + pw + 5) || (g.wx != null && g.wx > x0 - 8 && g.wx < x0 + pw + 8))))) continue;
+      if (typeof Works !== 'undefined' && (Works.mines.some((m) => m.x0 > x0 - 7 && m.x0 < x0 + pw + 7) || Works.rods.some((r) => r.x > x0 - 3 && r.x < x0 + pw + 3) || (Works.gardens && Works.gardens.some((g) => g.beds.some((q) => q.x > x0 - 5 && q.x < x0 + pw + 5) || (g.wx != null && g.wx > x0 - 8 && g.wx < x0 + pw + 8))))) continue;
       const gs = []; let okk = true;
       for (let k = 0; k < pw && okk; k++) { const g = groundAt(x0 + k); if (g < 0 || g >= S.H - 2) okk = false; else gs.push(g); }
       if (!okk) continue;
@@ -163,7 +163,7 @@ const Flight = (function () {
       const inv = ad.slice().sort((a, b) => ((b.prof === 'scholar' || b.prof === 'crafter') - (a.prof === 'scholar' || a.prof === 'crafter')) || ((b.smart || 0) - (a.smart || 0)) || (rf() - .5))[0];
       const cx = Town.center(s) || inv.x;
       let p = pads.find((q) => q.soc === s.id && !crafts.some((c) => c.pad === q.id && c.st !== 'away'));
-      if (p) { const [w] = sizeOf(K); if (p.w < Math.ceil(w / 2) + 4) p = null; else { p.im = K.pad; p.tr = K.tr; } }
+      if (p) { const [w] = sizeOf(K); if (p.w < Math.ceil(w / 2) + 2) p = null; else { p.im = K.pad; p.tr = K.tr; } }
       if (!p) {
         const site = findPad(cx + (rf() < .5 ? -1 : 1) * 40, K);
         if (!site) {   /* места нет: старый аппарат своё отлетал — его разбирают, площадка достанется новому */
@@ -209,7 +209,7 @@ const Flight = (function () {
     if (j.k === 'watch' || j.k === 'greet') { watchStep(e, j); return; }
     if (j.k === 'board') { if (c.st !== 'board') { e.flj = null; e.tt = Math.min(e.tt, 2); return; } if (Math.abs(e.x - c.x) < 2.4) boardIn(e, c); return; }
     if (j.k === 'home') return;
-    if (e.phase === 'go' && Math.abs(e.x - c.x) < c.wc * .5 + 3) { e.phase = 'do'; e.goal = null; e.nav = null; e.idle = 1; e.tt = Math.max(e.tt, e.dur || 300); }   /* дошёл до корабля (хоть с краю: вокруг обломки) — за работу */
+    if (e.phase === 'go' && Math.abs(e.x - c.x) < c.wc * .5 + 6) { e.phase = 'do'; e.goal = null; e.nav = null; e.idle = 1; e.tt = Math.max(e.tt, e.dur || 300); }   /* дошёл до корабля (хоть с краю: вокруг обломки) — за работу */
     if (e.phase !== 'do') return;
     if (e.flTxt) e.txt = e.flTxt;
     e.idle = 1; e.act = 'dig'; e.at = 3; if (Math.abs(c.x - e.x) > c.wc * .5) e.dir = sgn(c.x - e.x) || 1; else if (rf() < .008) e.dir = -e.dir;
@@ -292,13 +292,14 @@ const Flight = (function () {
       const gx = Math.max(4, Math.min(S.W - 5, c.x + (mode === 'ok' ? (q - (list.length - 1) / 2) * 3 : (rf() - .5) * c.wc * .6)));
       if (mode === 'para') { e.x = gx; e.y = Math.max(HB0 + 2, Math.round(c.y - c.hc * .5)); e.para = 1; e.paraT = 0; e.stun = 9999; S.ents.push(e); plog(e, 'Выпрыгнул' + (e.fem ? 'а' : '') + ' с парашютом из ' + c.K.g); return; }
       const g = groundAt(gx); e.x = gx + .5; e.y = (g > 0 ? g : Math.round(c.y)) - 1;
-      S.ents.push(e);
+      S.ents.push(e); e.noDebris = S.frame + 120;   /* свои же обломки только что выбравшихся не добивают */
       if (mode === 'rough') { e.hp -= 8 + rf() * 28; e.hurt = 14; e.stun = 30; emote(e, 'shake', 90); }
       else if (mode === 'crash') {
         e.hp -= (35 + rf() * 95) * (power || 1) * (e.age > 55 ? 1.3 : 1); e.kx = (rf() - .5) * 2.4; e.vy = -.5 - rf(); e.tumble = 30; e.stun = 40; e.hurt = 20;
         if (c.burn && rf() < .35) e.burn = 70;
-        if (e.hp <= 0) { S.die(e, 'blast', 'разбился при крушении ' + c.K.g + ' «' + c.name + '»'); return; }
+        if (e.hp <= 0) { S.die(e, 'fall', 'разбился при крушении ' + c.K.g + ' «' + c.name + '»'); return; }
         plog(e, 'Выжил' + (e.fem ? 'а' : '') + ' при крушении ' + c.K.g + ' «' + c.name + '»'); emote(e, 'shake', 120);
+      } else if (mode === 'fallen') { e.hp = 0; e.tumble = 30; S.die(e, 'fall', 'разбился, упав с высоты на ' + c.K.p + ' «' + c.name + '»'); return;   /* высота убивает: с неба без парашюта не выживают */
       } else if (mode === 'fire') { e.hp -= 10 + rf() * 30; e.burn = rf() < .4 ? 60 : 0; e.fear = 80; e.dir = rf() < .5 ? -1 : 1; emote(e, 'alert', 90); }
     });
     return list;
@@ -337,7 +338,7 @@ const Flight = (function () {
       case 'wreck': if (c.wet && S.frame % 30 === 0) bubbles(c); break;
     }
     if (c.eng > 0 && c.st !== 'start' && c.st !== 'fly' && c.st !== 'back') c.eng = Math.max(0, c.eng - .01);
-    if ((c.st === 'ready' || c.st === 'home' || c.st === 'down' || c.st === 'wreck') && (S.frame + c.id) % 30 === 0) supportCheck(c);
+    if ((c.st === 'build' || c.st === 'ready' || c.st === 'home' || c.st === 'down' || c.st === 'wreck') && (S.frame + c.id) % 30 === 0) supportCheck(c);
     if (c.st !== 'away' && (S.frame + c.id) % 20 === 0 && !c.burn) fireCheck(c);
   }
   function pay(c) {
@@ -355,7 +356,7 @@ const Flight = (function () {
     const t = tod(); if (t < .28 || t > .58 || (S.weather | 0) === 3 || (S.weather | 0) === 2) return;
     const crew = chooseCrew(c); if (!crew.length) return;
     { const L = topOf(c.x - c.wc / 2 - 110, c.x - c.wc / 2 - 4), R = topOf(c.x + c.wc / 2 + 4, c.x + c.wc / 2 + 110), d = L > R + 4 ? -1 : R > L + 4 ? 1 : (c.x < S.W / 2 ? 1 : -1); if (c.K.k !== 'star') c.dir = d; }   /* взлетают в сторону, где ниже дома и горы */
-    c.st = 'board'; c.T = 0; c.crew = []; c.lastCrew = []; c.out = []; c.bailed = 0; c.exploded = 0; c.wait = crew.map((e) => e.id); c.g0 = Math.round(c.y + 7); c.failed = false; c.lost = false; c.ang = 0; c.vx = c.vy = 0;
+    c.st = 'board'; c.T = 0; c.crew = []; c.lastCrew = []; c.out = []; c.bailed = 0; c.exploded = 0; c.wait = crew.map((e) => e.id); { const gg = groundAt(Math.round(c.x), Math.max(2, Math.floor(c.y) - 2)); c.g0 = gg > 0 && gg - c.y < 12 ? gg : Math.round(c.y + 7); } c.topY = null; c.failed = false; c.lost = false; c.ang = 0; c.vx = c.vy = 0;
     for (const e of crew) { Life.start(e, 'fl', 'Идёт к ' + c.K.d + ' «' + c.name + '» — полетит в небо', 1500, c.x + (rf() - .5) * 2); e.flj = { k: 'board', c }; e.hurry = true; emote(e, 'spark', 100); }
     gather(c, 'watch');
     const names = crew.map((e) => e.name).join(', ');
@@ -401,7 +402,7 @@ const Flight = (function () {
 
   /* ---------- полёт ---------- */
   function fail(c, k) {
-    if (c.failed) return; c.failed = true; c.failK = k || c.failK;
+    if (c.failed) return; c.failed = true; c.failK = k || c.failK; c.topY = c.y;
     const [ex, ey] = enginePt(c);
     if (c.failK === 'fire') { c.burn = 400; note('Пожар на борту ' + c.K.g + ' «' + c.name + '»!', c, true); }
     else if (c.failK === 'wing') { c.va = c.dir * (.01 + rf() * .02); for (let q = 0; q < 6; q++) part({ x: c.x, y: c.y - c.hc * .8, vx: (rf() - .5) * .8, vy: -rf() * .4, g: .01, l: 120, col: '#e8d8b0', sz: 2, sway: 1 }); note('У ' + c.K.g + ' «' + c.name + '» порвалось крыло!', c, true); }
@@ -418,6 +419,7 @@ const Flight = (function () {
   function topOf(x0, x1) { let top = S.H; for (let x = Math.max(1, Math.round(Math.min(x0, x1))); x <= Math.min(S.W - 2, Math.round(Math.max(x0, x1))); x += 3) for (let y = 2; y < top; y++) { const i = y * S.W + x, t = S.A.type[i]; if ((t !== E.AIR && KIND[t] !== K.GAS && KIND[t] !== K.LIQUID) || (typeof Houses !== 'undefined' && Houses.blocks(x, y))) { top = y; break; } } return top; }
   function flyStep(c) {
     const K = c.K, alt = c.g0 - c.y, T = c.T;
+    if ((c.failed || c.st === 'fall') && c.st !== 'back') c.topY = Math.min(c.topY == null ? c.y : c.topY, c.y);   /* верх падения: с какой высоты рухнул */
     if (T % 6 === 0) c.blk = (c.st === 'fly' || c.st === 'back') && ahead(c);
     if (c.st === 'fly') {
       if (!c.failed && c.failAt >= 0 && alt > c.failAt) fail(c);
@@ -438,7 +440,7 @@ const Flight = (function () {
           else if (c.blk) { c.vx *= .95; c.vy = Math.max(-.7, c.vy - .01); c.ang += (0 - c.ang) * .05; } else { c.ang += (-c.dir * .45 - c.ang) * .02; c.vx = Math.max(-1.3, Math.min(1.3, c.vx + c.dir * .012)); c.vy = Math.max(-1.0, c.vy - .006); }
         } else { c.vy = Math.min(2, c.vy + .02); c.ang += c.dir * .006; c.vx *= .995; }
       }
-      if (K.para && c.failed && c.crew.length && alt > 40 && c.vy > .15 && !c.bailed) { c.bailed = 1; exitCrew(c, 'para'); note('Экипаж ' + c.K.g + ' «' + c.name + '» выпрыгнул с парашютами!', c, true); }
+      if (K.para && c.failed && c.crew.length && alt > 25 && c.vy > .15 && !c.bailed) { c.bailed = 1; exitCrew(c, 'para'); note('Экипаж ' + c.K.g + ' «' + c.name + '» выпрыгнул с парашютами!', c, true); }
     } else if (c.st === 'back') backStep(c);
     else { c.vy = Math.min(3, c.vy + .05); c.ang += c.va || 0; c.vx *= .995; }   /* fall: падает без мотора */
     hazards(c);
@@ -498,6 +500,11 @@ const Flight = (function () {
       let g = S.H - 1; for (let x = Math.floor(c.x - c.wc * .3); x <= c.x + c.wc * .3; x += 2) { const gk = groundAt(x, Math.max(2, Math.floor(c.y - 4))); if (gk > 0 && gk < g) g = gk; }
       c.st = 'wreck'; c.fallFrom = null; c.y = Math.min(c.y, g + 1); c.vx = c.vy = 0; c.va = 0; dust(c, 8); if (v > 1) knock(c, 2 + rr(3), .5, c.pw / 2, c.ph); return;
     }
+    if (c.fallFrom === 'build') {   /* под стройкой подкопали землю — недостроенный корпус осел, стройку продолжают на новом месте */
+      let g = S.H - 1; for (let x = Math.floor(c.x - c.wc * .3); x <= c.x + c.wc * .3; x += 2) { const gk = groundAt(x, Math.max(2, Math.floor(c.y - 4))); if (gk > 0 && gk < g) g = gk; }
+      c.fallFrom = null; c.st = 'build'; c.y = Math.min(c.y, g); c.vx = c.vy = 0; c.va = 0; c.ang = 0; c.prog = Math.max(0, c.prog - (v > .6 ? .2 : .05)); c.paid = Math.min(c.paid, Math.ceil(c.prog * 10)); dust(c, 12); sfx('tap', .8);
+      note('Под стройкой ' + c.K.g + ' «' + c.name + '» осела земля — корпус съехал, часть работы пропала', c, true); return;
+    }
     if (c.fallFrom && v < 1.1) {   /* подкопали землю — съехал вниз: помят, но цел */
       let g = S.H - 1; for (let x = Math.floor(c.x - c.wc * .3); x <= c.x + c.wc * .3; x += 2) { const gk = groundAt(x, Math.max(2, Math.floor(c.y - 4))); if (gk > 0 && gk < g) g = gk; }
       c.fallFrom = null; c.st = 'down'; c.y = Math.min(c.y, g); c.vx = c.vy = 0; c.va = 0; c.ang = Math.max(-.15, Math.min(.15, c.ang)); c.hp -= 15 + v * 25; c.fix = Math.max(c.fix || 0, 900); dust(c, 10); sfx('tap', .8); if (c.hp <= 0) wreck(c, .5); return;
@@ -520,9 +527,9 @@ const Flight = (function () {
   function crash(c, v, kind) {
     const power = Math.min(1.7, .55 + v * .55) * (c.K.k === 'star' ? 1.25 : 1);
     if (kind === 'house' && typeof Houses !== 'undefined') Houses.blast(Math.round(c.x), Math.round(c.y - 2), 6, power);
-    const names = c.crew.map((e) => e.name);
+    const names = c.crew.map((e) => e.name), drop = c.topY != null ? c.y - c.topY : 0;
     wreck(c, power);
-    const left = exitCrew(c, 'crash', power), dead = left.filter((e) => e.dying).map((e) => e.name);
+    const left = exitCrew(c, drop > 26 ? 'fallen' : 'crash', power), dead = left.filter((e) => e.dying).map((e) => e.name);
     release(c, 'fear');
     note(K_(c) + ' «' + c.name + '» разбился' + (names.length ? (dead.length ? '. Погиб' + (dead.length > 1 ? 'ли' : (left.find((e) => e.dying).fem ? 'ла' : '')) + ': ' + dead.join(', ') : '. Экипаж чудом выжил') : ''), c, true);
   }
@@ -599,7 +606,8 @@ const Flight = (function () {
   function breakup(c) {
     if (typeof Arms !== 'undefined') Arms.fx(c.x, c.y - c.hc * .6, c.K.k === 'plane' ? 5 : 9, 1.2);
     knock(c, c.K.k === 'plane' ? 12 : 20, 1.1, c.pw / 2, c.ph * .4); sfx('boom', 1);
-    if (c.K.para && c.crew.length && c.g0 - c.y > 30) { exitCrew(c, 'para'); note('Экипаж ' + c.K.g + ' «' + c.name + '» успел выпрыгнуть с парашютами', c, true); }
+    c.topY = c.y;
+    if (c.K.para && c.crew.length && c.g0 - c.y > 25) { exitCrew(c, 'para'); note('Экипаж ' + c.K.g + ' «' + c.name + '» успел выпрыгнуть с парашютами', c, true); }
     c.st = 'fall'; c.eng = 0; c.va = (rf() - .5) * .04; c.burn = Math.max(c.burn, 200); note(K_(c) + ' «' + c.name + '» развалился в воздухе!', c, true);
   }
   /* молния бьёт в корабль: путь сверху до точки удара */
@@ -609,6 +617,7 @@ const Flight = (function () {
     zap(c, x, y);
   }
   function zap(c, x, y) {
+    if (c.st === 'build') { c.prog = Math.max(0, c.prog - .12); c.paid = Math.min(c.paid, Math.ceil(c.prog * 10)); c.char = Math.min(1, c.char + .2); c.burn = Math.max(c.burn, 300); spark(x, y, 14); note('Молния ударила в стройку ' + c.K.g + ' «' + c.name + '»', c, true); return; }
     c.hp -= 30 + rf() * 20; c.char = Math.min(1, c.char + .2); c.cv = c.st === 'wreck' ? c.cv : null; spark(x, y, 14);
     if (c.K.k === 'air' || rf() < .5) c.burn = Math.max(c.burn, 400);
     if ((c.st === 'fly' || c.st === 'back') && !c.failed && rf() < .6) { note('Молния ударила в ' + c.K.a + ' «' + c.name + '»!', c, true); fail(c, c.K.k === 'air' ? 'fire' : 'engine'); }
@@ -621,7 +630,8 @@ const Flight = (function () {
     c.burn--; const air = c.st === 'fly' || c.st === 'fall' || c.st === 'back';
     if ((S.weather | 0) === 1 || (S.weather | 0) === 3) c.burn -= 2;
     c.char = Math.min(1, c.char + .0009 * (c.K.k === 'air' ? 2 : 1));
-    if (c.st !== 'wreck') c.hp -= c.K.k === 'air' ? .2 : .05;
+    if (c.st === 'build') { c.prog = Math.max(0, c.prog - .0004); c.paid = Math.min(c.paid, Math.ceil(c.prog * 10)); if (c.prog <= 0) { removeCraft(c); note('Стройка ' + c.K.g + ' «' + c.name + '» сгорела дотла', c, true); return; } }
+    else if (c.st !== 'wreck') c.hp -= c.K.k === 'air' ? .2 : .05;
     if (S.frame % 6 === 0) { const x = Math.round(c.x + (rf() - .5) * c.wc * .7), y = Math.round(c.y - 1 - rf() * c.hc * (air ? .8 : .5)); if (x > 1 && x < S.W - 2 && y > 1 && y < S.H - 2) { const i = y * S.W + x; if (S.A.type[i] === E.AIR) S.put(i, E.FIRE); } }
     if (c.T % 3 === 0) puff(c.x + (rf() - .5) * c.wc * .6, c.y - c.hc * (.2 + rf() * .6), (rf() - .5) * .2, -.2, 1, 22, true);
     if (c.T % 5 === 0) puff(c.x + (rf() - .5) * c.wc * .5, c.y - c.hc * .9, (rf() - .5) * .1, -.25, 1.6, 130, false, true);
@@ -636,7 +646,7 @@ const Flight = (function () {
   }
   /* опора: подкопали землю — корабль падает */
   function supportCheck(c) {
-    const base = c.st === 'wreck' || c.st === 'down' ? Math.round(c.y) : (padOf(c) || { g: Math.round(c.y + 7) }).g;
+    const pd = padOf(c), base = pd && Math.abs(c.x - (pd.x0 + pd.w / 2)) < 2 && Math.abs(c.y - restY(pd)) < 1.5 ? pd.g : Math.round(c.y);   /* на козлах — земля площадки, иначе — под самим корпусом */
     let n = 0, m = 0; for (let x = Math.floor(c.x - c.wc * .3); x <= c.x + c.wc * .3; x += 3) { m++; for (let y = base - 1; y <= base + 3; y++) if (hard(x, y) || (typeof Houses !== 'undefined' && Houses.blocks(x, y))) { n++; break; } }
     if (n < m * .25) { c.fallFrom = c.st; c.st = 'fall'; c.vy = 0; c.va = (rf() - .5) * .02; c.g0 = base; if (c.crew.length) exitCrew(c, 'ok'); }
   }
@@ -682,6 +692,7 @@ const Flight = (function () {
     }
   }
   function landHome(c) {
+    if (Math.abs(c.x - c.tx) > 3) { let g = S.H - 1; for (let x = Math.floor(c.x - c.wc * .3); x <= c.x + c.wc * .3; x += 2) { const gk = groundAt(x, Math.max(2, Math.floor(c.y - 4))); if (gk > 0 && gk < g) g = gk; } c.tx = c.x; c.ty = Math.min(c.y, g); }   /* сел не на площадку — выгружаются там, где сел */
     c.st = 'unload'; c.T = 0; c.x = c.tx; c.y = c.ty; c.vx = c.vy = 0; c.ang = 0; c.eng = .6; dust(c, 14); sfx('tap', 1);
     c.cargo = gifts(c);
   }
@@ -707,8 +718,9 @@ const Flight = (function () {
     for (const g of cg.list) {
       const [k, arg] = g.split(':');
       if (k === 'fruit') { const n = 16 + rr(14); if (s) s.food = (s.food || 0) + n; cg.text.push('Трюм полон заморских фруктов и рыбы: еды прибавилось на ' + n + '.'); }
+      else if (k === 'settlers' && S.ents.length > 62) { const n = 16 + rr(14); if (s) s.food = (s.food || 0) + n; cg.text.push('Хотели привезти переселенцев, но в городе тесно — привезли еды: ' + n + '.'); }
       else if (k === 'settlers') {
-        const n = 2 + rr(3), got = [];
+        const n = Math.min(2 + rr(3), 66 - S.ents.length), got = [];
         for (let q = 0; q < n; q++) {
           const kid = q === n - 1 && n > 2 && rf() < .5, x = c.x + (q - n / 2) * 3, g0 = groundAt(x);
           S.spawnEnt(Math.round(x), (g0 > 0 ? g0 : c.g) - 1, false, typeof People !== 'undefined' ? People.randomForm() : null, null, { fem: q % 2 === 1, age: kid ? 4 + rf() * 8 : 18 + rf() * 22 });
@@ -901,7 +913,7 @@ const Flight = (function () {
       const im = sprite(p.im, tint, kk, false), y = (p.g - 1) * 2, x0 = p.x0 * 2, x1 = (p.x0 + p.w) * 2, tw = im.width - 2;
       for (let x = x0; x < x1; x += tw) { const ww = Math.min(im.width, x1 - x); c.drawImage(im, 0, 0, ww, im.height, x, y, ww, im.height); }
       /* ветроуказатель на шесте: по ветру, в штиль — повис */
-      const wx = x1 - 6, wy = y - 26, wd = S.wind || 0;
+      const wx = x1 + 3, wy = y - 26, wd = S.wind || 0;
       px(c, wx, wy, 2, 26, '#4a4a52'); px(c, wx, wy, 1, 26, '#8a8a96');
       if (ok('windsock')) { const ws = sprite('windsock', tint, kk, wd < 0); c.save(); c.translate(wx + 1, wy + 2); if (!wd) c.rotate(1.1); c.drawImage(ws, wd < 0 ? -ws.width + 2 : -1, -3); c.restore(); }
     }
@@ -909,7 +921,7 @@ const Flight = (function () {
   function drawCraft(ctx, c, T, amb, key, night) {
     const K = c.K; if (!ok(K.im)) return;
     const flip = c.dir > 0, tint = night > .02 ? amb : null, kk = night > .02 ? key : 'd', w = c.pw, h = c.ph;
-    const p = padOf(c), onPad = p && (c.st === 'build' || c.st === 'ready' || c.st === 'home' || c.st === 'board' || c.st === 'start' || c.st === 'dud' || c.st === 'unload' || c.st === 'scrap');
+    const p = padOf(c), atPad = p && Math.abs(c.x - (p.x0 + p.w / 2)) < 2 && Math.abs(c.y - restY(p)) < 1.5, onPad = atPad && (c.st === 'build' || c.st === 'ready' || c.st === 'home' || c.st === 'board' || c.st === 'start' || c.st === 'dud' || c.st === 'unload' || c.st === 'scrap');
     /* козлы под корпусом */
     if (onPad && ok(K.tr)) { const tr = sprite(K.tr, tint, kk, false), ty = (p.g - 1) * 2 - tr.height; for (const f of [-.22, .22]) ctx.drawImage(tr, Math.round(c.x * 2 + f * w - tr.width / 2), ty); }
     /* стройка: материалы, леса */
@@ -949,7 +961,7 @@ const Flight = (function () {
     }
     ctx.restore();
     /* лестница: посадка и высадка */
-    if ((c.st === 'board' || c.st === 'unload') && p) { const lx = X - 2, top = Math.round(c.y * 2 - 4), bot = (p.g - 1) * 2; px(ctx, lx, top, 1, bot - top, '#5a3a22'); px(ctx, lx + 4, top, 1, bot - top, '#5a3a22'); for (let y = top + 2; y < bot; y += 4) px(ctx, lx, y, 5, 1, '#8a6038'); }
+    if ((c.st === 'board' || c.st === 'unload') && (atPad || !p)) { const lx = X - 2, top = Math.round(c.y * 2 - 4), bot = atPad ? (p.g - 1) * 2 : Math.round(c.y * 2); px(ctx, lx, top, 1, bot - top, '#5a3a22'); px(ctx, lx + 4, top, 1, bot - top, '#5a3a22'); for (let y = top + 2; y < bot; y += 4) px(ctx, lx, y, 5, 1, '#8a6038'); }
     /* обратный отсчёт над звездолётом */
     if (c.st === 'start' && c.cd > 0) digit(ctx, c.cd, X, Math.round((c.y - c.hc) * 2) - 14, (T >> 3) & 1 ? '#ffffff' : '#ffd860');
     /* стройка: леса по краям и настил на уровне готовой части */
@@ -1062,9 +1074,29 @@ const Flight = (function () {
     const ST = { build: 'строится', ready: 'готов к испытанию', home: 'на площадке', board: 'посадка экипажа', start: 'запускают мотор', dud: 'мотор заглох', fly: 'в полёте', back: 'возвращается', unload: 'выгрузка', away: 'улетел', down: 'после аварийной посадки', sink: 'тонет', wreck: 'разбит', fall: 'падает', scrap: 'разбирают на части' };
     return crafts.map((c) => ({ name: c.name, kind: c.K.n, st: ST[c.st] || c.st, prog: c.st === 'build' ? c.prog : null, stall: !!c.stall, fix: c.fix > 0, burn: c.burn > 0, crew: c.crew.map((e) => e.name), trips: c.trips }));
   }
-  return { KINDS, step, opts, begin, work, blast, hit, zap: zapHit, draw, lights, init, clear, rescale, blocks, aboard, crewById, focus, status, cb, st, crafts, pads, guests, items, parts,
+  /* сохранение игры: экипаж в полёте — номера людей (сами люди лежат в реестре Life), картинки разбитых корпусов не сохраняются */
+  function exportState() {
+    return { nextId, whaleSoon, ufoSoon, st, pads, guests: guests.filter((g) => g.st !== 'beam' && g.st !== 'gone'), items,
+      crafts: crafts.map((c) => { const o = Object.assign({}, c); delete o.K; delete o.cv; o.crew = c.crew.map((e) => e.id); o.lastCrew = (c.lastCrew || []).map((e) => e.id); return o; }) };
+  }
+  function importState(d, person) {
+    clear(); S = S || Sim; load();
+    Object.assign(st, d.st || {}); nextId = d.nextId || 1; whaleSoon = d.whaleSoon || 0; ufoSoon = d.ufoSoon || null;
+    for (const p of d.pads || []) pads.push(p);
+    for (const g of d.guests || []) { if (g.st === 'wait') g.st = 'idle'; guests.push(g); }
+    for (const it of d.items || []) items.push(it);
+    for (const c of d.crafts || []) {
+      c.K = KINDS[c.t] || KINDS[0]; c.cv = null; geo(c);
+      c.crew = (c.crew || []).map(person).filter(Boolean); for (const e of c.crew) e.away = c.id;
+      c.lastCrew = (c.lastCrew || []).map(person).filter(Boolean);
+      crafts.push(c);
+      if (c.st === 'board' || c.st === 'start' || c.st === 'dud') { exitCrew(c, 'ok'); c.st = c.trips ? 'home' : 'ready'; c.T = 0; c.eng = 0; c.cd = 0; }   /* посадку и запуск начнут заново: экипаж выходит */
+    }
+    sky2Dirty = true;
+  }
+  return { exportState, importState, KINDS, step, opts, begin, work, blast, hit, zap: zapHit, draw, lights, init, clear, rescale, blocks, aboard, crewById, focus, status, cb, st, crafts, pads, guests, items, parts,
     get ufo() { return ufo; }, get whale() { return whale; },
     /* для проверок из консоли */
-    test: { craft: (t, x, prog, force) => { S = S || Sim; const K = KINDS[t], s = Town.socs[0] || null, pw = Math.ceil(sizeOf(K)[0] / 2) + 6, site = force ? { x0: Math.round(x - pw / 2), w: pw, g: groundAt(Math.round(x)), gs: Array.from({ length: pw }, (_, k) => groundAt(Math.round(x - pw / 2) + k)) } : findPad(x, K); if (!site) return null; const p = newPad(site, s ? s.id : null, K), inv = S.ents.find((e) => human(e) && (!s || e.soc === s.id)); const c = makeCraft(s, inv, p, t); if (prog != null) { c.prog = prog; c.paid = Math.ceil(prog * 10); if (prog >= 1) { c.st = 'ready'; c.T = 900; } } return c; },
+    test: { craft: (t, x, prog, force) => { S = S || Sim; const K = KINDS[t], s = Town.socs[0] || null, pw = Math.ceil(sizeOf(K)[0] / 2) + 2, site = force ? { x0: Math.round(x - pw / 2), w: pw, g: groundAt(Math.round(x)), gs: Array.from({ length: pw }, (_, k) => groundAt(Math.round(x - pw / 2) + k)) } : findPad(x, K); if (!site) return null; const p = newPad(site, s ? s.id : null, K), inv = S.ents.find((e) => human(e) && (!s || e.soc === s.id)); const c = makeCraft(s, inv, p, t); if (prog != null) { c.prog = prog; c.paid = Math.ceil(prog * 10); if (prog >= 1) { c.st = 'ready'; c.T = 900; } } return c; },
       addAlien: (x) => addAlien(x, Town.socs[0]), addPet: (im, x) => addPet(im, x, S.ents.find(human)), addItem, whale: () => { whaleSoon = 1; }, ufo: (x) => { ufoSoon = { at: 0, x }; }, gifts: (c) => { c.cargo = gifts(c); unpack(c, c.cargo); return c.cargo; } } };
 })();
