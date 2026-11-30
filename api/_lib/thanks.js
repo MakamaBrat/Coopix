@@ -81,7 +81,7 @@ export function widgetHtml(h, raw = false) {
 }
 
 /** Обработчик вебхука бота. tgApi(method, params) -> Promise<result>. */
-export function createBot({ store, botToken, tgApi, tgPhoto = null, notify, log, weight }) {
+export function createBot({ store, botToken, tgApi, tgPhoto = null, notify, log, weight, gameBots = async () => [], tgApiFor = null, tgPhotoFor = null }) {
   const secret = webhookSecret(botToken);
   const ok = { status: 200, body: { ok: true } };
 
@@ -208,9 +208,43 @@ export function createBot({ store, botToken, tgApi, tgPhoto = null, notify, log,
     else if (/^\/start(\s|$)/.test(t)) await tgApi("sendMessage", { chat_id: msg.chat.id, text: `Привет! «${MARKET_BTN}» — все игры, «${RANDOM_BTN}» — пришлю ссылку на случайную игру из Coopix Market. Игры не повторяются, пока не пройдёшь все.`, reply_markup: KB() });
   }
 
+  /* игровой бот (у каждой игры свой): на /start — карточка его игры (обложка, название, описание) и кнопка «Играть».
+     Кнопка — web_app на адрес маркета: мини-приложение открывается от имени этого бота, и маркет сразу запускает его игру
+     (бот отмечен в админке «запускать отдельно» или игра «только по ссылке» — тогда адрес …/<игра>R). Без адреса сайта — ссылка t.me/<бот>?startapp */
+  async function gameStart(gb, msg, site) {
+    const api = tgApiFor(gb.token), photo = tgPhotoFor ? tgPhotoFor(gb.token) : null, chat_id = msg.chat.id;
+    const g = gb.game_id ? await store.getGame(gb.game_id) : null;
+    if (!g || g.access === "off") { await api("sendMessage", { chat_id, text: "Игра скоро появится здесь. Загляните чуть позже!" }); return; }
+    const link = g.access === "link", path = link ? `${g.id}R` : gameSlug(g);
+    const btn = site ? { text: "▶️ Играть", web_app: { url: `${site}/${path}` } } : { text: "▶️ Играть", url: `https://t.me/${gb.id}?startapp=${link ? g.id + "R" : g.id}` };
+    const reply_markup = { inline_keyboard: [[btn]] };
+    const t = String(msg.text ?? "").trim();
+    if (!/^\/(start|play)(@\w+)?(\s|$)/i.test(t)) { await api("sendMessage", { chat_id, text: `Чтобы играть в «${g.title}», нажмите кнопку ниже.`, reply_markup }); return; }
+    const d = String(g.description || "").trim(), caption = `<b>${esc(g.title)}</b>${d ? "\n" + esc(d.slice(0, 600)) + (d.length > 600 ? "…" : "") : ""}\n\nНажмите «Играть» — игра откроется прямо в Telegram.`;
+    let img = null;
+    if (photo) { try { img = (await store.gameCover(g.id))?.cover_img; } catch { /* без обложки */ } }
+    const m = /^data:image\/jpeg;base64,(.+)$/.exec(img || "");
+    if (m) { try { await photo({ chat_id, caption: caption.slice(0, 1024), parse_mode: "HTML", reply_markup }, Buffer.from(m[1], "base64")); return; } catch { /* текстом ниже */ } }
+    await api("sendMessage", { chat_id, text: caption.slice(0, 4096), parse_mode: "HTML", reply_markup });
+  }
+  async function handleGameBot(req, id) {
+    const gb = tgApiFor ? (await gameBots()).find((x) => x.id === id) : null;
+    if (!gb || req.headers?.["x-telegram-bot-api-secret-token"] !== webhookSecret(gb.token)) return { status: 401, body: { error: "unauthorized" } };
+    let u = req.body;
+    if (typeof u === "string") { try { u = JSON.parse(u); } catch { return ok; } }
+    const msg = u?.message;
+    if (!msg?.text || msg.chat?.type !== "private" || msg.from?.is_bot) return ok;
+    const h = String(req.headers?.["x-forwarded-host"] ?? req.headers?.host ?? "").split(",")[0].trim();
+    const site = /^[a-z0-9.-]+(:\d+)?$/i.test(h) && !/^(localhost|127\.)/.test(h) ? "https://" + h : "";
+    try { await gameStart(gb, msg, site); } catch (e) { console.error("[gamebot]", gb.id, e?.message); }
+    return ok;
+  }
+
   return {
     secret,
     async handle(req) {
+      const gid = String(req.query?.b ?? "");
+      if (gid) return /^[A-Za-z0-9_]{3,64}$/.test(gid) ? handleGameBot(req, gid) : { status: 401, body: { error: "unauthorized" } };   // вебхук игрового бота
       if (req.headers?.["x-telegram-bot-api-secret-token"] !== secret) return { status: 401, body: { error: "unauthorized" } };
       let u = req.body;
       if (typeof u === "string") { try { u = JSON.parse(u); } catch { return ok; } }

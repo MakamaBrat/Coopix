@@ -1,7 +1,7 @@
 import { createHub, WEIGHTS } from "./hub.js";
 import { randomBytes } from "node:crypto";
 import { cleanGame, gameWire, coverFor, AUTHOR_FIELDS } from "./games.js";
-import { createBot } from "./thanks.js";
+import { createBot, webhookSecret, gameSlug } from "./thanks.js";
 import { modWire, MOD_ID } from "./mods.js";
 
 const newGameId = () => "g" + Date.now().toString(36) + randomBytes(3).toString("hex");
@@ -70,7 +70,7 @@ const toUser = (u, role) => ({
  * verify: (initData, botToken, maxAge) -> { ok, userId, user }
  * notify: (chatId, text) -> void
  */
-export function createCore({ store, verify, botToken, tgApiFor = null, adminIds = [], maxAgeSec = 86400, notify = () => {}, tgApi = null, tgFile = null, tgDoc = null, tgPhoto = null, touchTtl = 30_000 }) {
+export function createCore({ store, verify, botToken, tgApiFor = null, tgPhotoFor = null, adminIds = [], maxAgeSec = 86400, notify = () => {}, tgApi = null, tgFile = null, tgDoc = null, tgPhoto = null, touchTtl = 30_000 }) {
   const json = (status, body) => ({ status, body });
 
   /* «Кто это»: touch_user пишет в базу (регистрация, последняя активность) и отдаёт бан и роль.
@@ -105,7 +105,24 @@ export function createCore({ store, verify, botToken, tgApiFor = null, adminIds 
   const forget = (id) => { seen.delete(Number(id) + ":market"); seen.delete(Number(id) + ":game"); };
   let marketBotName = ""; // @username маркет-бота (getMe, один раз): игры внутри маркета открывают по нему «Ещё игры»
   const hub = createHub({ store, botToken, notify, adminIds, tgApi, tgFile, tgDoc });
-  const bot = createBot({ store, botToken, tgApi: tgApi ?? (async () => {}), tgPhoto, notify, log: hub.log, weight: WEIGHTS.thank });
+  const bot = createBot({ store, botToken, tgApi: tgApi ?? (async () => {}), tgPhoto, notify, log: hub.log, weight: WEIGHTS.thank, gameBots: () => gameBots(false), tgApiFor, tgPhotoFor });
+  /* игровые боты отвечают на /start карточкой своей игры: вебхук каждого — /api/bot?b=<бот> со своим секретом (из его токена).
+     Подключается при добавлении бота, кнопкой «Подключить приём звёзд» и кнопкой «Включить /start» во вкладке «Боты» */
+  const siteOf = (req) => { const h = String(req.headers?.["x-forwarded-host"] ?? req.headers?.host ?? "").split(",")[0].trim(); return /^[a-z0-9.-]+(:\d+)?$/i.test(h) && !/^(localhost|127\.)/.test(h) ? "https://" + h : ""; };
+  async function hookGameBots(origin, only) {
+    const out = [];
+    if (!tgApiFor || !/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin)) return out;
+    for (const b of await gameBots(true)) {
+      if (only && b.id !== only) continue;
+      const api = tgApiFor(b.token);
+      try {
+        await api("setWebhook", { url: `${origin}/api/bot?b=${encodeURIComponent(b.id)}`, secret_token: webhookSecret(b.token), allowed_updates: ["message"] });
+        try { await api("setMyCommands", { commands: [{ command: "start", description: "Играть" }] }); } catch { /* не критично */ }
+        out.push({ id: b.id, ok: true });
+      } catch (e) { out.push({ id: b.id, ok: false, error: String(e?.message ?? "").slice(0, 120) }); }
+    }
+    return out;
+  }
 
   async function handle(req) {
     // вебхук Telegram (оплата звёздами): без initData, проверяется секретным заголовком
@@ -310,7 +327,8 @@ export function createCore({ store, verify, botToken, tgApiFor = null, adminIds 
         await tgApi("setWebhook", { url, secret_token: bot.secret, allowed_updates: ["message", "pre_checkout_query"] });
         // команды в меню бота: «/random» видно в кнопке «Меню», даже если игрок ещё не нажимал /start
         try { await tgApi("setMyCommands", { commands: [{ command: "random", description: "🎲 Рандомная игра прямо в чате" }, { command: "start", description: "Показать кнопку «Рандомная игра»" }] }); } catch { /* не критично */ }
-        return json(200, { ok: true, url });
+        const games = await hookGameBots(url.replace(/\/api\/bot$/i, "")).catch(() => []);   // игровые боты: карточка игры на /start
+        return json(200, { ok: true, url, games });
       } catch (e) { return json(502, { error: "telegram_error", detail: String(e?.message ?? "").slice(0, 200) }); }
     }
 
@@ -446,12 +464,18 @@ export function createCore({ store, verify, botToken, tgApiFor = null, adminIds 
       if ((await gameBots(true)).some((x) => x.id === me.username || x.token === token)) return json(409, { error: "bot_exists" });
       const row = await store.addBot({ id: me.username, token, game_id: game || null, title: clip(me.first_name, 64) });
       await gameBots(true);
+      await hookGameBots(siteOf(req), row.id).catch(() => []);   // сразу отвечает на /start карточкой игры
       return json(201, { id: row.id, title: row.title, game: row.game_id, token: mask(row.token), players: 0 });
+    }
+    if (r === "botshook") {
+      if (m !== "POST") return json(405, { error: "method_not_allowed" });
+      const origin = siteOf(req); if (!origin) return json(400, { error: "bad_url" });
+      return json(200, { bots: await hookGameBots(origin) });
     }
     if (r === "bot") {
       const id = String(q.id ?? "");
       if (!BOT_ID.test(id)) return json(404, { error: "not_found" });
-      if (m === "DELETE") { await store.deleteBot(id); await gameBots(true); return json(200, { deleted: true, id }); }
+      if (m === "DELETE") { const gb = (await gameBots(true)).find((x) => x.id === id); if (gb && tgApiFor) { try { await tgApiFor(gb.token)("deleteWebhook", {}); } catch { /* бот уже недоступен */ } } await store.deleteBot(id); await gameBots(true); return json(200, { deleted: true, id }); }
       if (m !== "PATCH") return json(405, { error: "method_not_allowed" });
       const b = parseBody(req.body), game = String(b?.game ?? "");
       if (game && !(await store.listGames()).some((g) => g.id === game)) return json(400, { error: "bad_game" });

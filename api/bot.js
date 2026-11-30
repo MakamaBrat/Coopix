@@ -5,7 +5,7 @@ import { getCore } from "./_lib/runtime.js";
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   try {
-    const out = await getCore().handle({ route: "bot", method: req.method, headers: req.headers, body: req.body });
+    const out = await getCore().handle({ route: "bot", method: req.method, headers: req.headers, body: req.body, query: req.query });
     return res.status(out.status).json(out.body);
   } catch (e) {
     console.error("[bot]", e);

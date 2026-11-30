@@ -52,6 +52,15 @@ export function getCore() {
   };
 
   // отправить фото (JPEG-байты) с подписью и кнопками: карточка игры от «Рандомной игры»
+  const photoFor = (token) => async (params, jpeg) => {   // фото с подписью и кнопками от любого бота (игровые боты: карточка игры на /start)
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(params)) if (v != null) fd.append(k, typeof v === "object" ? JSON.stringify(v) : String(v));
+    fd.append("photo", new Blob([jpeg], { type: "image/jpeg" }), "cover.jpg");
+    const r = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: "POST", body: fd });
+    const j = await r.json().catch(() => ({}));
+    if (!j.ok) throw new Error(j.description || "telegram " + r.status);
+    return j.result;
+  };
   const tgPhoto = async (params, jpeg) => {
     const fd = new FormData();
     for (const [k, v] of Object.entries(params)) if (v != null) fd.append(k, typeof v === "object" ? JSON.stringify(v) : String(v));
@@ -67,6 +76,7 @@ export function getCore() {
     verify: verifyTelegramInitData,
     botToken,
     tgApiFor: apiFor,
+    tgPhotoFor: photoFor,
     adminIds: process.env.ADMIN_IDS.split(",").map((s) => Number(s.trim())).filter(Number.isSafeInteger),
     maxAgeSec: Number(process.env.INITDATA_MAX_AGE) || 86400,
     notify,
