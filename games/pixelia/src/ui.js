@@ -948,7 +948,7 @@
     mk('Звук', [[true, 'Вкл', 'sound'], [false, 'Выкл', 'mute']], () => G.sound, (v) => { G.sound = v; Snd.on = v; saveSet(); });
     mk('Размер текста и кнопок', [[0, 'Обычный'], [1, 'Крупный']], () => G.big ? 1 : 0, (v) => { G.big = v; applyA11y(); saveSet(); });
     mk('Анимации интерфейса', [[0, 'Все'], [1, 'Поменьше']], () => G.calm ? 1 : 0, (v) => { G.calm = v; applyA11y(); saveSet(); });
-    body.appendChild(h('div', 'hint', 'Пикселия — песочница миров. Элементы реагируют друг с другом: пробуй смешивать!'));
+    body.appendChild(h('div', 'hint', 'Pixxelia — песочница миров. Элементы реагируют друг с другом: пробуй смешивать!'));
   }
   function pGoals(body) {
     const wrap = h('div', 'sage'); const face = h('div', 'face pb'); face.appendChild(img(Icons.ui('sage')));
@@ -1267,7 +1267,7 @@
   function buildTitle() {
     title.innerHTML = '';
     { const art = (typeof BGA !== 'undefined') && (BGA[['plains_spring', 'plains', 'plains_autumn', 'plains_winter'][Sky.Y.season]] || BGA.plains); if (art) title.style.setProperty('--tbg', 'url(' + art + ')'); }
-    const logo = h('div', 'logo'); logo.innerHTML = '<span class="o">ПИКСЕЛИЯ</span><span class="f">ПИКСЕЛИЯ</span>';
+    const logo = h('div', 'logo'); logo.innerHTML = '<span class="o">PIXXELIA</span><span class="f">PIXXELIA</span>';
     const sub = h('div', 'sub', 'песочница миров');
     const top = h('div'); top.style.textAlign = 'center'; top.append(logo, sub);
     const hero = h('div'); hero.id = 'hero'; const bub = h('div', 'bubble'); bub.id = 'tbubble'; bub.textContent = TIPS[(Math.random() * TIPS.length) | 0];

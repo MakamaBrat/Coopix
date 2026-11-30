@@ -23,11 +23,11 @@ def jpg(p):
 
 cover = jpg("cover.jpg")
 row = {
-    "id": "pixelia", "title": "Пикселия", "tags": ["Sandbox", "Simulation", "Pixel"],
+    "id": "pixelia", "title": "Pixxelia", "tags": ["Sandbox", "Simulation", "Pixel"],
     "description": "Пиксельная песочница с живыми жителями: они строят дома, заводят семьи, объединяются в общества, воюют и мирятся.\n"
                    "Кампания «От пещеры до города»: десять человек каменного века за четыре поколения доходят до Нового времени и строят летательные аппараты.\n"
                    "Сохранения на сервере: по слоту бесплатно для кампании и свободной игры, ещё четыре в каждом режиме — за звёзды.",
-    "changes": "Первая версия: кампания, летательные аппараты, облачные сохранения", "version": "1.0", "author_name": "Coopix",
+    "changes": "Новое название — Pixxelia", "version": "1.1", "author_name": "Coopix",
     "item": "handheld", "cover": "img:" + hashlib.sha256(cover.encode()).hexdigest()[:12], "cover_img": cover,
     "shot_img": jpg("shot.jpg"), "access": ACCESS, "sort": 9,
     "play_kind": "auto", "file_html": rd("Pixelia.html"),
