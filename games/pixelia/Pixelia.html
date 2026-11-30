@@ -841,20 +841,24 @@ button.sdrow:hover{background:rgba(255,255,255,.06)}
 .flgift{font-size:13px;margin-top:4px;padding-left:10px;border-left:2px solid var(--au1)}
 @media (max-width:520px){ .fltrip{flex-direction:column} .fltrip .flpic{width:100%;max-width:240px} }
 
-/* 58. Сохранения игры целиком: слоты кампании и свободной игры (ui.js: slotsModal, saves.js) */
-.slotsm{min-width:min(520px,92vw)}
+/* 58. Сохранения игры целиком: слоты кампании и свободной игры (ui.js: slotsModal, saves.js).
+   Строка слота: миниатюра и подпись, под ними кнопки — делят ширину поровну и не вылезают за окно */
+.slotsm{width:min(520px,calc(100vw - 56px));max-width:100%;box-sizing:border-box}
 .slotsm .svtabs{gap:8px;flex-wrap:wrap}
-.svlist{display:flex;flex-direction:column;gap:8px;max-height:min(56vh,520px);overflow:auto;padding:2px}
-.svslot{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;background:rgba(0,0,0,.18)}
-.svslot.locked{opacity:.86}
-.svslot .svth{width:84px;height:48px;flex:0 0 auto;border-radius:6px;object-fit:cover;image-rendering:pixelated;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center}
+.slotsm .svtabs .btn{flex:1 1 0;min-width:0}
+.svlist{display:flex;flex-direction:column;gap:8px;max-height:min(58vh,540px);overflow-y:auto;overflow-x:hidden;padding:4px}
+.svslot{display:grid;grid-template-columns:84px minmax(0,1fr);gap:6px 10px;align-items:center;padding:8px;border-radius:10px;background:rgba(0,0,0,.18);min-width:0}
+.svslot.locked{opacity:.88}
+.svslot .svth{width:84px;height:48px;border-radius:6px;object-fit:cover;image-rendering:pixelated;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center}
 .svslot .svth.empty img{width:22px;height:22px;opacity:.6;image-rendering:pixelated}
-.svslot .svtx{flex:1 1 auto;min-width:0}
+.svslot .svtx{min-width:0}
 .svslot .svtx b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.svslot .svtx small{display:block;font-size:12px;color:var(--muted)}
-.svslot .svacts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:0 0 auto;max-width:52%}
-.svslot .svacts .btn{padding:6px 9px;font-size:13px}
-@media (max-width:520px){ .svslot{flex-wrap:wrap} .svslot .svacts{max-width:100%;width:100%;justify-content:flex-start} }
+.svslot .svtx small{display:block;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.svslot .svacts{grid-column:1 / -1;display:flex;gap:6px;min-width:0}
+.svslot .svacts:empty{display:none}
+.svslot .svacts .btn{flex:1 1 0;min-width:0;padding:6px 6px;font-size:13px;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.svslot .svacts .btn img{flex:0 0 auto}
+.slotsm .phead span{padding:0 40px;max-width:calc(100% - 70px);font-size:16px}
 
 </style>
 </head>
@@ -11751,9 +11755,7 @@ const Snd = (function () {
     const add = (t, ic, f, cls) => { const b = btn(t, false, 'wide ' + (cls || ''), ic); b.onclick = f; col.appendChild(b); };
     add('Новый мир', 'globe', () => confirmBox((typeof Era !== 'undefined' && Era.on ? 'Кампания закончится. ' : '') + 'Начать новый пустой мир? Текущий пропадёт (его можно сохранить в галерею).', () => { pushUndo(); newWorld('void'); closePanel(); }));
     { const zr = h('div', 'row zrow'); zr.appendChild(h('div', 'lbl', 'Масштаб')); [['−', 'Отдалить', () => zoomBtn(1 / 1.5)], ['Весь мир', 'Показать весь мир', () => { view.z = 1; view.x = 0; view.y = 0; applyView(); }], ['+', 'Приблизить', () => zoomBtn(1.5)]].forEach((q) => { const b = btn(q[0], false, ''); b.title = q[1]; b.setAttribute('aria-label', q[1]); b.onclick = () => { q[2](); Snd.sfx('tap'); }; zr.appendChild(b); }); zr.appendChild(h('div', 'hint', 'Колесо мыши или щипок — приблизить. Двигать: два пальца, правая кнопка мыши, стрелки или WASD, «Рука» сверху. Клавиша 0 — весь мир.')); body.appendChild(zr); }
-    if (typeof SaveKit !== 'undefined') add('Сохранения: игра целиком', 'save', () => { closePanel(); slotsModal(true); });
-    add('Сохранить в галерею', 'save', () => { closePanel(); galleryModal(true); });
-    add('Галерея', 'folder', () => { closePanel(); galleryModal(false); });
+    add('Сохранения', 'save', () => { closePanel(); slotsModal(true); });   /* одно окно: сохранить и загрузить игру целиком (старая галерея снимков мира убрана) */
     add('Настройки', 'gear', () => openPanel('settings', true));
     add('Главное меню', 'home', () => { closePanel(); showTitle(); });
   }
@@ -11945,7 +11947,7 @@ const Snd = (function () {
     const inGame = title.classList.contains('hide'), cur = SaveKit.mode();
     if (!inGame) saving = false;
     let tab = saving ? cur : (slotTab || cur), L = null, busy = false;
-    const w = h('div', 'slotsm'); const hd = h('div', 'phead'); hd.appendChild(h('span', '', saving ? 'Сохранить игру' : 'Сохранения')); const x = h('button', 'x'); x.appendChild(img(Icons.ui('close'))); x.onclick = hideModal; hd.appendChild(x); w.appendChild(hd);
+    const w = h('div', 'slotsm'); const hd = h('div', 'phead'); hd.appendChild(h('span', '', 'Сохранения')); const x = h('button', 'x'); x.appendChild(img(Icons.ui('close'))); x.onclick = hideModal; hd.appendChild(x); w.appendChild(hd);
     const tabs = h('div', 'row svtabs'), body = h('div', 'svlist pbody'), note = h('div', 'hint'); w.append(tabs, body, note);
     const say = (t) => { note.textContent = t; };
     const sure = (b, label, f) => () => { if (busy) return; if (!b.dataset.sure) { b.dataset.sure = '1'; b.lastChild.textContent = label; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.lastChild.textContent = b.dataset.t; } }, 3000); return; } f(); };
@@ -11964,9 +11966,9 @@ const Snd = (function () {
         const acts = h('div', 'svacts');
         if (!s.open) { const b = btn('Открыть: ' + SaveKit.PRICE, false, 'gold', 'star'); b.title = 'Открыть слот за ' + SaveKit.PRICE + ' звёзд Telegram'; b.onclick = () => buySlot(s); acts.appendChild(b); }
         else {
-          if (saving && tab === cur) { const t = s.at ? 'Перезаписать' : 'Сохранить', b = btn(t, false, 'gold', 'save'); b.dataset.t = t; b.onclick = s.at ? sure(b, 'Точно?', () => doSave(s)) : () => doSave(s); acts.appendChild(b); }
+          if (saving && tab === cur) { const t = s.at ? 'Заменить' : 'Сохранить', b = btn(t, false, 'gold', 'save'); b.dataset.t = t; b.onclick = s.at ? sure(b, 'Точно?', () => doSave(s)) : () => doSave(s); acts.appendChild(b); }
           if (s.at) {
-            const b = btn('Загрузить', false, saving ? '' : 'gold', 'folder'); b.dataset.t = 'Загрузить'; b.onclick = inGame ? sure(b, 'Текущая пропадёт', () => doLoad(s)) : () => doLoad(s); acts.appendChild(b);
+            const b = btn('Загрузить', false, saving ? '' : 'gold', 'folder'); b.dataset.t = 'Загрузить'; b.onclick = inGame ? sure(b, 'Точно?', () => doLoad(s)) : () => doLoad(s); acts.appendChild(b);
             const d = btn('Удалить', false, 'red', 'trash'); d.dataset.t = 'Удалить'; d.onclick = sure(d, 'Точно?', () => doDel(s)); acts.appendChild(d);
           }
         }
@@ -12155,7 +12157,6 @@ const Snd = (function () {
     mb('Кампания', 'flame', 'от пещеры до города', () => startCampaign(), 'gold');
     if (typeof SaveKit !== 'undefined') mb('Сохранения', 'folder', 'продолжить игру', () => slotsModal(false));
     mb('Свободный режим', 'pencil', '', () => startGame(false));
-    mb('Галерея', 'folder', '', () => { galleryModal(false); });
     const tb = h('div', 'tbar'); const snd = h('button', 'mini pb'); const sIc = img(Icons.ui(G.sound ? 'sound' : 'mute')); snd.appendChild(sIc);
     snd.onclick = () => { G.sound = !G.sound; Snd.on = G.sound; sIc.src = Icons.ui(G.sound ? 'sound' : 'mute'); saveSet(); Snd.init(); };
     tb.appendChild(snd); const bottom = h('div'); bottom.style.cssText = 'display:flex;flex-direction:column;align-items:center'; bottom.append(menu, tb);

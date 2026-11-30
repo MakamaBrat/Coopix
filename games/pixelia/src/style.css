@@ -828,17 +828,21 @@ button.sdrow:hover{background:rgba(255,255,255,.06)}
 .flgift{font-size:13px;margin-top:4px;padding-left:10px;border-left:2px solid var(--au1)}
 @media (max-width:520px){ .fltrip{flex-direction:column} .fltrip .flpic{width:100%;max-width:240px} }
 
-/* 58. Сохранения игры целиком: слоты кампании и свободной игры (ui.js: slotsModal, saves.js) */
-.slotsm{min-width:min(520px,92vw)}
+/* 58. Сохранения игры целиком: слоты кампании и свободной игры (ui.js: slotsModal, saves.js).
+   Строка слота: миниатюра и подпись, под ними кнопки — делят ширину поровну и не вылезают за окно */
+.slotsm{width:min(520px,calc(100vw - 56px));max-width:100%;box-sizing:border-box}
 .slotsm .svtabs{gap:8px;flex-wrap:wrap}
-.svlist{display:flex;flex-direction:column;gap:8px;max-height:min(56vh,520px);overflow:auto;padding:2px}
-.svslot{display:flex;align-items:center;gap:10px;padding:8px;border-radius:10px;background:rgba(0,0,0,.18)}
-.svslot.locked{opacity:.86}
-.svslot .svth{width:84px;height:48px;flex:0 0 auto;border-radius:6px;object-fit:cover;image-rendering:pixelated;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center}
+.slotsm .svtabs .btn{flex:1 1 0;min-width:0}
+.svlist{display:flex;flex-direction:column;gap:8px;max-height:min(58vh,540px);overflow-y:auto;overflow-x:hidden;padding:4px}
+.svslot{display:grid;grid-template-columns:84px minmax(0,1fr);gap:6px 10px;align-items:center;padding:8px;border-radius:10px;background:rgba(0,0,0,.18);min-width:0}
+.svslot.locked{opacity:.88}
+.svslot .svth{width:84px;height:48px;border-radius:6px;object-fit:cover;image-rendering:pixelated;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center}
 .svslot .svth.empty img{width:22px;height:22px;opacity:.6;image-rendering:pixelated}
-.svslot .svtx{flex:1 1 auto;min-width:0}
+.svslot .svtx{min-width:0}
 .svslot .svtx b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.svslot .svtx small{display:block;font-size:12px;color:var(--muted)}
-.svslot .svacts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:0 0 auto;max-width:52%}
-.svslot .svacts .btn{padding:6px 9px;font-size:13px}
-@media (max-width:520px){ .svslot{flex-wrap:wrap} .svslot .svacts{max-width:100%;width:100%;justify-content:flex-start} }
+.svslot .svtx small{display:block;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.svslot .svacts{grid-column:1 / -1;display:flex;gap:6px;min-width:0}
+.svslot .svacts:empty{display:none}
+.svslot .svacts .btn{flex:1 1 0;min-width:0;padding:6px 6px;font-size:13px;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.svslot .svacts .btn img{flex:0 0 auto}
+.slotsm .phead span{padding:0 40px;max-width:calc(100% - 70px);font-size:16px}
