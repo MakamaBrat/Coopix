@@ -1326,7 +1326,7 @@ const Sim = (function () {
           /* обрыв: без цели не прыгают ниже 5 клеток, с целью или в испуге — до 12 (такое падение не ранит) */
           let drop = 0; if (!e.z && ground && e.burn === 0 && !e.swim) { while (drop < 13 && !blockedC(ncx, fy + 1 + drop)) drop++; }
           const maxDrop = (e.goal != null || e.fear > 0 || e.fight) ? 12 : 5;
-          if (drop > maxDrop) { e.dir = -e.dir; e.t = 40; }
+          if (drop > maxDrop) { e.dir = -e.dir; e.t = 40; e.cliffF = S.frame; }
           else e.x = nx;
         } else {
           let stepped = false;
@@ -1366,7 +1366,7 @@ const Sim = (function () {
               const busy = !built && ents.some((o) => o !== e && o.act === 'dig' && o.at > 0 && !o.dying && Math.abs(o.x - e.x) < 3 && Math.abs(o.y - e.y) < 5);   /* рядом уже копают */
               if (!built && !busy) for (const col of [ncx, lead]) for (let k = 0; k < HB; k++) { const j = (fy - k) * W + col, t = type[j]; if ((t === EARTH || t === SAND || t === MUD || t === SNOW || t === ASH || t === SALT) && rnd() < .12) put(j, AIR); else if ((t === STONE || t === ICE) && rnd() < .035) put(j, AIR); else if (t === WOOD && aux[j] !== 0 && rnd() < .05) put(j, AIR); }   /* ствол дерева на пути — прорубает */
               /* в постройку (костёр, ограда, дом) не долбят — разворачиваются; копает один: если рядом уже кто-то копает, не встают рядом с киркой */
-              if (built || busy) { if (built) { e.goal = null; e.tt = Math.min(e.tt || 0, 2); } e.dir = -e.dir; e.bump = 0; stepped = true; }
+              if (built || busy) { if (built) { e.blockF = S.frame; e.blockD = e.dir; } e.dir = -e.dir; e.bump = 0; stepped = true; }   /* упёрся в постройку: цель не бросает тут же (иначе берёт её снова и топчется на месте) — решает Life.run */
               else { stepped = true; e.act = 'dig'; e.at = 10; if (rnd() < .04) sfx('pop', .3); }
             }
           }

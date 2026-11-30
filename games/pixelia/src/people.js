@@ -797,6 +797,13 @@ const People = (function () {
     if (t === 'sleep' && e.sitT > 0) return 'bed';
     return null;
   }
+  /* цикл еды: рука плавно к губам, укус (рот широко), обратно — и жуёт (рот открывается-закрывается), пауза. a.k — насколько рука у рта */
+  function eatArm(T, sd, per, rest, mouthPt) {
+    const c = (T + sd * 11) % per, up = per * .17, hold = per * .1, dn = per * .17;
+    const k = c < up ? ease(c / up) : c < up + hold ? 1 : c < up + hold + dn ? 1 - ease((c - up - hold) / dn) : 0;
+    const bite = c >= up && c < up + hold, chew = c >= up + hold && c < per * .86;
+    return { ar: lerp2(rest, mouthPt, k), k, bite, chew, c, mouth: bite ? 2 : chew ? (((c >> 2) & 1) ? 1 : 0) : 0 };
+  }
   function seatPose(e, T, P, st, seat) {
     const sd = e.seed || 0, t = e.task;
     P.sit = seat === 'ground' ? 2 : seat === 'kneel' ? 3 : 1; P.dy = P.sit === 2 ? 4 : 2; P.look = 1;
@@ -811,7 +818,14 @@ const People = (function () {
     if (t === 'read' || t === 'study' || t === 'learn') { st.hold = 'book'; P.ar = [2.6, .6]; P.al = [2.4, .8]; P.hdy = 1; }
     else if (t === 'readwalk') { st.hold = 'book2'; P.ar = [2.4, .5]; P.al = [2.2, .7]; P.hdy = 1; P.look = 1; }   /* сел почитать: раскрытая книга двумя руками */
     else if (t === 'drink') { const c = (T + sd * 11) % 110; st.hold = 'mug'; if (c < 26) { P.ar = [1.0, -1.4]; P.blink = 1; } else P.ar = [2.6, .8]; P.mouth = c > 40 && c < 70 ? (T >> 3) & 1 : 0; }
-    else if (t === 'eat') { const c = (T + sd * 11) % 56; st.hold = 'food'; if (c < 14) { P.ar = [1.0, -1.2]; P.mouth = 2; } else { P.ar = [2.6, 1.0]; P.mouth = c % 12 < 6 ? 1 : 0; } }
+    else if (t === 'eat') {   /* ест: за столом — ложкой из миски / вилкой с тарелки; на земле — из руки, еда убывает с каждым укусом */
+      const left = Math.max(0, Math.min(1, e.tt / (e.dur || 240))), k = e.food || 'bread', table = seat === 'chair';
+      const a = eatArm(T, sd, table ? 66 : 84, table ? [3.4, .2] : [2.4, 1.4], [1.0, -1.3]);
+      P.ar = a.ar; P.mouth = a.mouth; if (a.k > .7) P.hx = 1;
+      if (table) { st.prop = 'table'; P.al = [3.0, .6]; st.hold = k === 'bowl' ? 'spoon' : 'fork'; e._meal = { k, left, load: a.k > .08, crumb: 0 }; }
+      else { P.al = [2.2, 1.8]; st.hold = 'meal'; e._meal = { k, left: Math.max(.15, left), crumb: a.bite ? 1 : a.chew && ((T >> 3) & 1) ? .5 : 0, ph: a.c }; }
+      if (left < .03) { P.ar = [1.8, 2.0 + Math.sin(T / 6) * .5]; P.al = [1.6, 2.2]; P.mouth = 3; P.hx = 0; if (table) st.hold = null; else e._meal.left = 0; }   /* доел: руки на животе, довольный */
+    }
     else if (t === 'visit' || t === 'bench') { const talk = (((T + e.id * 97) >> 7) & 1) === 0 && (t === 'visit' || S0near(e)); if (talk) { P.mouth = (T >> 3) & 1; P.ar = [2.0 + Math.sin(T / 22) * .5, 1.0 + Math.cos(T / 30) * .5]; } }
     else if (t === 'pray') { P.ar = [2.2, .2]; P.al = [2.2, .4]; P.hdy = 1; P.blink = 1; }
     else if (t === 'camp') {
@@ -926,6 +940,13 @@ const People = (function () {
           P.ar = [3.4, .6]; P.al = [-3.2, .8]; P.look = 1; P.mouth = 3; if (e.kiss) { P.blink = 1; P.hx = 1; P.mouth = 0; }
         }
       }
+      if (e.snack && !e.hold && !e.sleep && !e.swim && !e.air && !e.para && !st.hold && !st.tool && !st.prop && st.gun == null && e.carry == null && !(e.hugT > 0) && !(e.waveT > 0) && !(e.greet && e.greet.t > 0) && e.task !== 'carrykid' && e.task !== 'fight') {   /* ест на ходу: передняя рука с едой к губам, еда убывает */
+        const a = eatArm(T, e.seed | 0, 58, e.walk ? [1.4, 2.2] : [2.0, 1.6], [1.0, -1.3]), n = e.snack;
+        P.ar = a.ar; P.mouth = a.mouth; st.hold = 'meal'; e._meal = { k: n.k, left: Math.max(.12, 1 - n.t / n.n), crumb: a.bite ? 1 : 0, ph: a.c };
+      }
+      else if (e.fullT > 0 && !e.sleep && !e.swim && !e.air && !st.hold && !st.tool && !P.sit && e.carry == null) {   /* наелся: улыбается, гладит живот */
+        P.mouth = 3; if (!e.walk) { const w = Math.sin(T / 5 + e.id); P.ar = [1.9, 2.0 + w * .5]; P.al = [1.7, 2.3 - w * .4]; }
+      }
       if (e.cheerT > 0 && !P.sit && !e.walk && !(e.hugT > 0)) { const j = Math.sin(T / 3.2 + e.id); P.al = [2.2 + j * .5, -3.0]; P.ar = [2.2 - j * .5, -3.0]; P.mouth = 3; P.look = 0; if (j > .4) { P.up = 1; st.oy = (st.oy || 0) - 2; } }   /* радуется: руки вверх, подпрыгивает */
     }
     if (e.preg > 300) P.belly = Math.min(3, 1 + Math.floor(e.preg / 800));
@@ -947,6 +968,12 @@ const People = (function () {
     else if (kind === 'book') { box(x - (d > 0 ? 0 : 4), y - 3, 5, 3, '#f4efe0'); c.fillStyle = '#8a3a2a'; c.fillRect(x - (d > 0 ? 0 : 4), y, 5, 1); c.fillStyle = '#b8a888'; c.fillRect(x - (d > 0 ? -2 : 2), y - 3, 1, 3); }
     else if (kind === 'mug') { box(x - 1, y - 3, 3, 3, '#8a5a32'); c.fillStyle = '#fff6e0'; c.fillRect(x - 1, y - 3, 3, 1); c.fillStyle = o; c.fillRect(x + (d > 0 ? -2 : 2), y - 2, 1, 2); }
     else if (kind === 'food') { box(x - 1, y - 2, 3, 2, '#d8a050'); c.fillStyle = '#a86a28'; c.fillRect(x - 1, y - 1, 3, 1); }
+    else if (kind === 'meal') drawMeal(c, x, y, d, e._meal || { k: 'bread', left: 1 }, T);
+    else if (kind === 'spoon' || kind === 'fork') {   /* ложка (из миски) или вилка (с тарелки): черенок в кулаке, у губ — с едой */
+      const m = e._meal || {}; c.fillStyle = '#8a8f98'; for (let k = 1; k <= 3; k++) c.fillRect(x + d * k, y - k + 1, 1, 1);
+      c.fillStyle = '#c8ccd4'; if (kind === 'spoon') c.fillRect(x + d * 4 - (d < 0 ? 1 : 0), y - 3, 2, 1); else { c.fillRect(x + d * 4, y - 4, 1, 2); c.fillRect(x + d * 5, y - 4, 1, 1); }
+      if (m.load && m.left > .03) { c.fillStyle = m.k === 'bowl' ? '#e8a050' : '#c8783a'; c.fillRect(x + d * 4 - (d < 0 ? 1 : 0), y - 4, 2, 1); }
+    }
     else if (kind === 'ring') { box(x, y - 2, 2, 2, '#ffd040'); if ((T >> 3) & 1) { c.fillStyle = '#ffffff'; c.fillRect(x + 2, y - 4, 1, 1); c.fillRect(x - 1, y - 3, 1, 1); } }
     else if (kind === 'flower') {
       const col = PETAL[((e.hold && e.hold.c) || 0) % PETAL.length], pc = 'rgb(' + col.join(',') + ')';
@@ -968,6 +995,38 @@ const People = (function () {
     else if (kind === 'paper') { box(x + (d > 0 ? 0 : -4), y, 5, 1, skin); }
     else if (kind === 'scissors') { c.fillStyle = o; for (let k = 0; k < 4; k++) { c.fillRect(x + d * k, y - k - 1, 2, 2); c.fillRect(x + d * k, y + k - 1, 2, 2); } c.fillStyle = skin; for (let k = 0; k < 4; k++) { c.fillRect(x + d * k, y - k, 1, 1); c.fillRect(x + d * k, y + k, 1, 1); } }
   }
+  /* еда в руке: форма по виду, укусы съедают её с переднего края (left: 1 — целая, 0 — съедена), при укусе падают крошки */
+  const MEAL_COL = { bread: ['#d8a050', '#a86a28', '#f4d498'], pie: ['#e0b060', '#b06a28', '#c03848'], cheese: ['#f4d050', '#c8a030', '#fff0a0'], leg: ['#a8582a', '#6a3418', '#f2ece0'], fish: ['#c8a070', '#8a6038', '#e8d0a8'], apple: ['#d83a32', '#901e1e', '#fff0d0'], carrot: ['#f08a2a', '#b85a14', '#58b048'], berries: ['#5a3ab8', '#2a1a70', '#d03a6a'] };
+  function drawMeal(c, x, y, d, m, T) {
+    const o = '#1a0e0a', col = MEAL_COL[m.k] || MEAL_COL.bread, L = m.left;
+    const R = (x0, y0, w, h, f) => { if (w <= 0 || h <= 0) return; const X = d > 0 ? x + x0 : x - x0 - w + 1; c.fillStyle = f; c.fillRect(X, y + y0, w, h); };
+    const O = (x0, y0, w, h) => R(x0 - 1, y0 - 1, w + 2, h + 2, o);
+    if (L <= 0) return;
+    if (m.k === 'leg') {   /* мясо на кости: кость к себе, мясо вперёд — обгрызается до кости */
+      const w = Math.ceil(L * 3); O(-2, -2, 2, 1); R(-2, -2, 2, 1, col[2]); R(-3, -3, 1, 1, col[2]); R(-3, -1, 1, 1, col[2]);
+      O(0, -3, w, 3); R(0, -3, w, 3, col[0]); R(0, -1, w, 1, col[1]);
+    } else if (m.k === 'fish') { const w = Math.ceil(L * 4); O(-1, -2, 1, 2); R(-1, -2, 1, 2, col[1]); O(0, -2, w, 2); R(0, -2, w, 2, col[0]); R(0, -1, w, 1, col[1]); if (L > .8) R(w - 1, -2, 1, 1, o); }
+    else if (m.k === 'apple') { O(0, -3, 3, 3); R(0, -3, 3, 3, col[0]); R(0, -1, 3, 1, col[1]); R(1, -4, 1, 1, '#5a3a1e'); if (L < .67) R(2, -3, 1, 2, col[2]); if (L < .34) R(0, -3, 1, 2, col[2]); }
+    else if (m.k === 'berries') { const n = Math.ceil(L * 4); for (let k = 0; k < n; k++) { const bx = k % 2, by = -1 - (k >> 1); O(bx, by - 1, 1, 1); R(bx, by - 1, 1, 1, k & 1 ? col[2] : col[0]); } }
+    else if (m.k === 'carrot') { const h = Math.ceil(L * 4); O(0, -h, 1, h); R(0, -h, 1, h, col[0]); R(-1, 0, 1, 1, col[2]); R(-2, 1, 1, 1, col[2]); }
+    else { const w = Math.ceil(L * (m.k === 'cheese' ? 3 : 4)); O(0, -2, w, 2); R(0, -2, w, 2, col[0]); R(0, -1, w, 1, col[1]); R(0, -2, Math.min(w, 2), 1, col[2]); }   /* хлеб, пирог, сыр */
+    if (m.crumb) for (let k = 0; k < 2; k++) { if (m.crumb < 1 && k) break; const f = (((m.ph | 0) * 3 + k * 7 + T) % 14) / 14; R(2 + k, Math.round(f * 7), 1, 1, col[k ? 2 : 0]); }   /* крошки сыплются */
+  }
+  /* стол перед едоком: миска (суп убывает, пар) или тарелка (еда убывает) и кружка */
+  function drawTable(c, cx, fy, dh, d, T, m) {
+    const r = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); }, o = '#24140c';
+    const x0 = d > 0 ? cx + 4 : cx - 15, top = fy - Math.round(dh * .3), L = m ? m.left : 0;
+    r(x0 - 1, top - 1, 13, 3, o); r(x0, top, 11, 1, '#a8743e'); r(x0, top + 1, 11, 1, '#7a5030'); r(x0 + 1, top + 2, 2, fy - top - 2, o); r(x0 + 8, top + 2, 2, fy - top - 2, o);
+    const px = d > 0 ? x0 + 1 : x0 + 5;
+    if (m && m.k === 'bowl') {
+      r(px - 1, top - 4, 7, 4, o); r(px, top - 3, 5, 2, '#d8d0c0'); r(px + 1, top - 1, 3, 1, '#b0a890');
+      if (L > .05) { r(px, top - 3, 5, 1, L > .5 ? '#e8a050' : '#c88a40'); if ((T >> 4) % 3 !== 2) { const s = (T >> 2) % 6; r(px + 1 + ((s >> 1) % 2), top - 6 - (s >> 1), 1, 1, 'rgba(255,255,255,.55)'); r(px + 3 - (s >> 2), top - 8 - (s >> 1), 1, 1, 'rgba(255,255,255,.35)'); } }   /* пар от горячего */
+    } else {
+      r(px - 1, top - 2, 7, 2, o); r(px, top - 1, 5, 1, '#e8e4dc');
+      if (L > .05) { const w = Math.max(1, Math.ceil(L * 3)); r(px, top - 3, w + 2, 2, o); r(px + 1, top - 2, w, 1, '#c8783a'); }
+    }
+    const mx = d > 0 ? x0 + 8 : x0 + 1; r(mx - 1, top - 4, 4, 4, o); r(mx, top - 3, 2, 3, '#8a5a32'); r(mx, top - 3, 2, 1, '#fff6e0');   /* кружка */
+  }
   function drawSeat(c, kind, cx, fy, d, kx) {
     const sy = fy - Math.max(2, Math.round(3 * kx)), o = '#24140c', w = '#8a5a32', hi = '#a8743e', x0 = cx + d * 1;
     const W2 = kind === 'pew' ? 7 : 4;
@@ -978,6 +1037,7 @@ const People = (function () {
   /* предмет, над которым работают: колода с поленом (щепки при ударе), верстак с доской, верстак с клинком (искры) */
   function drawProp(c, st, cx, fy, dh, d, T, e) {
     const o = '#24140c', r = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
+    if (st.prop === 'table') return;   /* стол рисуется до спрайта */
     if (st.prop === 'stump') {
       const x0 = d > 0 ? cx + 6 : cx - 13;
       r(x0 - 1, fy - 5, 9, 6, o); r(x0, fy - 4, 7, 4, '#7a5030'); r(x0, fy - 4, 7, 1, '#c89860'); r(x0 + 2, fy - 4, 1, 1, '#a07040');   /* колода */
@@ -1328,6 +1388,7 @@ const People = (function () {
       let cx = Math.round(e.x * 2), fy = Math.round((e.ry + 1) * 2);
       if (st.ox) cx += st.ox; if (st.oy) fy += st.oy;
       if (st.seat) drawSeat(lctx, st.seat, cx, fy, e.dir < 0 ? -1 : 1, dh / FH);
+      if (st.prop === 'table' && !e.dying) drawTable(lctx, cx, fy, dh, e.dir < 0 ? -1 : 1, T, e._meal);   /* стол — позади рук: ложка и кисть видны над ним */
       { const pg = punchGeom(e); if (pg) { cx = pg.ax; e._spr = true; } }   /* удар кулаком: шаг-выпад к противнику */
       if (!e.dying && e.hurt > 8 && e.hitD) cx += e.hitD * (e.hurt > 14 ? 3 : 1);   /* отшатывается назад от удара */
       const da = e.doorT > 0 ? .25 + .75 * (1 - e.doorT / 16) : 1;   /* только что вышел из двери в стене: проявляется */
