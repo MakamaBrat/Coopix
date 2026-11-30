@@ -5,10 +5,10 @@
    Строка для слота: JSON → gzip (CompressionStream) → base64 с меткой «PXG1:» (без gzip — «PXJ1:»).
    restore() возвращает всё назад; если мир другого размера (другой экран), клетки пересэмплируются, остальное масштабируется.
    Текущие дела людей не сохраняются: после загрузки каждый выбирает новое (кто спал — ляжет снова).
-   Слоты: в магазине — облако (сообщения маркету {coopix:"slots"}; первый слот режима бесплатный, остальные — предметы
-   slot_<camp|free><2–5> за звёзды, покупка через {coopix:"buy"}); вне магазина — память браузера, все слоты открыты. */
+   Слоты: в магазине — облако (сообщения маркету {coopix:"slots"}; по три слота в режиме, все
+   бесплатные); вне магазина — память браузера, все слоты открыты. */
 const SaveKit = (function () {
-  const V = 1, MODES = ['camp', 'free'], MAXN = 5;
+  const V = 1, MODES = ['camp', 'free'], MAXN = 3;
   /* поля человека, где лежат ссылки на объекты или текущее дело — не сохраняются */
   const PDROP = new Set(['flj', 'fin', 'fl', 'site', 'sh', 'nav', 'goal', 'fight', 'trick', 'rps', 'greet', 'emo', 'job', 'bc', 'gaze', 'gazeX', 'carry', 'carriedBy', 'heldBy', 'rideOn', 'kidId',
     'hugWith', 'chatWith', 'lover', 'grave', 'bt', 'bird', 'tellTo', 'pid', 'gf', 'aimAt', 'badGraves', 'hitBy', 'ry', 'hold', 'tgt', 'foe']);

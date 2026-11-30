@@ -1050,7 +1050,7 @@
     fill(); showModal(w);
   }
   /* ---------- сохранения игры целиком: слоты кампании и свободной игры (saves.js) ----------
-     В магазине — облако: первый слот каждого режима бесплатный, остальные открываются за звёзды; вне магазина — память браузера */
+     В магазине — облако: по три слота в каждом режиме, все бесплатные; вне магазина — память браузера */
   let slotTab = null;
   const SLOT_ERR = { locked: 'Слот закрыт — его нужно открыть', too_big: 'Сохранение слишком большое', rate_limit: 'Слишком часто — подожди минуту', timeout: 'Сервер не ответил, попробуй ещё раз',
     no_space: 'В браузере не хватает места', not_found: 'Сохранения на сервере пока недоступны', empty: 'Слот пуст', bad_save: 'Сохранение повреждено', no_gzip: 'Это устройство не умеет открыть сохранение', offline: 'Покупка работает только в магазине',
@@ -1083,7 +1083,7 @@
         if (s.thumb) { const im = new Image(); im.src = s.thumb; im.className = 'svth'; im.alt = ''; el.appendChild(im); }
         else { const e2 = h('div', 'svth empty'); e2.appendChild(img(Icons.ui(s.open ? 'folder' : 'lock'))); el.appendChild(e2); }
         const tx = h('div', 'svtx'); tx.appendChild(h('b', '', s.at ? (s.name || 'Слот ' + s.n) : 'Слот ' + s.n));
-        tx.appendChild(h('small', '', s.at ? (s.info ? s.info + ' · ' : '') + whenStr(s.at) : s.open ? (s.n === 1 ? 'Пусто · бесплатный' : 'Пусто') : 'Закрыт'));
+        tx.appendChild(h('small', '', s.at ? (s.info ? s.info + ' · ' : '') + whenStr(s.at) : s.open ? 'Пусто' : 'Закрыт'));
         el.appendChild(tx);
         const acts = h('div', 'svacts');
         if (!s.open) { const b = btn('Открыть: ' + SaveKit.PRICE, false, 'gold', 'star'); b.title = 'Открыть слот за ' + SaveKit.PRICE + ' звёзд Telegram'; b.onclick = () => buySlot(s); acts.appendChild(b); }
@@ -1096,7 +1096,7 @@
         }
         el.appendChild(acts); body.appendChild(el);
       }
-      say((SaveKit.cloud ? 'Сохранения хранятся на сервере магазина — их видно с любого устройства. Первый слот каждого режима бесплатный, остальные открываются за ' + SaveKit.PRICE + ' звёзд.' : 'Сохранения хранятся в этом браузере.') +
+      say((SaveKit.cloud ? 'Сохранения хранятся на сервере магазина — их видно с любого устройства.' : 'Сохранения хранятся в этом браузере.') +
         (saving && tab !== cur ? ' Сюда можно сохранить только ' + (tab === 'camp' ? 'кампанию' : 'свободную игру') + '.' : ''));
     }
     function refresh() { SaveKit.list().then((r) => { L = r; busy = false; draw(); }, (e) => { L = []; busy = false; draw(); say('Не удалось получить сохранения: ' + slotErr(e)); }); }
