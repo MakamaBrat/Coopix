@@ -1470,8 +1470,8 @@ const Sim = (function () {
       else {
         if (e.vy > 1.1 && !e.dying) e.land = Math.min(12, 4 + Math.round(e.vy * 3));
         { const fh = e.fallTop != null ? e.y - e.fallTop : 0; e.fallTop = null;   /* высота убивает (с запасом — см. ниже) */
-          if (fh > 10 && e.load) scatterLoad(e);   /* упал с высоты с ношей — камни вылетают из рук */
-          if (fh > 20) { e.hp -= (fh - 20) * 3 / (ab.tough || 1); e.hurt = 14; if (!e.dying && e.hp > 0) e.stun = Math.max(e.stun, 12 + Math.min(40, fh)); } }   /* до 20 клеток не больно, дальше 3 за клетку — насмерть примерно с 53 */
+          if (fh > 18 && e.load) scatterLoad(e);   /* упал с высоты с ношей — камни вылетают из рук */
+          if (fh > 35) { e.hp -= (fh - 35) * 2.5 / (ab.tough || 1); e.hurt = 14; if (!e.dying && e.hp > 0) e.stun = Math.max(e.stun, 12 + Math.min(40, fh - 20)); } }   /* до 35 клеток не больно, дальше 2,5 за клетку — насмерть примерно с 75 */
         if (e.tumble > 0 && e.vy > .6 && !e.dying && !e.z && e.hp > 0) { e.ko = 84; e.stun = Math.max(e.stun, 84); e.tumble = 0; }   /* отбросило — лежит в нокдауне */
         e.vy = 0;
       }
