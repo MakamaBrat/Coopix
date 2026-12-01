@@ -302,12 +302,38 @@ const Life = (function () {
     if (S.weather > 0 && !e.room && e.task !== 'shelter' && e.task !== 'shelterH') add(-.8, 'мокнет под дождём');
     if (sea === 3 && !e.room && e.task !== 'camp') add(-.7, 'мёрзнет');
     if (e.preg > 0) add(.8, 'ждёт ребёнка');
+    if (e.sick) add(-3, 'болеет');
+    if (S.drought) add(-1, 'засуха');
     v = Math.max(-10, Math.min(10, v));
     e.mood = e.mood == null ? v : e.mood + (v - e.mood) * .3;
     let best = null; for (const w of why) if (Math.sign(w[0]) === Math.sign(e.mood) && (!best || Math.abs(w[0]) > Math.abs(best[0]))) best = w;
     e.moodWhy = best ? best[1] : '';
   }
   const joy = (e, why, t) => { if (!e) return; e.joyT = S.frame + (t || 4000); e.joyWhy = why; };
+  /* купец каравана: идёт к центру деревни, торгует до срока, потом уходит за край мира и пропадает */
+  function caravanTick(e) {
+    const c = e.caravan, s = HAS() ? Town.byId(c.soc) : null; e.task = 'caravan'; e.tt = 999; e.sleep = 0;
+    if (S.frame > c.until || !s) { e.txt = 'Караван уходит'; e.phase = 'go'; e.goal = c.edge; if (Math.abs(e.x - c.edge) < 2) { const k = S.ents.indexOf(e); if (k >= 0) S.ents.splice(k, 1); } return; }
+    const cx = Math.max(4, Math.min(S.W - 5, Town.center(s) + c.off));
+    if (!c.arrived) { e.txt = 'Караван идёт в «' + s.name + '»'; e.phase = 'go'; e.goal = cx; if (Math.abs(e.x - cx) < 2) { c.arrived = true; if (c.lead) Town.caravanArrived(e); } return; }
+    e.txt = 'Торгует'; e.phase = 'do'; e.goal = null; e.idle = 1; if (rf() < .006) emote(e, 'money', 60);
+  }
+  /* болезнь: держится день (с врачом в обществе — вдвое меньше), передаётся тем, кто рядом; переболевший больше не болеет.
+     Без врача пожилой (60+) может не выздороветь */
+  function infect(e) { const s = HAS() ? Town.byId(e.soc) : null, doc = s && Town.members(s).some((o) => o.prof === 'doctor' && alive(o)); const d = ((typeof Sky !== 'undefined' && Sky.Y && Sky.Y.daySec) || 240) * 60; e.sick = S.frame + (doc ? d * .5 : d); e.sickDoc = !!doc; emote(e, 'down', 120); plog(e, 'Заболел' + (e.fem ? 'а' : '')); }
+  function sickTick(e) {
+    e.spdk = (e.spdk || 1) * .7;
+    if ((S.frame + e.id) % 60) return;
+    if (S.frame > e.sick) {
+      e.sick = 0; e.immune = true;
+      if (!e.sickDoc && e.age >= 60 && rf() < .25) { S.die(e, 'old', 'умер' + (e.fem ? 'ла' : '') + ' от болезни'); return; }
+      emote(e, 'heart', 90); plog(e, 'Выздоровел' + (e.fem ? 'а' : ''));
+      if (HAS() && !S.ents.some((o) => o.sick && alive(o))) Town.note('Болезнь отступила', Town.byId(e.soc), true);
+      return;
+    }
+    if (rf() < .15) emote(e, 'down', 60);
+    for (const o of S.ents) if (o !== e && alive(o) && !o.sick && !o.immune && !o.z && o.name && Math.abs(o.x - e.x) < 5 && Math.abs(o.y - e.y) < 6 && rf() < .04) infect(o);
+  }
   function startHeal(e, v) { const h = byId(v.healBy); if (h && h !== e && h.task === 'heal' && h.healT === v.id) { h.tt = 0; h.act = null; h.txt = 'Уступил врачу'; }
     start(e, 'heal', 'Бежит на помощь к ' + v.name, 800, v.x + (e.x < v.x ? -2.5 : 2.5)); e.dur = 240; e.healT = v.id; v.healBy = e.id; e.hurry = true; emote(e, 'alert', 60); }
   function revive(o, by) {
@@ -1124,11 +1150,12 @@ const Life = (function () {
         if (e.phase !== 'do') break;
         e.idle = 1; e.dir = sgn(bd.x - e.x) || e.dir; e.aimAt = bd.id; if (e.drawT > 0) e.drawT--;
         if (--e.t2 <= 0) {
-          e.t2 = 38 + rr(22);
+          e.t2 = 150 + rr(60);   /* натянуть, прицелиться, выстрелить — раз в 2,5–3,5 с, а не очередью */
           const away = Math.sign(bd.vx) === Math.sign(bd.x - e.x), dist = Math.abs(bd.x - e.x);
           if (!away && dist > 45 && dist < 95) { e.t2 = 12; e.txt = 'Ждёт птицу с луком наготове'; if (e.tt < 40) e.tt = 40; break; }   /* ещё летит к нему — ждёт, пока подлетит */
           if (e.shots >= 4 || dist > 55) { e.aimAt = null; e.tt = 0; emote(e, 'down', 50); break; }   /* четыре промаха или улетела — бросает */
-          Works.shoot(e, bd); e.shots++; e.drawT = 12; e.txt = 'Стреляет из лука в птицу';
+          if (Works.shoot(e, bd)) { e.shots++; e.drawT = 14; e.txt = 'Стреляет из лука в птицу'; }
+          else { e.t2 = 30; e.noShot = (e.noShot || 0) + 1; e.txt = 'Не может прицелиться'; if (e.noShot >= 4) { e.aimAt = null; e.tt = 0; e.noShot = 0; emote(e, 'ask', 50); break; } }   /* мешает земля над головой или не долетит */
         }
         if (e.tt < 40) e.tt = 40;
         break; }
@@ -1296,6 +1323,8 @@ const Life = (function () {
     const kid = e.age < 14, elder = e.age >= 62;
     e.spdk = kid ? 1.12 : elder ? .6 : 1;
     if (e.emo && --e.emo.t <= 0) e.emo = null;
+    if (e.caravan && !e.dying) { caravanTick(e); run(e); return; }
+    if (e.sick) sickTick(e);
     /* старость: риск растёт с возрастом (Гомпертц) — до 70 доживает меньше половины, до 80 — примерно каждый девятый;
        депрессия старит: тот, кто пережил много смертей близких, живёт меньше */
     { const da = e.age + (e.depr ? 6 : 0) + (e.deprY || 0) * 1.5 + (e.rough || 0);   /* rough — годы износа от жизни на улице (moodTick) */
@@ -1322,7 +1351,8 @@ const Life = (function () {
     /* пара: рождение ребёнка */
     /* беременность: живот растёт ~40 с, потом рождается ребёнок рядом с мамой */
     if (e.preg) {
-      if (++e.preg >= 2400) { e.preg = 0; const m = byId(e.mate); S.spawnEnt(Math.round(e.x), e.y, false, People.randomForm(), null, { age: 0, par: e.id, par2: e.mate, kid: true }); { const kid = S.ents[S.ents.length - 1]; if (kid && typeof Era !== 'undefined') Era.born(kid, e, m); joy(e, 'родился ребёнок', 9000); joy(m, 'родился ребёнок', 9000); plog(e, 'Родился ребёнок: ' + (kid && kid.name || '')); if (m) plog(m, 'Родился ребёнок: ' + (kid && kid.name || '')); if (kid) plog(kid, 'Родился. Мама — ' + e.name + (m ? ', папа — ' + m.name : '')); } emote(e, 'heart', 200); if (m && alive(m)) emote(m, 'heart', 200); if (HAS()) Town.note(e.name + ' родила ребёнка', Town.byId(e.soc), true); }
+      if (++e.preg >= 2400) { e.preg = 0; const m = byId(e.mate); S.spawnEnt(Math.round(e.x), e.y, false, People.randomForm(), null, { age: 0, par: e.id, par2: e.mate, kid: true });
+        if (rf() < .08) { const k1 = S.ents[S.ents.length - 1]; S.spawnEnt(Math.round(e.x) + 1, e.y, false, People.randomForm(), null, { age: 0, par: e.id, par2: e.mate, kid: true }); const k2 = S.ents[S.ents.length - 1]; if (HAS() && k1 && k2) Town.note('Родились близнецы: ' + k1.name + ' и ' + k2.name + ' (мама — ' + e.name + ')', Town.byId(e.soc), true, { id: e.id }); } { const kid = S.ents[S.ents.length - 1]; if (kid && typeof Era !== 'undefined') Era.born(kid, e, m); joy(e, 'родился ребёнок', 9000); joy(m, 'родился ребёнок', 9000); plog(e, 'Родился ребёнок: ' + (kid && kid.name || '')); if (m) plog(m, 'Родился ребёнок: ' + (kid && kid.name || '')); if (kid) plog(kid, 'Родился. Мама — ' + e.name + (m ? ', папа — ' + m.name : '')); } emote(e, 'heart', 200); if (m && alive(m)) emote(m, 'heart', 200); if (HAS()) Town.note(e.name + ' родила ребёнка', Town.byId(e.soc), true); }
     } else if (e.fem && e.mate != null && e.mst === 2 && e.age > 19 && e.age < 44 && S.tod > .25 && S.tod < .7 && S.ents.length < 50 && rf() < 1 / 3700) {
       const m = byId(e.mate); if (alive(m) && Math.abs(m.x - e.x) < 30) { e.preg = 1; emote(e, 'heart', 120); emote(m, 'heart', 120); if (HAS()) Town.note(e.name + ' ждёт ребёнка', Town.byId(e.soc)); }
     }
@@ -1364,5 +1394,5 @@ const Life = (function () {
   /* сохранение игры (saves.js): все люди, когда-либо жившие (REG), и счётчик номеров */
   function exportState() { return { nextId, reg: [...REG.values()] }; }
   function importState(d, people) { REG.clear(); for (const p of people) REG.set(p.id, p); nextId = Math.max(d && d.nextId || 1, ...people.map((p) => (p.id | 0) + 1), 1); oreF = -1e9; }
-  return { exportState, importState, start, lineage, anyById, family, parentsOf, plog, init, think, step, describe, notice, ageScale, stageOf, byId, emote, onDeath, wake, CAUSE, safeFire: (x, y) => { S = S || Sim; return safeFire(x, y); } };
+  return { infect, exportState, importState, start, lineage, anyById, family, parentsOf, plog, init, think, step, describe, notice, ageScale, stageOf, byId, emote, onDeath, wake, CAUSE, safeFire: (x, y) => { S = S || Sim; return safeFire(x, y); } };
 })();

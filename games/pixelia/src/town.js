@@ -49,8 +49,8 @@ const Town = (function () {
   const center = (s) => { const m = members(s); return m.length ? m.reduce((a, e) => a + e.x, 0) / m.length : 0; };
   const dayStr = () => { const Y = (typeof Sky !== 'undefined' && Sky.Y) ? Sky.Y : null; return Y ? 'Год ' + Y.year + ', ' + ['весна', 'лето', 'осень', 'зима'][Y.season] + ', день ' + (Y.dos + 1) : ''; };
   /* big — крупное событие: ещё и всплывает подсказкой; мелкие (заселения, назначения) только в летописи */
-  function note(txt, soc, big) {
-    log.unshift({ t: dayStr(), txt, c: soc ? soc.color : null, big: !!big }); if (log.length > 80) log.pop(); if (onNote && big) onNote(txt);
+  function note(txt, soc, big, at) {
+    log.unshift({ t: dayStr(), txt, c: soc ? soc.color : null, big: !!big }); if (log.length > 80) log.pop(); if (onNote && big) onNote(txt, at);
     /* в личную летопись каждого, кто назван по имени (отдельным словом) */
     const words = new Set(txt.split(/[^А-Яа-яЁё]+/));   /* имена — отдельными словами */
     if (S && S.ents) for (const e of S.ents) { if (!e.name || e.z) continue; if (words.has(e.name)) { (e.plog || (e.plog = [])).unshift({ t: dayStr(), txt }); if (e.plog.length > 50) e.plog.length = 50; } }
@@ -123,7 +123,7 @@ const Town = (function () {
     /* взрослые без общества */
     const free = people.filter((e) => e.soc == null && e.age >= 16);
     for (const e of free) {
-      if (e.soc != null) continue;
+      if (e.soc != null || e.caravan) continue;   /* купцы каравана ни к кому не вступают */
       if (e.barb) {   /* варвары: в ближайшую банду, иначе своя банда из пришлых рядом (дома не нужны) */
         let bb = null, bdd = 30; for (const o of people) { if (o === e || o.soc == null || Math.abs(o.y - e.y) > 20) continue; const s = byId(o.soc); if (!s || !s.barb) continue; const d = Math.abs(o.x - e.x); if (d < bdd) { bdd = d; bb = s; } }   /* в банду — только встретив её налётчика */
         if (bb) { join(e, bb); e.prof = 'raider'; continue; }
@@ -321,7 +321,67 @@ const Town = (function () {
     Houses.step(sim, onCollapse);
     if (S.frame % 60 === 0 && typeof People !== 'undefined' && People.festival) { const f = People.festival(); if (f !== festWas) { festWas = f; if (f && socs.length) { note(f === 1 ? 'Новый год! Жители вышли в праздничных костюмах' : 'Карнавал! Жители нарядились в костюмы', null, true); for (const e of S.ents) if (!e.dying && !e.z && !e.sleep) e.cheerT = 90; } } }
     if (S.frame % 90 === 0) tick();
+    if (S.frame % 60 === 30) storyStep();
   }
+
+  /* ---------- летописец: события по очереди. Раз в 1–2,5 игровых дня — событие; после трудного — непременно хорошее.
+     Караван (приходит, торгует, уходит), странники (остаются жить), комета, засуха (летом), болезнь (с врачом — короче и без смертей).
+     И летопись рекордов: первые свадьба и ребёнок, 20 и 50 жителей, три поколения вместе, долгожитель, 10 домов, годы мира ---------- */
+  let story = { next: 0, bad: false, rec: {} };
+  const dayF = () => ((typeof Sky !== 'undefined' && Sky.Y && Sky.Y.daySec) || 240) * 60;
+  const groundY = (x) => { for (let y = 4; y < S.H - 2; y++) { const t = S.A.type[y * S.W + x]; if (t !== E.AIR && KIND[t] !== K.GAS && t !== E.LEAF) return y - 1; } return -1; };
+  function edgeSpawn(n, opt) {
+    const s = socs.filter((q) => !q.barb && members(q).length)[0]; const side = s && center(s) < S.W / 2 ? 1 : -1, x = side > 0 ? S.W - 6 : 5, gy = groundY(x); if (gy < 0) return [];
+    const out = []; for (let k = 0; k < n; k++) { S.spawnEnt(x - side * k * 3, gy - 2, false, People.randomForm(), null, Object.assign({ age: 22 + Math.random() * 25 }, opt || {})); const e = S.ents[S.ents.length - 1]; if (e) out.push(e); }
+    return out;
+  }
+  function record(key, txt, at) { if (story.rec[key]) return; story.rec[key] = dayStr(); note('Рекорд: ' + txt, null, true, at); }
+  function records() {
+    const live = S.ents.filter((e) => alive(e) && e.name), by = new Map(live.map((e) => [e.id, e]));
+    if (live.length >= 20) record('pop20', 'в мире уже 20 жителей');
+    if (live.length >= 50) record('pop50', 'в мире уже 50 жителей');
+    { const w = live.find((e) => e.mst === 2); if (w) record('wed', 'первая свадьба — ' + w.name, { id: w.id }); }
+    { const b = live.find((e) => e.par != null && e.age < 1); if (b) record('birth', 'первый ребёнок, родившийся в мире, — ' + b.name, { id: b.id }); }
+    { const c = live.find((e) => { const p = by.get(e.par); return p && by.get(p.par); }); if (c) { const p = by.get(c.par), g = by.get(p.par); record('gen3', 'три поколения живут вместе: ' + g.name + ', ' + p.name + ', ' + c.name, { id: c.id }); } }
+    { const o = live.find((e) => e.age >= 80); if (o) record('old80', o.name + ' исполнилось 80 лет', { id: o.id }); }
+    if (Houses.list.filter((b) => b.done && !b.ruin).length >= 10) record('h10', 'в мире 10 домов');
+    const yr = typeof Sky !== 'undefined' && Sky.Y ? Sky.Y.year : 1; for (const n of [2, 5, 10]) if (yr > n) record('y' + n, 'миру ' + n + (n < 5 ? ' года' : ' лет'));
+  }
+  const EVENTS = {
+    caravan: { good: true, w: () => 3, run() {
+      const s = socs.filter((q) => !q.barb && members(q).length && Houses.list.some((b) => b.soc === q.id && b.done))[0]; if (!s) return false;
+      const g = edgeSpawn(2 + ((Math.random() * 2) | 0)); if (!g.length) return false;
+      const until = S.frame + dayF() * .6, edge = g[0].x;
+      g.forEach((e, k) => { e.caravan = { soc: s.id, until, edge, off: (k - 1) * 3, lead: k === 0 }; e.soc = null; });
+      note('К «' + s.name + '» идёт торговый караван: ' + g.map((e) => e.name).join(', '), s, true, { id: g[0].id }); return true; } },
+    wanderers: { good: true, w: () => S.ents.filter(alive).length < 45 ? 2 : 0, run() {
+      const g = edgeSpawn(1 + ((Math.random() * 2) | 0)); if (!g.length) return false;
+      note('Пришли странники: ' + g.map((e) => e.name).join(' и ') + '. Ищут, где остаться', null, true, { id: g[0].id }); return true; } },
+    comet: { good: false, w: () => 1, run() {
+      let x = -1; for (let k = 0; k < 30 && x < 0; k++) { const c = 10 + ((Math.random() * (S.W - 20)) | 0); if (!Houses.list.some((b) => c > b.x0 - 40 && c < b.x0 + b.w + 40)) x = c; } if (x < 0) return false;
+      S.meteor(x, x < S.W / 2 ? -1 : 1); for (const e of S.ents) if (alive(e) && !e.sleep) Life.emote(e, 'alert', 120);
+      note('С неба упала комета', null, true, { x, y: groundY(x) }); return true; } },
+    drought: { good: false, w: () => (typeof Sky !== 'undefined' && Sky.Y && Sky.Y.season === 1 && typeof Works !== 'undefined' && Works.gardens.length) ? 2 : 0, run() {
+      S.drought = Sky.day + 1; note('Засуха: дождей не будет до завтра, огороды сохнут', null, true); return true; } },
+    sickness: { good: false, w: () => S.ents.filter((e) => alive(e) && e.name).length >= 6 ? 1.3 : 0, run() {
+      const c = S.ents.filter((e) => alive(e) && e.name && e.age >= 12 && !e.sick && !e.immune); if (!c.length) return false;
+      const e = c[(Math.random() * c.length) | 0]; Life.infect(e); const s = byId(e.soc);
+      note('Болезнь: заболел' + (e.fem ? 'а ' : ' ') + e.name + (s ? ' («' + s.name + '»)' : '') + '. Может перекинуться на других', s, true, { id: e.id }); return true; } }
+  };
+  function storyStep() {
+    if (S.drought && typeof Sky !== 'undefined' && Sky.day >= S.drought) { S.drought = 0; note('Засуха кончилась', null, true); }
+    if (S.drought && S.weather > 0) S.weather = 0;
+    if (!socs.some((s) => !s.barb && members(s).length)) return;
+    if (S.frame % 600 === 30) records();
+    if (!story.next) { story.next = S.frame + dayF() * .8; return; }
+    if (S.frame < story.next) return;
+    const pool = Object.entries(EVENTS).filter(([, ev]) => (!story.bad || ev.good) && ev.w() > 0); let tot = 0; for (const [, ev] of pool) tot += ev.w();
+    let r = Math.random() * tot; for (const [, ev] of pool) { r -= ev.w(); if (r <= 0) { if (ev.run()) { story.bad = !ev.good; story.next = S.frame + dayF() * (1 + Math.random() * 1.5); } else story.next = S.frame + dayF() * .2; return; } }
+    story.next = S.frame + dayF() * .3;
+  }
+  /* караван: дошёл и наторговал — уходит за край; ушедших убирает летописец */
+  function caravanArrived(e) { const s = byId(e.caravan.soc); if (!s) return; s.food = (s.food || 0) + 12; s.wood = (s.wood || 0) + 6; s.stone = (s.stone || 0) + 4; note('Караван торгует в «' + s.name + '»: еда +12, дерево +6, камень +4', s, true, { id: e.id }); }
+
   function clear() { socs.length = 0; log.length = 0; nameK = 0; Houses.clear(); if (typeof Works !== 'undefined') Works.clear(); }
   /* ---------- отношения между обществами и войны ----------
      Отношение (−10..10) тянется к средней симпатии их жителей друг к другу (×1,5), тесное соседство давит (−0,25 за проверку,
@@ -479,7 +539,7 @@ const Town = (function () {
     if (r <= -3) return 'Враг'; if (r < 0) return 'Неприязнь'; if (r >= 6) return 'Лучший друг'; if (r >= 2) return 'Друг'; if (r > 0) return 'Знакомый';
     return 'Не знакомы';
   }
-  function exportState() { return { socs, log, nextId, nameK, bandK, festWas }; }
-  function importState(d) { socs.length = 0; log.length = 0; for (const s of d.socs || []) socs.push(s); for (const l of d.log || []) log.push(l); nextId = d.nextId || 1; nameK = d.nameK || 0; bandK = d.bandK || 0; festWas = d.festWas || 0; }
-  return { exportState, importState, setRelation, dayStr, step, clear, earn, give, pay, place, site, homeOf, members, byId, socs, log, PROF, relLabel, center, note, onSlain, incident, relSocLabel, set onNote(f) { onNote = f; } };
+  function exportState() { return { socs, log, nextId, nameK, bandK, festWas, story }; }
+  function importState(d) { story = d.story || { next: 0, bad: false, rec: {} }; if (!story.rec) story.rec = {}; socs.length = 0; log.length = 0; for (const s of d.socs || []) socs.push(s); for (const l of d.log || []) log.push(l); nextId = d.nextId || 1; nameK = d.nameK || 0; bandK = d.bandK || 0; festWas = d.festWas || 0; }
+  return { caravanArrived, exportState, importState, setRelation, dayStr, step, clear, earn, give, pay, place, site, homeOf, members, byId, socs, log, PROF, relLabel, center, note, onSlain, incident, relSocLabel, set onNote(f) { onNote = f; } };
 })();

@@ -274,12 +274,12 @@ const Works = (function () {
   }
   function gardensStep() {
     if (typeof Houses === 'undefined') return;
-    const sea = (typeof Sky !== 'undefined' && Sky.Y) ? Sky.Y.season : 1, rain = (S.weather || 0) > 0;
+    const sea = (typeof Sky !== 'undefined' && Sky.Y) ? Sky.Y.season : 1, rain = (S.weather || 0) > 0 && !S.drought;
     for (let k = gardens.length - 1; k >= 0; k--) { const g = gardens[k], b = Houses.byId ? Houses.byId(g.b) : Houses.list.find((o) => o.id === g.b); if (!b || b.ruin || !g.beds.length) { gardens.splice(k, 1); continue; } if (g.wx != null && Houses.list.some((o) => g.wx > o.x0 - 8 && g.wx < o.x0 + o.w + 8)) g.wx = null; }
     for (const b of Houses.list) if (b.done && !b.ruin && !gardens.some((g) => g.b === b.id) && ((S.frame / 60 | 0) + b.id) % 4 === 0 && (b.bench || (b.gTry = (b.gTry || 0) + 1) > 6)) { const g = findGarden(b); if (g) gardens.push(g); }
     for (const g of gardens) for (let k = g.beds.length - 1; k >= 0; k--) {
       const q = g.beds[k], gr = groundOf(q.x, q.g); if (gr < 0 || Math.abs(gr - q.g) > 1 || Houses.list.some((o) => q.x > o.x0 - 3 && q.x < o.x0 + o.w + 3)) { g.beds.splice(k, 1); continue; }   /* землю размыло или засыпало — грядки нет */
-      if (rain) q.wet = 3000; else if (q.wet > 0) q.wet -= 60;
+      if (rain) q.wet = 3000; else if (q.wet > 0) q.wet -= S.drought ? 180 : 60;   /* в засуху земля сохнет втрое быстрее */
       if (sea === 3) { if (q.st >= 2 && q.st < 6) { q.st = 0; q.t = 0; } continue; }   /* мороз: недозревшее погибло */
       if (q.st >= 2 && q.st < 6 && q.wet > 0 && (q.t += 60) >= GROW) { q.st++; q.t = 0; }
     }
@@ -338,8 +338,11 @@ const Works = (function () {
     }
     for (let k = arrows.length - 1; k >= 0; k--) {
       const a = arrows[k];
-      if (a.stuck) { if (++a.stuck > 300) arrows.splice(k, 1); continue; }
-      a.x += a.vx; a.y += a.vy; a.vy += a.g != null ? a.g : .03;
+      if (a.stuck) { if (++a.stuck > 240 || !blocks(a.sx, a.sy)) arrows.splice(k, 1); continue; }   /* воткнутая стрела держится в клетке, пропала клетка — пропала и стрела */
+      { const n = Math.max(1, Math.ceil(Math.hypot(a.vx, a.vy))); let hitS = false;
+        for (let q = 0; q < n; q++) { const nx = a.x + a.vx / n, ny = a.y + a.vy / n; if (ny > 1 && blocks(nx, ny)) { a.sx = nx; a.sy = ny; a.x += a.vx / n * .5; a.y += a.vy / n * .5; hitS = true; break; } a.x = nx; a.y = ny; }
+        if (hitS) { a.stuck = 1; continue; } }
+      a.vy += a.g != null ? a.g : .03;
       if (a.foe && S.ents) for (const o of S.ents) {   /* стрела или пуля по людям: только по чужим, своих не задевает */
         if (o.dying || o.z || o.id === a.by || (a.soc != null && o.soc === a.soc) || Math.abs(o.x - a.x) > 1.3 || a.y < o.y - 13 || a.y > o.y + .5) continue;
         const sh = byIdEnt(a.by), dmg = a.gun ? 32 + Math.random() * 18 : 18 + Math.random() * 14;
@@ -351,8 +354,7 @@ const Works = (function () {
       for (const b of birds) if (!b.dead && Math.abs(b.x - a.x) < 1.6 && Math.abs(b.y - a.y) < 1.4) { b.dead = true; b.vx *= .4; b.vy = -.2; a.hit = b.id; const sh = byIdEnt(a.by); if (sh) sh.birdHit = b.id; }
       if (a.hit) { arrows.splice(k, 1); continue; }
       const cx = Math.floor(a.x), cy = Math.floor(a.y);
-      if (cx < 1 || cx >= S.W - 1 || cy >= S.H - 1 || a.y < -20) { arrows.splice(k, 1); continue; }
-      if (cy > 0) { const t = S.A.type[cy * S.W + cx]; if (t !== E.AIR && KIND[t] !== K.GAS) a.stuck = 1; }
+      if (cx < 1 || cx >= S.W - 1 || cy >= S.H - 1 || a.y < -40) { arrows.splice(k, 1); continue; }
     }
   }
   const byIdEnt = (id) => S.ents.find((o) => o.id === id) || null;
@@ -360,19 +362,43 @@ const Works = (function () {
   const birdById = (id) => birds.find((b) => b.id === id) || null;
   function takeBird(b) { const k = birds.indexOf(b); if (k >= 0) birds.splice(k, 1); }
   /* выстрел: стрела летит к упреждённой точке, с разбросом — попадает примерно через раз */
-  function shoot(e, b) {
-    const sx = e.x, sy = e.y - 7, sp = 1.9, dist = Math.hypot(b.x - sx, b.y - sy), t = dist / sp, tx = b.x + b.vx * t + (Math.random() - .5) * 2.4, ty = b.y + (Math.random() - .5) * 1.8;   /* упреждение по скорости птицы; попадает примерно через раз-два */
-    const dx = tx - sx, dy = ty - sy - .5 * .03 * t * t, d = Math.hypot(dx, dy) || 1;
-    arrows.push({ x: sx, y: sy, vx: dx / d * sp, vy: dy / d * sp, by: e.id });
-    if (S.sfx) S.sfx('tap', .25);
+  /* баллистика: скорость v, тяга вниз g (y вниз). Низкий угол, который довозит до цели; null — не долетит */
+  function aim(sx, sy, tx, ty, v, g) {
+    const dx = tx - sx, up = sy - ty, ax = Math.abs(dx) || .01, v2 = v * v, disc = v2 * v2 - g * (g * ax * ax + 2 * up * v2);
+    if (disc < 0) return null;
+    const th = Math.atan((v2 - Math.sqrt(disc)) / (g * ax));
+    return { vx: Math.sign(dx || 1) * v * Math.cos(th), vy: -v * Math.sin(th), t: ax / (v * Math.cos(th)) };
   }
-  /* выстрел по врагу (война): стрела из лука или пуля из ружья; попадает с упреждением и разбросом, ранит или убивает */
+  /* путь стрелы свободен до цели (земля, камень, стены, потолок над головой — нет выстрела; листва не мешает) */
+  const blocks = (x, y) => { const cx = Math.floor(x), cy = Math.floor(y); if (cx < 1 || cx >= S.W - 1 || cy >= S.H - 1) return true; if (cy < 1) return false; const t = S.A.type[cy * S.W + cx]; return t !== E.AIR && KIND[t] !== K.GAS && t !== E.LEAF && KIND[t] !== K.LIQUID; };
+  function clearPath(sx, sy, s, tx, g) {
+    let x = sx, y = sy, vx = s.vx, vy = s.vy;
+    for (let k = 0; k < 400; k++) { const n = Math.ceil(Math.hypot(vx, vy)); for (let q = 0; q < n; q++) { x += vx / n; y += vy / n; if ((vx > 0 ? x >= tx : x <= tx)) return true; if (blocks(x, y)) return false; } vy += g; }
+    return false;
+  }
+  /* выстрел в птицу: сильная стрела по дуге с упреждением, небольшой разброс; false — не выстрелить (не долетит или мешает земля) */
+  function shoot(e, b) {
+    const sx = e.x + (b.x > e.x ? 1.5 : -1.5), sy = e.y - 9, v = 3.1, g = .03;
+    if (blocks(sx, sy) || blocks(sx, sy - 2)) return false;   /* над головой потолок — из-под земли не стреляют */
+    let s = aim(sx, sy, b.x, b.y, v, g); if (!s) return false;
+    s = aim(sx, sy, b.x + b.vx * s.t, b.y, v, g) || s;   /* упреждение: туда, где птица будет */
+    const err = (Math.random() - .5) * .07, c = Math.cos(err), sn = Math.sin(err), vx = s.vx * c - s.vy * sn, vy = s.vx * sn + s.vy * c;
+    if (!clearPath(sx, sy, { vx, vy }, b.x + b.vx * s.t, g)) return false;
+    arrows.push({ x: sx, y: sy, vx, vy, g, by: e.id });
+    if (S.sfx) S.sfx('tap', .25);
+    return true;
+  }
+  /* выстрел по врагу (война): стрела из лука или пуля из ружья; та же баллистика и проверка пути */
   function shootAt(e, t, gun) {
-    const sx = e.x + (e.dir < 0 ? -2 : 2), sy = e.y - 8, sp = gun ? 4.2 : 2.1, dist = Math.hypot(t.x - sx, t.y - 6 - sy), tt = dist / sp;
-    const tx = t.x + (t.walk && !t.idle ? (t.dir || 0) * .35 * tt : 0) + (Math.random() - .5) * (gun ? 2.4 : 4), ty = t.y - 6 + (Math.random() - .5) * 3;
-    const g = gun ? .004 : .03, dx = tx - sx, dy = ty - sy - .5 * g * tt * tt, d = Math.hypot(dx, dy) || 1;
-    arrows.push({ x: sx, y: sy, vx: dx / d * sp, vy: dy / d * sp, by: e.id, soc: e.soc, foe: 1, gun: !!gun, g });
+    const sx = e.x + (e.dir < 0 ? -2 : 2), sy = e.y - 9, v = gun ? 4.4 : 3.1, g = gun ? .004 : .03, ty = t.y - 6;
+    if (blocks(sx, sy) || blocks(sx, sy - 2)) return false;
+    let s = aim(sx, sy, t.x, ty, v, g); if (!s) return false;
+    const lead = t.walk && !t.idle ? (t.dir || 0) * .3 * s.t : 0; s = aim(sx, sy, t.x + lead, ty, v, g) || s;
+    const err = (Math.random() - .5) * (gun ? .05 : .09), c = Math.cos(err), sn = Math.sin(err), vx = s.vx * c - s.vy * sn, vy = s.vx * sn + s.vy * c;
+    if (!clearPath(sx, sy, { vx, vy }, t.x + lead, g)) return false;
+    arrows.push({ x: sx, y: sy, vx, vy, by: e.id, soc: e.soc, foe: 1, gun: !!gun, g });
     if (S.sfx) S.sfx(gun ? 'crack' : 'tap', gun ? .35 : .25);
+    return true;
   }
   /* где рыбачить: край готового причала поближе */
   function fishSpot(e) {
@@ -480,5 +506,5 @@ const Works = (function () {
   function lights(fn, night) { for (const r of rods) if (r.hit > 0) fn(r.x, r.g - ROD_H, 1.6 * r.hit / 30, 1.5 * r.hit / 30, 1 * r.hit / 30); if (night < .05) return; for (const m of mines) m.steps.forEach(([x, y], k) => { if (k % 7 === 5) fn(x, y - 10, .8 * night, .6 * night, .3 * night); }); for (const m of mines) fn(m.x0 + m.dir * 3, m.g - 10, .6 * night, .45 * night, .2 * night); }
   function exportState() { return { mines, docks, rods, gardens, nextId, birdId }; }
   function importState(d) { for (const [L, k] of [[mines, 'mines'], [docks, 'docks'], [rods, 'rods'], [gardens, 'gardens']]) { L.length = 0; for (const o of d[k] || []) L.push(o); } birds.length = 0; arrows.length = 0; nextId = d.nextId || 1; birdId = d.birdId || 1; ver++; graveSig = ''; }
-  return { exportState, importState, gardens, gardenJob, bedOf, bedDo, CROP_RU, birds, birdNear, birdById, takeBird, shoot, mines, docks, rods, benches, benchNear, rodSite, buildRod, rodFor, mineNear, newMine, addStep, findShore, newDock, buildDock, fishSpot, shootAt, step, clear, drawBg, drawFg, lights, get ver() { return ver; } };
+  return { aim, exportState, importState, gardens, gardenJob, bedOf, bedDo, CROP_RU, birds, birdNear, birdById, takeBird, shoot, mines, docks, rods, benches, benchNear, rodSite, buildRod, rodFor, mineNear, newMine, addStep, findShore, newDock, buildDock, fishSpot, shootAt, step, clear, drawBg, drawFg, lights, get ver() { return ver; } };
 })();

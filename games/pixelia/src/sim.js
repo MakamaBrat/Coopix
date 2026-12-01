@@ -946,8 +946,7 @@ const Sim = (function () {
       if (t !== LEAF) continue;
       if (sup[i] === 1) { if (life[i]) life[i] = 0; continue; }
       if (plants.length) { const x = i % W, y = (i / W) | 0; let grow = false; for (let q = 0; q < plants.length; q++) { const p = plants[q]; if (x >= p.x0 - 2 && x <= p.x1 + 2 && y >= p.y0 - 2 && y <= p.y1 + 2) { grow = true; break; } } if (grow) continue; }
-      const dd = life[i] + 1 + (rnd() < .5 ? 1 : 0); life[i] = Math.min(255, dd);   /* сохнет: желтеет, потом буреет */
-      if (dd >= 26) { if (rnd() < .3) { conv(i, LITTER); life[i] = 34; } else put(i, AIR); }   /* сухой лист: треть опадает, остальное рассыпается в труху */
+      if (rnd() < .25) put(i, AIR);   /* листва мёртвого дерева не желтеет, а понемногу исчезает: за 5–8 секунд крона тает пятнами */
     }
   }
   /* выветривание: камень, открытый воздуху сверху, потихоньку крошится в песок (в дождь быстрее); в домах и у могил — нет */

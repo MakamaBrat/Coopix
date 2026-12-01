@@ -52,5 +52,14 @@ const Snd = (function () {
       case 'ufo': tone(420, .6, .05 * v, 'sine', 640); setTimeout(() => tone(640, .5, .04 * v, 'sine', 380), 300); break;
     }
   }
-  return { init, resume, update, sfx, set on(v) { on = !!v; }, get on() { return on; } };
+  /* джингл события (SFXA: joy, sad, alarm, news): раскодируется один раз; пока играет один — новый не перебивает */
+  const jb = {}; let jEnd = 0;
+  function jingle(kind) {
+    if (!on || !ctx || typeof SFXA === 'undefined' || !SFXA[kind] || ctx.currentTime < jEnd) return;
+    const play = (buf) => { if (ctx.currentTime < jEnd) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; g.gain.value = 1.1; s.connect(g); g.connect(master); s.start(); jEnd = ctx.currentTime + buf.duration; };
+    if (jb[kind]) { play(jb[kind]); return; }
+    jEnd = ctx.currentTime + .4;   /* пока раскодируется — другие ждут */
+    fetch(SFXA[kind]).then((r) => r.arrayBuffer()).then((a) => new Promise((res, rej) => ctx.decodeAudioData(a, res, rej))).then((buf) => { jb[kind] = buf; jEnd = 0; play(buf); }).catch(() => { jEnd = 0; });
+  }
+  return { init, resume, update, sfx, jingle, set on(v) { on = !!v; }, get on() { return on; } };
 })();

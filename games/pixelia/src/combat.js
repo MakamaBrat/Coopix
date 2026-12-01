@@ -130,7 +130,8 @@ const Combat = (function () {
     e.txt = (gun ? 'Стреляет из ружья в ' : 'Тайком стреляет из лука в ') + t.name;
     if (e.drawT > 0) e.drawT--; if (e.flashT > 0) e.flashT--;
     if (--e.snT > 0) return true;
-    e.snT = (gun ? 120 : 85) + ((Math.random() * 30) | 0); Works.shootAt(e, t, gun); e.drawT = 12; if (gun) e.flashT = 5;
+    if (!Works.shootAt(e, t, gun)) { e.snT = 25; e.noShot = (e.noShot || 0) + 1; if (e.noShot > 6) { e.noShot = 0; e.task = null; e.tt = 0; e.aimAt2 = null; return false; } return true; }   /* не прострелить — ищет другое место */
+    e.noShot = 0; e.snT = (gun ? 190 : 160) + ((Math.random() * 50) | 0); e.drawT = 14; if (gun) e.flashT = 5;   /* перезарядка 2,5–4 с */
     return true;
   }
   const deepNight = () => { const t = S.tod === undefined ? .4 : S.tod; return t > .87 || t < .17; };

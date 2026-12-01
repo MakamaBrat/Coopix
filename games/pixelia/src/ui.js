@@ -17,7 +17,7 @@
   /* старые сохранения хранили тему неба: переводим в время суток */
   { const sv = store.get('set', {}); if (sv.time === undefined && sv.theme) { G.time = { night: .02, day: .5, dusk: .74, cave: .3 }[sv.theme] || .3; if (sv.theme === 'cave') G.biome = 'cave'; } }
   /* человечек всегда под рукой на нижней полке */
-  G.paused = false; G.lens = false; G.weather = 0; G.wind = 0; G.camp = false; G.mode = 'brush';   /* настройки кисти убраны: всегда обычная кисть, размер — в окне выбора */
+  G.paused = false; G.menuPause = false; G.lens = false; G.weather = 0; G.wind = 0; G.camp = false; G.mode = 'brush';   /* настройки кисти убраны: всегда обычная кисть, размер — в окне выбора */
   let prog = store.get('prog', null) || { day: 1, unlocked: ['EARTH', 'WATER', 'STONE', 't:HUMAN'], done: {}, finished: false };
   const saveSet = () => store.set('set', { sel: G.sel, size: G.size, shape: G.shape, mode: G.mode, replace: G.replace, speed: 1, cs: G.cs, sound: G.sound, time: Sky.time, tcycle: G.tcycle, biome: G.biome, sday: Sky.day, dsec: Sky.Y.daySec, slen: Sky.Y.slen, cal3: 1, cal2: 1, wauto: G.wauto, lastEl: G.lastEl, recent: G.recent, real: !!G.real, cat: G.cat, big: G.big, calm: G.calm });
   if (prog.unlocked && prog.unlocked.indexOf('t:HUMAN') < 0) prog.unlocked.push('t:HUMAN');
@@ -114,11 +114,20 @@
     const mx = Math.max(0, hw * view.z - sw / 2), my = Math.max(0, hh * view.z - (full ? sh : g.h) / 2); view.x = Math.max(-mx, Math.min(mx, view.x)); view.y = Math.max(-my, Math.min(my, view.y));
     const ap = document.getElementById('app'); ap.classList.toggle('bar-top', !full); ap.classList.toggle('bar-bot', !full);
   }
-  /* ползунок внизу экрана (на телефоне): двигает мир по горизонтали; виден, только когда мир шире экрана */
-  const panBar = h('input', 'panbar'); panBar.type = 'range'; panBar.min = 0; panBar.max = 1000; panBar.value = 500; panBar.setAttribute('aria-label', 'Сдвинуть мир влево-вправо');
-  stage.appendChild(panBar); let panMx = 0;
-  panBar.oninput = () => { if (followId != null) setFollow(null); view.x = panMx * (1 - 2 * panBar.value / 1000); applyView(); };
-  function syncPanBar() { const sw = stage.clientWidth || 0; panMx = Math.max(0, W * cs / 2 * view.z - sw / 2); panBar.classList.toggle('show', panMx > 4); if (panMx > 4 && document.activeElement !== panBar) panBar.value = Math.round((1 - view.x / panMx) * 500); }
+  /* полоса прокрутки внизу экрана (на телефоне): бегунок — видимая часть мира; тянешь бегунок или касаешься полосы — мир едет. Видна, только когда мир шире экрана */
+  const panBar = h('div', 'panbar'), panThumb = h('div', 'pb-thumb'); panThumb.innerHTML = '<i></i><i></i><i></i>'; panBar.appendChild(panThumb);
+  panBar.setAttribute('role', 'scrollbar'); panBar.setAttribute('aria-label', 'Сдвинуть мир влево-вправо'); stage.appendChild(panBar);
+  let panMx = 0, panGrab = null;
+  const panGeo = () => { const r = panBar.getBoundingClientRect(), tw = panThumb.offsetWidth || 40; return { r, tw, run: Math.max(1, r.width - tw - 6) }; };
+  function panTo(clientX) { const g = panGeo(), f = Math.max(0, Math.min(1, (clientX - g.r.left - 3 - panGrab) / g.run)); if (followId != null) setFollow(null); view.x = panMx * (1 - 2 * f); applyView(); }
+  panBar.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); const tr = panThumb.getBoundingClientRect(); panGrab = e.target === panThumb || panThumb.contains(e.target) ? e.clientX - tr.left : tr.width / 2; panBar.classList.add('drag'); try { panBar.setPointerCapture(e.pointerId); } catch (er) { } panTo(e.clientX); });
+  panBar.addEventListener('pointermove', (e) => { if (panGrab != null) panTo(e.clientX); });
+  const panEnd = () => { panGrab = null; panBar.classList.remove('drag'); }; panBar.addEventListener('pointerup', panEnd); panBar.addEventListener('pointercancel', panEnd);
+  function syncPanBar() {
+    const sw = stage.clientWidth || 0, ww = W * cs * view.z; panMx = Math.max(0, ww / 2 - sw / 2); panBar.classList.toggle('show', panMx > 4); if (panMx <= 4) return;
+    const bw = panBar.clientWidth || 300, tw = Math.max(36, Math.min(bw - 6, bw * sw / ww)); panThumb.style.width = tw + 'px';
+    panThumb.style.transform = 'translateX(' + ((1 - view.x / panMx) / 2 * Math.max(0, bw - tw - 6)).toFixed(1) + 'px)';
+  }
   function applyView() { clampView(); field.style.transform = (view.z === 1 && !view.x && !view.y && !gapOY ? '' : 'translate(' + view.x.toFixed(1) + 'px,' + (view.y + gapOY).toFixed(1) + 'px) scale(' + view.z.toFixed(3) + ') ') + shakeT; field.style.transformOrigin = 'center'; syncPanBar(); }
   function zoomAt(cx, cy, k) {
     const st = stage.getBoundingClientRect(), z0 = view.z, zc = zCover();
@@ -203,33 +212,34 @@
   /* ---------- вкладки интерфейса ---------- */
   const hud = $('#hud'), bar = $('#bar'), panel = $('#panel');
   const slotDefs = [
-    { id: 'it', tip: 'Предмет: выбрать из всех групп', icon: () => G.sel === 't:ERASE' ? Icons.ui('eraser') : iconOf(G.sel), act: () => togglePicker() },
-    { id: 'mv', tip: 'Рука: двигать и приближать мир', icon: () => Icons.ui('hand'), act: () => { G.panMode = !G.panMode; zoomCtl.style.display = G.panMode ? 'flex' : 'none'; if (openedPanel) closePanel(); updateHud(); toast(G.panMode ? 'Рука: двигай мир пальцем, щипок или колесо — приблизить' : 'Рука выключена — снова рисуешь'); } },
+    { id: 'it', tip: 'Предмет: выбрать из всех групп', icon: () => iconOf(spawnSel()), act: () => { if (pkDrag.moved) { pkDrag.moved = false; return; } if (G.panMode) { G.panMode = false; zoomCtl.style.display = 'none'; updateHud(); } if (G.sel === 't:ERASE') select(spawnSel(), true); togglePicker(); } },   /* нажал на ячейку предмета — рука выключается, материал сразу в руке */
+    { id: 'mv', tip: 'Рука: двигать и приближать мир', icon: () => Icons.ui('hand'), act: () => { G.panMode = !G.panMode; zoomCtl.style.display = G.panMode ? 'flex' : 'none'; if (openedPanel) closePanel(); closePicker(); updateHud(); toast(G.panMode ? 'Рука: двигай мир пальцем, щипок или колесо — приблизить' : 'Рука выключена — снова рисуешь'); } },
     { id: 'er', tip: 'Ластик', icon: () => Icons.ui('eraser'), act: toggleErase },
     { id: 'we', tip: 'Небо и погода', icon: () => Icons.ui('cloud'), act: () => openPanel('weather') },
-    { id: 'wo', tip: 'Мир: новый, галерея, настройки', icon: () => Icons.ui('globe'), act: () => openPanel('world') },
     { id: 'pe', tip: 'Жители и общества', icon: () => UIA.icon['cat:people'] || (UIA.pi && UIA.pi.crowd) || People.icon('ref'), act: () => { pv.sel = null; openPanel('people'); } },
     { id: 'un', tip: 'Отменить', icon: () => Icons.ui('undo'), act: () => undo() },
     { id: 'sp', tip: 'Скорость', icon: () => Icons.ui('speed'), act: () => { spIdx = (spIdx + 1) % speeds.length; G.speed = speeds[spIdx]; updateHud(); } },
-    { id: 'pl', tip: 'Пауза', icon: () => Icons.ui(G.paused ? 'play' : 'pause'), act: () => { G.paused = !G.paused; updateHud(); Snd.sfx('tap'); } }
+    { id: 'pl', tip: 'Пауза: мир, галерея, настройки', icon: () => Icons.ui(G.paused ? 'play' : 'pause'), act: () => { if (openedPanel === 'world') { closePanel(); return; } G.paused = true; G.menuPause = true; openPanel('world'); } }   /* пауза = меню мира; закрыл меню — игра идёт дальше */
   ];
   const slotEls = {};
   slotDefs.forEach((s) => { const b = h('button', 'slot pb' + (s.id === 'it' ? ' itemslot' : '')); b.title = s.tip; b.setAttribute('aria-label', s.tip); b.appendChild(img(s.icon())); b.onclick = () => { Snd.init(); Snd.resume(); Snd.sfx('tap'); s.act(); }; hud.appendChild(b); slotEls[s.id] = b; });
   function updateHud() {
     slotDefs.forEach((s) => { const b = slotEls[s.id]; b.firstChild.src = s.icon(); });
-    { const t = 'Предмет: ' + nameOf(G.sel) + ' — нажми, чтобы выбрать другой'; slotEls.it.title = t; slotEls.it.setAttribute('aria-label', t); slotEls.it.setAttribute('aria-expanded', picker.classList.contains('open') ? 'true' : 'false'); if (!slotEls.it.querySelector('.caret')) slotEls.it.appendChild(h('span', 'caret')); slotEls.it.classList.toggle('open', picker.classList.contains('open')); }
-    slotEls.er.classList.toggle('on', G.sel === 't:ERASE'); slotEls.mv.classList.toggle('on', !!G.panMode);
+    { const t = 'Предмет: ' + nameOf(spawnSel()) + ' — нажми, чтобы выбрать другой'; slotEls.it.title = t; slotEls.it.setAttribute('aria-label', t); slotEls.it.setAttribute('aria-expanded', picker.classList.contains('open') ? 'true' : 'false'); if (!slotEls.it.querySelector('.caret')) slotEls.it.appendChild(h('span', 'caret')); slotEls.it.classList.toggle('open', picker.classList.contains('open')); }
+    slotEls.er.classList.toggle('on', G.sel === 't:ERASE' && !G.panMode); slotEls.mv.classList.toggle('on', !!G.panMode); slotEls.it.classList.toggle('dim', !!G.panMode || G.sel === 't:ERASE');   /* активно что-то одно: рука, ластик или предмет */
     slotEls.pl.classList.toggle('on', G.paused); slotEls.sp.classList.toggle('on', G.speed !== 1);
-    { let rb = slotEls.wo.querySelector('.badge'); if (G.real) { if (!rb) { rb = h('span', 'badge rbadge'); slotEls.wo.appendChild(rb); } rb.textContent = 'Р'; slotEls.wo.title = 'Мир (режим «Реализм»): новый, галерея, настройки'; } else if (rb) { rb.remove(); slotEls.wo.title = 'Мир: новый, галерея, настройки'; } }
-    slotEls.we.classList.toggle('on', openedPanel === 'weather' || G.weather > 0); slotEls.wo.classList.toggle('on', openedPanel === 'world'); slotEls.pe.classList.toggle('on', openedPanel === 'people');
+    { let rb = slotEls.pl.querySelector('.badge'); if (G.real) { if (!rb) { rb = h('span', 'badge rbadge'); slotEls.pl.appendChild(rb); } rb.textContent = 'Р'; } else if (rb) rb.remove(); }
+    slotEls.we.classList.toggle('on', openedPanel === 'weather' || G.weather > 0); slotEls.pe.classList.toggle('on', openedPanel === 'people');
     let sb = slotEls.sp.querySelector('.badge'); if (!sb) { sb = h('span', 'badge'); slotEls.sp.appendChild(sb); } sb.textContent = '×' + G.speed;
-    { const t = G.speed > 1 ? 'Скорость ×' + G.speed + ' — нажми для обычной' : 'Скорость ×1 — нажми, чтобы ускорить'; slotEls.sp.title = t; slotEls.sp.setAttribute('aria-label', t); const p = G.paused ? 'Продолжить' : 'Пауза'; slotEls.pl.title = p; slotEls.pl.setAttribute('aria-label', p); slotEls.pl.setAttribute('aria-pressed', G.paused ? 'true' : 'false'); }
+    { const t = G.speed > 1 ? 'Скорость ×' + G.speed + ' — нажми для обычной' : 'Скорость ×1 — нажми, чтобы ускорить'; slotEls.sp.title = t; slotEls.sp.setAttribute('aria-label', t); const p = G.paused ? 'Продолжить' : 'Пауза: мир, галерея, настройки'; slotEls.pl.title = p; slotEls.pl.setAttribute('aria-label', p); slotEls.pl.setAttribute('aria-pressed', G.paused ? 'true' : 'false'); }
     { let wb = slotEls.we.querySelector('.badge'); if (!wb) { wb = h('span', 'badge'); slotEls.we.appendChild(wb); } const q = SEASON[Sky.Y.season]; wb.textContent = ''; wb.className = 'badge sdot'; wb.style.background = q.c; slotEls.we.title = 'Небо и погода · ' + q.n; slotEls.we.setAttribute('aria-label', slotEls.we.title); }
     $('#paused').style.display = G.paused ? 'block' : 'none'; $('#stepbtn').style.display = G.paused ? 'flex' : 'none';
     const ac = catIdx(G.sel); bar.querySelectorAll('.hot').forEach((b) => b.classList.toggle('on', +b.dataset.i === ac));
   }
   const stepBtn = $('#stepbtn'); stepBtn.className = 'pb'; stepBtn.title = 'Один шаг мира'; stepBtn.setAttribute('aria-label', stepBtn.title); stepBtn.appendChild(img(Icons.ui('step'))); stepBtn.onclick = () => Sim.step();
-  function toggleErase() { if (G.sel === 't:ERASE') select(G.last && G.last !== 't:ERASE' ? G.last : 'WATER', true); else { G.last = G.sel; select('t:ERASE', true); } }
+  /* ячейка предмета всегда показывает материал спавна; ластик — отдельный режим и ячейку не подменяет */
+  function spawnSel() { return G.sel !== 't:ERASE' ? G.sel : G.last && G.last !== 't:ERASE' && exists(G.last) ? G.last : 'WATER'; }
+  function toggleErase() { closePicker(); if (G.sel === 't:ERASE' && !G.panMode) select(spawnSel(), true); else { if (G.sel !== 't:ERASE') G.last = G.sel; select('t:ERASE', true); } }
   function select(k, quiet) {
     if (!exists(k)) return; if (!isUnlocked(k)) { toast(lockHint(k)); Snd.sfx('nope'); return; }
     if (G.panMode) { G.panMode = false; const z = document.querySelector('.zoomctl'); if (z) z.style.display = 'none'; }   /* выбрал материал — рука выключается */
@@ -253,7 +263,7 @@
     b.appendChild(img(iconOf(k), 'el')); b.appendChild(h('span', '', nameOf(k))); if (lock) b.appendChild(img(Icons.ui('lock'), 'lk'));
     const say = () => { hint.textContent = nameOf(k) + ': ' + (lock ? lockHint(k) : (hintOf(k) || '')); };
     b.onmouseenter = say; b.onfocus = say;
-    b.onclick = () => { Snd.init(); Snd.resume(); if (lock) { say(); Snd.sfx('nope'); return; } select(k); closePicker(); };
+    b.onclick = () => { if (pkDrag.moved) return; Snd.init(); Snd.resume(); if (lock) { say(); Snd.sfx('nope'); return; } select(k); closePicker(); };   /* палец водили по меню — это не выбор */
     return b;
   }
   function fillPicker() {
@@ -287,6 +297,10 @@
     updateHud();
   }
   function closePicker() { if (!picker.classList.contains('open')) return; picker.classList.remove('open'); updateHud(); }
+  const pkDrag = { x: 0, y: 0, moved: false };   /* касание в меню выбора: сдвинул палец больше чем на 10 px — плитка не нажимается */
+  for (const el of [slotEls.it]) { el.addEventListener('pointerdown', (ev) => { pkDrag.x = ev.clientX; pkDrag.y = ev.clientY; pkDrag.moved = false; }); el.addEventListener('pointermove', (ev) => { if ((ev.buttons || ev.pointerType === 'touch') && Math.hypot(ev.clientX - pkDrag.x, ev.clientY - pkDrag.y) > 10) pkDrag.moved = true; }); }
+  picker.addEventListener('pointerdown', (ev) => { pkDrag.x = ev.clientX; pkDrag.y = ev.clientY; pkDrag.moved = false; }, true);
+  picker.addEventListener('pointermove', (ev) => { if (ev.buttons || ev.pointerType === 'touch') if (Math.hypot(ev.clientX - pkDrag.x, ev.clientY - pkDrag.y) > 10) pkDrag.moved = true; }, true);
   function togglePicker() { if (picker.classList.contains('open')) closePicker(); else openPicker(); }
   document.addEventListener('pointerdown', (ev) => { if (!picker.classList.contains('open')) return; if (picker.contains(ev.target) || slotEls.it.contains(ev.target)) return; closePicker(); if (ev.target.closest && ev.target.closest('#stage')) { ev.stopPropagation(); ev.preventDefault(); } }, true);   /* нажатие мимо меню по миру только закрывает меню — не рисует */
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && picker.classList.contains('open')) { closePicker(); ev.stopPropagation(); } }, true);
@@ -762,9 +776,10 @@
 
   /* ---------- панели ---------- */
   let openedPanel = '';
-  function closePanel() { openedPanel = ''; panel.classList.remove('open'); if (People.setSocMark) People.setSocMark(false); updateHud(); }
+  function closePanel() { if (G.menuPause && openedPanel === 'world') { G.menuPause = false; G.paused = false; } openedPanel = ''; panel.classList.remove('open'); if (People.setSocMark) People.setSocMark(false); updateHud(); }
   function openPanel(name, force) {
     if (!force && openedPanel === name) { closePanel(); return; }
+    if (G.menuPause && name !== 'world') { G.menuPause = false; G.paused = false; }
     closePicker(); openedPanel = name; panel.innerHTML = ''; panel.dataset.kind = name;
     const titles = { fly: 'Небо и полёты', era: 'Кампания', elements: 'Элементы', brush: 'Кисть', weather: 'Небо и погода', world: 'Мир', goals: G.camp ? 'Цели дня' : 'Мудрец', settings: 'Настройки', people: 'Жители' };
     const hd = h('div', 'phead'); hd.appendChild(h('span', '', titles[name])); const x = h('button', 'x'); x.title = 'Закрыть'; x.setAttribute('aria-label', 'Закрыть'); x.appendChild(img(Icons.ui('close'))); x.onclick = closePanel; hd.appendChild(x);
@@ -872,7 +887,6 @@
     const col = h('div', 'row'); body.appendChild(col);
     const add = (t, ic, f, cls) => { const b = btn(t, false, 'wide ' + (cls || ''), ic); b.onclick = f; col.appendChild(b); };
     add('Новый мир', 'globe', () => confirmBox((typeof Era !== 'undefined' && Era.on ? 'Кампания закончится. ' : '') + 'Начать новый пустой мир? Текущий пропадёт (его можно сохранить в галерею).', () => { pushUndo(); newWorld('void'); closePanel(); }));
-    { const zr = h('div', 'row zrow'); zr.appendChild(h('div', 'lbl', 'Масштаб')); [['−', 'Отдалить', () => zoomBtn(1 / 1.5)], ['Весь мир', 'Показать весь мир', () => { view.z = 1; view.x = 0; view.y = 0; applyView(); }], ['+', 'Приблизить', () => zoomBtn(1.5)]].forEach((q) => { const b = btn(q[0], false, ''); b.title = q[1]; b.setAttribute('aria-label', q[1]); b.onclick = () => { q[2](); Snd.sfx('tap'); }; zr.appendChild(b); }); zr.appendChild(h('div', 'hint', 'Колесо мыши или щипок — приблизить. Двигать: два пальца, правая кнопка мыши, стрелки или WASD, «Рука» сверху. Клавиша 0 — весь мир.')); body.appendChild(zr); }
     add('Сохранения', 'save', () => { closePanel(); slotsModal(true); });   /* одно окно: сохранить и загрузить игру целиком (старая галерея снимков мира убрана) */
     add('Настройки', 'gear', () => openPanel('settings', true));
     add('Главное меню', 'home', () => { closePanel(); showTitle(); });
@@ -1027,7 +1041,9 @@
     const w = h('div'); w.appendChild(h('div', 'hint', text)); const r = h('div', 'row'); const a = btn('Да', false, 'gold'), b = btn('Отмена');
     a.onclick = () => { hideModal(); yes(); }; b.onclick = hideModal; r.append(a, b); w.appendChild(r); showModal(w);
   }
-  function toast(msg, good) { const t = h('div', 'toast pb' + (good ? ' good' : ''), msg); $('#toast').appendChild(t); setTimeout(() => t.remove(), 2900); while ($('#toast').children.length > 3) $('#toast').firstChild.remove(); }
+  function toast(msg, good, at) { const t = h('div', 'toast pb' + (good ? ' good' : ''), msg); $('#toast').appendChild(t);
+    if (at) { const b = h('button', 'tshow', 'Показать'); b.onclick = (ev) => { ev.stopPropagation(); showAt(at); t.remove(); }; t.appendChild(b); }   /* событие: камера к месту */
+    setTimeout(() => t.remove(), at ? 5500 : 2900); while ($('#toast').children.length > 3) $('#toast').firstChild.remove(); }
   function galleryModal(saving) {
     const w = h('div'); const hd = h('div', 'phead'); hd.appendChild(h('span', '', saving ? 'Сохранить мир' : 'Галерея')); const x = h('button', 'x'); x.appendChild(img(Icons.ui('close'))); x.onclick = hideModal; hd.appendChild(x); w.appendChild(hd);
     const grid = h('div', 'gal pbody'); w.appendChild(grid);
@@ -1259,27 +1275,44 @@
   /* ---------- заставка ---------- */
   const title = $('#title');
   const TIPS = ['Хочешь построить мир? Начнём с песка!', 'Земля и вода — это грязь. А грязь — это жизнь!', 'Поджигай осторожно: огонь любит деревья.', 'Молния плавит песок в стекло. Проверим?', 'Семя у воды вырастет в дерево.', 'Соль топит лёд. Разве ты не знал?'];
+  /* заставка по присланному макету: фон-пейзаж (свой для телефона и для широкого экрана), логотип, волшебник с советом,
+     окно в золотой рамке с кнопками. Без MNA (не собран menuassets.js) — старый вид из атласа */
   function buildTitle() {
     title.innerHTML = '';
-    { const art = (typeof BGA !== 'undefined') && (BGA[['plains_spring', 'plains', 'plains_autumn', 'plains_winter'][Sky.Y.season]] || BGA.plains); if (art) title.style.setProperty('--tbg', 'url(' + art + ')'); }
-    const logo = h('div', 'logo'); logo.innerHTML = '<span class="o">PIXXELIA</span><span class="f">PIXXELIA</span>';
-    const sub = h('div', 'sub', 'песочница миров');
-    const top = h('div'); top.style.textAlign = 'center'; top.append(logo, sub);
-    const hero = h('div'); hero.id = 'hero'; const bub = h('div', 'bubble'); bub.id = 'tbubble'; bub.textContent = TIPS[(Math.random() * TIPS.length) | 0];
-    const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; const c = cv.getContext('2d');
-    const cloud = ['...........wwww...........', '.....wwww.wWWWWw.wwww.....', '...wwWWWWwwWWWWWWwWWWWww..', '.wwWWWWWWWWWWWWWWWWWWWWWw.', 'wWWWWWWWWWWWWWWWWWWWWWWWWw', '.wwwwwwwwwwwwwwwwwwwwwwww.'];
-    for (let y = 0; y < cloud.length; y++) for (let x = 0; x < cloud[y].length; x++) { const ch = cloud[y][x]; if (ch === '.') continue; c.fillStyle = ch === 'w' ? '#ffffff' : '#c4d6ff'; c.fillRect(x + 3, y + 14, 1, 1); }
-    const sg = new Image(); sg.onload = () => { c.imageSmoothingEnabled = false; c.drawImage(sg, 10, 1, 12, 12); }; sg.src = Icons.ui('sage');
-    hero.append(bub, cv);
-    const menu = h('div', 'menu');
-    const mb = (txt, ic, sm, f, cls) => { const b = h('button', 'btn pb ' + (cls || '')); b.appendChild(img(Icons.ui(ic))); b.appendChild(document.createTextNode(txt)); if (sm) b.appendChild(h('small', '', sm)); b.onclick = () => { Snd.init(); Snd.resume(); Snd.sfx('tap'); f(); }; menu.appendChild(b); };
-    mb('Кампания', 'flame', 'от пещеры до города', () => startCampaign(), 'gold');
-    if (typeof SaveKit !== 'undefined') mb('Сохранения', 'folder', 'продолжить игру', () => slotsModal(false));
-    mb('Свободный режим', 'pencil', '', () => startGame(false));
+    const M = typeof MNA !== 'undefined' ? MNA : null;
+    title.classList.toggle('mnew', !!M);
+    if (!M) { const art = (typeof BGA !== 'undefined') && (BGA[['plains_spring', 'plains', 'plains_autumn', 'plains_winter'][Sky.Y.season]] || BGA.plains); if (art) title.style.setProperty('--tbg', 'url(' + art + ')'); }
+    const mimg = (k, cls) => { const i = document.createElement('img'); i.src = M[k]; i.alt = ''; i.draggable = false; if (cls) i.className = cls; return i; };
+    const bgl = h('div', 'tbg'); for (let q = 0; q < 9; q++) { const l = h('i', 'leaf'); l.style.left = (5 + q * 11 + Math.random() * 6) + '%'; l.style.animationDelay = (-Math.random() * 14).toFixed(1) + 's'; l.style.animationDuration = (10 + Math.random() * 8).toFixed(1) + 's'; bgl.appendChild(l); }
+    const top = h('div', 'tlogo');
+    if (M) top.appendChild(mimg('logo'));
+    else { const logo = h('div', 'logo'); logo.innerHTML = '<span class="o">PIXXELIA</span><span class="f">PIXXELIA</span>'; top.append(logo, h('div', 'sub', 'песочница миров')); top.style.textAlign = 'center'; }
+    const hero = h('div'); hero.id = 'hero'; const bub = h('div', 'bubble'); bub.id = 'tbubble';
+    if (M) { bub.appendChild(h('b', '', 'Совет волшебника')); bub.appendChild(document.createTextNode(TIPS[(Math.random() * TIPS.length) | 0])); hero.append(bub, mimg('wizard', 'wiz')); }
+    else {
+      bub.textContent = TIPS[(Math.random() * TIPS.length) | 0];
+      const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; const c = cv.getContext('2d');
+      const cloud = ['...........wwww...........', '.....wwww.wWWWWw.wwww.....', '...wwWWWWwwWWWWWWwWWWWww..', '.wwWWWWWWWWWWWWWWWWWWWWWw.', 'wWWWWWWWWWWWWWWWWWWWWWWWWw', '.wwwwwwwwwwwwwwwwwwwwwwww.'];
+      for (let y = 0; y < cloud.length; y++) for (let x = 0; x < cloud[y].length; x++) { const ch = cloud[y][x]; if (ch === '.') continue; c.fillStyle = ch === 'w' ? '#ffffff' : '#c4d6ff'; c.fillRect(x + 3, y + 14, 1, 1); }
+      const sg = new Image(); sg.onload = () => { c.imageSmoothingEnabled = false; c.drawImage(sg, 10, 1, 12, 12); }; sg.src = Icons.ui('sage');
+      hero.append(bub, cv);
+    }
+    const menu = h('div', M ? 'tmenu mframe' : 'menu');
+    const mb = (txt, ic, mic, sm, f, cls) => {
+      const b = h('button', M ? 'mbtn ' + (cls === 'gold' ? 'go' : '') : 'btn pb ' + (cls || ''));
+      b.appendChild(M && mic ? mimg(mic) : img(Icons.ui(ic)));
+      const t = h('span', '', txt); if (sm) t.appendChild(h('small', '', sm)); b.appendChild(t);
+      b.onclick = () => { Snd.init(); Snd.resume(); Snd.sfx('tap'); f(); }; menu.appendChild(b);
+    };
+    mb('Кампания', 'flame', 'i_sword', 'от пещеры до города', () => startCampaign(), 'gold');
+    mb('Свободный режим', 'pencil', 'i_play', 'рисуй свой мир', () => startGame(false));
+    if (typeof SaveKit !== 'undefined') mb('Сохранения', 'folder', 'i_chest', 'продолжить игру', () => slotsModal(false));
     const tb = h('div', 'tbar'); const snd = h('button', 'mini pb'); const sIc = img(Icons.ui(G.sound ? 'sound' : 'mute')); snd.appendChild(sIc);
+    snd.title = 'Звук'; snd.setAttribute('aria-label', 'Звук');
     snd.onclick = () => { G.sound = !G.sound; Snd.on = G.sound; sIc.src = Icons.ui(G.sound ? 'sound' : 'mute'); saveSet(); Snd.init(); };
-    tb.appendChild(snd); const bottom = h('div'); bottom.style.cssText = 'display:flex;flex-direction:column;align-items:center'; bottom.append(menu, tb);
-    title.append(top, hero, bottom);
+    tb.appendChild(snd);
+    if (M) { menu.appendChild(tb); title.append(bgl, top, hero, menu); }
+    else { const bottom = h('div'); bottom.style.cssText = 'display:flex;flex-direction:column;align-items:center'; bottom.append(menu, tb); title.append(top, hero, bottom); }
   }
   let titleTimer = 0;
   function showTitle() { buildTitle(); title.classList.remove('hide'); $('#app').classList.add('intitle'); autosave(); }
@@ -1356,9 +1389,15 @@
   document.documentElement.style.setProperty('--vine', 'url(' + ((UIA.deco && UIA.deco.branch) || Icons.vine()) + ')');
   /* детали из атласа интерфейса (scripts/build_pixelia_ui.py: ui_parts): лента заголовка, уголки, крестик, стрелки, ромб ползунка */
   { const ds = document.documentElement.style, P = UIA.part || {}; for (const k in P) ds.setProperty('--p-' + k, 'url(' + P[k] + ')'); }
+  if (typeof MNA !== 'undefined') { const ds = document.documentElement.style; for (const k in MNA) ds.setProperty('--m-' + k, 'url(' + MNA[k] + ')'); document.documentElement.classList.add('mui'); }   /* рамки и кнопки нового дизайна (menuassets.js) */
   stage.style.backgroundImage = 'url(' + rockTile() + ')'; stage.style.backgroundSize = '144px 144px'; stage.style.imageRendering = 'pixelated';
   Snd.on = G.sound;
-  if (typeof Town !== 'undefined') Town.onNote = (t) => { if (title.classList.contains('hide')) toast(t); };
+  /* звук события по настроению: радость, горе, тревога или просто новость */
+  const JOY = /поженил|[Рр]одил|близнец|Рекорд|спас|Новый год|Карнавал|торгует|сдалось|отступила|кончилась|прощен|простил/, SAD = /погиб|пал[а]? в бою|Не стало|умер|умерл|Болезнь:|убит|случайно убил/, ALARM = /Война|комет|Засуха|переворот|напал|варвар|застал|ушёл от|ушла от|рушится|Пожар/;
+  const moodOf2 = (t) => JOY.test(t) ? 'joy' : SAD.test(t) ? 'sad' : ALARM.test(t) ? 'alarm' : 'news';
+  if (typeof Town !== 'undefined') Town.onNote = (t, at) => { if (title.classList.contains('hide')) { toast(t, false, at); Snd.jingle(moodOf2(t)); } };
+  /* «Показать»: следить за человеком из события, а если его нет — приблизить место */
+  function showAt(at) { if (at.id != null && Life.byId(at.id) && !Life.byId(at.id).dying) { setFollow(at.id); return; } if (at.x == null) return; setFollow(null); view.z = Math.max(view.z, 2.2); view.x = -((at.x / W - .5) * W * cs) * view.z; view.y = -(((at.y || H / 2) / H - .5) * H * cs) * view.z; applyView(); }
   Sky.set({ time: G.time, auto: G.tcycle, lock: G.biome, slen: G.slen, day: G.sday, dsec: G.dsec });
   layout(true); newWorld('void'); seasonTick();
   if (!exists(G.sel)) G.sel = 'WATER';

@@ -13,13 +13,13 @@
 const Flight = (function () {
   const KINDS = [
     { k: 'plane', n: 'Махолёт', a: 'махолёт', g: 'махолёта', p: 'махолёте', d: 'махолёту', im: 'ship_plane', pad: 'pad_wood', tr: 'trestle', cost: { wood: 24, stone: 4, bank: 8 }, work: 15000, crew: 2,
-      ok: .42, dud: .2, boom: .03, lost: .05, para: false, prop: { k: 'prop_plane', x: .0575, y: .722, edge: true }, lamps: [[.481, .465], [.691, .465]], mat: 0,
+      ok: .42, dud: .2, boom: .03, lost: .05, para: false, prop: { k: 'prop_plane', x: .0575, y: .722, edge: true }, lamps: [[.481, .465], [.691, .465]], mat: 0, seats: [[.5, .73], [.64, .73], [.77, .73]],
       cards: ['card_valley', 'card_sakura', 'card_forest'] },
     { k: 'air', n: 'Дирижабль', a: 'дирижабль', g: 'дирижабля', p: 'дирижабле', d: 'дирижаблю', im: 'ship_air', pad: 'pad_grate', tr: 'trestle_m', cost: { wood: 30, stone: 8, bank: 16 }, work: 19000, crew: 3,
-      ok: .5, dud: .14, boom: .03, lost: .05, para: true, prop: { k: 'prop4', x: .967, y: .494 }, lamps: [[.05, .547], [.984, .27]], mat: 0,
+      ok: .5, dud: .14, boom: .03, lost: .05, para: true, prop: { k: 'prop4', x: .967, y: .494 }, lamps: [[.05, .547], [.984, .27]], mat: 0, seats: [[.34, .76], [.48, .76], [.62, .76]],
       cards: ['card_peaks', 'card_jungle', 'card_mushroom', 'card_crystal'] },
     { k: 'star', n: 'Звездолёт', a: 'звездолёт', g: 'звездолёта', p: 'звездолёте', d: 'звездолёту', im: 'ship_star', pad: 'pad_star', tr: 'trestle_m', cost: { wood: 14, stone: 26, bank: 30 }, work: 23000, crew: 3,
-      ok: .46, dud: .16, boom: .06, lost: .07, para: true, flame: { x: .927, y: .626 }, jets: [[.3, .95], [.62, .95]], lamps: [[.654, .408], [.746, .377]], mat: 2,
+      ok: .46, dud: .16, boom: .06, lost: .07, para: true, flame: { x: .927, y: .626 }, jets: [[.3, .95], [.62, .95]], lamps: [[.654, .408], [.746, .377]], mat: 2, seats: [[.38, .78], [.55, .78], [.7, .78]],
       cards: ['card_moon', 'card_snowplanet', 'card_galaxy', 'card_bunnies', 'card_ice'] }
   ];
   const NAMES = ['Ласточка', 'Чайка', 'Стриж', 'Заря', 'Мечта', 'Сокол', 'Комета', 'Надежда', 'Восход', 'Буревестник', 'Звёздочка', 'Пионер', 'Ветерок', 'Альбатрос'];
@@ -309,6 +309,10 @@ const Flight = (function () {
   /* ---------- корабль: состояние ---------- */
   function stepCraft(c) {
     c.T++;
+    if ((c.st === 'start' || c.st === 'fly') && S.frame % 20 === 0) for (const e of S.ents) if (human(e) && !e.sleep && !e.room && !e.fight && e.carriedBy == null && Math.abs(e.x - c.x) < 200) {   /* весь народ оборачивается и смотрит вслед */
+      e.gaze = 40; e.gazeX = c.x; if (!e.walk) e.dir = sgn(c.x - e.x) || e.dir;
+      if (rf() < .03) emote(e, rf() < .6 ? 'note' : rf() < .5 ? 'heart' : 'alert', 90);
+    }
     if (c.burn > 0) burnStep(c);
     if (c.spinV == null) c.spinV = 0;
     c.spinV += ((c.eng || 0) * .9 - c.spinV) * .04; c.spin += c.spinV;
@@ -384,7 +388,7 @@ const Flight = (function () {
     c.cd = 0;
     if (r < boomP) { engineBoom(c); return; }
     if (r < boomP + dudP) { c.st = 'dud'; c.T = 0; c.eng = 0; c.fix = 500 + rr(700); sfx('sputter', 1); note('Мотор ' + K.g + ' «' + c.name + '» чихнул и заглох. Экипаж вылезает, будут чинить', c, true); return; }
-    c.st = 'fly'; c.T = 0; c.vx = 0; c.vy = 0; c.failed = false;
+    c.st = 'fly'; c.T = 0; c.vx = 0; c.vy = 0; c.failed = false; c.lift = 0; c.pass = 0; c.passT = 0;
     c.failAt = rf() < failP(c, tr) ? 16 + rf() * 100 : -1;   /* высота отказа (от земли площадки; корабль на козлах уже на 7 клетках) */ c.failK = K.k === 'plane' ? (rf() < .3 ? 'wing' : 'engine') : K.k === 'air' ? (rf() < .3 ? 'fire' : 'engine') : (rf() < .25 ? 'fire' : 'engine');
     c.lost = rf() < K.lost; sfx('whoosh', .8);
     for (const e of c.crew) plog(e, 'Взлетел' + (e.fem ? 'а' : '') + ' на ' + K.p + ' «' + c.name + '»');
@@ -428,7 +432,18 @@ const Flight = (function () {
       if (c.failed && c.failK === 'fire' && c.hp < 50) c.eng = Math.max(0, c.eng - .01);
       else if (on) c.eng = Math.min(1, c.eng + .02);
       if (K.k === 'plane') {
-        if (c.eng > .3) { c.vx += (c.dir * (c.blk ? .05 : .21) - c.vx) * .03; c.vy += ((T < 50 ? -.03 : c.blk ? -.32 : -.14) - c.vy) * .03; c.ang += (-c.dir * .09 + Math.sin(T * .07) * .02 - c.ang) * .05; }
+        if (c.eng > .3 && !c.lift && !c.blk && T < 240 && !c.failed) {   /* долгий разбег по земле: колёса пылят, скорость набирается понемногу */
+          c.vx += (c.dir * .34 - c.vx) * .008; c.vy = 0; c.ang += (0 - c.ang) * .1;
+          if (T % 3 === 0) puff(c.x - c.dir * c.wc * .3, c.y, -c.dir * .2 + (rf() - .5) * .2, -.08 - rf() * .1, .8 + rf() * .5, 40 + rr(20));
+        } else if (c.eng > .3) {
+          if (!c.lift) { c.lift = 1; c.pass = 0; c.passT = 0; }
+          const out = c.pass >= 2 && c.passT > 120, top = c.hc + 18;   /* два круга над деревней, потом в облака */
+          if (!out && c.passT > 200 && ((c.dir > 0 && c.x > S.W - c.wc - 30) || (c.dir < 0 && c.x < c.wc + 30))) { c.dir = -c.dir; c.pass++; c.passT = 0; }
+          c.passT++;
+          const wantY = c.blk ? -.32 : out ? -.2 : c.y < top + 10 ? 0 : alt < 30 ? -.06 : -.1;
+          c.vx += (c.dir * (c.blk ? .1 : .3) - c.vx) * .015; c.vy += (wantY - c.vy) * .02;
+          c.ang += (-c.dir * (c.vy < -.05 ? .12 : .03) + Math.sin(T * .05) * .02 - c.ang) * .04;
+        }
         else if (c.failK === 'wing') { c.ang += c.va; c.vy = Math.min(1.6, c.vy + .02); c.vx *= .99; }
         else { c.vy = Math.min(.36, c.vy + .005); c.vx *= .998; c.ang += (c.dir * .14 - c.ang) * .03; }
       } else if (K.k === 'air') {
@@ -956,6 +971,7 @@ const Flight = (function () {
         const lift = (c.st === 'start' && c.T > 200) || (c.st === 'fly' && c.g0 - c.y < 40) || c.st === 'back';
         if (lift && K.jets) for (const [jx, jy] of K.jets) { const jxx = (flip ? 1 - jx : jx) * w - w / 2, jyy = jy * h - h / 2, LL = Math.round(3 + c.eng * 6 + rf() * 3); for (let q = 0; q < LL; q++) { const f = q / LL, ww = Math.max(1, Math.round((1 - f) * 4)), col = f < .3 ? '#fffbe0' : f < .6 ? '#ffd860' : '#ff7a24'; px(ctx, jxx - ww / 2, jyy + q, ww, 1, col); } }
       }
+      if (c.crew.length && K.seats && typeof People !== 'undefined' && People.sprite) drawCrew(ctx, c, flip, w, h, amb, key);
       /* фонари ночью */
       if (night > .05 && c.st !== 'fall') for (const [lx, ly] of K.lamps) { const ax = (flip ? 1 - lx : lx) * w - w / 2, ay = ly * h - h / 2; ctx.fillStyle = 'rgba(255,214,120,' + (.75 * night).toFixed(2) + ')'; ctx.fillRect(Math.round(ax) - 1, Math.round(ay) - 1, 3, 3); }
     }
@@ -971,6 +987,26 @@ const Flight = (function () {
       px(ctx, L0, yt, R0 - L0 + 2, 2, '#7a5230'); px(ctx, L0, yt, R0 - L0 + 2, 1, '#a07448');
     }
   }
+  /* экипаж в кабине: пилот держит штурвал, остальные сидят, смотрят в окна, машут; при падении — руки вверх */
+  function drawCrew(ctx, c, flip, w, h, amb, key) {
+    const T = People.T || S.frame, nose = flip ? 1 : -1, up = c.st === 'fly' || c.st === 'back', panic = c.st === 'fall' || c.failed, low = up && c.g0 - c.y < 30;
+    c.crew.slice(0, c.K.seats.length).forEach((e, q) => {
+      const [fx, fy] = c.K.seats[q], P = Object.assign({}, People.NEUTRAL, { al: [.4, 3.6], ar: [.4, 3.6] }), ph = T + e.id * 37;
+      let face = nose;
+      if (panic) { const j = Math.sin(T / 3 + q); P.al = [1.2 + j * .4, -3.4]; P.ar = [1.2 - j * .4, -3.4]; P.mouth = 1; P.look = -1; }
+      else if (q === 0 && (up || c.st === 'start')) { P.sit = 1; P.dy = 2; P.al = [3.0, .8]; P.ar = [3.2, .5 + Math.sin(T / 11) * .3]; P.look = 0; P.mouth = c.st === 'start' ? 1 : 0; }   /* за штурвалом */
+      else if (up || c.st === 'start') {
+        P.sit = 1; P.dy = 2; P.al = [1.6, 1.8]; P.ar = [1.8, 1.6]; P.look = (ph >> 7) & 1 ? 1 : 0;
+        if (low && ((ph % 300) < 70)) { P.ar = [2.6 + Math.sin(T / 6) * .7, -2.8]; P.mouth = 3; }   /* машет оставшимся внизу */
+        if (((ph >> 8) & 3) === 2) face = -nose;   /* оглядывается назад */
+        if (c.st === 'start') { P.mouth = 1; P.look = 0; }
+      } else { P.look = 1; if ((ph % 200) < 30) P.blink = 1; }   /* посадка и высадка: стоит в кабине */
+      if (!panic && (ph % 260) < 6) P.blink = 1;
+      const spr = People.sprite(e, P, 0, face < 0, 0, amb, key, 0, 0, -1), sc = .62 * (typeof Life !== 'undefined' && e.age !== undefined ? Life.ageScale(e.age) : 1), dw = Math.round(14 * sc), dh = Math.round(27 * sc);
+      const ax = Math.round((flip ? 1 - fx : fx) * w - w / 2), ay = Math.round(fy * h - h / 2) + (panic ? Math.round(Math.sin(T / 2 + q) * 1) : 0);
+      ctx.drawImage(spr, ax - (dw >> 1), ay - dh, dw, dh);
+    });
+  }
   const DIG = { 1: ['.x.', 'xx.', '.x.', '.x.', 'xxx'], 2: ['xx.', '..x', '.x.', 'x..', 'xxx'], 3: ['xx.', '..x', '.x.', '..x', 'xx.'] };
   function digit(c, n, X, Y, col) { const g = DIG[n]; if (!g) return; g.forEach((row, j) => { for (let i = 0; i < 3; i++) if (row[i] === 'x') { px(c, X - 6 + i * 4 - 1, Y + j * 4 - 1, 6, 6, '#1a1218'); } }); g.forEach((row, j) => { for (let i = 0; i < 3; i++) if (row[i] === 'x') px(c, X - 6 + i * 4, Y + j * 4, 4, 4, col); }); }
   function drawItems(c, T, amb, key, night) {
@@ -983,24 +1019,42 @@ const Flight = (function () {
       c.drawImage(im, Math.round(it.x * 2 - w / 2) + ox, it.g * 2 - h + 1, w, h);
     }
   }
+  /* гости живые, как люди: шаг с подскоком и покачиванием, приземление с приседанием, дыхание, оглядывание,
+     взмахи крыльев в полёте, радость — прыжки, испуг — дрожь, сидя — присел; всё рисуется из одной картинки */
   function drawGuests(c, T, amb, key, night) {
     const tint = night > .02 ? amb : null, kk = night > .02 ? key : 'd';
     for (const o of guests) {
       if (o.st === 'gone') continue;
-      let k, bob = 0;
-      if (o.k === 'pet') { k = o.im; if (o.fly) bob = -8 + Math.round(Math.sin(o.ph * .5) * 2); else if (o.walking) bob = -Math.round(Math.abs(Math.sin(o.ph)) * 2); }
-      else if (o.look === 'green') { const A = ALF.green; k = o.dead ? A.sleep : o.st === 'sleep' ? A.sleep : o.st === 'wave' ? A.wave : o.st === 'cheer' ? A.cheer : o.st === 'sit' ? A.sit : o.st === 'love' ? A.love : o.st === 'scared' ? A.scared : o.walking ? A.walk[((T >> 3) + (o.ph | 0)) & 3] : A.idle; }
-      else { k = o.look; if (o.walking) bob = -Math.round(Math.abs(Math.sin(o.ph)) * 2); }
+      const green = o.k !== 'pet' && o.look === 'green', ph = o.ph || 0, t = T + (o.sd == null ? (o.sd = rr(1000)) : o.sd), pet = o.k === 'pet';
+      let k, dir = o.dir;
+      if (pet) k = o.im;
+      else if (green) { const A = ALF.green; k = o.dead ? A.sleep : o.st === 'sleep' ? A.sleep : o.st === 'wave' ? A.wave : o.st === 'cheer' ? A.cheer : o.st === 'sit' ? A.sit : o.st === 'love' ? A.love : o.st === 'scared' ? A.scared : o.walking ? A.walk[((T >> 3) + (ph | 0)) & 3] : A.idle; }
+      else k = o.look;
       if (!ok(k)) continue;
-      const im = sprite(k, tint, kk, o.dir < 0), X = Math.round(o.x * 2), Y = Math.round(o.y * 2) + 1;
+      let sx = 1, sy = 1, rot = 0, ox = 0, oy = 0;
+      const still = !o.walking && !o.dead && o.st !== 'sleep' && o.st !== 'beam';
+      if (still && (o.st === 'idle' || o.st === 'wait') && ((t >> 6) % 7) === 3) dir = -dir;   /* иногда оглядывается */
+      const im = sprite(k, tint, kk, dir < 0), X = Math.round(o.x * 2), Y = Math.round(o.y * 2) + 1;
+      if (o.dead || o.st === 'sleep') { /* ниже */ }
+      else if (pet && o.fly) { const f = Math.sin(ph * 1.6); oy = -9 + Math.round(f * 2.5); sy = 1 + f * .07; sx = 1 - f * .04; rot = o.walking ? o.dir * .14 : Math.sin(t * .05) * .05; }   /* взмахи: вверх-вниз, тело тянется */
+      else if (o.walking) { const s1 = Math.abs(Math.sin(ph)), land = 1 - s1; oy = -Math.round(s1 * (pet ? 3 : 2)); sy = 1 - land * .08 + s1 * .03; sx = 1 + land * .06; rot = Math.sin(ph) * (pet ? .06 : .09); }   /* шаг: подскок, присед на приземлении, раскачка */
+      else if (!green && o.st === 'cheer') { const j = Math.abs(Math.sin(t * .22)); oy = -Math.round(j * 6); sy = j < .2 ? .88 : 1.05; sx = j < .2 ? 1.08 : .97; }
+      else if (!green && o.st === 'wave') { rot = Math.sin(t * .18) * .14; sy = 1 + Math.sin(t * .36) * .03; }
+      else if (o.st === 'love') { oy = -Math.round(Math.abs(Math.sin(t * .12)) * 3); rot = Math.sin(t * .06) * .08; }
+      else if (o.st === 'scared') { ox = ((t >> 1) & 1) ? 1 : -1; sy = .94; sx = 1.04; }
+      else if (!green && o.st === 'sit') { sy = .84 + Math.sin(t * .05) * .015; sx = 1.07; }
+      else { const b = Math.sin(t * .055); sy = 1 + b * .03; sx = 1 - b * .015; rot = pet ? 0 : Math.sin(t * .021) * .04; if (o.st === 'wait') { rot = Math.sin(t * .09) * .07; } }   /* дышит, переминается */
       c.save();
-      if (o.st === 'beam') c.globalAlpha = .85;
-      if (o.dead && !(o.look === 'green' || o.k === 'pet' && false)) { c.translate(X, Y - 2); c.rotate(o.dir < 0 ? -1.57 : 1.57); c.filter = 'brightness(.6)'; c.drawImage(im, -im.width / 2, -im.height); }
-      else if (o.dead && o.k === 'pet') { c.translate(X, Y); c.scale(1, .6); c.filter = 'brightness(.6)'; c.drawImage(im, -im.width / 2, -im.height); }
-      else if (o.k === 'pet' && o.st === 'sleep') { c.translate(X, Y); c.scale(1.1, .8); c.drawImage(im, -im.width / 2, -im.height); }
-      else c.drawImage(im, X - (im.width >> 1), Y - im.height + bob);
+      if (o.st === 'beam') { c.globalAlpha = .85; oy = Math.round(Math.sin(t * .2) * 1.5); rot = Math.sin(t * .1) * .2; }
+      if (o.dead && !(green || pet)) { c.translate(X, Y - 2); c.rotate(o.dir < 0 ? -1.57 : 1.57); c.filter = 'brightness(.6)'; c.drawImage(im, -im.width / 2, -im.height); }
+      else if (o.dead && pet) { c.translate(X, Y); c.scale(1, .6); c.filter = 'brightness(.6)'; c.drawImage(im, -im.width / 2, -im.height); }
+      else if (o.dead) { c.filter = 'brightness(.6)'; c.drawImage(im, X - (im.width >> 1), Y - im.height); }
+      else if (o.st === 'sleep') { const b = Math.sin(t * .035); c.translate(X, Y); if (pet) c.scale(1.1 + b * .02, .8 + b * .03); else c.scale(1, 1 + b * .02); c.drawImage(im, -im.width / 2, -im.height); }   /* спит и дышит */
+      else { c.translate(X + ox, Y + oy); if (rot) c.rotate(rot); c.scale(sx, sy); c.drawImage(im, -im.width / 2, -im.height); }
       c.restore();
-      if (!o.dead && o.st === 'sleep' && ((T >> 5) & 1)) px(c, X + 4, Y - (o.k === 'pet' ? 14 : 20) - ((T >> 3) & 3), 2, 2, '#e8f0ff');
+      if (!o.dead && o.walking && !o.fly && (o.ph | 0) % 3 === 0 && rf() < .3) part({ x: o.x - o.dir * 1.5, y: o.y - .3, vx: -o.dir * .1, vy: -.08, g: .01, l: 14, col: 'rgba(200,180,140,.6)', sz: 1 });   /* пыль из-под ног */
+      if (!o.dead && o.st === 'love' && ((t >> 4) % 3) === 0) { const hy = Y - im.height - 4 - ((t >> 1) & 7); px(c, X - 2, hy, 2, 2, '#ff6a9a'); px(c, X + 1, hy, 2, 2, '#ff6a9a'); px(c, X - 1, hy + 2, 3, 1, '#ff6a9a'); px(c, X, hy + 3, 1, 1, '#ff6a9a'); }
+      if (!o.dead && o.st === 'sleep' && ((T >> 5) & 1)) px(c, X + 4, Y - (pet ? 14 : 20) - ((T >> 3) & 3), 2, 2, '#e8f0ff');
     }
   }
   function drawUfo(c, T) {
@@ -1010,7 +1064,7 @@ const Flight = (function () {
       const g0 = (u.guest ? u.guest.y : groundAt(u.x)) * 2, top = Y + im.height / 2 - 2, hw0 = im.width * .18, hw1 = im.width * .42;
       for (let y = top; y < g0; y += 2) { const f = (y - top) / Math.max(1, g0 - top), hw = hw0 + (hw1 - hw0) * f, a = .26 + .1 * Math.sin(T * .2 + y * .1); c.fillStyle = 'rgba(160,255,170,' + a.toFixed(2) + ')'; c.fillRect(Math.round(X - hw), y, Math.round(hw * 2), 2); c.fillStyle = 'rgba(230,255,230,' + (a * .9).toFixed(2) + ')'; c.fillRect(Math.round(X - hw * .35), y, Math.max(1, Math.round(hw * .7)), 2); c.fillStyle = 'rgba(200,255,200,.55)'; c.fillRect(Math.round(X - hw), y, 1, 2); c.fillRect(Math.round(X + hw) - 1, y, 1, 2); }
     }
-    c.drawImage(im, X - (im.width >> 1), Y - (im.height >> 1));
+    { const tl = Math.sin(T * .045) * .07 + (u.px != null ? Math.max(-.2, Math.min(.2, (u.x - u.px) * .4)) : 0); u.px = u.x; c.save(); c.translate(X, Y); c.rotate(tl); c.drawImage(im, -(im.width >> 1), -(im.height >> 1)); c.restore(); }   /* качается, кренится по ходу */
     for (let q = 0; q < 5; q++) if (((T >> 3) + q) % 5 < 2) px(c, X - im.width * .32 + q * im.width * .16, Y + im.height * .18, 2, 2, q % 2 ? '#ffe060' : '#80ff90');
   }
   function drawParts(c, T) {
@@ -1041,7 +1095,7 @@ const Flight = (function () {
     if (!whale) { if (sky2Dirty) { cx2.clearRect(0, 0, LW, LH); sky2Dirty = false; } return; }
     cx2.clearRect(0, 0, LW, LH); if (!ok('whale')) return;
     const w = whale, im = sprite('whale', null, 'd', w.dir > 0), a = (w.a || 0) * .92;
-    cx2.globalAlpha = a; cx2.drawImage(im, Math.round(w.x * 2 - im.width / 2), Math.round(w.y * 2 - im.height / 2)); cx2.globalAlpha = 1;
+    cx2.globalAlpha = a; { const x0 = Math.round(w.x * 2 - im.width / 2), y0 = Math.round(w.y * 2 - im.height / 2 + Math.sin(T * .02) * 3); for (let sx = 0; sx < im.width; sx += 3) { const f = w.dir > 0 ? 1 - sx / im.width : sx / im.width, dy = Math.round(Math.sin(T * .04 - f * 3.2) * (1 + 7 * f * f)); cx2.drawImage(im, sx, 0, 3, im.height, x0 + sx, y0 + dy, 3, im.height); } } cx2.globalAlpha = 1;
     for (let q = 0; q < 6; q++) { const sx = w.x * 2 - w.dir * (im.width * .4 + q * 10) + Math.sin(T * .05 + q) * 4, sy = w.y * 2 + Math.cos(T * .04 + q * 2) * 10; if (((T >> 2) + q) & 2) { cx2.fillStyle = 'rgba(255,240,200,' + (a * .8).toFixed(2) + ')'; cx2.fillRect(Math.round(sx), Math.round(sy), 2, 2); } }
   }
   /* свет ночью: фонари кораблей, пламя, кристаллы, тарелка */
