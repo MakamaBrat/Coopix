@@ -951,7 +951,7 @@ const People = (function () {
       }
       if (e.cheerT > 0 && !P.sit && !e.walk && !(e.hugT > 0)) { const j = Math.sin(T / 3.2 + e.id); P.al = [2.2 + j * .5, -3.0]; P.ar = [2.2 - j * .5, -3.0]; P.mouth = 3; P.look = 0; if (j > .4) { P.up = 1; st.oy = (st.oy || 0) - 2; } }   /* радуется: руки вверх, подпрыгивает */
     }
-    if (e.preg > 220) P.belly = Math.min(3, 1 + Math.floor(e.preg / 600));
+    if (e.preg > 180) P.belly = Math.min(3, 1 + Math.floor(e.preg / 470));
     if (!st.hold && e.hold && !st.rot) st.hold = e.hold.k;
     return st;
   }
