@@ -844,6 +844,7 @@
     };
     fill(); body.append(cats, grid, hint);
   }
+  let timeUI = null;   /* ползунок времени в окне «Небо и погода» (обновляется из главного цикла) */
   function pWeather(body) {
     const mk = (title, opts, cur, set) => { const r = h('div', 'row'); r.appendChild(h('div', 'lbl', title)); opts.forEach((o) => { const b = btn(o[1], cur() === o[0], '', o[2]); b.onclick = () => { set(o[0]); Snd.sfx('tap'); openPanel('weather', true); updateHud(); }; r.appendChild(b); }); body.appendChild(r); };
     { const dr = btn(dateText(), false, 'wide calbtn', 'sun'); dr.title = 'Открыть календарь'; dr.appendChild(h('em', '', 'Календарь ›')); dr.onclick = () => { closePanel(); calendarModal(); }; const r0 = h('div', 'row'); r0.appendChild(dr); body.appendChild(r0); }
