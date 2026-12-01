@@ -1396,11 +1396,32 @@ const Life = (function () {
     avoidFire(e);
     if (e.task === 'chop' || e.task === 'fish' || e.task === 'build' || e.task === 'fire') { /* закончили: сбрасываем поле дела */ if (e.tt <= 1) { e.phase = null; e.done = false; e.bc = null; } }
   }
+  /* отношения на виду (раз в 10 с, по парам): взаимная крепкая дружба — «стали лучшими друзьями», взаимная вражда —
+     «стали заклятыми врагами» (в летопись по разу на пару); недруги рядом иногда мирятся — сходятся, жмут руки, обнимаются */
+  const BUSY = new Set(['fight', 'heal', 'bury', 'sleep', 'shaft', 'haul', 'wed', 'fl', 'arm', 'carrykid', 'quarrel', 'affair', 'propose']);
+  function bondScan() {
+    const L = S.ents.filter((e) => alive(e) && !e.z && e.rel && e.name && e.age >= 6 && !e.room);
+    let made = 0;
+    for (let i = 0; i < L.length && made < 2; i++) for (let j = i + 1; j < L.length && made < 2; j++) {
+      const a = L[i], b = L[j], ra = a.rel[b.id] || 0, rb = b.rel[a.id] || 0;
+      if (a.mate === b.id || a.par === b.id || b.par === a.id || a.par2 === b.id || b.par2 === a.id || (a.par != null && a.par === b.par)) continue;
+      const ba = a.bond || (a.bond = {}), bb = b.bond || (b.bond = {}), sc = Town.byId(a.soc);
+      if (ra >= 6 && rb >= 6 && ba[b.id] !== 'bff') { ba[b.id] = bb[a.id] = 'bff'; emote(a, 'heart', 120); emote(b, 'heart', 120); Town.note(a.name + ' и ' + b.name + ' стали лучшими друзьями', sc); plog(a, 'Лучший друг — ' + b.name); plog(b, 'Лучший друг — ' + a.name); made++; }
+      else if (ra <= -4 && rb <= -4 && ba[b.id] !== 'foe') { ba[b.id] = bb[a.id] = 'foe'; emote(a, 'angry', 120); emote(b, 'angry', 120); Town.note(a.name + ' и ' + b.name + ' стали заклятыми врагами', sc); made++; }
+      else if (ra < 0 && rb < 0 && ra > -4 && rb > -4 && ba[b.id] !== 'foe' && !a.fight && !b.fight && !a.sleep && !b.sleep && !BUSY.has(a.task) && !BUSY.has(b.task) && Math.abs(a.x - b.x) < 25 && Math.abs(a.y - b.y) < 6 && rf() < .08) {
+        pairUp(a, b, 'chat', 'Мирится с ', 260); a.greetWait = b.greetWait = true;   /* сошлись — жмут руки */
+        a.rel[b.id] = Math.max(1, ra + 4); b.rel[a.id] = Math.max(1, rb + 4); delete ba[b.id]; delete bb[a.id];
+        a.hugT = b.hugT = 80; a.hugWith = b.id; b.hugWith = a.id; emote(a, 'heart', 140); emote(b, 'heart', 140);
+        Town.note(a.name + ' и ' + b.name + ' помирились', sc); plog(a, 'Помирил' + (a.fem ? 'ась' : 'ся') + ' с ' + b.name); plog(b, 'Помирил' + (b.fem ? 'ась' : 'ся') + ' с ' + a.name); made++;
+      }
+    }
+  }
   function step(sim) {
     S = sim;
     /* память долгой игры: у ушедших из мира (похоронены, исчезли) стирается таблица отношений ко всем — она растёт как квадрат населения;
        имя, родители, пары, личная летопись и портрет для родословной и карточки остаются */
     if (S.frame % 600 === 37 && REG.size > 40) { const here = new Set(S.ents); for (const o of REG.values()) if (!here.has(o) && o.rel && !o._relGone && !o.away) { o.rel = {}; o._relGone = 1; o._pal = null; o._spr = null; } }
+    if (S.frame % 600 === 211 && HAS()) bondScan();
     if (typeof Arms !== 'undefined') Arms.step(S);
     if (typeof Works !== 'undefined') Works.step(S);
     if (typeof Flight !== 'undefined') Flight.step(S);

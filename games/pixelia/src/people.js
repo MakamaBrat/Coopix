@@ -1332,6 +1332,7 @@ const People = (function () {
   function init(canvas, W, H) { lay = canvas; lay.width = W * 2; lay.height = H * 2; lctx = lay.getContext('2d'); lctx.imageSmoothingEnabled = false; }
   /* значки над головой: сердце, сон, восклицание, разговор, нота, огонь (символы: x — цвет значка, w — белый, d — тёмный) */
   const EMO = {
+    rl_fam: { c: [255, 180, 90], g: ['..x..', '.xxx.', 'xxxxx', '.x.x.', '.xxx.'] }, rl_friend: { c: [255, 222, 70], g: ['..x..', 'xxxxx', '.xxx.', '.x.x.'] },   /* отношения к выбранному: семья — домик, друг — звезда */
     heart: { c: [255, 96, 128], g: ['.x.x.', 'xxxxx', 'xxxxx', '.xxx.', '..x..'] }, zzz: { c: [220, 235, 255], g: ['xxxx', '..x.', '.x..', 'xxxx'] },
     alert: { c: [255, 224, 64], g: ['.x.', '.x.', '.x.', '...', '.x.'] }, talk: { c: [255, 255, 255], g: ['xxxxxx', 'x.x.x.', 'xxxxxx', '.xx...'] },
     note: { c: [150, 220, 255], g: ['.xxx', '.x.x', '.x..', 'xx..', 'xx..'] }, fire: { c: [255, 150, 50], g: ['..x..', '.xxx.', 'xxxxx', 'xxxxx'] },
@@ -1382,6 +1383,7 @@ const People = (function () {
     if (typeof Flight !== 'undefined') Flight.draw(lctx, T, amb, ambKey, night);   /* площадки, корабли, гости, тарелка (за людьми) */
     /* порядок: кто на плечах — позади взрослого, кого несут на руках — впереди */
     const order = ents.filter((o) => o.rideOn != null).concat(ents.filter((o) => o.rideOn == null && o.heldBy == null && o.carriedBy == null), ents.filter((o) => o.heldBy != null || o.carriedBy != null));
+    const selE = selId !== null && relFn ? ents.find((q) => q.id === selId && !q.dying) : null;
     for (const e of order) {
       if (e.seed == null) e.seed = (Math.random() * 1000) | 0;
       if (!e.form) e.form = 'ref';
@@ -1459,6 +1461,10 @@ const People = (function () {
         lctx.fillStyle = col; lctx.fillRect(x, y - 3, 1, 1); lctx.fillRect(x - 1, y - 2, 3, 1); lctx.fillRect(x, y - 1, 1, 1);
         if (so && so.leader === e.id) { lctx.fillStyle = '#ffd23c'; lctx.fillRect(x, y - 2, 1, 1); }
       }
+      if (selE && e !== selE && !e.dying && !e.emo) {   /* значок: кем этот человек приходится выбранному */
+        const k = relFn(selE, e), g = k === 'mate' || k === 'crush' ? 'heart' : k === 'fam' ? 'rl_fam' : k === 'friend' ? 'rl_friend' : k === 'foe' ? 'angry' : null;
+        if (g && EMO[g]) { const o = EMO[g], bob = Math.round(Math.sin(T / 11 + e.seed) * 1); glyph(g, Math.round(cx) - (o.g[0].length >> 1), Math.round(top) - o.g.length - 1 + bob, k === 'crush' ? .7 : 1); }
+      }
       if (selId !== null && e.id === selId) {   /* стрелка над выбранным */
         const y = top - 10 + Math.round(Math.sin(T / 6) * 1.5); lctx.fillStyle = 'rgba(20,16,28,.9)'; lctx.fillRect(cx - 4, y - 1, 9, 3); lctx.fillRect(cx - 3, y + 2, 7, 2); lctx.fillRect(cx - 2, y + 4, 5, 2); lctx.fillRect(cx - 1, y + 6, 3, 1);
         lctx.fillStyle = '#ffd23c'; lctx.fillRect(cx - 3, y, 7, 1); lctx.fillRect(cx - 2, y + 1, 5, 2); lctx.fillRect(cx - 1, y + 3, 3, 1); lctx.fillRect(cx, y + 4, 1, 1);
@@ -1496,6 +1502,7 @@ const People = (function () {
     x.drawImage(sprite(e, NEUTRAL, 0, false, 0, null, 'i', e.z ? 1 : 0, 0), 0, 2, SW, 16, 1, 0, SW, 16);
     u = c.toDataURL(); if (faceCache.size > 400) faceCache.clear(); faceCache.set(key, u); return u;
   }
-  const api = { init, draw, icon, iconFor: iconOf, look, wear, festival, randomForm, FORMS, compose, sprite, animate, NEUTRAL, T: 0, setSel(id) { selId = id; }, setSocMark(v) { socMark = !!v; }, get canvas() { return lay; } };
+  let relFn = null;   /* кто кому кто (ui.js): над людьми — значок отношения к выбранному */
+  const api = { setRelFn(f) { relFn = f; }, init, draw, icon, iconFor: iconOf, look, wear, festival, randomForm, FORMS, compose, sprite, animate, NEUTRAL, T: 0, setSel(id) { selId = id; }, setSocMark(v) { socMark = !!v; }, get canvas() { return lay; } };
   return api;
 })();

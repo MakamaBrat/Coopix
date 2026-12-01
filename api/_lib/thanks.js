@@ -231,7 +231,7 @@ export function createBot({ store, botToken, tgApi, tgPhoto = null, notify, log,
     if (!/^\/(start|play)(@\w+)?(\s|$)/i.test(t)) { await api("sendMessage", { chat_id, text: `Чтобы играть в «${g.title}», нажмите кнопку ниже.`, reply_markup }); return; }
     const d = shortDesc(g.description), caption = `<b>${esc(g.title)}</b>${d ? "\n" + esc(d) : ""}\n\n▶️ Играть — прямо в Telegram. Все игры — @${market}`;
     let img = null;
-    if (photo) { try { img = (await store.gameCover(g.id))?.cover_img; } catch { /* без обложки */ } }
+    if (photo) { try { const row = await store.gameCover(g.id); img = [row?.shot_img, row?.cover_img].find((v) => /^data:image\/jpeg;base64,/.test(v || "")) || null; } catch { /* без картинки */ } }   // в карточке бота — скриншот игры (нет — обложка)
     const m = /^data:image\/jpeg;base64,(.+)$/.exec(img || "");
     if (m) { try { await photo({ chat_id, caption: caption.slice(0, 1024), parse_mode: "HTML", reply_markup }, Buffer.from(m[1], "base64")); return; } catch { /* текстом ниже */ } }
     await api("sendMessage", { chat_id, text: caption.slice(0, 4096), parse_mode: "HTML", reply_markup });

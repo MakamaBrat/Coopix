@@ -94,7 +94,7 @@ const Houses = (function () {
     const b = { id: nextId++, soc, x0: site.x0, g: site.g, nr, nf, w, style, roof, prog: 0, done: false, placed: 0, ver: 0, doors: {}, mask: '', name: '', cache: null, seed: (Math.random() * 1e6) | 0,
       rooms: roles.map((role, k) => ({ f: (k / nr) | 0, i: k % nr, role, owners: [] })) };
     /* эпоха (кампания): 0 — хижина каменного века (одна картинка, один этаж), 1 — дом с черепицей, 2 — современный дом */
-    b.tier = typeof Era !== 'undefined' && Era.on ? Era.tier() : (() => { const sc = typeof Town !== 'undefined' && Town.byId(soc); return sc && sc.tier != null ? sc.tier : 1; })(); b.kind = b.tier === 0 && nr === 1 ? 'hut' : b.tier === 2 ? 'modern' : null;   /* каменный век: маленький шалаш на одну комнату; огромная хижина-картинка (на несколько комнат) убрана — вместо неё обычный одноэтажный дом */
+    b.tier = typeof Era !== 'undefined' && Era.on ? Era.tier() : (() => { const sc = typeof Town !== 'undefined' && Town.byId(soc); return sc && sc.tier != null ? Math.max(1, sc.tier) : 1; })();   /* песочница — от деревянных домов */ b.kind = b.tier === 0 && nr === 1 ? 'hut' : b.tier === 2 ? 'modern' : null;   /* каменный век: маленький шалаш на одну комнату; огромная хижина-картинка (на несколько комнат) убрана — вместо неё обычный одноэтажный дом */
     if (b.kind === 'hut') b.hv = style === 'stone' ? 'cave' : (typeof Era !== 'undefined' && Era.idx === 0 ? 'hide' : 'straw');
     b.name = nameOf(b);
     level(b, site.gs, b.kind === 'hut' ? 38 : nf * FH + 2);

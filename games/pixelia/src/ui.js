@@ -388,6 +388,8 @@
     if (e.mate === o.id || e.par === o.id || o.par === e.id || e.par2 === o.id || o.par2 === e.id || sibling(e, o)) return 'fam';
     const r = e.rel[o.id] || 0; if (r < 0) return 'foe'; if (r >= 2) return 'friend'; if (r > 0) return 'known'; return 'none';
   }
+  /* для значков над людьми: супруг, влюблённость, семья, друг (≥2), недруг (<0) */
+  if (People.setRelFn) People.setRelFn((a, b) => { if (a.mate === b.id) return 'mate'; if (a.crush === b.id || b.crush === a.id) return 'crush'; const g = relGroup(a, b); return g === 'fam' || g === 'friend' || g === 'foe' ? g : null; });
   const GROUPS = [['fam', 'Семья', 'pair'], ['friend', 'Друзья', 'heart'], ['known', 'Знакомые', 'a_talk'], ['foe', 'Недруги', 'm_angry'], ['none', 'Не знакомы', 'search']];
   function hearts(v) { const n = Math.max(0, Math.min(5, Math.round(v))), bad = Math.max(0, Math.min(5, Math.round(-v))); return bad ? '<i class="hb">' + '✕'.repeat(bad) + '</i>' : '<i class="hf">' + '♥'.repeat(n) + '</i><i class="he">' + '♥'.repeat(5 - n) + '</i>'; }
   function mutual(e, o) {
@@ -417,6 +419,21 @@
   function sigOf() {
     const ids = Sim.ents.filter((e) => !e.z && !e.dying).map((e) => e.id + (e.dying ? 'd' : '') + ':' + (e.soc || 0) + (e.prof || '') + (e.home ? 'h' : '')).join(',');
     return pv.tab + '|' + pv.flt + '|' + (pv.tab === 'soc' ? Town.socs.map((s) => s.id + ':' + s.leader + JSON.stringify(s.war || {})).join(',') + '|' + Houses.list.map((b) => b.id + (b.done ? 'd' : '')).join(',') : pv.tab === 'log' ? Town.log.length + (Town.log[0] || {}).txt : ids + '|' + Town.socs.map((s) => s.leader).join(','));
+  }
+  /* бегущая строка летописи: новые записи по одной выплывают внизу под ползунком (~4 с) и тают. Крупные события и так
+     всплывают сверху — здесь их нет. После загрузки или нового мира старое не проигрывается */
+  const ticker = h('div', 'ticker'); ticker.setAttribute('aria-live', 'polite'); $('#app').appendChild(ticker);
+  let tkSeen = null, tkQ = [], tkBusy = 0;
+  function tickerTick() {
+    if (!title.classList.contains('hide') || typeof Town === 'undefined') return;
+    const L = Town.log; if (!L.length) { tkSeen = null; return; }
+    if (tkSeen === null || L.indexOf(tkSeen) < 0) { tkSeen = L[0]; return; }
+    const fresh = []; for (const it of L) { if (it === tkSeen) break; if (!it.big) fresh.push(it); }
+    tkSeen = L[0]; if (fresh.length) tkQ = tkQ.concat(fresh.reverse()).slice(-4);
+    if (performance.now() < tkBusy || !tkQ.length || openedPanel) return;
+    const it = tkQ.shift(); ticker.innerHTML = '';
+    const dot = h('i'); if (it.c) dot.style.background = it.c; ticker.append(dot, h('span', '', it.txt));
+    ticker.classList.remove('show'); void ticker.offsetWidth; ticker.classList.add('show'); tkBusy = performance.now() + 4300;
   }
   let chronN = 0;
   function pChron(body) { const box = h('div', 'pbox'); body.appendChild(box); logView(box); chronN = Town.log.length; }
@@ -1438,7 +1455,7 @@
     Sim.tod = Sky.time;
     if (cardEnt) { if (Sim.ents.indexOf(cardEnt) < 0) closeCard(); else { if (frameN % 6 === 0) cardText(); placeCard(); } }
     if (frameN % 45 === 0) checkGoals();
-    if (frameN % 30 === 0) pvTick();
+    if (frameN % 30 === 0) { pvTick(); tickerTick(); }
     if (frameN % 20 === 0 && noticeAcc && !ptr.down) { if (noticeAcc.n > 24 && Life.notice) Life.notice(noticeAcc.x, noticeAcc.y, noticeAcc.n, noticeAcc.id); noticeAcc = null; }
     if (frameN % 20 === 0) seasonTick();
     if (frameN % 20 === 0 && openedPanel === 'weather' && timeUI && !timeUI.drag) timeUI.showT();

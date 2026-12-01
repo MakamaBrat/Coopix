@@ -969,3 +969,14 @@ html.mui #modal .phead>span{padding:0 6px!important;max-width:calc(100% - 46px)}
 /* выбор перетаскиванием (ui.js: pkHold): предмет под пальцем */
 .pk-item.hov{outline:2px solid #ffd86a;outline-offset:-2px;filter:brightness(1.18);transform:scale(1.06)}
 .slot.itemslot{touch-action:none}
+
+/* ---------- 43. Бегущая строка летописи (ui.js: tickerTick) — внизу, под ползунком сдвига мира ---------- */
+.ticker{position:absolute;left:50%;bottom:calc(5px + env(safe-area-inset-bottom));transform:translate(-50%,8px);display:flex;align-items:center;gap:7px;max-width:min(92vw,560px);box-sizing:border-box;
+  padding:4px 13px 4px 10px;border-radius:13px;background:rgba(34,16,36,.7);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:0 0 0 1px rgba(234,168,74,.5),0 4px 12px rgba(0,0,0,.35);
+  color:#f6e7cf;font-size:12.5px;font-weight:700;line-height:1.25;text-shadow:0 1px 0 rgba(0,0,0,.6);opacity:0;pointer-events:none;z-index:7}
+.ticker span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ticker i{flex:0 0 8px;width:8px;height:8px;border-radius:2px;transform:rotate(45deg);background:#e8b04a;box-shadow:0 0 0 1px rgba(0,0,0,.45)}
+.ticker.show{animation:tkin 4.3s ease forwards}
+@keyframes tkin{0%{opacity:0;transform:translate(-50%,8px)}8%{opacity:1;transform:translate(-50%,0)}84%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-5px)}}
+/* ползунок чуть выше — строка летописи под ним */
+.panbar{bottom:calc(30px + env(safe-area-inset-bottom))!important}

@@ -77,7 +77,7 @@ const Town = (function () {
     return best;
   }
   /* дом для нового общества: брошенный целый дом рядом (b.soc == null) — или место под первый маленький дом */
-  const eraT = (s) => typeof Era !== 'undefined' && Era.on ? Era.tier() : s && s.tier != null ? s.tier : 1;   /* песочница: эпоха своя у общины (новая — со стоянки шалашей); старые сохранения без неё — деревянные дома */
+  const eraT = (s) => typeof Era !== 'undefined' && Era.on ? Era.tier() : s && s.tier != null ? Math.max(1, s.tier) : 1;   /* песочница: сразу деревянные дома (шалаши и каменный век — только в прохождении), дальше по запасам — современные */
   function houseFor(group) {
     const cx = group.reduce((a, e) => a + e.x, 0) / group.length;
     let best = null, bd = 150;
@@ -93,7 +93,7 @@ const Town = (function () {
   let bandK = 0;
   function found(group, parent, hs, band) {
     const s = { id: nextId++, name: band ? (group.some((e) => e.form === 'pirate') ? 'Пиратская шайка ' : 'Орда ') + BNAMES[(bandK + ((Math.random() * BNAMES.length) | 0)) % BNAMES.length] : socName(), color: band ? BCOLORS[bandK++ % BCOLORS.length] : COLORS[(nextId - 2) % COLORS.length], roof: ROOFS[(nextId - 2) % ROOFS.length], barb: !!band, raidAt: 0,
-      leader: null, tier: 0, bank: 0, wood: 0, stone: 0, food: 12, water: 12, plan: null, born: dayStr(), short: 0, ticks: 0, rel: {}, war: {}, warT: {}, lost: 0 };
+      leader: null, tier: 1, bank: 0, wood: 0, stone: 0, food: 12, water: 12, plan: null, born: dayStr(), short: 0, ticks: 0, rel: {}, war: {}, warT: {}, lost: 0 };
     if (S && S.realism) {   /* реализм: запасы — только то, что люди принесли в мешках (из пустоты ничего) */
       s.food = s.water = 0; for (const e of group) { const st = e.stash; if (!st) continue; for (const k of ['food', 'water', 'wood', 'stone']) s[k] += st[k] || 0; e.stash = null; }
     }
