@@ -129,9 +129,9 @@
     panThumb.style.transform = 'translateX(' + ((1 - view.x / panMx) / 2 * Math.max(0, bw - tw - 6)).toFixed(1) + 'px)';
   }
   function applyView() { clampView(); field.style.transform = (view.z === 1 && !view.x && !view.y && !gapOY ? '' : 'translate(' + view.x.toFixed(1) + 'px,' + (view.y + gapOY).toFixed(1) + 'px) scale(' + view.z.toFixed(3) + ') ') + shakeT; field.style.transformOrigin = 'center'; syncPanBar(); }
-  function zoomAt(cx, cy, k) {
+  function zoomAt(cx, cy, k, smooth) {
     const st = stage.getBoundingClientRect(), z0 = view.z, zc = zCover();
-    let z2 = Math.max(1, Math.min(8, z0 * k)); if (z2 > 1.001 && z2 < zc) z2 = k > 1 ? zc : 1;   /* между «весь мир» и «на весь экран» не останавливаемся */
+    let z2 = Math.max(1, Math.min(8, z0 * k)); if (!smooth && z2 > 1.001 && z2 < zc) z2 = k > 1 ? zc : 1;   /* щипок (smooth) — плавно, без перескока */   /* между «весь мир» и «на весь экран» не останавливаемся */
     const ty = gapOY + view.y, ux = cx - (st.left + st.width / 2) - view.x, uy = cy - (st.top + st.height / 2) - ty;   /* сдвиг поля целиком (с учётом просвета) */
     const g = gapBox(), oy2 = z2 > 1.001 ? 0 : (g.top - g.bot) / 2;
     view.x += ux * (1 - z2 / z0); view.y = ty + uy * (1 - z2 / z0) - oy2; view.z = z2; applyView(); showRing(null, true);
@@ -141,7 +141,7 @@
     e.preventDefault(); if (followId != null) setFollow(null);
     const pad = !e.ctrlKey && e.deltaMode === 0 && (Math.abs(e.deltaX) > .5 || (Math.abs(e.deltaY) < 40 && e.deltaY % 1 !== 0));
     if (pad) { view.x -= e.deltaX; view.y -= e.deltaY; applyView(); return; }   /* тачпад: два пальца двигают мир */
-    const k = e.ctrlKey ? Math.exp(-e.deltaY * .01) : (e.deltaY < 0 ? 1.18 : 1 / 1.18); zoomAt(e.clientX, e.clientY, k);
+    const k = e.ctrlKey ? Math.exp(-e.deltaY * .01) : (e.deltaY < 0 ? 1.18 : 1 / 1.18); zoomAt(e.clientX, e.clientY, k, e.ctrlKey);   /* щипок тачпада — плавно */
   }, { passive: false });
   /* ---------- карточка человечка: имя, возраст, занятие ---------- */
   const TASK_BADGE = { sleep: 'zzz', camp: 'fire', fire: 'fire', build: 'home', chat: 'group', together: 'group', rest: 'book', mourn: 'scroll', bury: 'scales', wed: 'beers', quarrel: 'scales', sulk: 'scroll' };
@@ -1276,7 +1276,7 @@
   [['+', 1.4], ['−', 1 / 1.4], ['⟲', 0]].forEach(([t, k]) => { const b = h('button', 'pbtn sq', t); b.onclick = () => { if (followId != null) setFollow(null); if (k) zoomBtn(k); else { view.z = 1; view.x = 0; view.y = 0; applyView(); } Snd.sfx('tap'); }; zoomCtl.appendChild(b); });
   field.addEventListener('pointerdown', (e) => {
     if (title.classList.contains('hide') === false) return;
-    if (e.pointerType === 'touch') { tp.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (tp.size === 2) { ptr.down = false; fxc.clearRect(0, 0, W, H); if (followId != null) setFollow(null); pinch = pinchState(); try { field.setPointerCapture(e.pointerId); } catch (er) { }; e.preventDefault(); return; } }
+    if (e.pointerType === 'touch') { tp.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (tp.size === 2) { ptr.down = false; panning = null; if (lp) { clearTimeout(lpT); lp = null; } fxc.clearRect(0, 0, W, H); if (followId != null) setFollow(null); pinch = pinchState(); try { field.setPointerCapture(e.pointerId); } catch (er) { }; e.preventDefault(); return; } }
     /* «Рука»: только сдвиг и приближение; короткое нажатие на человечка — его карточка, ничего не ставится */
     if (G.panMode && e.button !== 2) { if (followId != null) setFollow(null); panning = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, who: personAt(e, true) }; try { field.setPointerCapture(e.pointerId); } catch (er) { }; e.preventDefault(); return; }
     /* инструмент «Люди» и нажали прямо на человечка: короткое нажатие ставит нового, долгое (полсекунды) открывает карточку */
@@ -1291,8 +1291,8 @@
     showRing(e); e.preventDefault();
   });
   field.addEventListener('pointermove', (e) => {
-    if (panning) { view.x += e.clientX - panning.x; view.y += e.clientY - panning.y; panning.x = e.clientX; panning.y = e.clientY; applyView(); return; }
-    if (tp.has(e.pointerId)) { tp.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch && tp.size >= 2) { const n = pinchState(); zoomAt(n.cx, n.cy, n.d / pinch.d); view.x += n.cx - pinch.cx; view.y += n.cy - pinch.cy; applyView(); pinch = n; return; } }
+    if (tp.has(e.pointerId)) { tp.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch && tp.size >= 2) { const n = pinchState(); view.x += n.cx - pinch.cx; view.y += n.cy - pinch.cy; zoomAt(n.cx, n.cy, n.d / pinch.d, true); applyView(); pinch = n; return; } if (tp.size >= 2) return; }   /* два пальца: только щипок */
+    if (panning) { if (panning.id != null && panning.id !== e.pointerId) return; view.x += e.clientX - panning.x; view.y += e.clientY - panning.y; panning.x = e.clientX; panning.y = e.clientY; applyView(); return; }
     const [x, y] = cellOf(e); ptr.inside = true; ptr.lx = ptr.x; ptr.ly = ptr.y; ptr.x = x; ptr.y = y;
     if (e.pointerType === 'mouse' || ptr.down) showRing(e);
     if (ptr.down && aim) { fxc.clearRect(0, 0, W, H); Arms.preview(fxc, aim.k, aim.x, aim.y, x, y); return; }
@@ -1302,7 +1302,8 @@
     }
   });
   const endStroke = (e) => {
-    tp.delete(e.pointerId); if (tp.size < 2) pinch = null;
+    const wasPinch = !!pinch && tp.has(e.pointerId); tp.delete(e.pointerId); if (tp.size < 2) pinch = null;
+    if (wasPinch) { if (tp.size === 1) { const [id, p] = [...tp.entries()][0]; panning = { x: p.x, y: p.y, id }; } return; }   /* конец щипка: ничего не рисуем и не открываем */
     if (panning && e.button !== undefined) { const p = panning; panning = null; if (p.who && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 8) { Snd.sfx('pop'); openPerson(p.who); } if (G.panMode) return; }
     /* короткое нажатие на человечка инструментом «Люди» — просто ставим нового */
     if (lp) { clearTimeout(lpT); const q = lp; lp = null; if (openedPanel) closePanel(); pushUndo(); stamp(q.x, q.y, true); return; }
