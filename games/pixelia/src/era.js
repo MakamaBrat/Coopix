@@ -49,7 +49,7 @@ const Era = (function () {
       const e = S.ents[S.ents.length - 1]; if (e) { e.gen = 1; e.stash = { food: 3, water: 3, wood: 2, stone: 0 }; }
       placed++;
     }
-    note('Начало кампании: десять человек каменного века. Выжить вместе и дойти до Нового времени', true);
+    note('Начало прохождения: десять человек каменного века. Выжить вместе и дойти до Нового времени', true);
   }
   function stop() { st.on = false; st.idx = 3; st.over = false; }
   const tier = () => st.on ? LIST[st.idx].tier : 1;

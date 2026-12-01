@@ -812,7 +812,7 @@
     if (!force && openedPanel === name) { closePanel(); return; }
     if (G.menuPause && name !== 'world') { G.menuPause = false; G.paused = false; }
     closePicker(); openedPanel = name; panel.innerHTML = ''; panel.dataset.kind = name;
-    const titles = { fly: 'Небо и полёты', era: 'Кампания', elements: 'Элементы', brush: 'Кисть', weather: 'Небо и погода', world: 'Мир', goals: G.camp ? 'Цели дня' : 'Мудрец', settings: 'Настройки', people: 'Жители', chron: 'Летопись' };
+    const titles = { fly: 'Небо и полёты', era: 'Прохождение', elements: 'Элементы', brush: 'Кисть', weather: 'Небо и погода', world: 'Мир', goals: G.camp ? 'Цели дня' : 'Мудрец', settings: 'Настройки', people: 'Жители', chron: 'Летопись' };
     const hd = h('div', 'phead'); hd.appendChild(h('span', '', titles[name])); const x = h('button', 'x'); x.title = 'Закрыть'; x.setAttribute('aria-label', 'Закрыть'); x.appendChild(img(Icons.ui('close'))); x.onclick = closePanel; hd.appendChild(x);
     const body = h('div', 'pbody'); panel.append(hd, body);
     /* ручка шторки: потянуть вниз — закрыть (удобно на телефоне) */
@@ -910,21 +910,21 @@
   function pWorld(body) {
     flyRow(body, false);
     /* режим мира: «Аркада» (как было) или «Реализм» — ничего из пустоты, голод и холод ранят, выживать приходится вместе */
-    if (typeof Era !== 'undefined' && Era.on) { const r = h('div', 'row'); r.appendChild(h('div', 'lbl', 'Кампания')); const b = btn('Эпоха: ' + Era.LIST[Era.idx].n, false, 'wide gold', Era.LIST[Era.idx].ic); b.onclick = () => openPanel('era', true); r.appendChild(b); body.appendChild(r); body.appendChild(h('div', 'hint', 'В кампании мир всегда в режиме «Реализм»: ничего из пустоты, голод и холод убивают. Если умрут все — игра окончена.')); }
+    if (typeof Era !== 'undefined' && Era.on) { const r = h('div', 'row'); r.appendChild(h('div', 'lbl', 'Прохождение')); const b = btn('Эпоха: ' + Era.LIST[Era.idx].n, false, 'wide gold', Era.LIST[Era.idx].ic); b.onclick = () => openPanel('era', true); r.appendChild(b); body.appendChild(r); body.appendChild(h('div', 'hint', 'В прохождении мир всегда в режиме «Реализм»: ничего из пустоты, голод и холод убивают. Если умрут все — игра окончена.')); }
     else { const r = h('div', 'row'); r.appendChild(h('div', 'lbl', 'Режим мира'));
       [[false, 'Аркада', 'star'], [true, 'Реализм', 'flame']].forEach(([v, t, ic]) => { const b = btn(t, !!G.real === v, '', ic); b.onclick = () => { setReal(v); Snd.sfx('tap'); openPanel('world', true); }; r.appendChild(b); });
       body.appendChild(r);
       body.appendChild(h('div', 'hint', G.real ? 'Реализм: дерево, камень и еду добывают только из мира (рубят деревья, бьют камень, охотятся, рыбачат, собирают травы, растят огороды). Голод и холод ранят и убивают — греться у очага или костра, запасы общие.' : 'Аркада: жители получают ресурсы с запасом, голод и холод только портят настроение.')); }
     const col = h('div', 'row'); body.appendChild(col);
     const add = (t, ic, f, cls) => { const b = btn(t, false, 'wide ' + (cls || ''), ic); b.onclick = f; col.appendChild(b); };
-    add('Новый мир', 'globe', () => confirmBox((typeof Era !== 'undefined' && Era.on ? 'Кампания закончится. ' : '') + 'Начать новый пустой мир? Текущий пропадёт (его можно сохранить в галерею).', () => { pushUndo(); newWorld('void'); closePanel(); }));
+    add('Новый мир', 'globe', () => confirmBox((typeof Era !== 'undefined' && Era.on ? 'Прохождение закончится. ' : '') + 'Начать новый пустой мир? Текущий пропадёт (его можно сохранить в галерею).', () => { pushUndo(); newWorld('void'); closePanel(); }));
     add('Сохранения', 'save', () => { closePanel(); slotsModal(true); });   /* одно окно: сохранить и загрузить игру целиком (старая галерея снимков мира убрана) */
     add('Настройки', 'gear', () => openPanel('settings', true));
     add('Главное меню', 'home', () => { closePanel(); showTitle(); });
   }
   /* ---------- кампания «От пещеры до города» (era.js) ---------- */
   function pEra(body) {
-    if (typeof Era === 'undefined' || !Era.on) { body.appendChild(h('div', 'hint', 'Кампания не идёт. Начать её можно в главном меню.')); return; }
+    if (typeof Era === 'undefined' || !Era.on) { body.appendChild(h('div', 'hint', 'Прохождение не идёт. Начать его можно в главном меню.')); return; }
     const L = Era.LIST[Era.idx], g = Era.goal();
     const top = h('div', 'erahead'); top.appendChild(img(Icons.ui(L.ic))); top.appendChild(h('div', '', '<b>' + L.n + '</b><small>Эпоха ' + (Era.idx + 1) + ' из 4</small>')); body.appendChild(top);
     body.appendChild(h('div', 'hint', L.d));
@@ -935,19 +935,19 @@
       bar('Поколение: нужны взрослые ' + g.genNeed + '-го, сейчас старшее взрослое — ' + g.gen + '-е', Math.min(1, g.gen / g.genNeed), g.gen >= g.genNeed);
       body.appendChild(h('div', 'hint', 'Знания копят взрослые, дома, рождения и находки в шахтах. Новое поколение вырастает примерно за 8 минут игры (быстрее на ускорении).'));
       const ul = h('ul', 'eralist'); for (const t of g.next.open) ul.appendChild(h('li', '', t)); body.appendChild(h('div', 'lbl', 'Откроется')); body.appendChild(ul);
-    } else { body.appendChild(h('div', 'hint', 'Род дошёл до Нового времени. Кампания пройдена — мир живёт дальше.')); flyRow(body, true); }
+    } else { body.appendChild(h('div', 'hint', 'Род дошёл до Нового времени. Прохождение завершено — мир живёт дальше.')); flyRow(body, true); }
     const live = Sim.ents.filter((e) => !e.z && !e.dying && !e.dead && e.name).length;
     body.appendChild(h('div', 'hint', 'Жителей: ' + live + ' · прошло лет: ' + Era.years() + ' · старшее поколение: ' + Era.gen));
     const lad = h('div', 'eraladder'); Era.LIST.forEach((q, i) => { const r = h('div', 'erastep' + (i < Era.idx ? ' done' : i === Era.idx ? ' now' : '')); r.appendChild(img(Icons.ui(i < Era.idx ? 'check' : q.ic))); r.appendChild(h('span', '', q.n)); lad.appendChild(r); }); body.appendChild(lad);
-    const rr = h('div', 'row'); const b = btn('Начать кампанию заново', false, 'wide', 'undo'); b.onclick = () => confirmBox('Начать кампанию сначала? Текущий род пропадёт.', () => startCampaign()); rr.appendChild(b); body.appendChild(rr);
+    const rr = h('div', 'row'); const b = btn('Начать прохождение заново', false, 'wide', 'undo'); b.onclick = () => confirmBox('Начать прохождение сначала? Текущий род пропадёт.', () => startCampaign()); rr.appendChild(b); body.appendChild(rr);
   }
-  const eraChip = h('button', 'erachip pb'); eraChip.title = 'Кампания: эпоха и что нужно до следующей'; eraChip.onclick = () => { Snd.sfx('tap'); openPanel('era'); };
+  const eraChip = h('button', 'erachip pb'); eraChip.title = 'Прохождение: эпоха и что нужно до следующей'; eraChip.onclick = () => { Snd.sfx('tap'); openPanel('era'); };
   $('#app').appendChild(eraChip);
   function eraChipUpdate() {
     const on = typeof Era !== 'undefined' && Era.on && title.classList.contains('hide'); eraChip.style.display = on ? '' : 'none'; if (!on) return;
     const L = Era.LIST[Era.idx], g = Era.goal(), p = g ? Math.min(g.know, g.gen / g.genNeed) : 1;
     eraChip.innerHTML = ''; eraChip.appendChild(img(Icons.ui(L.ic)));
-    const t = h('div', '', '<b>' + L.n + '</b><small>' + (g ? 'поколение ' + Era.gen + ' · ' + Math.round(p * 100) + '%' : 'кампания пройдена') + '</small>'); eraChip.appendChild(t);
+    const t = h('div', '', '<b>' + L.n + '</b><small>' + (g ? 'поколение ' + Era.gen + ' · ' + Math.round(p * 100) + '%' : 'прохождение завершено') + '</small>'); eraChip.appendChild(t);
     const q = h('i'); const f = h('em'); f.style.width = Math.round(p * 100) + '%'; q.appendChild(f); eraChip.appendChild(q);
   }
   setInterval(() => { eraChipUpdate(); if (openedPanel === 'era' && !G.paused) { const sc = panel.querySelector('.pbody'), st = sc ? sc.scrollTop : 0; openPanel('era', true); const sc2 = panel.querySelector('.pbody'); if (sc2) sc2.scrollTop = st; } }, 1000);
@@ -967,7 +967,7 @@
       eraChipUpdate(); Snd.sfx('ok');
       const w = h('div'); w.appendChild(h('div', 'phead', '<span>Новая эпоха: ' + L.n + '</span>')); w.appendChild(h('div', 'hint', L.d));
       const ul = h('ul', 'eralist'); for (const t of L.open) ul.appendChild(h('li', '', t)); w.appendChild(ul);
-      if (i >= 3) w.appendChild(h('div', 'hint', '<b>Кампания пройдена!</b> Род дошёл до Нового времени за ' + Era.gen + ' поколений. Мир живёт дальше.'));
+      if (i >= 3) w.appendChild(h('div', 'hint', '<b>Прохождение завершено!</b> Род дошёл до Нового времени за ' + Era.gen + ' поколений. Мир живёт дальше.'));
       const r = h('div', 'row'); const a = btn('Дальше', false, 'gold wide', 'play'); a.onclick = hideModal; r.appendChild(a); w.appendChild(r); showModal(w);
     };
     Era.cb.over = (sm) => {
@@ -976,7 +976,7 @@
       w.appendChild(h('div', 'hint', 'Не осталось ни одного человека. Игра окончена.'));
       w.appendChild(h('div', 'hint', 'Эпоха: ' + sm.era + ' · поколений: ' + sm.gen + ' · прожито лет: ' + sm.years + ' · больше всего жителей: ' + sm.peak + ' · родилось: ' + sm.born));
       const r = h('div', 'row');
-      const a = btn('Новая кампания', false, 'gold', 'undo'); a.onclick = () => startCampaign();
+      const a = btn('Новое прохождение', false, 'gold', 'undo'); a.onclick = () => startCampaign();
       const b = btn('Главное меню', false, '', 'home'); b.onclick = () => { hideModal(); if (typeof Era !== 'undefined') { Era.stop(); Sim.realism = !!G.real; } showTitle(); };
       r.append(a, b); w.appendChild(r); showModal(w);
     };
@@ -993,8 +993,8 @@
     const wrap = h('div', 'sage'); const face = h('div', 'face pb'); face.appendChild(img(Icons.ui('sage')));
     const bub = h('div', 'bubble'); wrap.append(face, bub); body.appendChild(wrap);
     if (!G.camp) {
-      bub.textContent = 'Сейчас у тебя свободный режим: все элементы открыты. Хочешь цели, награды и открытия — начни Кампанию!';
-      const b = btn('Начать кампанию', false, 'gold wide cta', 'star'); const r = h('div', 'row'); r.appendChild(b); body.appendChild(r); b.onclick = () => { closePanel(); startGame(true); };
+      bub.textContent = 'Сейчас у тебя свободный режим: все элементы открыты. Хочешь цели, награды и открытия — начни Прохождение!';
+      const b = btn('Начать прохождение', false, 'gold wide cta', 'star'); const r = h('div', 'row'); r.appendChild(b); body.appendChild(r); b.onclick = () => { closePanel(); startGame(true); };
       return;
     }
     if (prog.finished) { bub.textContent = 'Ты прошёл все дни, мастер! Теперь весь мир открыт — творить можно без границ.'; return; }
@@ -1102,7 +1102,7 @@
   const whenStr = (t) => { const d = new Date(t), z = (n) => (n < 10 ? '0' : '') + n; return z(d.getDate()) + '.' + z(d.getMonth() + 1) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); };
   function slotMetaNow() {
     const cm = SaveKit.mode() === 'camp', live = Sim.ents.filter((e) => !e.dying && !e.z && e.name).length, sc = typeof Town !== 'undefined' && Town.socs.find((s) => !s.barb);
-    const name = cm ? 'Кампания: ' + Era.LIST[Era.idx].n : sc ? '«' + sc.name + '»' : 'Мой мир';
+    const name = cm ? 'Прохождение: ' + Era.LIST[Era.idx].n : sc ? '«' + sc.name + '»' : 'Мой мир';
     const info = 'Год ' + Sky.Y.year + ' · жителей ' + live + (cm ? ' · поколение ' + Era.gen : '');
     let thumb = ''; try { thumb = Render.snapshot(96, Math.max(32, Math.round(96 * H / W))).toDataURL('image/jpeg', .72); if (thumb.length > 19000) thumb = ''; } catch (e) { /* без картинки */ }
     return { name, info, thumb };
@@ -1118,7 +1118,7 @@
     const sure = (b, label, f) => () => { if (busy) return; if (!b.dataset.sure) { b.dataset.sure = '1'; b.lastChild.textContent = label; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.lastChild.textContent = b.dataset.t; } }, 3000); return; } f(); };
     function draw() {
       tabs.innerHTML = '';
-      for (const m of SaveKit.MODES) { const b = btn(m === 'camp' ? 'Кампания' : 'Свободная игра', tab === m, '', m === 'camp' ? 'flame' : 'pencil'); b.onclick = () => { tab = slotTab = m; draw(); }; tabs.appendChild(b); }
+      for (const m of SaveKit.MODES) { const b = btn(m === 'camp' ? 'Прохождение' : 'Свободная игра', tab === m, '', m === 'camp' ? 'flame' : 'pencil'); b.onclick = () => { tab = slotTab = m; draw(); }; tabs.appendChild(b); }
       body.innerHTML = '';
       if (!L) { body.appendChild(h('div', 'hint', 'Загружаем список…')); return; }
       for (const s of L.filter((q) => q.mode === tab)) {
@@ -1140,7 +1140,7 @@
         el.appendChild(acts); body.appendChild(el);
       }
       say((SaveKit.cloud ? 'Сохранения хранятся на сервере магазина — их видно с любого устройства.' : 'Сохранения хранятся в этом браузере.') +
-        (saving && tab !== cur ? ' Сюда можно сохранить только ' + (tab === 'camp' ? 'кампанию' : 'свободную игру') + '.' : ''));
+        (saving && tab !== cur ? ' Сюда можно сохранить только ' + (tab === 'camp' ? 'прохождение' : 'свободную игру') + '.' : ''));
     }
     function refresh() { SaveKit.list().then((r) => { L = r; busy = false; draw(); }, (e) => { L = []; busy = false; draw(); say('Не удалось получить сохранения: ' + slotErr(e)); }); }
     function doSave(s) {
@@ -1157,7 +1157,7 @@
     }
     function buySlot(s) {
       if (busy) return; busy = true; say('Открываем оплату в Telegram…');
-      SaveKit.buy(s.item, 'Слот сохранения ' + (s.mode === 'camp' ? 'кампании' : 'свободной игры') + ' №' + s.n).then((r) => {
+      SaveKit.buy(s.item, 'Слот сохранения ' + (s.mode === 'camp' ? 'прохождения' : 'свободной игры') + ' №' + s.n).then((r) => {
         busy = false; if (r.ok) { toast('Слот открыт', true); Snd.sfx('ok'); L = null; draw(); refresh(); } else say(slotErr(r.err));
       });
     }
@@ -1206,7 +1206,7 @@
     if (isTool(k)) {
       const t = k.slice(2);
       if (t === 'ERASE') Sim.paint(x, y, G.size, 0, sq, true, 1);
-      else if ((t === 'CHILD' || t === 'HUMAN' || (TOOLS[t] && TOOLS[t].form)) && typeof Era !== 'undefined' && Era.on) { if (first) toast('В кампании новые люди только рождаются'); }
+      else if ((t === 'CHILD' || t === 'HUMAN' || (TOOLS[t] && TOOLS[t].form)) && typeof Era !== 'undefined' && Era.on) { if (first) toast('В прохождении новые люди только рождаются'); }
       else if (t === 'CHILD') { if (first || ptr.held % 36 === 0) Sim.spawnEnt(x, y, false, People.randomForm(), null, { kid: true }); }
       else if (t === 'LIGHTNING') { if (first || ptr.held % 28 === 0) Sim.lightning(x); }
       else if (t === 'METEOR') { if (first || ptr.held % 40 === 0) { const vx = (Math.random() < .5 ? -1 : 1) * (1 + Math.random() * .6), vy = 2; const x0 = x - vx * (y / vy); Sim.meteor(Math.max(3, Math.min(W - 4, x0)), vx > 0 ? 1 : -1, vx); } }
@@ -1308,6 +1308,17 @@
   const TIPS = ['Хочешь построить мир? Начни с песка и воды, а потом посади семя у берега — вырастет дерево.', 'Земля и вода дают грязь, а там, где грязь и солнце, скоро зазеленеет жизнь.', 'Поджигай осторожно: огонь любит деревья и сухую траву, а ветер разносит искры.', 'Молния плавит песок в стекло. Устрой грозу над пляжем и посмотри, что выйдет!', 'Поставь пару жителей: они сами построят дома, заведут семьи и напишут летопись.', 'Соль топит лёд, а лава превращает воду в камень. Пробуй смешивать всё подряд!'];
   /* заставка по присланному макету: фон-пейзаж (свой для телефона и для широкого экрана), логотип, волшебник с советом,
      окно в золотой рамке с кнопками. Без MNA (не собран menuassets.js) — старый вид из атласа */
+  /* надпись на кнопке заставки не влезает (длинное слово на узком телефоне) — шрифт уменьшается ровно настолько, чтобы влезла между значком и краем */
+  function fitTitleBtns() {
+    for (const b of title.querySelectorAll('.mbtn')) {
+      const sp = b.querySelector('span'), im = b.querySelector('img'); if (!sp || !sp.firstChild) continue;
+      b.style.fontSize = ''; const rg = document.createRange(); rg.selectNodeContents(sp.firstChild);
+      const tw = rg.getBoundingClientRect().width, br = b.getBoundingClientRect(), bw = parseFloat(getComputedStyle(b).borderRightWidth) || 0;
+      const room = br.right - bw - (im ? im.getBoundingClientRect().right : br.left) - 22;
+      if (tw > room && room > 20) b.style.fontSize = (parseFloat(getComputedStyle(b).fontSize) * room / tw).toFixed(1) + 'px';
+    }
+  }
+  window.addEventListener('resize', () => { if (!title.classList.contains('hide')) fitTitleBtns(); });
   function buildTitle() {
     title.innerHTML = '';
     const M = typeof MNA !== 'undefined' ? MNA : null;
@@ -1335,7 +1346,7 @@
       const t = h('span', '', txt); if (sm) t.appendChild(h('small', '', sm)); b.appendChild(t);
       b.onclick = () => { Snd.init(); Snd.resume(); Snd.sfx('tap'); f(); }; menu.appendChild(b);
     };
-    mb('Кампания', 'flame', 'i_sword', M ? '' : 'от пещеры до города', () => startCampaign(), 'gold');
+    mb('Прохождение', 'flame', 'i_sword', M ? '' : 'от пещеры до города', () => startCampaign(), 'gold');
     mb(M ? 'Песочница' : 'Свободный режим', 'pencil', 'el:EARTH', '', () => startGame(false));
     if (typeof SaveKit !== 'undefined') mb(M ? 'Загрузить' : 'Сохранения', 'folder', 'i_chest', M ? '' : 'продолжить игру', () => slotsModal(false));
     if (M) { mb('Настройки', 'gear', 'i_gear', '', () => titleModal('Настройки', pSettings)); mb('Обучение', 'book', 'i_book', '', () => titleModal('Обучение', pHelp)); }
@@ -1344,6 +1355,7 @@
     snd.onclick = () => { G.sound = !G.sound; Snd.on = G.sound; sIc.src = Icons.ui(G.sound ? 'sound' : 'mute'); saveSet(); Snd.init(); };
     tb.appendChild(snd);
     if (M) { menu.appendChild(tb); title.append(bgl, top, hero, menu); }
+    if (M) { setTimeout(fitTitleBtns, 0); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTitleBtns); }
     else { const bottom = h('div'); bottom.style.cssText = 'display:flex;flex-direction:column;align-items:center'; bottom.append(menu, tb); title.append(top, hero, bottom); }
   }
   /* окно поверх заставки: заголовок с крестиком и содержимое */
@@ -1358,7 +1370,7 @@
       ['eraser', 'Ластик', 'Стирает всё под кистью. Нажми на ячейку предмета — и снова рисуешь.'],
       ['pause', 'Пауза', 'Останавливает мир и открывает меню: новый мир, сохранения, настройки.'],
       ['sage', 'Жители', 'Люди живут сами: строят дома, женятся, ссорятся. Их летопись — в окне «Жители».'],
-      ['flame', 'Кампания', 'От пещеры до города: цели дня, открытия, новые эпохи. В песочнице всё открыто сразу.']];
+      ['flame', 'Прохождение', 'От пещеры до города: цели дня, открытия, новые эпохи. В песочнице всё открыто сразу.']];
     for (const [ic, t, d] of L) { const r = h('div', 'goal pb'); r.appendChild(img(Icons.ui(ic))); const tx = h('div'); tx.appendChild(h('b', '', t)); tx.appendChild(h('div', '', d)); r.appendChild(tx); body.appendChild(r); }
   }
   let titleTimer = 0;
