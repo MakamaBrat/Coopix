@@ -583,16 +583,21 @@ const Life = (function () {
     for (let y = fy - 12; y <= fy + 1; y++) { const i = y * W + nx; if (powder(A.type[i])) { S.put(i, E.WOOD); A.aux[i] = 0; shored = true; } }
     { const ci = (fy - 13) * W + nx; if (powder(A.type[ci])) { S.put(ci, E.WOOD); A.aux[ci] = 0; } }
     e.sh.shore = shored ? nx : null;
-    if (stone) { Town.give(e, 'stone', stone); Town.earn(e, 1); }
-    if (metal || misc) { Town.earn(e, metal * 2 + Math.ceil(misc / 3)); const sc = Town.byId(e.soc); if (sc) sc.bank += metal; oreFound(e, metal ? E.METAL : E.GUNP); }
     e.x = col + .5; e.sh.steps++;
+    let f = 1;
     if (typeof Works !== 'undefined') {
       let m = Works.mines.find((q) => q.id === e.sh.mine);
       if (!m && e.sh.mine) { e.sh.why = 'gone'; return false; }   /* вход шахты обрушился — дальше не копают */
       if (!m) { m = Works.newMine(e.soc, e.sh.x0, e.sh.g || fy + 1, e.sh.dir); m.per = per; m.ore = e.sh.ore || null; m.tx = e.sh.tx; m.ty = e.sh.ty; e.sh.mine = m.id; Town.note(e.name + (e.fem ? ' заложила' : ' заложил') + ' шахту', Town.byId(e.soc)); }
       Works.addStep(m, col, fy + 1);
+      /* шахта истощается: чем больше из неё взяли, тем меньше отдаёт; выработанную бросают и закладывают новую в другом месте */
+      m.out = (m.out || 0) + stone + metal * 3 + misc; f = Math.max(0, 1 - m.out / 60);
+      if (f <= .12 && !m.dry) { m.dry = true; m.done = true; e.sh.why = 'dry'; Town.note('Шахта выработана — ' + (Town.byId(e.soc) || {}).name + ' будут искать новое место', Town.byId(e.soc), true); }
     }
-    return true;
+    const gs = Math.round(stone * f), gm = Math.round(metal * f), gx = Math.round(misc * f);
+    if (gs) { Town.give(e, 'stone', gs); Town.earn(e, 1); }
+    if (gm || gx) { Town.earn(e, gm * 2 + Math.ceil(gx / 3)); const sc = Town.byId(e.soc); if (sc) sc.bank += gm; oreFound(e, gm ? E.METAL : E.GUNP); }
+    return f > .12;
   }
   /* игрок что-то насыпал или налил рядом: опасное пугает, остальное вызывает любопытство */
   const SCARY = new Set([E.FIRE, E.LAVA, E.ACID, E.GUNP, E.GAS, E.OIL]);

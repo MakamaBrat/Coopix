@@ -78,14 +78,13 @@ const Town = (function () {
   }
   /* дом для нового общества: брошенный целый дом рядом (b.soc == null) — или место под первый маленький дом */
   const eraT = () => typeof Era !== 'undefined' ? Era.tier() : 1;
-  const hutH = (h) => eraT() === 0 ? Math.max(h, 40) : h;   /* хижина выше этажа: под неё нужно больше места */
   function houseFor(group) {
     const cx = group.reduce((a, e) => a + e.x, 0) / group.length;
     let best = null, bd = 150;
     for (const b of Houses.list) { if (b.soc != null || b.ruin || !b.done) continue; const d = Math.abs(b.x0 + b.w / 2 - cx); if (d < bd) { bd = d; best = b; } }
     if (best) return { b: best };
     if (Houses.list.filter((b) => !b.ruin).length >= 9) return null;
-    const site = Houses.findSite(cx, Houses.RW + 2, hutH(Houses.FH + 4), 140);
+    const site = Houses.findSite(cx, Houses.RW + 2, (Houses.FH + 4), 140);
     return site ? { site } : null;
   }
   /* банды варваров: свои названия и тёмные цвета знамён */
@@ -261,10 +260,10 @@ const Town = (function () {
       roles.length = 0; roles.push(...keepR); if (roles.length % nr) nr = 1;
     }
     const L = ent(s.leader) || m[0], sx = L ? L.x : center(s);
-    let nf = Math.ceil(roles.length / nr), site = Houses.findSite(sx, nr * Houses.RW + 2, hutH(nf * Houses.FH + 4), 140);
+    let nf = Math.ceil(roles.length / nr), site = Houses.findSite(sx, nr * Houses.RW + 2, (nf * Houses.FH + 4), 140);
     /* широкий дом не встал (холмы, вода) — строят узкий, повыше: по комнате на этаж */
-    if (!site && nr === 2) { nr = 1; roles.length = Math.min(roles.length, 3); nf = roles.length; site = Houses.findSite(sx, Houses.RW + 2, hutH(nf * Houses.FH + 4), 160); }
-    if (!site && roles.length > 1) { roles.length = 1; nf = 1; site = Houses.findSite(sx, Houses.RW + 2, hutH(Houses.FH + 4), 180); }
+    if (!site && nr === 2) { nr = 1; roles.length = Math.min(roles.length, 3); nf = roles.length; site = Houses.findSite(sx, Houses.RW + 2, (nf * Houses.FH + 4), 160); }
+    if (!site && roles.length > 1) { roles.length = 1; nf = 1; site = Houses.findSite(sx, Houses.RW + 2, (Houses.FH + 4), 180); }
     if (!site) return;
     const style = T === 0 ? (cave ? 'stone' : 'wood') : roles.indexOf('church') >= 0 && roles.length === 1 ? 'stone' : roles.indexOf('library') >= 0 ? 'plaster' : (rf() < .5 ? 'wood' : 'plaster');
     const rooms2 = roles.length, k2 = rooms2 / want.n;

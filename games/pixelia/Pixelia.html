@@ -860,6 +860,20 @@ button.sdrow:hover{background:rgba(255,255,255,.06)}
 .svslot .svacts .btn img{flex:0 0 auto}
 .slotsm .phead span{padding:0 40px;max-width:calc(100% - 70px);font-size:16px}
 
+/* ---------- 37: размер кисти в окне выбора, ползунок сдвига мира на телефоне ---------- */
+.pk-sizes{display:flex;align-items:center;gap:6px;margin:0 0 8px;flex-wrap:wrap}
+.pk-sizes .pk-sub{margin:0 4px 0 0}
+.pk-size{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line,rgba(255,255,255,.12));cursor:pointer}
+.pk-size i{display:block;border-radius:50%;background:#e8dcc8}
+.pk-size.on{background:linear-gradient(#6a4a2a,#4a3020);box-shadow:inset 0 0 0 2px var(--au1,#e8b54a)}
+.pk-size.on i{background:#fff6e6}
+.panbar{display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(72%,420px);height:26px;margin:0;z-index:6;-webkit-appearance:none;appearance:none;background:transparent;touch-action:none}
+.panbar::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:rgba(20,12,24,.55);box-shadow:inset 0 0 0 1px rgba(232,181,74,.45)}
+.panbar::-moz-range-track{height:6px;border-radius:3px;background:rgba(20,12,24,.55);box-shadow:inset 0 0 0 1px rgba(232,181,74,.45)}
+.panbar::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:20px;margin-top:-7px;border-radius:10px;background:linear-gradient(#f6d27a,#c98a2e);box-shadow:0 0 0 2px #2a1810,0 2px 6px rgba(0,0,0,.45)}
+.panbar::-moz-range-thumb{width:34px;height:20px;border:0;border-radius:10px;background:linear-gradient(#f6d27a,#c98a2e);box-shadow:0 0 0 2px #2a1810,0 2px 6px rgba(0,0,0,.45)}
+@media (max-width:900px),(pointer:coarse){ .panbar.show{display:block} }
+
 </style>
 </head>
 <body>
@@ -1964,9 +1978,21 @@ const Sim = (function () {
       if (dd >= 26) { if (rnd() < .3) { conv(i, LITTER); life[i] = 34; } else put(i, AIR); }   /* сухой лист: треть опадает, остальное рассыпается в труху */
     }
   }
+  /* выветривание: камень, открытый воздуху сверху, потихоньку крошится в песок (в дождь быстрее); в домах и у могил — нет */
+  function weathering() {
+    const rain = (S.weather || 0) > 0;
+    for (let k = 0; k < 220; k++) {
+      const x = 1 + ((rnd() * (W - 2)) | 0), y = 2 + ((rnd() * (H - 3)) | 0), i = y * W + x;
+      if (type[i] !== STONE || type[i - W] !== AIR || rnd() > (rain ? .25 : .1)) continue;
+      if (typeof Houses !== 'undefined' && Houses.blocks && Houses.blocks(x, y)) continue;
+      if (S.graves.some((g) => Math.abs(g.x - x) < 7 && y > g.y - 14 && y <= g.y + 1)) continue;
+      conv(i, SAND);
+    }
+  }
   function step() {
     fr = (fr + 1) & 0xffff; if (fr === 0) fr = 1; S.frame++; eqBudget = 10;
     if (S.frame % 45 === 17) leafSupport();
+    if (S.frame % 60 === 31) weathering();
     if (S.frame % 1500 === 733) reseed();
     if (S.frame % 120 === 61) healFlying();
     if (S.frame % 6 === 2) tidyBand();
@@ -4145,7 +4171,8 @@ const People = (function () {
   ];
   const TASK_OUT = { quarry: 'mason', shaft: 'mason', climb: 'mason', chop: 'lumber', house: 'builder', repair: 'builder', build: 'builder', rod: 'builder', fish: 'fisher', dockfish: 'fisher', sow: 'farmer', dock: 'pirate', dockwork: 'pirate', trade: 'trader', preach: 'priest', study: 'scholar', craft: 'crafter', serve: 'barkeep', heal: 'doctor' };
   function wear(e) {
-    const base = e.form || 'ref', F = FORMS[base];
+    const base = e.form || 'ref'; if (!FORMS[base] && base.startsWith('n:')) normForm(base);   /* после загрузки сохранения образ обычного жителя собирается заново по ключу */
+    const F = FORMS[base];
     if (base === 'belle' && (e.age || 0) < 18) return 'dress';   /* открытые наряды — только у взрослых */
     if (!F || e.z) return base;
     if (e.dead || e.dying) return e._wk && FORMS[e._wk] ? e._wk : base;   /* тело остаётся в той одежде, в которой человек умер */
@@ -4463,7 +4490,7 @@ const People = (function () {
     return { mode, col: hexRGB(s.color), key: (mode || 'n') + s.color };
   }
   function basePal(e, z) {
-    const F0 = FORMS[e.form] || FORMS.ref, F = FORMS[wear(e)] || F0, P = Object.assign({}, REF, F.pal || {});   /* палитра — от образа (с рабочей одеждой), женский вариант её не меняет */
+    const wk = wear(e), F0 = FORMS[e.form] || FORMS.ref, F = FORMS[wk] || F0, P = Object.assign({}, REF, F.pal || {});   /* палитра — от образа (с рабочей одеждой), женский вариант её не меняет */
     if ((F0.town || e.form === 'belle') && e.form !== 'ref' || (e.form === 'ref' && e.skinV)) { const s = SKIN[skinIdx(e)]; Object.assign(P, { S: s, L: mix(s, [255, 255, 255], .18), D: mul(s, .9), h: mix(s, [255, 240, 220], .25), o: mix(mul(s, .78), [200, 70, 30], .35) }); }
     if (wear(e) === 'belle') { const v = BELLE[(e.seed | 0) % BELLE.length]; P.T = v[0]; P.t = v[1]; Object.assign(P, hairPal(v[2])); P.P = v[3]; P.p = mul(v[3], .75); }
     { const g = Math.max(0, Math.min(1, ((e.age || 0) - 42) / 30)); if (g > 0 && !e.z) for (const k of ['a', 'b', 'c', 'd']) if (P[k]) P[k] = mix(P[k], k === 'a' ? [150, 150, 158] : [206, 206, 214], g * (k === 'd' ? .5 : .9)); }   /* седина с годами */
@@ -5859,16 +5886,21 @@ const Life = (function () {
     for (let y = fy - 12; y <= fy + 1; y++) { const i = y * W + nx; if (powder(A.type[i])) { S.put(i, E.WOOD); A.aux[i] = 0; shored = true; } }
     { const ci = (fy - 13) * W + nx; if (powder(A.type[ci])) { S.put(ci, E.WOOD); A.aux[ci] = 0; } }
     e.sh.shore = shored ? nx : null;
-    if (stone) { Town.give(e, 'stone', stone); Town.earn(e, 1); }
-    if (metal || misc) { Town.earn(e, metal * 2 + Math.ceil(misc / 3)); const sc = Town.byId(e.soc); if (sc) sc.bank += metal; oreFound(e, metal ? E.METAL : E.GUNP); }
     e.x = col + .5; e.sh.steps++;
+    let f = 1;
     if (typeof Works !== 'undefined') {
       let m = Works.mines.find((q) => q.id === e.sh.mine);
       if (!m && e.sh.mine) { e.sh.why = 'gone'; return false; }   /* вход шахты обрушился — дальше не копают */
       if (!m) { m = Works.newMine(e.soc, e.sh.x0, e.sh.g || fy + 1, e.sh.dir); m.per = per; m.ore = e.sh.ore || null; m.tx = e.sh.tx; m.ty = e.sh.ty; e.sh.mine = m.id; Town.note(e.name + (e.fem ? ' заложила' : ' заложил') + ' шахту', Town.byId(e.soc)); }
       Works.addStep(m, col, fy + 1);
+      /* шахта истощается: чем больше из неё взяли, тем меньше отдаёт; выработанную бросают и закладывают новую в другом месте */
+      m.out = (m.out || 0) + stone + metal * 3 + misc; f = Math.max(0, 1 - m.out / 60);
+      if (f <= .12 && !m.dry) { m.dry = true; m.done = true; e.sh.why = 'dry'; Town.note('Шахта выработана — ' + (Town.byId(e.soc) || {}).name + ' будут искать новое место', Town.byId(e.soc), true); }
     }
-    return true;
+    const gs = Math.round(stone * f), gm = Math.round(metal * f), gx = Math.round(misc * f);
+    if (gs) { Town.give(e, 'stone', gs); Town.earn(e, 1); }
+    if (gm || gx) { Town.earn(e, gm * 2 + Math.ceil(gx / 3)); const sc = Town.byId(e.soc); if (sc) sc.bank += gm; oreFound(e, gm ? E.METAL : E.GUNP); }
+    return f > .12;
   }
   /* игрок что-то насыпал или налил рядом: опасное пугает, остальное вызывает любопытство */
   const SCARY = new Set([E.FIRE, E.LAVA, E.ACID, E.GUNP, E.GAS, E.OIL]);
@@ -6896,7 +6928,7 @@ const Houses = (function () {
     const b = { id: nextId++, soc, x0: site.x0, g: site.g, nr, nf, w, style, roof, prog: 0, done: false, placed: 0, ver: 0, doors: {}, mask: '', name: '', cache: null, seed: (Math.random() * 1e6) | 0,
       rooms: roles.map((role, k) => ({ f: (k / nr) | 0, i: k % nr, role, owners: [] })) };
     /* эпоха (кампания): 0 — хижина каменного века (одна картинка, один этаж), 1 — дом с черепицей, 2 — современный дом */
-    b.tier = typeof Era !== 'undefined' ? Era.tier() : 1; b.kind = b.tier === 0 ? 'hut' : b.tier === 2 ? 'modern' : null;
+    b.tier = typeof Era !== 'undefined' ? Era.tier() : 1; b.kind = b.tier === 2 ? 'modern' : null;   /* огромные хижины-картинки убраны: в каменном веке — обычный одноэтажный дом */
     if (b.kind === 'hut') b.hv = style === 'stone' ? 'cave' : (typeof Era !== 'undefined' && Era.idx === 0 ? 'hide' : 'straw');
     b.name = nameOf(b);
     level(b, site.gs, b.kind === 'hut' ? 38 : nf * FH + 2);
@@ -7650,14 +7682,13 @@ const Town = (function () {
   }
   /* дом для нового общества: брошенный целый дом рядом (b.soc == null) — или место под первый маленький дом */
   const eraT = () => typeof Era !== 'undefined' ? Era.tier() : 1;
-  const hutH = (h) => eraT() === 0 ? Math.max(h, 40) : h;   /* хижина выше этажа: под неё нужно больше места */
   function houseFor(group) {
     const cx = group.reduce((a, e) => a + e.x, 0) / group.length;
     let best = null, bd = 150;
     for (const b of Houses.list) { if (b.soc != null || b.ruin || !b.done) continue; const d = Math.abs(b.x0 + b.w / 2 - cx); if (d < bd) { bd = d; best = b; } }
     if (best) return { b: best };
     if (Houses.list.filter((b) => !b.ruin).length >= 9) return null;
-    const site = Houses.findSite(cx, Houses.RW + 2, hutH(Houses.FH + 4), 140);
+    const site = Houses.findSite(cx, Houses.RW + 2, (Houses.FH + 4), 140);
     return site ? { site } : null;
   }
   /* банды варваров: свои названия и тёмные цвета знамён */
@@ -7833,10 +7864,10 @@ const Town = (function () {
       roles.length = 0; roles.push(...keepR); if (roles.length % nr) nr = 1;
     }
     const L = ent(s.leader) || m[0], sx = L ? L.x : center(s);
-    let nf = Math.ceil(roles.length / nr), site = Houses.findSite(sx, nr * Houses.RW + 2, hutH(nf * Houses.FH + 4), 140);
+    let nf = Math.ceil(roles.length / nr), site = Houses.findSite(sx, nr * Houses.RW + 2, (nf * Houses.FH + 4), 140);
     /* широкий дом не встал (холмы, вода) — строят узкий, повыше: по комнате на этаж */
-    if (!site && nr === 2) { nr = 1; roles.length = Math.min(roles.length, 3); nf = roles.length; site = Houses.findSite(sx, Houses.RW + 2, hutH(nf * Houses.FH + 4), 160); }
-    if (!site && roles.length > 1) { roles.length = 1; nf = 1; site = Houses.findSite(sx, Houses.RW + 2, hutH(Houses.FH + 4), 180); }
+    if (!site && nr === 2) { nr = 1; roles.length = Math.min(roles.length, 3); nf = roles.length; site = Houses.findSite(sx, Houses.RW + 2, (nf * Houses.FH + 4), 160); }
+    if (!site && roles.length > 1) { roles.length = 1; nf = 1; site = Houses.findSite(sx, Houses.RW + 2, (Houses.FH + 4), 180); }
     if (!site) return;
     const style = T === 0 ? (cave ? 'stone' : 'wood') : roles.indexOf('church') >= 0 && roles.length === 1 ? 'stone' : roles.indexOf('library') >= 0 ? 'plaster' : (rf() < .5 ? 'wood' : 'plaster');
     const rooms2 = roles.length, k2 = rooms2 / want.n;
@@ -8175,7 +8206,7 @@ const Works = (function () {
   /* ---------- шахты ---------- */
   /* опора рамы входа: у пологой штольни — над первыми ступенями, у крутой шахты — на целой земле позади входа (впереди сразу спуск) */
   const gateX = (m) => (m.per || 6) <= 1 ? m.x0 - m.dir * 3 : m.x0 + m.dir * 3;
-  function mineNear(soc, x) { return mines.find((m) => m.soc === soc && Math.abs(m.x0 - x) < 40) || null; }
+  function mineNear(soc, x) { return mines.find((m) => m.soc === soc && !m.dry && Math.abs(m.x0 - x) < 40) || null; }
   function newMine(soc, x0, g, dir) { const m = { id: nextId++, soc, x0, g, dir, steps: [] }; mines.push(m); ver++; return m; }
   function addStep(m, x, y) { m.steps.push([x, y]); if (m.steps.length % 5 === 0 || m.steps.length === 1) ver++; }
   /* шахта держится на земле: рама входа без почвы под ней рушится (доски падают), балки и фонари хода без пола под ними
@@ -10990,7 +11021,7 @@ const Snd = (function () {
   /* старые сохранения хранили тему неба: переводим в время суток */
   { const sv = store.get('set', {}); if (sv.time === undefined && sv.theme) { G.time = { night: .02, day: .5, dusk: .74, cave: .3 }[sv.theme] || .3; if (sv.theme === 'cave') G.biome = 'cave'; } }
   /* человечек всегда под рукой на нижней полке */
-  G.paused = false; G.lens = false; G.weather = 0; G.wind = 0; G.camp = false;
+  G.paused = false; G.lens = false; G.weather = 0; G.wind = 0; G.camp = false; G.mode = 'brush';   /* настройки кисти убраны: всегда обычная кисть, размер — в окне выбора */
   let prog = store.get('prog', null) || { day: 1, unlocked: ['EARTH', 'WATER', 'STONE', 't:HUMAN'], done: {}, finished: false };
   const saveSet = () => store.set('set', { sel: G.sel, size: G.size, shape: G.shape, mode: G.mode, replace: G.replace, speed: 1, cs: G.cs, sound: G.sound, time: Sky.time, tcycle: G.tcycle, biome: G.biome, sday: Sky.day, dsec: Sky.Y.daySec, slen: Sky.Y.slen, cal3: 1, cal2: 1, wauto: G.wauto, lastEl: G.lastEl, recent: G.recent, real: !!G.real, cat: G.cat, big: G.big, calm: G.calm });
   if (prog.unlocked && prog.unlocked.indexOf('t:HUMAN') < 0) prog.unlocked.push('t:HUMAN');
@@ -11000,7 +11031,6 @@ const Snd = (function () {
   applyA11y();
 
   /* ---------- названия и иконки ---------- */
-  const MODE_ICON = { brush: 'brush', line: 'line', rect: 'rect', fill: 'bucket' };
   const TOOL_ICON = { ERASE: 'eraser', LIGHTNING: 'bolt', METEOR: 'meteor', BLAST: 'bomb', WIND: 'wind', HEAT: 'flame', COLD: 'snow', HUMAN: 'human', ZOMBIE: 'zombie' };
   const isTool = (k) => k.charAt(0) === 't' && k.charAt(1) === ':';
   const exists = (k) => isTool(k) ? !!TOOLS[k.slice(2)] : E[k] !== undefined;
@@ -11088,7 +11118,12 @@ const Snd = (function () {
     const mx = Math.max(0, hw * view.z - sw / 2), my = Math.max(0, hh * view.z - (full ? sh : g.h) / 2); view.x = Math.max(-mx, Math.min(mx, view.x)); view.y = Math.max(-my, Math.min(my, view.y));
     const ap = document.getElementById('app'); ap.classList.toggle('bar-top', !full); ap.classList.toggle('bar-bot', !full);
   }
-  function applyView() { clampView(); field.style.transform = (view.z === 1 && !view.x && !view.y && !gapOY ? '' : 'translate(' + view.x.toFixed(1) + 'px,' + (view.y + gapOY).toFixed(1) + 'px) scale(' + view.z.toFixed(3) + ') ') + shakeT; field.style.transformOrigin = 'center'; }
+  /* ползунок внизу экрана (на телефоне): двигает мир по горизонтали; виден, только когда мир шире экрана */
+  const panBar = h('input', 'panbar'); panBar.type = 'range'; panBar.min = 0; panBar.max = 1000; panBar.value = 500; panBar.setAttribute('aria-label', 'Сдвинуть мир влево-вправо');
+  stage.appendChild(panBar); let panMx = 0;
+  panBar.oninput = () => { if (followId != null) setFollow(null); view.x = panMx * (1 - 2 * panBar.value / 1000); applyView(); };
+  function syncPanBar() { const sw = stage.clientWidth || 0; panMx = Math.max(0, W * cs / 2 * view.z - sw / 2); panBar.classList.toggle('show', panMx > 4); if (panMx > 4 && document.activeElement !== panBar) panBar.value = Math.round((1 - view.x / panMx) * 500); }
+  function applyView() { clampView(); field.style.transform = (view.z === 1 && !view.x && !view.y && !gapOY ? '' : 'translate(' + view.x.toFixed(1) + 'px,' + (view.y + gapOY).toFixed(1) + 'px) scale(' + view.z.toFixed(3) + ') ') + shakeT; field.style.transformOrigin = 'center'; syncPanBar(); }
   function zoomAt(cx, cy, k) {
     const st = stage.getBoundingClientRect(), z0 = view.z, zc = zCover();
     let z2 = Math.max(1, Math.min(8, z0 * k)); if (z2 > 1.001 && z2 < zc) z2 = k > 1 ? zc : 1;   /* между «весь мир» и «на весь экран» не останавливаемся */
@@ -11174,7 +11209,6 @@ const Snd = (function () {
   const slotDefs = [
     { id: 'it', tip: 'Предмет: выбрать из всех групп', icon: () => G.sel === 't:ERASE' ? Icons.ui('eraser') : iconOf(G.sel), act: () => togglePicker() },
     { id: 'mv', tip: 'Рука: двигать и приближать мир', icon: () => Icons.ui('hand'), act: () => { G.panMode = !G.panMode; zoomCtl.style.display = G.panMode ? 'flex' : 'none'; if (openedPanel) closePanel(); updateHud(); toast(G.panMode ? 'Рука: двигай мир пальцем, щипок или колесо — приблизить' : 'Рука выключена — снова рисуешь'); } },
-    { id: 'br', tip: 'Кисть: размер, форма, режим', icon: () => Icons.ui(MODE_ICON[G.mode] || 'brush'), act: () => { G.panMode = false; zoomCtl.style.display = 'none'; openPanel('brush'); } },
     { id: 'er', tip: 'Ластик', icon: () => Icons.ui('eraser'), act: toggleErase },
     { id: 'we', tip: 'Небо и погода', icon: () => Icons.ui('cloud'), act: () => openPanel('weather') },
     { id: 'wo', tip: 'Мир: новый, галерея, настройки', icon: () => Icons.ui('globe'), act: () => openPanel('world') },
@@ -11189,7 +11223,7 @@ const Snd = (function () {
     slotDefs.forEach((s) => { const b = slotEls[s.id]; b.firstChild.src = s.icon(); });
     { const t = 'Предмет: ' + nameOf(G.sel) + ' — нажми, чтобы выбрать другой'; slotEls.it.title = t; slotEls.it.setAttribute('aria-label', t); slotEls.it.setAttribute('aria-expanded', picker.classList.contains('open') ? 'true' : 'false'); if (!slotEls.it.querySelector('.caret')) slotEls.it.appendChild(h('span', 'caret')); slotEls.it.classList.toggle('open', picker.classList.contains('open')); }
     slotEls.er.classList.toggle('on', G.sel === 't:ERASE'); slotEls.mv.classList.toggle('on', !!G.panMode);
-    slotEls.pl.classList.toggle('on', G.paused); slotEls.sp.classList.toggle('on', G.speed !== 1); slotEls.br.classList.toggle('on', openedPanel === 'brush');
+    slotEls.pl.classList.toggle('on', G.paused); slotEls.sp.classList.toggle('on', G.speed !== 1);
     { let rb = slotEls.wo.querySelector('.badge'); if (G.real) { if (!rb) { rb = h('span', 'badge rbadge'); slotEls.wo.appendChild(rb); } rb.textContent = 'Р'; slotEls.wo.title = 'Мир (режим «Реализм»): новый, галерея, настройки'; } else if (rb) { rb.remove(); slotEls.wo.title = 'Мир: новый, галерея, настройки'; } }
     slotEls.we.classList.toggle('on', openedPanel === 'weather' || G.weather > 0); slotEls.wo.classList.toggle('on', openedPanel === 'world'); slotEls.pe.classList.toggle('on', openedPanel === 'people');
     let sb = slotEls.sp.querySelector('.badge'); if (!sb) { sb = h('span', 'badge'); slotEls.sp.appendChild(sb); } sb.textContent = '×' + G.speed;
@@ -11240,6 +11274,10 @@ const Snd = (function () {
       b.onclick = () => { Snd.sfx('tap'); showCat(i); }; b.onmouseenter = () => { if (hoverOK() && pickCat !== i) showCat(i); };
       cats.appendChild(b);
     });
+    { const row = h('div', 'pk-sizes'); row.appendChild(h('span', 'pk-sub', 'Кисть'));
+      for (const v of [1, 2, 3, 5, 8, 12]) { const b = h('button', 'pk-size' + (G.size === v ? ' on' : '')); b.title = 'Размер кисти ' + v; b.setAttribute('aria-label', b.title); const d = h('i'); d.style.width = d.style.height = (4 + Math.round(Math.sqrt(v) * 5)) + 'px'; b.appendChild(d);
+        b.onclick = () => { G.size = v; saveSet(); Snd.sfx('tap'); row.querySelectorAll('.pk-size').forEach((q) => q.classList.toggle('on', q === b)); showRing(null, true); }; row.appendChild(b); }
+      main.appendChild(row); }
     const rec = (G.recent || []).filter((k) => exists(k)).slice(0, 8);
     if (rec.length) { main.appendChild(h('div', 'pk-sub', 'Недавние')); const r = h('div', 'pk-recent'); rec.forEach((k) => r.appendChild(pkItem(k, hint))); main.appendChild(r); main.appendChild(h('div', 'pk-sub', 'Все')); }
     main.appendChild(grid); picker.append(cats, main, hint); showCat(ci);
@@ -11739,7 +11777,7 @@ const Snd = (function () {
     const grip = h('div', 'pgrip'); panel.prepend(grip);
     let sy = null; const down = (ev) => { sy = ev.clientY; }, upf = (ev) => { if (sy != null && ev.clientY - sy > 50) closePanel(); sy = null; };
     for (const el of [grip, hd]) { el.addEventListener('pointerdown', down); el.addEventListener('pointerup', upf); }
-    ({ fly: pFly, era: pEra, elements: pElements, brush: pBrush, weather: pWeather, world: pWorld, goals: pGoals, settings: pSettings, people: pPeople })[name](body);
+    ({ fly: pFly, era: pEra, elements: pElements, weather: pWeather, world: pWorld, goals: pGoals, settings: pSettings, people: pPeople })[name](body);
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', titles[name] || '');
     tidyRows(panel);
     if (People.setSocMark) People.setSocMark(name === 'people' && pv.tab === 'soc');   /* метки обществ над людьми — пока смотрим «Общества» */
@@ -11764,17 +11802,6 @@ const Snd = (function () {
     };
     fill(); body.append(cats, grid, hint);
   }
-  function pBrush(body) {
-    const sl = h('div', 'sl'); const rg = h('input'); rg.type = 'range'; rg.min = 1; rg.max = 14; rg.value = G.size; const val = h('b', '', G.size);
-    rg.oninput = () => { G.size = +rg.value; val.textContent = G.size; saveSet(); showRing(null, true); };
-    sl.append(h('span', '', 'Размер'), rg, val); body.append(sl);
-    const mk = (title, opts, cur, set) => { const r = h('div', 'row'); r.appendChild(h('div', 'lbl', title)); opts.forEach((o) => { const b = btn(o[1], cur() === o[0], '', o[2]); b.onclick = () => { set(o[0]); Snd.sfx('tap'); openPanel('brush', true); updateHud(); }; r.appendChild(b); }); body.appendChild(r); };
-    mk('Форма', [['round', 'Круг'], ['sq', 'Квадрат']], () => G.shape, (v) => { G.shape = v; saveSet(); });
-    mk('Режим', [['brush', 'Кисть', 'brush'], ['line', 'Линия', 'line'], ['rect', 'Прямоугольник', 'rect'], ['fill', 'Заливка', 'bucket']], () => G.mode, (v) => { G.mode = v; saveSet(); });
-    mk('Рисовать поверх', [[false, 'Только в пустоту'], [true, 'Заменять всё']], () => G.replace, (v) => { G.replace = v; saveSet(); });
-    body.appendChild(h('div', 'hint', 'Зажми палец, чтобы лить непрерывно. Линия и прямоугольник — тяни и отпускай. Заливка заполняет пустую область.'));
-  }
-  let timeUI = null;
   function pWeather(body) {
     const mk = (title, opts, cur, set) => { const r = h('div', 'row'); r.appendChild(h('div', 'lbl', title)); opts.forEach((o) => { const b = btn(o[1], cur() === o[0], '', o[2]); b.onclick = () => { set(o[0]); Snd.sfx('tap'); openPanel('weather', true); updateHud(); }; r.appendChild(b); }); body.appendChild(r); };
     { const dr = btn(dateText(), false, 'wide calbtn', 'sun'); dr.title = 'Открыть календарь'; dr.appendChild(h('em', '', 'Календарь ›')); dr.onclick = () => { closePanel(); calendarModal(); }; const r0 = h('div', 'row'); r0.appendChild(dr); body.appendChild(r0); }
@@ -12184,6 +12211,7 @@ const Snd = (function () {
   const { AIR, WALL, SKY } = E;
   /* кнопки приближения для режима «Рука» */
   const zoomCtl = h('div', 'zoomctl'); zoomCtl.style.display = 'none'; stage.appendChild(zoomCtl);
+  G.panMode = true; zoomCtl.style.display = 'flex';   /* на старте в руке «Рука», а не материал */
   [['+', 1.4], ['−', 1 / 1.4], ['⟲', 0]].forEach(([t, k]) => { const b = h('button', 'pbtn sq', t); b.onclick = () => { if (followId != null) setFollow(null); if (k) zoomBtn(k); else { view.z = 1; view.x = 0; view.y = 0; applyView(); } Snd.sfx('tap'); }; zoomCtl.appendChild(b); });
   field.addEventListener('pointerdown', (e) => {
     if (title.classList.contains('hide') === false) return;
@@ -12270,7 +12298,7 @@ const Snd = (function () {
     if (camp && prog.unlocked.indexOf(G.sel) < 0 && !isTool(G.sel)) select(prog.unlocked[1] || 'WATER', true);
     updateHud(); renderBar(); closePanel();
     if (camp && !prog.finished) setTimeout(() => openPanel('goals', true), 500);
-    else if (!camp) toast('Выбери элемент внизу и води пальцем по миру');
+    else if (!camp) toast('Рукой двигай мир, материал выбирай в ячейке слева');
   }
   function autosave() {
     if (title && !title.classList.contains('hide') && !G.dirty) { /* заставка: сохраняем как есть */ }

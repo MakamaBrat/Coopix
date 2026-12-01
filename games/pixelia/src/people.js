@@ -365,7 +365,8 @@ const People = (function () {
   ];
   const TASK_OUT = { quarry: 'mason', shaft: 'mason', climb: 'mason', chop: 'lumber', house: 'builder', repair: 'builder', build: 'builder', rod: 'builder', fish: 'fisher', dockfish: 'fisher', sow: 'farmer', dock: 'pirate', dockwork: 'pirate', trade: 'trader', preach: 'priest', study: 'scholar', craft: 'crafter', serve: 'barkeep', heal: 'doctor' };
   function wear(e) {
-    const base = e.form || 'ref', F = FORMS[base];
+    const base = e.form || 'ref'; if (!FORMS[base] && base.startsWith('n:')) normForm(base);   /* после загрузки сохранения образ обычного жителя собирается заново по ключу */
+    const F = FORMS[base];
     if (base === 'belle' && (e.age || 0) < 18) return 'dress';   /* открытые наряды — только у взрослых */
     if (!F || e.z) return base;
     if (e.dead || e.dying) return e._wk && FORMS[e._wk] ? e._wk : base;   /* тело остаётся в той одежде, в которой человек умер */
@@ -683,7 +684,7 @@ const People = (function () {
     return { mode, col: hexRGB(s.color), key: (mode || 'n') + s.color };
   }
   function basePal(e, z) {
-    const F0 = FORMS[e.form] || FORMS.ref, F = FORMS[wear(e)] || F0, P = Object.assign({}, REF, F.pal || {});   /* палитра — от образа (с рабочей одеждой), женский вариант её не меняет */
+    const wk = wear(e), F0 = FORMS[e.form] || FORMS.ref, F = FORMS[wk] || F0, P = Object.assign({}, REF, F.pal || {});   /* палитра — от образа (с рабочей одеждой), женский вариант её не меняет */
     if ((F0.town || e.form === 'belle') && e.form !== 'ref' || (e.form === 'ref' && e.skinV)) { const s = SKIN[skinIdx(e)]; Object.assign(P, { S: s, L: mix(s, [255, 255, 255], .18), D: mul(s, .9), h: mix(s, [255, 240, 220], .25), o: mix(mul(s, .78), [200, 70, 30], .35) }); }
     if (wear(e) === 'belle') { const v = BELLE[(e.seed | 0) % BELLE.length]; P.T = v[0]; P.t = v[1]; Object.assign(P, hairPal(v[2])); P.P = v[3]; P.p = mul(v[3], .75); }
     { const g = Math.max(0, Math.min(1, ((e.age || 0) - 42) / 30)); if (g > 0 && !e.z) for (const k of ['a', 'b', 'c', 'd']) if (P[k]) P[k] = mix(P[k], k === 'a' ? [150, 150, 158] : [206, 206, 214], g * (k === 'd' ? .5 : .9)); }   /* седина с годами */

@@ -950,9 +950,21 @@ const Sim = (function () {
       if (dd >= 26) { if (rnd() < .3) { conv(i, LITTER); life[i] = 34; } else put(i, AIR); }   /* сухой лист: треть опадает, остальное рассыпается в труху */
     }
   }
+  /* выветривание: камень, открытый воздуху сверху, потихоньку крошится в песок (в дождь быстрее); в домах и у могил — нет */
+  function weathering() {
+    const rain = (S.weather || 0) > 0;
+    for (let k = 0; k < 220; k++) {
+      const x = 1 + ((rnd() * (W - 2)) | 0), y = 2 + ((rnd() * (H - 3)) | 0), i = y * W + x;
+      if (type[i] !== STONE || type[i - W] !== AIR || rnd() > (rain ? .25 : .1)) continue;
+      if (typeof Houses !== 'undefined' && Houses.blocks && Houses.blocks(x, y)) continue;
+      if (S.graves.some((g) => Math.abs(g.x - x) < 7 && y > g.y - 14 && y <= g.y + 1)) continue;
+      conv(i, SAND);
+    }
+  }
   function step() {
     fr = (fr + 1) & 0xffff; if (fr === 0) fr = 1; S.frame++; eqBudget = 10;
     if (S.frame % 45 === 17) leafSupport();
+    if (S.frame % 60 === 31) weathering();
     if (S.frame % 1500 === 733) reseed();
     if (S.frame % 120 === 61) healFlying();
     if (S.frame % 6 === 2) tidyBand();

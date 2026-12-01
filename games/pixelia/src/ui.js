@@ -17,7 +17,7 @@
   /* старые сохранения хранили тему неба: переводим в время суток */
   { const sv = store.get('set', {}); if (sv.time === undefined && sv.theme) { G.time = { night: .02, day: .5, dusk: .74, cave: .3 }[sv.theme] || .3; if (sv.theme === 'cave') G.biome = 'cave'; } }
   /* человечек всегда под рукой на нижней полке */
-  G.paused = false; G.lens = false; G.weather = 0; G.wind = 0; G.camp = false;
+  G.paused = false; G.lens = false; G.weather = 0; G.wind = 0; G.camp = false; G.mode = 'brush';   /* настройки кисти убраны: всегда обычная кисть, размер — в окне выбора */
   let prog = store.get('prog', null) || { day: 1, unlocked: ['EARTH', 'WATER', 'STONE', 't:HUMAN'], done: {}, finished: false };
   const saveSet = () => store.set('set', { sel: G.sel, size: G.size, shape: G.shape, mode: G.mode, replace: G.replace, speed: 1, cs: G.cs, sound: G.sound, time: Sky.time, tcycle: G.tcycle, biome: G.biome, sday: Sky.day, dsec: Sky.Y.daySec, slen: Sky.Y.slen, cal3: 1, cal2: 1, wauto: G.wauto, lastEl: G.lastEl, recent: G.recent, real: !!G.real, cat: G.cat, big: G.big, calm: G.calm });
   if (prog.unlocked && prog.unlocked.indexOf('t:HUMAN') < 0) prog.unlocked.push('t:HUMAN');
@@ -27,7 +27,6 @@
   applyA11y();
 
   /* ---------- названия и иконки ---------- */
-  const MODE_ICON = { brush: 'brush', line: 'line', rect: 'rect', fill: 'bucket' };
   const TOOL_ICON = { ERASE: 'eraser', LIGHTNING: 'bolt', METEOR: 'meteor', BLAST: 'bomb', WIND: 'wind', HEAT: 'flame', COLD: 'snow', HUMAN: 'human', ZOMBIE: 'zombie' };
   const isTool = (k) => k.charAt(0) === 't' && k.charAt(1) === ':';
   const exists = (k) => isTool(k) ? !!TOOLS[k.slice(2)] : E[k] !== undefined;
@@ -115,7 +114,12 @@
     const mx = Math.max(0, hw * view.z - sw / 2), my = Math.max(0, hh * view.z - (full ? sh : g.h) / 2); view.x = Math.max(-mx, Math.min(mx, view.x)); view.y = Math.max(-my, Math.min(my, view.y));
     const ap = document.getElementById('app'); ap.classList.toggle('bar-top', !full); ap.classList.toggle('bar-bot', !full);
   }
-  function applyView() { clampView(); field.style.transform = (view.z === 1 && !view.x && !view.y && !gapOY ? '' : 'translate(' + view.x.toFixed(1) + 'px,' + (view.y + gapOY).toFixed(1) + 'px) scale(' + view.z.toFixed(3) + ') ') + shakeT; field.style.transformOrigin = 'center'; }
+  /* ползунок внизу экрана (на телефоне): двигает мир по горизонтали; виден, только когда мир шире экрана */
+  const panBar = h('input', 'panbar'); panBar.type = 'range'; panBar.min = 0; panBar.max = 1000; panBar.value = 500; panBar.setAttribute('aria-label', 'Сдвинуть мир влево-вправо');
+  stage.appendChild(panBar); let panMx = 0;
+  panBar.oninput = () => { if (followId != null) setFollow(null); view.x = panMx * (1 - 2 * panBar.value / 1000); applyView(); };
+  function syncPanBar() { const sw = stage.clientWidth || 0; panMx = Math.max(0, W * cs / 2 * view.z - sw / 2); panBar.classList.toggle('show', panMx > 4); if (panMx > 4 && document.activeElement !== panBar) panBar.value = Math.round((1 - view.x / panMx) * 500); }
+  function applyView() { clampView(); field.style.transform = (view.z === 1 && !view.x && !view.y && !gapOY ? '' : 'translate(' + view.x.toFixed(1) + 'px,' + (view.y + gapOY).toFixed(1) + 'px) scale(' + view.z.toFixed(3) + ') ') + shakeT; field.style.transformOrigin = 'center'; syncPanBar(); }
   function zoomAt(cx, cy, k) {
     const st = stage.getBoundingClientRect(), z0 = view.z, zc = zCover();
     let z2 = Math.max(1, Math.min(8, z0 * k)); if (z2 > 1.001 && z2 < zc) z2 = k > 1 ? zc : 1;   /* между «весь мир» и «на весь экран» не останавливаемся */
@@ -201,7 +205,6 @@
   const slotDefs = [
     { id: 'it', tip: 'Предмет: выбрать из всех групп', icon: () => G.sel === 't:ERASE' ? Icons.ui('eraser') : iconOf(G.sel), act: () => togglePicker() },
     { id: 'mv', tip: 'Рука: двигать и приближать мир', icon: () => Icons.ui('hand'), act: () => { G.panMode = !G.panMode; zoomCtl.style.display = G.panMode ? 'flex' : 'none'; if (openedPanel) closePanel(); updateHud(); toast(G.panMode ? 'Рука: двигай мир пальцем, щипок или колесо — приблизить' : 'Рука выключена — снова рисуешь'); } },
-    { id: 'br', tip: 'Кисть: размер, форма, режим', icon: () => Icons.ui(MODE_ICON[G.mode] || 'brush'), act: () => { G.panMode = false; zoomCtl.style.display = 'none'; openPanel('brush'); } },
     { id: 'er', tip: 'Ластик', icon: () => Icons.ui('eraser'), act: toggleErase },
     { id: 'we', tip: 'Небо и погода', icon: () => Icons.ui('cloud'), act: () => openPanel('weather') },
     { id: 'wo', tip: 'Мир: новый, галерея, настройки', icon: () => Icons.ui('globe'), act: () => openPanel('world') },
@@ -216,7 +219,7 @@
     slotDefs.forEach((s) => { const b = slotEls[s.id]; b.firstChild.src = s.icon(); });
     { const t = 'Предмет: ' + nameOf(G.sel) + ' — нажми, чтобы выбрать другой'; slotEls.it.title = t; slotEls.it.setAttribute('aria-label', t); slotEls.it.setAttribute('aria-expanded', picker.classList.contains('open') ? 'true' : 'false'); if (!slotEls.it.querySelector('.caret')) slotEls.it.appendChild(h('span', 'caret')); slotEls.it.classList.toggle('open', picker.classList.contains('open')); }
     slotEls.er.classList.toggle('on', G.sel === 't:ERASE'); slotEls.mv.classList.toggle('on', !!G.panMode);
-    slotEls.pl.classList.toggle('on', G.paused); slotEls.sp.classList.toggle('on', G.speed !== 1); slotEls.br.classList.toggle('on', openedPanel === 'brush');
+    slotEls.pl.classList.toggle('on', G.paused); slotEls.sp.classList.toggle('on', G.speed !== 1);
     { let rb = slotEls.wo.querySelector('.badge'); if (G.real) { if (!rb) { rb = h('span', 'badge rbadge'); slotEls.wo.appendChild(rb); } rb.textContent = 'Р'; slotEls.wo.title = 'Мир (режим «Реализм»): новый, галерея, настройки'; } else if (rb) { rb.remove(); slotEls.wo.title = 'Мир: новый, галерея, настройки'; } }
     slotEls.we.classList.toggle('on', openedPanel === 'weather' || G.weather > 0); slotEls.wo.classList.toggle('on', openedPanel === 'world'); slotEls.pe.classList.toggle('on', openedPanel === 'people');
     let sb = slotEls.sp.querySelector('.badge'); if (!sb) { sb = h('span', 'badge'); slotEls.sp.appendChild(sb); } sb.textContent = '×' + G.speed;
@@ -267,6 +270,10 @@
       b.onclick = () => { Snd.sfx('tap'); showCat(i); }; b.onmouseenter = () => { if (hoverOK() && pickCat !== i) showCat(i); };
       cats.appendChild(b);
     });
+    { const row = h('div', 'pk-sizes'); row.appendChild(h('span', 'pk-sub', 'Кисть'));
+      for (const v of [1, 2, 3, 5, 8, 12]) { const b = h('button', 'pk-size' + (G.size === v ? ' on' : '')); b.title = 'Размер кисти ' + v; b.setAttribute('aria-label', b.title); const d = h('i'); d.style.width = d.style.height = (4 + Math.round(Math.sqrt(v) * 5)) + 'px'; b.appendChild(d);
+        b.onclick = () => { G.size = v; saveSet(); Snd.sfx('tap'); row.querySelectorAll('.pk-size').forEach((q) => q.classList.toggle('on', q === b)); showRing(null, true); }; row.appendChild(b); }
+      main.appendChild(row); }
     const rec = (G.recent || []).filter((k) => exists(k)).slice(0, 8);
     if (rec.length) { main.appendChild(h('div', 'pk-sub', 'Недавние')); const r = h('div', 'pk-recent'); rec.forEach((k) => r.appendChild(pkItem(k, hint))); main.appendChild(r); main.appendChild(h('div', 'pk-sub', 'Все')); }
     main.appendChild(grid); picker.append(cats, main, hint); showCat(ci);
@@ -766,7 +773,7 @@
     const grip = h('div', 'pgrip'); panel.prepend(grip);
     let sy = null; const down = (ev) => { sy = ev.clientY; }, upf = (ev) => { if (sy != null && ev.clientY - sy > 50) closePanel(); sy = null; };
     for (const el of [grip, hd]) { el.addEventListener('pointerdown', down); el.addEventListener('pointerup', upf); }
-    ({ fly: pFly, era: pEra, elements: pElements, brush: pBrush, weather: pWeather, world: pWorld, goals: pGoals, settings: pSettings, people: pPeople })[name](body);
+    ({ fly: pFly, era: pEra, elements: pElements, weather: pWeather, world: pWorld, goals: pGoals, settings: pSettings, people: pPeople })[name](body);
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', titles[name] || '');
     tidyRows(panel);
     if (People.setSocMark) People.setSocMark(name === 'people' && pv.tab === 'soc');   /* метки обществ над людьми — пока смотрим «Общества» */
@@ -791,17 +798,6 @@
     };
     fill(); body.append(cats, grid, hint);
   }
-  function pBrush(body) {
-    const sl = h('div', 'sl'); const rg = h('input'); rg.type = 'range'; rg.min = 1; rg.max = 14; rg.value = G.size; const val = h('b', '', G.size);
-    rg.oninput = () => { G.size = +rg.value; val.textContent = G.size; saveSet(); showRing(null, true); };
-    sl.append(h('span', '', 'Размер'), rg, val); body.append(sl);
-    const mk = (title, opts, cur, set) => { const r = h('div', 'row'); r.appendChild(h('div', 'lbl', title)); opts.forEach((o) => { const b = btn(o[1], cur() === o[0], '', o[2]); b.onclick = () => { set(o[0]); Snd.sfx('tap'); openPanel('brush', true); updateHud(); }; r.appendChild(b); }); body.appendChild(r); };
-    mk('Форма', [['round', 'Круг'], ['sq', 'Квадрат']], () => G.shape, (v) => { G.shape = v; saveSet(); });
-    mk('Режим', [['brush', 'Кисть', 'brush'], ['line', 'Линия', 'line'], ['rect', 'Прямоугольник', 'rect'], ['fill', 'Заливка', 'bucket']], () => G.mode, (v) => { G.mode = v; saveSet(); });
-    mk('Рисовать поверх', [[false, 'Только в пустоту'], [true, 'Заменять всё']], () => G.replace, (v) => { G.replace = v; saveSet(); });
-    body.appendChild(h('div', 'hint', 'Зажми палец, чтобы лить непрерывно. Линия и прямоугольник — тяни и отпускай. Заливка заполняет пустую область.'));
-  }
-  let timeUI = null;
   function pWeather(body) {
     const mk = (title, opts, cur, set) => { const r = h('div', 'row'); r.appendChild(h('div', 'lbl', title)); opts.forEach((o) => { const b = btn(o[1], cur() === o[0], '', o[2]); b.onclick = () => { set(o[0]); Snd.sfx('tap'); openPanel('weather', true); updateHud(); }; r.appendChild(b); }); body.appendChild(r); };
     { const dr = btn(dateText(), false, 'wide calbtn', 'sun'); dr.title = 'Открыть календарь'; dr.appendChild(h('em', '', 'Календарь ›')); dr.onclick = () => { closePanel(); calendarModal(); }; const r0 = h('div', 'row'); r0.appendChild(dr); body.appendChild(r0); }
@@ -1211,6 +1207,7 @@
   const { AIR, WALL, SKY } = E;
   /* кнопки приближения для режима «Рука» */
   const zoomCtl = h('div', 'zoomctl'); zoomCtl.style.display = 'none'; stage.appendChild(zoomCtl);
+  G.panMode = true; zoomCtl.style.display = 'flex';   /* на старте в руке «Рука», а не материал */
   [['+', 1.4], ['−', 1 / 1.4], ['⟲', 0]].forEach(([t, k]) => { const b = h('button', 'pbtn sq', t); b.onclick = () => { if (followId != null) setFollow(null); if (k) zoomBtn(k); else { view.z = 1; view.x = 0; view.y = 0; applyView(); } Snd.sfx('tap'); }; zoomCtl.appendChild(b); });
   field.addEventListener('pointerdown', (e) => {
     if (title.classList.contains('hide') === false) return;
@@ -1297,7 +1294,7 @@
     if (camp && prog.unlocked.indexOf(G.sel) < 0 && !isTool(G.sel)) select(prog.unlocked[1] || 'WATER', true);
     updateHud(); renderBar(); closePanel();
     if (camp && !prog.finished) setTimeout(() => openPanel('goals', true), 500);
-    else if (!camp) toast('Выбери элемент внизу и води пальцем по миру');
+    else if (!camp) toast('Рукой двигай мир, материал выбирай в ячейке слева');
   }
   function autosave() {
     if (title && !title.classList.contains('hide') && !G.dirty) { /* заставка: сохраняем как есть */ }

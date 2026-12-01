@@ -12,7 +12,7 @@ const Works = (function () {
   /* ---------- шахты ---------- */
   /* опора рамы входа: у пологой штольни — над первыми ступенями, у крутой шахты — на целой земле позади входа (впереди сразу спуск) */
   const gateX = (m) => (m.per || 6) <= 1 ? m.x0 - m.dir * 3 : m.x0 + m.dir * 3;
-  function mineNear(soc, x) { return mines.find((m) => m.soc === soc && Math.abs(m.x0 - x) < 40) || null; }
+  function mineNear(soc, x) { return mines.find((m) => m.soc === soc && !m.dry && Math.abs(m.x0 - x) < 40) || null; }
   function newMine(soc, x0, g, dir) { const m = { id: nextId++, soc, x0, g, dir, steps: [] }; mines.push(m); ver++; return m; }
   function addStep(m, x, y) { m.steps.push([x, y]); if (m.steps.length % 5 === 0 || m.steps.length === 1) ver++; }
   /* шахта держится на земле: рама входа без почвы под ней рушится (доски падают), балки и фонари хода без пола под ними

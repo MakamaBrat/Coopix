@@ -846,3 +846,17 @@ button.sdrow:hover{background:rgba(255,255,255,.06)}
 .svslot .svacts .btn{flex:1 1 0;min-width:0;padding:6px 6px;font-size:13px;justify-content:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .svslot .svacts .btn img{flex:0 0 auto}
 .slotsm .phead span{padding:0 40px;max-width:calc(100% - 70px);font-size:16px}
+
+/* ---------- 37: размер кисти в окне выбора, ползунок сдвига мира на телефоне ---------- */
+.pk-sizes{display:flex;align-items:center;gap:6px;margin:0 0 8px;flex-wrap:wrap}
+.pk-sizes .pk-sub{margin:0 4px 0 0}
+.pk-size{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 1px var(--line,rgba(255,255,255,.12));cursor:pointer}
+.pk-size i{display:block;border-radius:50%;background:#e8dcc8}
+.pk-size.on{background:linear-gradient(#6a4a2a,#4a3020);box-shadow:inset 0 0 0 2px var(--au1,#e8b54a)}
+.pk-size.on i{background:#fff6e6}
+.panbar{display:none;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(10px + env(safe-area-inset-bottom));width:min(72%,420px);height:26px;margin:0;z-index:6;-webkit-appearance:none;appearance:none;background:transparent;touch-action:none}
+.panbar::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:rgba(20,12,24,.55);box-shadow:inset 0 0 0 1px rgba(232,181,74,.45)}
+.panbar::-moz-range-track{height:6px;border-radius:3px;background:rgba(20,12,24,.55);box-shadow:inset 0 0 0 1px rgba(232,181,74,.45)}
+.panbar::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:20px;margin-top:-7px;border-radius:10px;background:linear-gradient(#f6d27a,#c98a2e);box-shadow:0 0 0 2px #2a1810,0 2px 6px rgba(0,0,0,.45)}
+.panbar::-moz-range-thumb{width:34px;height:20px;border:0;border-radius:10px;background:linear-gradient(#f6d27a,#c98a2e);box-shadow:0 0 0 2px #2a1810,0 2px 6px rgba(0,0,0,.45)}
+@media (max-width:900px),(pointer:coarse){ .panbar.show{display:block} }

@@ -3,3 +3,6 @@
 *.pem
 node_modules/
 .vercel/
+
+# рабочие планы скила planning-with-files
+.planning/
