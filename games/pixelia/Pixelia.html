@@ -983,6 +983,17 @@ html.mui #modal .phead>span{padding:0 6px!important;max-width:calc(100% - 46px)}
 .pk-item.hov{outline:2px solid #ffd86a;outline-offset:-2px;filter:brightness(1.18);transform:scale(1.06)}
 .slot.itemslot{touch-action:none}
 
+/* ---------- 43. Бегущая строка летописи (ui.js: tickerTick) — внизу, под ползунком сдвига мира ---------- */
+.ticker{position:absolute;left:50%;bottom:calc(5px + env(safe-area-inset-bottom));transform:translate(-50%,8px);display:flex;align-items:center;gap:7px;max-width:min(92vw,560px);box-sizing:border-box;
+  padding:4px 13px 4px 10px;border-radius:13px;background:rgba(34,16,36,.7);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:0 0 0 1px rgba(234,168,74,.5),0 4px 12px rgba(0,0,0,.35);
+  color:#f6e7cf;font-size:12.5px;font-weight:700;line-height:1.25;text-shadow:0 1px 0 rgba(0,0,0,.6);opacity:0;pointer-events:none;z-index:7}
+.ticker span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.ticker i{flex:0 0 8px;width:8px;height:8px;border-radius:2px;transform:rotate(45deg);background:#e8b04a;box-shadow:0 0 0 1px rgba(0,0,0,.45)}
+.ticker.show{animation:tkin 4.3s ease forwards}
+@keyframes tkin{0%{opacity:0;transform:translate(-50%,8px)}8%{opacity:1;transform:translate(-50%,0)}84%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-5px)}}
+/* ползунок чуть выше — строка летописи под ним */
+.panbar{bottom:calc(30px + env(safe-area-inset-bottom))!important}
+
 </style>
 </head>
 <body>
@@ -2606,9 +2617,9 @@ const Sim = (function () {
       else if (!ground) e.vy = Math.min(e.swim ? .6 : e.para ? .28 : 3.2, e.vy + (e.swim ? .04 : .2 * (ab.grav || 1)));
       else {
         if (e.vy > 1.1 && !e.dying) e.land = Math.min(12, 4 + Math.round(e.vy * 3));
-        { const fh = e.fallTop != null ? e.y - e.fallTop : 0; e.fallTop = null;   /* высота убивает: до 12 клеток не больно, дальше по 5 за клетку — с 32 насмерть */
-          if (fh > 6 && e.load) scatterLoad(e);   /* споткнулся с высоты с ношей — камни вылетают из рук */
-          if (fh > 12) { e.hp -= (fh - 12) * 5 / (ab.tough || 1); e.hurt = 14; if (!e.dying && e.hp > 0) e.stun = Math.max(e.stun, 12 + Math.min(40, fh)); } }
+        { const fh = e.fallTop != null ? e.y - e.fallTop : 0; e.fallTop = null;   /* высота убивает (с запасом — см. ниже) */
+          if (fh > 10 && e.load) scatterLoad(e);   /* упал с высоты с ношей — камни вылетают из рук */
+          if (fh > 20) { e.hp -= (fh - 20) * 3 / (ab.tough || 1); e.hurt = 14; if (!e.dying && e.hp > 0) e.stun = Math.max(e.stun, 12 + Math.min(40, fh)); } }   /* до 20 клеток не больно, дальше 3 за клетку — насмерть примерно с 53 */
         if (e.tumble > 0 && e.vy > .6 && !e.dying && !e.z && e.hp > 0) { e.ko = 84; e.stun = Math.max(e.stun, 84); e.tumble = 0; }   /* отбросило — лежит в нокдауне */
         e.vy = 0;
       }
@@ -5473,6 +5484,7 @@ const People = (function () {
   function init(canvas, W, H) { lay = canvas; lay.width = W * 2; lay.height = H * 2; lctx = lay.getContext('2d'); lctx.imageSmoothingEnabled = false; }
   /* значки над головой: сердце, сон, восклицание, разговор, нота, огонь (символы: x — цвет значка, w — белый, d — тёмный) */
   const EMO = {
+    rl_fam: { c: [255, 180, 90], g: ['..x..', '.xxx.', 'xxxxx', '.x.x.', '.xxx.'] }, rl_friend: { c: [255, 222, 70], g: ['..x..', 'xxxxx', '.xxx.', '.x.x.'] },   /* отношения к выбранному: семья — домик, друг — звезда */
     heart: { c: [255, 96, 128], g: ['.x.x.', 'xxxxx', 'xxxxx', '.xxx.', '..x..'] }, zzz: { c: [220, 235, 255], g: ['xxxx', '..x.', '.x..', 'xxxx'] },
     alert: { c: [255, 224, 64], g: ['.x.', '.x.', '.x.', '...', '.x.'] }, talk: { c: [255, 255, 255], g: ['xxxxxx', 'x.x.x.', 'xxxxxx', '.xx...'] },
     note: { c: [150, 220, 255], g: ['.xxx', '.x.x', '.x..', 'xx..', 'xx..'] }, fire: { c: [255, 150, 50], g: ['..x..', '.xxx.', 'xxxxx', 'xxxxx'] },
@@ -5523,6 +5535,7 @@ const People = (function () {
     if (typeof Flight !== 'undefined') Flight.draw(lctx, T, amb, ambKey, night);   /* площадки, корабли, гости, тарелка (за людьми) */
     /* порядок: кто на плечах — позади взрослого, кого несут на руках — впереди */
     const order = ents.filter((o) => o.rideOn != null).concat(ents.filter((o) => o.rideOn == null && o.heldBy == null && o.carriedBy == null), ents.filter((o) => o.heldBy != null || o.carriedBy != null));
+    const selE = selId !== null && relFn ? ents.find((q) => q.id === selId && !q.dying) : null;
     for (const e of order) {
       if (e.seed == null) e.seed = (Math.random() * 1000) | 0;
       if (!e.form) e.form = 'ref';
@@ -5600,6 +5613,10 @@ const People = (function () {
         lctx.fillStyle = col; lctx.fillRect(x, y - 3, 1, 1); lctx.fillRect(x - 1, y - 2, 3, 1); lctx.fillRect(x, y - 1, 1, 1);
         if (so && so.leader === e.id) { lctx.fillStyle = '#ffd23c'; lctx.fillRect(x, y - 2, 1, 1); }
       }
+      if (selE && e !== selE && !e.dying && !e.emo) {   /* значок: кем этот человек приходится выбранному */
+        const k = relFn(selE, e), g = k === 'mate' || k === 'crush' ? 'heart' : k === 'fam' ? 'rl_fam' : k === 'friend' ? 'rl_friend' : k === 'foe' ? 'angry' : null;
+        if (g && EMO[g]) { const o = EMO[g], bob = Math.round(Math.sin(T / 11 + e.seed) * 1); glyph(g, Math.round(cx) - (o.g[0].length >> 1), Math.round(top) - o.g.length - 1 + bob, k === 'crush' ? .7 : 1); }
+      }
       if (selId !== null && e.id === selId) {   /* стрелка над выбранным */
         const y = top - 10 + Math.round(Math.sin(T / 6) * 1.5); lctx.fillStyle = 'rgba(20,16,28,.9)'; lctx.fillRect(cx - 4, y - 1, 9, 3); lctx.fillRect(cx - 3, y + 2, 7, 2); lctx.fillRect(cx - 2, y + 4, 5, 2); lctx.fillRect(cx - 1, y + 6, 3, 1);
         lctx.fillStyle = '#ffd23c'; lctx.fillRect(cx - 3, y, 7, 1); lctx.fillRect(cx - 2, y + 1, 5, 2); lctx.fillRect(cx - 1, y + 3, 3, 1); lctx.fillRect(cx, y + 4, 1, 1);
@@ -5637,7 +5654,8 @@ const People = (function () {
     x.drawImage(sprite(e, NEUTRAL, 0, false, 0, null, 'i', e.z ? 1 : 0, 0), 0, 2, SW, 16, 1, 0, SW, 16);
     u = c.toDataURL(); if (faceCache.size > 400) faceCache.clear(); faceCache.set(key, u); return u;
   }
-  const api = { init, draw, icon, iconFor: iconOf, look, wear, festival, randomForm, FORMS, compose, sprite, animate, NEUTRAL, T: 0, setSel(id) { selId = id; }, setSocMark(v) { socMark = !!v; }, get canvas() { return lay; } };
+  let relFn = null;   /* кто кому кто (ui.js): над людьми — значок отношения к выбранному */
+  const api = { setRelFn(f) { relFn = f; }, init, draw, icon, iconFor: iconOf, look, wear, festival, randomForm, FORMS, compose, sprite, animate, NEUTRAL, T: 0, setSel(id) { selId = id; }, setSocMark(v) { socMark = !!v; }, get canvas() { return lay; } };
   return api;
 })();
 
@@ -7041,11 +7059,32 @@ const Life = (function () {
     avoidFire(e);
     if (e.task === 'chop' || e.task === 'fish' || e.task === 'build' || e.task === 'fire') { /* закончили: сбрасываем поле дела */ if (e.tt <= 1) { e.phase = null; e.done = false; e.bc = null; } }
   }
+  /* отношения на виду (раз в 10 с, по парам): взаимная крепкая дружба — «стали лучшими друзьями», взаимная вражда —
+     «стали заклятыми врагами» (в летопись по разу на пару); недруги рядом иногда мирятся — сходятся, жмут руки, обнимаются */
+  const BUSY = new Set(['fight', 'heal', 'bury', 'sleep', 'shaft', 'haul', 'wed', 'fl', 'arm', 'carrykid', 'quarrel', 'affair', 'propose']);
+  function bondScan() {
+    const L = S.ents.filter((e) => alive(e) && !e.z && e.rel && e.name && e.age >= 6 && !e.room);
+    let made = 0;
+    for (let i = 0; i < L.length && made < 2; i++) for (let j = i + 1; j < L.length && made < 2; j++) {
+      const a = L[i], b = L[j], ra = a.rel[b.id] || 0, rb = b.rel[a.id] || 0;
+      if (a.mate === b.id || a.par === b.id || b.par === a.id || a.par2 === b.id || b.par2 === a.id || (a.par != null && a.par === b.par)) continue;
+      const ba = a.bond || (a.bond = {}), bb = b.bond || (b.bond = {}), sc = Town.byId(a.soc);
+      if (ra >= 6 && rb >= 6 && ba[b.id] !== 'bff') { ba[b.id] = bb[a.id] = 'bff'; emote(a, 'heart', 120); emote(b, 'heart', 120); Town.note(a.name + ' и ' + b.name + ' стали лучшими друзьями', sc); plog(a, 'Лучший друг — ' + b.name); plog(b, 'Лучший друг — ' + a.name); made++; }
+      else if (ra <= -4 && rb <= -4 && ba[b.id] !== 'foe') { ba[b.id] = bb[a.id] = 'foe'; emote(a, 'angry', 120); emote(b, 'angry', 120); Town.note(a.name + ' и ' + b.name + ' стали заклятыми врагами', sc); made++; }
+      else if (ra < 0 && rb < 0 && ra > -4 && rb > -4 && ba[b.id] !== 'foe' && !a.fight && !b.fight && !a.sleep && !b.sleep && !BUSY.has(a.task) && !BUSY.has(b.task) && Math.abs(a.x - b.x) < 25 && Math.abs(a.y - b.y) < 6 && rf() < .08) {
+        pairUp(a, b, 'chat', 'Мирится с ', 260); a.greetWait = b.greetWait = true;   /* сошлись — жмут руки */
+        a.rel[b.id] = Math.max(1, ra + 4); b.rel[a.id] = Math.max(1, rb + 4); delete ba[b.id]; delete bb[a.id];
+        a.hugT = b.hugT = 80; a.hugWith = b.id; b.hugWith = a.id; emote(a, 'heart', 140); emote(b, 'heart', 140);
+        Town.note(a.name + ' и ' + b.name + ' помирились', sc); plog(a, 'Помирил' + (a.fem ? 'ась' : 'ся') + ' с ' + b.name); plog(b, 'Помирил' + (b.fem ? 'ась' : 'ся') + ' с ' + a.name); made++;
+      }
+    }
+  }
   function step(sim) {
     S = sim;
     /* память долгой игры: у ушедших из мира (похоронены, исчезли) стирается таблица отношений ко всем — она растёт как квадрат населения;
        имя, родители, пары, личная летопись и портрет для родословной и карточки остаются */
     if (S.frame % 600 === 37 && REG.size > 40) { const here = new Set(S.ents); for (const o of REG.values()) if (!here.has(o) && o.rel && !o._relGone && !o.away) { o.rel = {}; o._relGone = 1; o._pal = null; o._spr = null; } }
+    if (S.frame % 600 === 211 && HAS()) bondScan();
     if (typeof Arms !== 'undefined') Arms.step(S);
     if (typeof Works !== 'undefined') Works.step(S);
     if (typeof Flight !== 'undefined') Flight.step(S);
@@ -7319,7 +7358,7 @@ const Houses = (function () {
     const b = { id: nextId++, soc, x0: site.x0, g: site.g, nr, nf, w, style, roof, prog: 0, done: false, placed: 0, ver: 0, doors: {}, mask: '', name: '', cache: null, seed: (Math.random() * 1e6) | 0,
       rooms: roles.map((role, k) => ({ f: (k / nr) | 0, i: k % nr, role, owners: [] })) };
     /* эпоха (кампания): 0 — хижина каменного века (одна картинка, один этаж), 1 — дом с черепицей, 2 — современный дом */
-    b.tier = typeof Era !== 'undefined' && Era.on ? Era.tier() : (() => { const sc = typeof Town !== 'undefined' && Town.byId(soc); return sc && sc.tier != null ? sc.tier : 1; })(); b.kind = b.tier === 0 && nr === 1 ? 'hut' : b.tier === 2 ? 'modern' : null;   /* каменный век: маленький шалаш на одну комнату; огромная хижина-картинка (на несколько комнат) убрана — вместо неё обычный одноэтажный дом */
+    b.tier = typeof Era !== 'undefined' && Era.on ? Era.tier() : (() => { const sc = typeof Town !== 'undefined' && Town.byId(soc); return sc && sc.tier != null ? Math.max(1, sc.tier) : 1; })();   /* песочница — от деревянных домов */ b.kind = b.tier === 0 && nr === 1 ? 'hut' : b.tier === 2 ? 'modern' : null;   /* каменный век: маленький шалаш на одну комнату; огромная хижина-картинка (на несколько комнат) убрана — вместо неё обычный одноэтажный дом */
     if (b.kind === 'hut') b.hv = style === 'stone' ? 'cave' : (typeof Era !== 'undefined' && Era.idx === 0 ? 'hide' : 'straw');
     b.name = nameOf(b);
     level(b, site.gs, b.kind === 'hut' ? 38 : nf * FH + 2);
@@ -8085,7 +8124,7 @@ const Town = (function () {
     return best;
   }
   /* дом для нового общества: брошенный целый дом рядом (b.soc == null) — или место под первый маленький дом */
-  const eraT = (s) => typeof Era !== 'undefined' && Era.on ? Era.tier() : s && s.tier != null ? s.tier : 1;   /* песочница: эпоха своя у общины (новая — со стоянки шалашей); старые сохранения без неё — деревянные дома */
+  const eraT = (s) => typeof Era !== 'undefined' && Era.on ? Era.tier() : s && s.tier != null ? Math.max(1, s.tier) : 1;   /* песочница: сразу деревянные дома (шалаши и каменный век — только в прохождении), дальше по запасам — современные */
   function houseFor(group) {
     const cx = group.reduce((a, e) => a + e.x, 0) / group.length;
     let best = null, bd = 150;
@@ -8101,7 +8140,7 @@ const Town = (function () {
   let bandK = 0;
   function found(group, parent, hs, band) {
     const s = { id: nextId++, name: band ? (group.some((e) => e.form === 'pirate') ? 'Пиратская шайка ' : 'Орда ') + BNAMES[(bandK + ((Math.random() * BNAMES.length) | 0)) % BNAMES.length] : socName(), color: band ? BCOLORS[bandK++ % BCOLORS.length] : COLORS[(nextId - 2) % COLORS.length], roof: ROOFS[(nextId - 2) % ROOFS.length], barb: !!band, raidAt: 0,
-      leader: null, tier: 0, bank: 0, wood: 0, stone: 0, food: 12, water: 12, plan: null, born: dayStr(), short: 0, ticks: 0, rel: {}, war: {}, warT: {}, lost: 0 };
+      leader: null, tier: 1, bank: 0, wood: 0, stone: 0, food: 12, water: 12, plan: null, born: dayStr(), short: 0, ticks: 0, rel: {}, war: {}, warT: {}, lost: 0 };
     if (S && S.realism) {   /* реализм: запасы — только то, что люди принесли в мешках (из пустоты ничего) */
       s.food = s.water = 0; for (const e of group) { const st = e.stash; if (!st) continue; for (const k of ['food', 'water', 'wood', 'stone']) s[k] += st[k] || 0; e.stash = null; }
     }
@@ -12084,6 +12123,8 @@ const MNA_PI = {"pair": 0, "crowd": 1, "grad": 4, "flag": 8, "scroll": 9, "crown
     if (e.mate === o.id || e.par === o.id || o.par === e.id || e.par2 === o.id || o.par2 === e.id || sibling(e, o)) return 'fam';
     const r = e.rel[o.id] || 0; if (r < 0) return 'foe'; if (r >= 2) return 'friend'; if (r > 0) return 'known'; return 'none';
   }
+  /* для значков над людьми: супруг, влюблённость, семья, друг (≥2), недруг (<0) */
+  if (People.setRelFn) People.setRelFn((a, b) => { if (a.mate === b.id) return 'mate'; if (a.crush === b.id || b.crush === a.id) return 'crush'; const g = relGroup(a, b); return g === 'fam' || g === 'friend' || g === 'foe' ? g : null; });
   const GROUPS = [['fam', 'Семья', 'pair'], ['friend', 'Друзья', 'heart'], ['known', 'Знакомые', 'a_talk'], ['foe', 'Недруги', 'm_angry'], ['none', 'Не знакомы', 'search']];
   function hearts(v) { const n = Math.max(0, Math.min(5, Math.round(v))), bad = Math.max(0, Math.min(5, Math.round(-v))); return bad ? '<i class="hb">' + '✕'.repeat(bad) + '</i>' : '<i class="hf">' + '♥'.repeat(n) + '</i><i class="he">' + '♥'.repeat(5 - n) + '</i>'; }
   function mutual(e, o) {
@@ -12113,6 +12154,21 @@ const MNA_PI = {"pair": 0, "crowd": 1, "grad": 4, "flag": 8, "scroll": 9, "crown
   function sigOf() {
     const ids = Sim.ents.filter((e) => !e.z && !e.dying).map((e) => e.id + (e.dying ? 'd' : '') + ':' + (e.soc || 0) + (e.prof || '') + (e.home ? 'h' : '')).join(',');
     return pv.tab + '|' + pv.flt + '|' + (pv.tab === 'soc' ? Town.socs.map((s) => s.id + ':' + s.leader + JSON.stringify(s.war || {})).join(',') + '|' + Houses.list.map((b) => b.id + (b.done ? 'd' : '')).join(',') : pv.tab === 'log' ? Town.log.length + (Town.log[0] || {}).txt : ids + '|' + Town.socs.map((s) => s.leader).join(','));
+  }
+  /* бегущая строка летописи: новые записи по одной выплывают внизу под ползунком (~4 с) и тают. Крупные события и так
+     всплывают сверху — здесь их нет. После загрузки или нового мира старое не проигрывается */
+  const ticker = h('div', 'ticker'); ticker.setAttribute('aria-live', 'polite'); $('#app').appendChild(ticker);
+  let tkSeen = null, tkQ = [], tkBusy = 0;
+  function tickerTick() {
+    if (!title.classList.contains('hide') || typeof Town === 'undefined') return;
+    const L = Town.log; if (!L.length) { tkSeen = null; return; }
+    if (tkSeen === null || L.indexOf(tkSeen) < 0) { tkSeen = L[0]; return; }
+    const fresh = []; for (const it of L) { if (it === tkSeen) break; if (!it.big) fresh.push(it); }
+    tkSeen = L[0]; if (fresh.length) tkQ = tkQ.concat(fresh.reverse()).slice(-4);
+    if (performance.now() < tkBusy || !tkQ.length || openedPanel) return;
+    const it = tkQ.shift(); ticker.innerHTML = '';
+    const dot = h('i'); if (it.c) dot.style.background = it.c; ticker.append(dot, h('span', '', it.txt));
+    ticker.classList.remove('show'); void ticker.offsetWidth; ticker.classList.add('show'); tkBusy = performance.now() + 4300;
   }
   let chronN = 0;
   function pChron(body) { const box = h('div', 'pbox'); body.appendChild(box); logView(box); chronN = Town.log.length; }
@@ -13134,7 +13190,7 @@ const MNA_PI = {"pair": 0, "crowd": 1, "grad": 4, "flag": 8, "scroll": 9, "crown
     Sim.tod = Sky.time;
     if (cardEnt) { if (Sim.ents.indexOf(cardEnt) < 0) closeCard(); else { if (frameN % 6 === 0) cardText(); placeCard(); } }
     if (frameN % 45 === 0) checkGoals();
-    if (frameN % 30 === 0) pvTick();
+    if (frameN % 30 === 0) { pvTick(); tickerTick(); }
     if (frameN % 20 === 0 && noticeAcc && !ptr.down) { if (noticeAcc.n > 24 && Life.notice) Life.notice(noticeAcc.x, noticeAcc.y, noticeAcc.n, noticeAcc.id); noticeAcc = null; }
     if (frameN % 20 === 0) seasonTick();
     if (frameN % 20 === 0 && openedPanel === 'weather' && timeUI && !timeUI.drag) timeUI.showT();

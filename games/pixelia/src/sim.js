@@ -1469,9 +1469,9 @@ const Sim = (function () {
       else if (!ground) e.vy = Math.min(e.swim ? .6 : e.para ? .28 : 3.2, e.vy + (e.swim ? .04 : .2 * (ab.grav || 1)));
       else {
         if (e.vy > 1.1 && !e.dying) e.land = Math.min(12, 4 + Math.round(e.vy * 3));
-        { const fh = e.fallTop != null ? e.y - e.fallTop : 0; e.fallTop = null;   /* высота убивает: до 12 клеток не больно, дальше по 5 за клетку — с 32 насмерть */
-          if (fh > 6 && e.load) scatterLoad(e);   /* споткнулся с высоты с ношей — камни вылетают из рук */
-          if (fh > 12) { e.hp -= (fh - 12) * 5 / (ab.tough || 1); e.hurt = 14; if (!e.dying && e.hp > 0) e.stun = Math.max(e.stun, 12 + Math.min(40, fh)); } }
+        { const fh = e.fallTop != null ? e.y - e.fallTop : 0; e.fallTop = null;   /* высота убивает (с запасом — см. ниже) */
+          if (fh > 10 && e.load) scatterLoad(e);   /* упал с высоты с ношей — камни вылетают из рук */
+          if (fh > 20) { e.hp -= (fh - 20) * 3 / (ab.tough || 1); e.hurt = 14; if (!e.dying && e.hp > 0) e.stun = Math.max(e.stun, 12 + Math.min(40, fh)); } }   /* до 20 клеток не больно, дальше 3 за клетку — насмерть примерно с 53 */
         if (e.tumble > 0 && e.vy > .6 && !e.dying && !e.z && e.hp > 0) { e.ko = 84; e.stun = Math.max(e.stun, 84); e.tumble = 0; }   /* отбросило — лежит в нокдауне */
         e.vy = 0;
       }
