@@ -8,7 +8,7 @@ import base64, hashlib, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from upload_games import env, req, ROOT
 
-ACCESS = "link"
+ACCESS = "public"   # с 01.12 — в каталоге магазина для всех (по просьбе пользователя)
 D = os.path.join(ROOT, "games", "pixelia")
 
 subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "build_pixelia.py")], check=True)
