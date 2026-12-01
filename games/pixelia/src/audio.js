@@ -70,15 +70,35 @@ const Snd = (function () {
   const mb = {}; let mGroup = null, mSrc = null, mGain = null, mNext = 0, mLast = null, mLoading = false;
   const MVOL = .5;
   function mStop(fade) {
-    if (!mSrc) return; const s = mSrc, g = mGain, t = ctx.currentTime; mSrc = null; mGain = null;
-    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); try { s.stop(t + fade + .05); } catch (er) { /* уже остановлен */ }
+    if (!mSrc) return; const L = mSrc, g = mGain, t = ctx.currentTime; mSrc = null; mGain = null;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade);
+    for (const s of L) { try { s.stop(t + fade + .05); } catch (er) { /* уже остановлен или ещё не начался */ } }
+  }
+  /* куски трека с повтором (SFXL — точки повтора из build_pixelia_sfx.py): до конца куска, потом кусок ещё раз, пока трек
+     не станет вдвое длиннее, потом концовка. Склейки мягкие: следующий кусок входит на XF раньше и с тем же смещением назад,
+     так что в точке склейки обе части звучат с одного и того же места музыки */
+  function mSegs(key, dur) {
+    const L = typeof SFXL !== 'undefined' && SFXL[key];
+    if (!L || !(L[1] > L[0] + 3 && L[1] < dur)) return [[0, dur]];
+    const [ls, le] = L, out = [[0, le]]; let total = le;
+    while (total + (le - ls) < dur * 2 - (dur - le)) { out.push([ls, le - ls]); total += le - ls; }
+    out.push([ls, dur - ls]); return out;
   }
   function mPlay(key) {
     const go = (buf) => {
       if (mGroup === null || !key.startsWith(mGroup)) return;
-      const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = buf; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(MVOL, t + 3);
-      s.connect(g); g.connect(master); s.start(); mSrc = s; mGain = g; mLast = key;
-      s.onended = () => { if (mSrc === s) { mSrc = null; mGain = null; mNext = performance.now() + (mGroup === 'day' ? 6000 + Math.random() * 8000 : 4000 + Math.random() * 6000); } };   /* короткая пауза между треками */
+      const g = ctx.createGain(), t0 = ctx.currentTime + .05, XF = .06, segs = mSegs(key, buf.duration), list = [];
+      g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(MVOL, t0 + 3); g.connect(master);
+      let tEnd = t0, s = null;
+      segs.forEach(([off, len], k) => {
+        const first = k === 0, last = k === segs.length - 1, st = first ? t0 : tEnd - XF, so = first ? off : Math.max(0, off - XF), sl = first ? len : len + XF;
+        s = ctx.createBufferSource(); const sg = ctx.createGain(); s.buffer = buf; s.connect(sg); sg.connect(g);
+        sg.gain.setValueAtTime(first ? 1 : 0, st); if (!first) sg.gain.linearRampToValueAtTime(1, st + XF);
+        if (!last) { sg.gain.setValueAtTime(1, st + sl - XF); sg.gain.linearRampToValueAtTime(0, st + sl); }
+        s.start(st, so, sl); list.push(s); tEnd = st + sl;
+      });
+      mSrc = list; mGain = g; mLast = key;
+      s.onended = () => { if (mSrc === list) { mSrc = null; mGain = null; mNext = performance.now() + (mGroup === 'day' ? 6000 + Math.random() * 8000 : 4000 + Math.random() * 6000); } };   /* короткая пауза между треками */
     };
     if (mb[key]) { go(mb[key]); return; }
     mLoading = performance.now();   /* зависшая загрузка сбрасывается через 10 с */
@@ -94,5 +114,5 @@ const Snd = (function () {
     const pick = L.length > 1 ? L.filter((k) => k !== mLast) : L;
     mPlay(pick[(Math.random() * pick.length) | 0]);
   }
-  return { init, resume, update, sfx, jingle, music, get track() { return mSrc ? mLast : null; }, set on(v) { on = !!v; }, get on() { return on; } };
+  return { init, resume, update, sfx, jingle, music, get track() { return mSrc ? mLast : null; }, get trackLen() { return mSrc && mb[mLast] ? mSegs(mLast, mb[mLast].duration).reduce((a, q) => a + q[1], 0) : 0; }, set on(v) { on = !!v; }, get on() { return on; } };
 })();
