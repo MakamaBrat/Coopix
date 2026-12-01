@@ -2009,30 +2009,28 @@ const Sim = (function () {
   /* трещины: большой кусок без опоры (не держится за край мира, дно, гранит, постройки) не висит вечно — время от
      времени трескается, и снизу откалываются обломки по 20–60 клеток; чем тяжелее кусок, тем чаще. Мелочь до 6 клеток
      падает сразу (tidyBand). Кусок больше 6000 клеток не проверяется (shortcut: огромные пещеры держатся сами) */
-  const CRACK_MAX = 6000, CRACK_DEEP = 7000;   /* shortcut: массив больше 7000 клеток нутра считается держащимся — иначе проверка тормозит; переделать на разметку раз в несколько секунд, если понадобится */
-  const INN = [-1, 1, -W, W, -2, 2, -2 * W, 2 * W, -W - 1, -W + 1, W - 1, W + 1];
-  function inner(i) { for (let k = 0; k < 12; k++) { const j = i + INN[k]; if (j < 0 || j >= W * H || !solidish(type[j]) || fl[j]) return false; } return true; }
+  const CRACK_MAX = 6000;
   /* вес: камень под толщей грунта ломается, если это тонкая колонна (до 5 клеток) или перемычка над пустотой; чем выше
      толща над ним, тем чаще (от 25 клеток). Обломки падают, грунт сверху сползает в пустоты. Гранит, дома, крепь не ломаются */
   const STRONG = { [STONE]: 25, [GLASS]: 18, [ICE]: 16, [METAL]: 70 };
   function crushStep() {
     let done = 0;
     for (let k = 0; k < 20 && done < 4; k++) {
-      const x = 3 + ((rnd() * (W - 6)) | 0); let h = 0;
+      const x = 3 + ((rnd() * (W - 6)) | 0); let h = 0, pw = 0;
       for (let y = 2; y < H - 3; y++) {
         const i = y * W + x, t = type[i];
-        if (!solidish(t) || fl[i]) { h = 0; continue; }
-        h++;
-        const lim = STRONG[t]; if (!lim || h < lim) continue;
+        if (!solidish(t) || fl[i]) { h = 0; pw = 0; continue; }
+        h++; if (KIND[t] === K.POWDER) pw++;
+        const lim = STRONG[t]; if (!lim || pw < lim) continue;   /* груз — только насыпь сверху (земля, песок…): каменная балка на ножках стоит */
         let span = 0; if (type[i + W] === AIR) { span = 1; for (let d = 1; d <= 6 && type[i + W - d] === AIR; d++) span++; for (let d = 1; d <= 6 && type[i + W + d] === AIR; d++) span++; }
-        const over = span >= (h > 60 ? 2 : 3);   /* перемычка над пустотой (под большой толщей хватает и узкой) */
+        const over = span >= (pw > 60 ? 2 : 3);   /* перемычка над пустотой (под большой толщей хватает и узкой) */
         let w = 1; for (let d = 1; d <= 12 && solidish(type[i - d]) && !fl[i - d]; d++) w++; for (let d = 1; d <= 12 && solidish(type[i + d]) && !fl[i + d]; d++) w++;
-        if (!over && w > 3 + h / 12) continue;   /* колонна тоньше, чем выдерживает груз: под 100 клетками — до 11 */
-        const load = Math.min(1, (h - lim) / 70 + .15);
+        if (!over && w > 3 + pw / 12) continue;   /* колонна тоньше, чем выдерживает груз: под 100 клетками — до 11 */
+        const load = Math.min(1, (pw - lim) / 70 + .15);
         if (rnd() > load * .6 || anchored(i)) continue;
         if (typeof Works !== 'undefined' && Works.mines.some((m) => Math.abs(m.x0 - x) < 80 && m.steps.some(([sx, sy]) => Math.abs(sx - x) <= 5 && Math.abs(sy - y) <= 20))) continue;   /* шахты держит крепь */
         for (const j of [i, i - 1, i + 1]) if (KIND[type[j]] === K.SOLID && !fl[j] && !anchored(j)) launch(j, (rnd() - .5) * .4, .2);
-        crackSfx(Math.min(.45, .2 + h / 250)); S.shake = Math.max(S.shake, Math.min(3, h / 40));
+        crackSfx(Math.min(.45, .2 + pw / 250)); S.shake = Math.max(S.shake, Math.min(3, pw / 40));
         done++; break;
       }
     }
@@ -2141,43 +2139,21 @@ const Sim = (function () {
       const x = 2 + ((rnd() * (W - 4)) | 0); let i0 = -1;   /* низ куска: по столбцу сверху вниз — твёрдое, под ним воздух */
       for (let y = 2 + ((rnd() * (H - 6)) | 0); y < H - 3; y++) { const i = y * W + x; if (KIND[type[i]] === K.SOLID && !fl[i] && type[i + W] === AIR) { i0 = i; break; } }
       if (i0 < 0 || anchored(i0)) continue;
-      const seen = new Uint8Array(W * H); let held = false, comp;
-      /* прочность: держит только толща — путь к опоре ищется по «нутру» (клетки, у которых всё твёрдое на 2 клетки вокруг),
-         так перемычки тоньше 5 клеток опорой не считаются и кусок на «ниточках» трескается; тонкий кусок (нутра нет) —
-         по обычной связности */
-      let seed = -1;
-      for (let k2 = 1; k2 <= 6; k2++) { const j = i0 - k2 * W; if (j < 3 * W || !solidish(type[j])) break; if (inner(j)) { seed = j; break; } }
-      if (seed >= 0) {
-        const q = [seed]; comp = [seed]; seen[seed] = 1;
-        for (let h = 0; h < q.length && !held; h++) {
-          const c = q[h];   /* в ширину: опора ищется по кругу, ближняя находится быстро */
-          for (const j of [c - 1, c + 1, c - W, c + W]) {
-            if (seen[j]) continue; seen[j] = 1;
-            if (anchored(j)) { held = true; break; }
-            if (!inner(j)) continue;
-            comp.push(j); q.push(j); if (comp.length > CRACK_DEEP) { held = true; break; }
-          }
-        }
-      } else {
-        const q = [i0]; comp = [i0]; seen[i0] = 1;
-        while (q.length && !held) {
-          const c = q.pop();
-          for (const j of [c - 1, c + 1, c - W, c + W]) {
-            if (seen[j] || !solidish(type[j]) || fl[j]) continue;
-            seen[j] = 1; if (anchored(j)) { held = true; break; }
-            comp.push(j); q.push(j); if (comp.length > CRACK_MAX) { held = true; break; }
-          }
+      /* держится всё, что хоть как-то соединено с опорой (край мира, дно, гранит, дома, крепь); тонкие перемычки под грузом
+         ломает crushStep */
+      const seen = new Uint8Array(W * H), q = [i0], comp = [i0]; seen[i0] = 1; let held = false;
+      while (q.length && !held) {
+        const c = q.pop();
+        for (const j of [c - 1, c + 1, c - W, c + W]) {
+          if (seen[j] || !solidish(type[j]) || fl[j]) continue;
+          seen[j] = 1; if (anchored(j)) { held = true; break; }
+          comp.push(j); q.push(j); if (comp.length > CRACK_MAX) { held = true; break; }
         }
       }
       if (held || comp.length <= 6 || rnd() > Math.min(.6, comp.length / 1500 + .3)) continue;
       /* обломок: от случайной нижней клетки куска вверх и в стороны, 20–60 клеток */
       if (rnd() < .3) {   /* оползень: кусок отрывается целиком и падает одной глыбой, сохраняя форму */
-        let cells = comp;
-        if (seed >= 0) {   /* нашли только «нутро» — добираем края куска на 2 клетки (перемычки при этом рвутся) */
-          const set = new Set(comp); let ring = comp;
-          for (let d = 0; d < 2; d++) { const nx = []; for (const c of ring) for (const j of [c - 1, c + 1, c - W, c + W]) if (!set.has(j) && solidish(type[j]) && !fl[j] && !anchored(j)) { set.add(j); nx.push(j); } ring = nx; }
-          cells = [...set];
-        }
+        const cells = comp;
         if (cells.length >= 30 && cells.length <= 4000 && S.chunks.length < 8) { makeChunk(cells, (rnd() - .5) * .3); sfx('crack', 1); S.shake = Math.max(S.shake, Math.min(6, cells.length / 80)); done++; continue; }
         if (cells.length <= 4000 && nf + cells.length < MAXF) {
           cells.sort((p, q) => q - p);   /* снизу вверх: нижние клетки двигаются первыми, верхние следом — глыба летит цельной */
