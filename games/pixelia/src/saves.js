@@ -5,6 +5,7 @@
    Строка для слота: JSON → gzip (CompressionStream) → base64 с меткой «PXG1:» (без gzip — «PXJ1:»).
    restore() возвращает всё назад; если мир другого размера (другой экран), клетки пересэмплируются, остальное масштабируется.
    Текущие дела людей не сохраняются: после загрузки каждый выбирает новое (кто спал — ляжет снова).
+   Слот 1 в каждом режиме — автосохранение последней игры (ui.js: autoSlot), слоты 2 и 3 — ручные.
    Слоты: в магазине — облако (сообщения маркету {coopix:"slots"}; по три слота в режиме, все
    бесплатные); вне магазина — память браузера, все слоты открыты. */
 const SaveKit = (function () {
@@ -124,6 +125,12 @@ const SaveKit = (function () {
     if (!data) throw new Error('empty');
     return decode(data);
   }
+  /* перенос сохранения из слота в слот как есть (без распаковки): старое ручное сохранение из слота 1 уезжает в свободный, слот 1 — под автосохранение */
+  async function copy(from, to, meta) {
+    if (cloud) { const r = await ask('get', { slot: from }); if (!r.ok || !r.data) throw new Error(r.err || 'empty'); const w = await ask('put', { slot: to, data: r.data, name: meta.name, info: meta.info, thumb: meta.thumb }); if (!w.ok) throw new Error(w.err || 'err'); return; }
+    const d = ls.get(from); if (!d) throw new Error('empty'); if (!ls.set(to, d)) throw new Error('no_space');
+    const idx = localIndex(); idx[to] = Object.assign({}, idx[from]); ls.set('index', JSON.stringify(idx));
+  }
   async function del(slot) {
     if (cloud) { const r = await ask('del', { slot }); if (!r.ok) throw new Error(r.err || 'err'); return; }
     ls.del(slot); const idx = localIndex(); delete idx[slot]; ls.set('index', JSON.stringify(idx));
@@ -137,5 +144,5 @@ const SaveKit = (function () {
       setTimeout(() => { if (buyWait) { buyWait = null; res({ ok: false, err: 'timeout' }); } }, 180000);
     });
   }
-  return { snapshot, restore, encode, decode, list, put, get, del, buy, mode, cloud, MODES, MAXN, PRICE: 10 };
+  return { AUTO: 'Автосохранение', snapshot, restore, encode, decode, list, put, get, copy, del, buy, mode, cloud, MODES, MAXN, PRICE: 10 };
 })();

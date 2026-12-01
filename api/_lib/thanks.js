@@ -211,16 +211,25 @@ export function createBot({ store, botToken, tgApi, tgPhoto = null, notify, log,
   /* игровой бот (у каждой игры свой): на /start — карточка его игры (обложка, название, описание) и кнопка «Играть».
      Кнопка — web_app на адрес маркета: мини-приложение открывается от имени этого бота, и маркет сразу запускает его игру
      (бот отмечен в админке «запускать отдельно» или игра «только по ссылке» — тогда адрес …/<игра>R). Без адреса сайта — ссылка t.me/<бот>?startapp */
+  /* описание для карточки: вдвое короче — первые целые предложения, пока текст не больше ~половины исходного
+     (всегда хотя бы одно; не длиннее 320 знаков) */
+  function shortDesc(desc) {
+    const d = String(desc || "").replace(/\s+/g, " ").trim(); if (!d) return "";
+    const parts = d.match(/[^.!?…]+[.!?…]+["»)]*|[^.!?…]+$/g) || [d];
+    let out = ""; for (const p of parts) { const nx = (out + " " + p.trim()).trim(); if (out && (nx.length > 320 || nx.length > d.length * .55)) break; out = nx; }
+    return out.length > 320 ? out.slice(0, 319).replace(/\s+\S*$/, "") + "…" : out;
+  }
   async function gameStart(gb, msg, site) {
     const api = tgApiFor(gb.token), photo = tgPhotoFor ? tgPhotoFor(gb.token) : null, chat_id = msg.chat.id;
     const g = gb.game_id ? await store.getGame(gb.game_id) : null;
     if (!g || g.access === "off") { await api("sendMessage", { chat_id, text: "Игра скоро появится здесь. Загляните чуть позже!" }); return; }
     const link = g.access === "link", path = link ? `${g.id}R` : gameSlug(g);
     const btn = site ? { text: "▶️ Играть", web_app: { url: `${site}/${path}` } } : { text: "▶️ Играть", url: `https://t.me/${gb.id}?startapp=${link ? g.id + "R" : g.id}` };
-    const reply_markup = { inline_keyboard: [[btn]] };
+    const market = await botUser();   // бот магазина: вторая кнопка и строка «Все игры — @…»
+    const reply_markup = { inline_keyboard: [[btn], [{ text: "🛒 Все игры Coopix", url: `https://t.me/${market}` }]] };
     const t = String(msg.text ?? "").trim();
     if (!/^\/(start|play)(@\w+)?(\s|$)/i.test(t)) { await api("sendMessage", { chat_id, text: `Чтобы играть в «${g.title}», нажмите кнопку ниже.`, reply_markup }); return; }
-    const d = String(g.description || "").trim(), caption = `<b>${esc(g.title)}</b>${d ? "\n" + esc(d.slice(0, 600)) + (d.length > 600 ? "…" : "") : ""}\n\nНажмите «Играть» — игра откроется прямо в Telegram.`;
+    const d = shortDesc(g.description), caption = `<b>${esc(g.title)}</b>${d ? "\n" + esc(d) : ""}\n\n▶️ Играть — прямо в Telegram. Все игры — @${market}`;
     let img = null;
     if (photo) { try { img = (await store.gameCover(g.id))?.cover_img; } catch { /* без обложки */ } }
     const m = /^data:image\/jpeg;base64,(.+)$/.exec(img || "");

@@ -101,7 +101,7 @@ const Life = (function () {
   /* добыча из рук — в запасы общества: камень, железо (в казну, как раньше) */
   const loadN = (e) => { let n = 0; if (e.load) for (const k in e.load) n += e.load[k] || 0; return n; };
   function depositLoad(e) {
-    const ld = e.load; if (!ld) return; e.load = null; if (e.hold && e.hold.k === 'ore') e.hold = null;
+    const ld = e.load; if (!ld) return; e.load = null; e.haulTry = 0; if (e.hold && e.hold.k === 'ore') e.hold = null;
     const sc = HAS() && Town.byId(e.soc), NM = { stone: 'камня', metal: 'железа', wood: 'дерева', food: 'еды' }, got = [];
     for (const k in ld) { const n = ld[k]; if (!n) continue; got.push(n + ' ' + (NM[k] || k)); if (!sc) { e.stash = e.stash || {}; e.stash[k] = (e.stash[k] || 0) + n; } else if (k === 'metal') sc.bank += n; else Town.give(e, k, n); }
     if (got.length) { emote(e, 'money', 70); if (S.sfx) S.sfx('pop', .5); plog(e, 'Сложил' + (e.fem ? 'а' : '') + ' в сундук общины: ' + got.join(', ')); }
@@ -806,9 +806,13 @@ const Life = (function () {
     const tod = S.tod === undefined ? .4 : S.tod, night = tod > .85 || tod < .2, dusk = tod > .7 && tod <= .85, kid = e.age < 14, elder = e.age >= 62;
     const hx = Math.floor(e.x);
     if (loadN(e) > 0 && !inWater(e)) {   /* с добычей — сначала домой, сложить в сундук */
-      const hh = HAS() && Town.homeOf(e), sc = HAS() && Town.byId(e.soc), tx = hh ? hh.b.x0 + hh.b.w / 2 : sc && Town.center(sc) || null;
+      if (e.task === 'haul' && e.tt > 0) return;   /* уже несёт — не перезапускать (иначе каждый кадр новый путь — мечется на месте) */
+      const hh = HAS() && Town.homeOf(e), sc = HAS() && Town.byId(e.soc), tx = sc && Town.center(sc);
       if (!e.hold || e.holdT == null || e.holdT <= 0) { e.hold = { k: 'ore' }; e.holdT = null; }
-      if (tx == null) { depositLoad(e); } else { start(e, 'haul', 'Несёт добычу домой в сундук', 2400, tx); e.dur = 40; return; }
+      e.haulTry = (e.haulTry || 0) + 1;
+      if (e.haulTry > 2 || (!hh && tx == null)) { depositLoad(e); e.haulTry = 0; }   /* дважды не дошёл (застрял) — складывает, где стоит, а не мечется */
+      else if (hh) { goRoom(e, { b: hh.b, r: hh.r, ri: e.home.r }, 'haul', 'Несёт добычу домой в сундук', 2400, 40); return; }   /* в свою комнату через дверь, как спать */
+      else { start(e, 'haul', 'Несёт добычу в общий сундук', 2400, tx); e.dur = 40; return; }
     }
     if (inWater(e) && !night) { const sx = shoreOf(e); if (sx != null) { start(e, 'shore', 'Плывёт к берегу', 1400, sx); e.dur = 2; return; } }   /* оказался в воде без дела (не купается) — сначала на берег */
     if (night && tod > .86 && tod < .93 && !kid && rf() < .08) { start(e, 'stars', 'Смотрит на звёзды', 300 + rr(200)); return; }
@@ -870,7 +874,7 @@ const Life = (function () {
         if (sc && sc.water < nm * 3) { const w3 = nearWater(e); if (w3) opts.push(['water', sc.water < nm ? 5 : 2.5, w3]); }
         if (typeof Works !== 'undefined' && !elder) { const gj = Works.gardenJob(e); if (gj) opts.push(['garden', (e.prof === 'farmer' ? 7 : 0) + (sc && sc.food < nm * 3 ? (sc.food < nm ? 4 : 2) : .5), gj]); }
         if (typeof Works !== 'undefined' && !elder && e.age >= 16 && ((e.seed | 0) % 3 === 0 || e.prof === 'farmer') && !dusk) { const bd = Works.birdNear(e.x, 90); if (bd && !S.ents.some((o) => o.task === 'hunt' && o.bird === bd.id) && (bd.vx > 0 ? bd.x < e.x + 30 : bd.x > e.x - 30)) opts.push(['hunt', sc && sc.food < nm * 3 ? 9 : 5, bd]); }   /* птица ещё не пролетела мимо */
-        if (e.prof === 'mason' && !elder) opts.push(['shaft', ores().some((o) => Math.abs(o.x - e.x) < 170) && !Works.mines.some((m) => m.soc === e.soc && m.ore && !m.done) ? 7 : nearStone(e) ? 1.2 : 4]);   /* есть залежь — шахтёр идёт к ней охотно */
+        if (e.prof === 'mason' && !elder && (!HAS() || Town.deepOK(Town.byId(e.soc)))) opts.push(['shaft', ores().some((o) => Math.abs(o.x - e.x) < 170) && !Works.mines.some((m) => m.soc === e.soc && m.ore && !m.done) ? 7 : nearStone(e) ? 1.2 : 4]);   /* есть залежь — шахтёр идёт к ней охотно */
         /* громоотвод за деревней: когда у общества есть дом и уже бывали грозы (иногда и просто так) */
         if (typeof Works !== 'undefined' && sc && !elder && nm >= 2 && rf() < .25 && !Works.rods.some((r) => r.soc === sc.id) && (sc.stone >= 3 || sc.bank >= 6) && Houses.list.some((b) => b.soc === sc.id && b.done)) { const rs = Works.rodSite(sc.id, Town.center(sc) || e.x); if (rs) opts.push(['rod', S.stats.lightning ? 6 : .8, rs]); }
       }

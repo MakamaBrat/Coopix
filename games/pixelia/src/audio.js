@@ -12,6 +12,8 @@ const Snd = (function () {
     } catch (e) { ctx = null; }
   }
   function resume() { if (ctx && ctx.state === 'suspended') ctx.resume(); }
+  /* телефон приостанавливает звук, когда сворачивают Telegram: любое касание и возврат на страницу его возобновляют (иначе музыка «пропадает») */
+  if (typeof document !== 'undefined') { document.addEventListener('pointerdown', () => { if (ctx) resume(); }, true); document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx) resume(); }); }
   let lastCrackle = 0, lastSplash = 0;
   function update(a, weather) {   /* большой огонь изредка потрескивает; остального фона нет */
     if (!ready || !on) return;
@@ -76,16 +78,17 @@ const Snd = (function () {
       if (mGroup === null || !key.startsWith(mGroup)) return;
       const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = buf; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(MVOL, t + 3);
       s.connect(g); g.connect(master); s.start(); mSrc = s; mGain = g; mLast = key;
-      s.onended = () => { if (mSrc === s) { mSrc = null; mGain = null; mNext = performance.now() + (mGroup === 'day' ? 20000 + Math.random() * 25000 : 8000 + Math.random() * 12000); } };   /* днём паузы длиннее — музыка не играет без перерыва */
+      s.onended = () => { if (mSrc === s) { mSrc = null; mGain = null; mNext = performance.now() + (mGroup === 'day' ? 6000 + Math.random() * 8000 : 4000 + Math.random() * 6000); } };   /* короткая пауза между треками */
     };
     if (mb[key]) { go(mb[key]); return; }
-    mLoading = true;
+    mLoading = performance.now();   /* зависшая загрузка сбрасывается через 10 с */
     fetch(SFXA[key]).then((r) => r.arrayBuffer()).then((a) => new Promise((res, rej) => ctx.decodeAudioData(a, res, rej))).then((buf) => { mb[key] = buf; mLoading = false; go(buf); }).catch(() => { mLoading = false; });
   }
   function music(group) {
     if (!ctx || !ready || typeof SFXA === 'undefined') return;
     if (!on) group = null;
-    if (group !== mGroup) { mGroup = group; mStop(4); mNext = performance.now() + (group === 'day' ? 6000 : 3000); }   /* рассвет: ночная гаснет, дневная входит чуть погодя */
+    if (group !== mGroup) { mGroup = group; mStop(4); mNext = performance.now() + (group === 'day' ? 3000 : 2000); }   /* рассвет: ночная гаснет, дневная входит чуть погодя */
+    if (mLoading && performance.now() - mLoading > 10000) mLoading = false;
     if (!group || mSrc || mLoading || performance.now() < mNext) return;
     const L = Object.keys(SFXA).filter((k) => k.startsWith(group) && /\d$/.test(k)); if (!L.length) return;
     const pick = L.length > 1 ? L.filter((k) => k !== mLast) : L;

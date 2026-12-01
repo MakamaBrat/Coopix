@@ -94,7 +94,7 @@ const Houses = (function () {
     const b = { id: nextId++, soc, x0: site.x0, g: site.g, nr, nf, w, style, roof, prog: 0, done: false, placed: 0, ver: 0, doors: {}, mask: '', name: '', cache: null, seed: (Math.random() * 1e6) | 0,
       rooms: roles.map((role, k) => ({ f: (k / nr) | 0, i: k % nr, role, owners: [] })) };
     /* эпоха (кампания): 0 — хижина каменного века (одна картинка, один этаж), 1 — дом с черепицей, 2 — современный дом */
-    b.tier = typeof Era !== 'undefined' ? Era.tier() : 1; b.kind = b.tier === 2 ? 'modern' : null;   /* огромные хижины-картинки убраны: в каменном веке — обычный одноэтажный дом */
+    b.tier = typeof Era !== 'undefined' && Era.on ? Era.tier() : (() => { const sc = typeof Town !== 'undefined' && Town.byId(soc); return sc && sc.tier != null ? sc.tier : 1; })(); b.kind = b.tier === 0 && nr === 1 ? 'hut' : b.tier === 2 ? 'modern' : null;   /* каменный век: маленький шалаш на одну комнату; огромная хижина-картинка (на несколько комнат) убрана — вместо неё обычный одноэтажный дом */
     if (b.kind === 'hut') b.hv = style === 'stone' ? 'cave' : (typeof Era !== 'undefined' && Era.idx === 0 ? 'hide' : 'straw');
     b.name = nameOf(b);
     level(b, site.gs, b.kind === 'hut' ? 38 : nf * FH + 2);
@@ -157,6 +157,18 @@ const Houses = (function () {
       if (t === E.LEAF || t === E.SPROUT || t === E.SEED || t === E.CONE || t === E.FSEED || (t === E.WOOD && A.aux[i] !== 0)) S.put(i, E.AIR);
     }
   }
+  /* стоит ли дом на земле: под фундаментом (на 2–7 клеток ниже пола) должна быть толща хотя бы под третью ширины.
+     Земля ссыпалась — дом рушится вместе с ней: деревянный — кусками, как развалины; шалаш — падает деревянной глыбой; фундамент тоже падает */
+  function grounded(b) { let cols = 0, ok = 0; for (let x = b.x0 + 1; x < b.x0 + b.w - 1; x += 2) { cols++; for (let y = b.g + 2; y <= b.g + 7; y++) if (solidCell(x, y)) { ok++; break; } } return ok >= cols * .35; }
+  function sink(b, onCollapse) {
+    for (let x = b.x0 - 1; x <= b.x0 + b.w; x++) for (let y = b.g - 1; y <= b.g + 2; y++) { const i = y * S.W + x, t = S.A.type[i]; if (x > 1 && x < S.W - 2 && t !== E.AIR && t !== E.WALL && (KIND[t] === K.SOLID || KIND[t] === K.POWDER)) S.launch(i, (Math.random() - .5) * .3, 0); }
+    if (b.kind === 'hut') {   /* шалаш: каркас из жердей падает одной глыбой */
+      remove(b); const cells = [], top = b.g - 10, cx = b.x0 + b.w / 2;
+      for (let y = top; y < b.g - 1; y++) { const hw = Math.round((y - top + 2) * b.w / 26); for (let x = Math.round(cx - hw); x <= Math.round(cx + hw); x++) { const i = y * S.W + x; if (x > 1 && x < S.W - 2 && y > 1 && S.A.type[i] === E.AIR) { S.put(i, E.WOOD); cells.push(i); } } }
+      if (cells.length && S.dropChunk) S.dropChunk(cells);
+    } else b.ruin = true;
+    if (onCollapse) onCollapse(b);
+  }
   function step(sim, onCollapse) {
     S = sim;
     if (S.frame % 120 === 7) for (const b of list) if (b.prog > 0 || b.done) clearPlants(b);
@@ -164,6 +176,7 @@ const Houses = (function () {
     debrisStep();
     for (let k = list.length - 1; k >= 0; k--) {
       const b = list[k];
+      if (S.frame % 60 === 41 && (b.done || b.prog > .3) && !b.ruin && !grounded(b)) { sink(b, onCollapse); if (list[k] !== b) continue; }
       if (b.ch && b.cache) {
         if (S.frame % 6 === 0) fireStep(b);
         if (S.frame % 30 === 11) floodStep(b);

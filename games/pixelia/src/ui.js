@@ -217,6 +217,7 @@
     { id: 'er', tip: 'Ластик', icon: () => Icons.ui('eraser'), act: toggleErase },
     { id: 'we', tip: 'Небо и погода', icon: () => Icons.ui('cloud'), act: () => openPanel('weather') },
     { id: 'pe', tip: 'Жители и общества', icon: () => UIA.icon['cat:people'] || (UIA.pi && UIA.pi.crowd) || People.icon('ref'), act: () => { pv.sel = null; openPanel('people'); } },
+    { id: 'lg', tip: 'Летопись', icon: () => (typeof MNA_PI !== 'undefined' && MNA['pi' + MNA_PI.scroll]) || (UIA.pi && UIA.pi.scroll) || Icons.ui('book'), act: () => openPanel('chron') },   /* летопись — своей кнопкой, правее «Жителей» */
     { id: 'un', tip: 'Отменить', icon: () => Icons.ui('undo'), act: () => undo() },
     { id: 'sp', tip: 'Скорость', icon: () => Icons.ui('speed'), act: () => { spIdx = (spIdx + 1) % speeds.length; G.speed = speeds[spIdx]; updateHud(); } },
     { id: 'pl', tip: 'Пауза: мир, галерея, настройки', icon: () => Icons.ui(G.paused ? 'play' : 'pause'), act: () => { if (openedPanel === 'world') { closePanel(); return; } G.paused = true; G.menuPause = true; openPanel('world'); } }   /* пауза = меню мира; закрыл меню — игра идёт дальше */
@@ -229,7 +230,7 @@
     slotEls.er.classList.toggle('on', G.sel === 't:ERASE' && !G.panMode); slotEls.mv.classList.toggle('on', !!G.panMode); slotEls.it.classList.toggle('dim', !!G.panMode || G.sel === 't:ERASE');   /* активно что-то одно: рука, ластик или предмет */
     slotEls.pl.classList.toggle('on', G.paused); slotEls.sp.classList.toggle('on', G.speed !== 1);
     { let rb = slotEls.pl.querySelector('.badge'); if (G.real) { if (!rb) { rb = h('span', 'badge rbadge'); slotEls.pl.appendChild(rb); } rb.textContent = 'Р'; } else if (rb) rb.remove(); }
-    slotEls.we.classList.toggle('on', openedPanel === 'weather' || G.weather > 0); slotEls.pe.classList.toggle('on', openedPanel === 'people');
+    slotEls.we.classList.toggle('on', openedPanel === 'weather' || G.weather > 0); slotEls.pe.classList.toggle('on', openedPanel === 'people'); slotEls.lg.classList.toggle('on', openedPanel === 'chron');
     let sb = slotEls.sp.querySelector('.badge'); if (!sb) { sb = h('span', 'badge'); slotEls.sp.appendChild(sb); } sb.textContent = '×' + G.speed;
     { const t = G.speed > 1 ? 'Скорость ×' + G.speed + ' — нажми для обычной' : 'Скорость ×1 — нажми, чтобы ускорить'; slotEls.sp.title = t; slotEls.sp.setAttribute('aria-label', t); const p = G.paused ? 'Продолжить' : 'Пауза: мир, галерея, настройки'; slotEls.pl.title = p; slotEls.pl.setAttribute('aria-label', p); slotEls.pl.setAttribute('aria-pressed', G.paused ? 'true' : 'false'); }
     { let wb = slotEls.we.querySelector('.badge'); if (!wb) { wb = h('span', 'badge'); slotEls.we.appendChild(wb); } const q = SEASON[Sky.Y.season]; wb.textContent = ''; wb.className = 'badge sdot'; wb.style.background = q.c; slotEls.we.title = 'Небо и погода · ' + q.n; slotEls.we.setAttribute('aria-label', slotEls.we.title); }
@@ -399,9 +400,10 @@
     return null;
   }
   function pPeople(body) {
+    if (pv.tab === 'log') pv.tab = 'list';   /* летопись теперь своей кнопкой */
     pvLive = []; pvSig = sigOf();
     const tabs = h('div', 'ptabs');
-    [['list', 'Жители', 'pair'], ['soc', 'Общества', 'flag'], ['log', 'Летопись', 'scroll'], ['rod', 'Род', 'crown']].forEach(([k, t, ic]) => {
+    [['list', 'Жители', 'pair'], ['soc', 'Общества', 'flag'], ['rod', 'Род', 'crown']].forEach(([k, t, ic]) => {
       const b = h('button', 'ptab' + (pv.tab === k ? ' on' : '') + (k === 'rod' ? ' ptab-ico' : '')); b.appendChild(icon(ic)); if (k === 'rod') { b.title = 'Родословная: все, кто продолжил род'; b.setAttribute('aria-label', 'Родословная'); } else b.appendChild(h('span', '', t));   /* «Род» — неприметная вкладка-значок */
       b.onclick = k === 'rod' ? () => { Snd.sfx('tap'); openTree(); } : () => { pv.tab = k; pv.sel = null; Snd.sfx('tap'); openPanel('people', true); }; tabs.appendChild(b);
     });
@@ -416,7 +418,10 @@
     const ids = Sim.ents.filter((e) => !e.z && !e.dying).map((e) => e.id + (e.dying ? 'd' : '') + ':' + (e.soc || 0) + (e.prof || '') + (e.home ? 'h' : '')).join(',');
     return pv.tab + '|' + pv.flt + '|' + (pv.tab === 'soc' ? Town.socs.map((s) => s.id + ':' + s.leader + JSON.stringify(s.war || {})).join(',') + '|' + Houses.list.map((b) => b.id + (b.done ? 'd' : '')).join(',') : pv.tab === 'log' ? Town.log.length + (Town.log[0] || {}).txt : ids + '|' + Town.socs.map((s) => s.leader).join(','));
   }
+  let chronN = 0;
+  function pChron(body) { const box = h('div', 'pbox'); body.appendChild(box); logView(box); chronN = Town.log.length; }
   function pvTick() {
+    if (openedPanel === 'chron' && Town.log.length !== chronN) { const pb = panel.querySelector('.pbody'), st = pb ? pb.scrollTop : 0; openPanel('chron', true); const nb = panel.querySelector('.pbody'); if (nb) nb.scrollTop = st; return; }   /* новая запись — окно обновляется */
     if (openedPanel !== 'people') return;
     const s = sigOf();
     if (s !== pvSig && performance.now() - pvTouch > 1500) { const pb = panel.querySelector('.pbody'), st = pb ? pb.scrollTop : 0; openPanel('people', true); const nb = panel.querySelector('.pbody'); if (nb) nb.scrollTop = st; return; }
@@ -807,14 +812,14 @@
     if (!force && openedPanel === name) { closePanel(); return; }
     if (G.menuPause && name !== 'world') { G.menuPause = false; G.paused = false; }
     closePicker(); openedPanel = name; panel.innerHTML = ''; panel.dataset.kind = name;
-    const titles = { fly: 'Небо и полёты', era: 'Кампания', elements: 'Элементы', brush: 'Кисть', weather: 'Небо и погода', world: 'Мир', goals: G.camp ? 'Цели дня' : 'Мудрец', settings: 'Настройки', people: 'Жители' };
+    const titles = { fly: 'Небо и полёты', era: 'Кампания', elements: 'Элементы', brush: 'Кисть', weather: 'Небо и погода', world: 'Мир', goals: G.camp ? 'Цели дня' : 'Мудрец', settings: 'Настройки', people: 'Жители', chron: 'Летопись' };
     const hd = h('div', 'phead'); hd.appendChild(h('span', '', titles[name])); const x = h('button', 'x'); x.title = 'Закрыть'; x.setAttribute('aria-label', 'Закрыть'); x.appendChild(img(Icons.ui('close'))); x.onclick = closePanel; hd.appendChild(x);
     const body = h('div', 'pbody'); panel.append(hd, body);
     /* ручка шторки: потянуть вниз — закрыть (удобно на телефоне) */
     const grip = h('div', 'pgrip'); panel.prepend(grip);
     let sy = null; const down = (ev) => { sy = ev.clientY; }, upf = (ev) => { if (sy != null && ev.clientY - sy > 50) closePanel(); sy = null; };
     for (const el of [grip, hd]) { el.addEventListener('pointerdown', down); el.addEventListener('pointerup', upf); }
-    ({ fly: pFly, era: pEra, elements: pElements, weather: pWeather, world: pWorld, goals: pGoals, settings: pSettings, people: pPeople })[name](body);
+    ({ fly: pFly, era: pEra, elements: pElements, weather: pWeather, world: pWorld, goals: pGoals, settings: pSettings, people: pPeople, chron: pChron })[name](body);
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', titles[name] || '');
     tidyRows(panel);
     if (People.setSocMark) People.setSocMark(name === 'people' && pv.tab === 'soc');   /* метки обществ над людьми — пока смотрим «Общества» */
@@ -1120,13 +1125,13 @@
         const el = h('div', 'svslot pb' + (s.open ? '' : ' locked'));
         if (s.thumb) { const im = new Image(); im.src = s.thumb; im.className = 'svth'; im.alt = ''; el.appendChild(im); }
         else { const e2 = h('div', 'svth empty'); e2.appendChild(img(Icons.ui(s.open ? 'folder' : 'lock'))); el.appendChild(e2); }
-        const tx = h('div', 'svtx'); tx.appendChild(h('b', '', s.at ? (s.name || 'Слот ' + s.n) : 'Слот ' + s.n));
-        tx.appendChild(h('small', '', s.at ? (s.info ? s.info + ' · ' : '') + whenStr(s.at) : s.open ? 'Пусто' : 'Закрыт'));
+        const auto = s.n === 1, tx = h('div', 'svtx'); tx.appendChild(h('b', '', auto ? SaveKit.AUTO : s.at ? (s.name || 'Слот ' + s.n) : 'Слот ' + s.n));
+        tx.appendChild(h('small', '', s.at ? (s.info ? s.info + ' · ' : '') + whenStr(s.at) : auto ? 'Игра сохраняется сюда сама' : s.open ? 'Пусто' : 'Закрыт'));
         el.appendChild(tx);
         const acts = h('div', 'svacts');
         if (!s.open) { const b = btn('Открыть: ' + SaveKit.PRICE, false, 'gold', 'star'); b.title = 'Открыть слот за ' + SaveKit.PRICE + ' звёзд Telegram'; b.onclick = () => buySlot(s); acts.appendChild(b); }
         else {
-          if (saving && tab === cur) { const t = s.at ? 'Заменить' : 'Сохранить', b = btn(t, false, 'gold', 'save'); b.dataset.t = t; b.onclick = s.at ? sure(b, 'Точно?', () => doSave(s)) : () => doSave(s); acts.appendChild(b); }
+          if (saving && tab === cur && !auto) { const t = s.at ? 'Заменить' : 'Сохранить', b = btn(t, false, 'gold', 'save'); b.dataset.t = t; b.onclick = s.at ? sure(b, 'Точно?', () => doSave(s)) : () => doSave(s); acts.appendChild(b); }
           if (s.at) {
             const b = btn('Загрузить', false, saving ? '' : 'gold', 'folder'); b.dataset.t = 'Загрузить'; b.onclick = inGame ? sure(b, 'Точно?', () => doLoad(s)) : () => doLoad(s); acts.appendChild(b);
             const d = btn('Удалить', false, 'red', 'trash'); d.dataset.t = 'Удалить'; d.onclick = sure(d, 'Точно?', () => doDel(s)); acts.appendChild(d);
@@ -1357,7 +1362,7 @@
     for (const [ic, t, d] of L) { const r = h('div', 'goal pb'); r.appendChild(img(Icons.ui(ic))); const tx = h('div'); tx.appendChild(h('b', '', t)); tx.appendChild(h('div', '', d)); r.appendChild(tx); body.appendChild(r); }
   }
   let titleTimer = 0;
-  function showTitle() { buildTitle(); title.classList.remove('hide'); $('#app').classList.add('intitle'); autosave(); }
+  function showTitle() { autoSlot(true); buildTitle(); title.classList.remove('hide'); $('#app').classList.add('intitle'); autosave(); }
   /* игра всегда начинается с пустой карты; из главного меню в тот же режим возвращаемся в тот же мир, смена режима начинает с пустоты */
   let lastMode = null;
   function startGame(camp, keepWorld) {
@@ -1375,8 +1380,27 @@
     if (title && !title.classList.contains('hide') && !G.dirty) { /* заставка: сохраняем как есть */ }
     try { saveSet(); } catch (e) { }
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) autosave(); });
-  setInterval(() => { if (!document.hidden && title.classList.contains('hide')) autosave(); }, 20000);
+  /* автосохранение последней игры в слот 1 своего режима: раз в 1,5 мин, при сворачивании и при выходе в главное меню.
+     Если в слоте 1 лежит старое ручное сохранение — сначала переносится в свободный слот 2–3 (нет свободного — не трогаем) */
+  let autoBusy = false, autoLast = 0; const autoChecked = {};
+  async function autoSlot(force) {
+    if (typeof SaveKit === 'undefined' || autoBusy || !title.classList.contains('hide')) return;
+    if (!force && performance.now() - autoLast < 90000) return;
+    autoBusy = true; autoLast = performance.now();
+    try {
+      const m = SaveKit.mode(), slot = m + '1';
+      if (!autoChecked[m]) {
+        const L = await SaveKit.list(), s1 = L.find((q) => q.slot === slot);
+        if (s1 && !s1.open) return;
+        if (s1 && s1.at && s1.name !== SaveKit.AUTO) { const free = L.find((q) => q.mode === m && q.n > 1 && q.open && !q.at); if (!free) return; await SaveKit.copy(slot, free.slot, s1); }
+        autoChecked[m] = true;
+      }
+      const meta = slotMetaNow(); meta.info = meta.name + ' · ' + meta.info; meta.name = SaveKit.AUTO;
+      await SaveKit.put(slot, meta);
+    } catch (e) { /* не вышло — попробуем в следующий раз */ } finally { autoBusy = false; }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { autosave(); autoSlot(true); } });
+  setInterval(() => { if (!document.hidden && title.classList.contains('hide')) { autosave(); autoSlot(false); } }, 20000);
 
   /* ---------- главный цикл ---------- */
   let last = performance.now(), acc = 0, frameN = 0, dtS = 1000 / 60;

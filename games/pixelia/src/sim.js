@@ -841,7 +841,7 @@ const Sim = (function () {
     if (t === WALL || t === SKY || t === BATT || t === LAMP || t === CLONE || t === VOID) return true;
     if ((t === WOOD || t === LEAF) && aux[i] !== 0) return true;   /* живое дерево держится само (stepTrees) */
     if (t === LEAF) return false;
-    if (typeof Houses !== 'undefined' && Houses.list.some((b) => x >= b.x0 - 4 && x <= b.x0 + b.w + 4 && y <= b.g + 2 && y >= b.g - b.nf * 17 - 30)) return true;
+    if (typeof Houses !== 'undefined' && Houses.list.some((b) => !b.ruin && x >= b.x0 - 4 && x <= b.x0 + b.w + 4 && y <= b.g + 2 && y >= b.g - b.nf * 17 - 30)) return true;   /* развалины опорой не служат */
     if (typeof Works !== 'undefined' && t === WOOD && Works.mines.some((m) => Math.abs(m.x0 - x) < 80 && m.steps.some(([sx, sy]) => Math.abs(sx - x) <= 1 && y >= sy - 16 && y <= sy + 1))) return true;   /* крепь и крыша шахты */
     if (typeof Works !== 'undefined' && (Works.rods.some((r) => Math.abs(r.x - x) <= 1) || Works.docks.some((o) => Math.abs(o.y - y) <= 1 && Math.abs(x - o.x0) <= o.len + 2))) return true;
     if (S.camps.some((c) => Math.abs(c.x - x) < 4 && Math.abs(c.y - y) < 4)) return true;
@@ -1765,7 +1765,7 @@ const Sim = (function () {
 
   Object.assign(S, {
     die: (e, k, w) => dieEnt(e, k, w), launch, alloc, clear, step, put, conv, paint, heatArea, pushArea, blast, lightning, meteor, census, generate, plantInstant, pack, unpack, ignite,
-    spawnEnt, rnd, rn, settleChunks, get frameNo() { return fr; }, get flying() { return nf; }
+    spawnEnt, rnd, rn, settleChunks, dropChunk: (cells) => { if (S.chunks.length < 8) makeChunk(cells, (rnd() - .5) * .2); }, get frameNo() { return fr; }, get flying() { return nf; }
   });
   return S;
 })();
