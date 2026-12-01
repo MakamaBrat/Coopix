@@ -1480,6 +1480,17 @@ const People = (function () {
       CATS.splice(CATS.indexOf(life) + 1, 0, { id: 'people', name: 'Люди', icon: 'people', els: ['t:HUMAN', 't:CHILD'].concat(Object.keys(FORMS).filter((k) => k !== 'ref' && !C[k]).map((k) => 't:P_' + k), ['t:ZOMBIE']) });
     }
   }
+  /* значки групп из самих жителей (вместо картинок атласа): pair — мужчина и женщина в полный рост, kid — ребёнок */
+  const groupIcons = {};
+  function groupIcon(kind) {   /* погрудные портреты: пара — женщина позади, мужчина спереди; ребёнок — поменьше */
+    if (groupIcons[kind]) return groupIcons[kind];
+    const c = document.createElement('canvas'); c.width = 24; c.height = 18; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+    const bust = (form, dx, sc, flip) => x.drawImage(sprite({ form, seed: 0 }, NEUTRAL, 0, flip, 0, null, 'i', 0, 0), 0, 2, SW, 16, dx, 18 - Math.round(16 * sc), Math.round(SW * sc), Math.round(16 * sc));
+    if (kind === 'kid') { bust('tail', 2, 1, false); bust('blond', 10, .82, true); }
+    else if (kind === 'crowd') { bust('red', 12, .86, true); bust('blond', -1, .86, false); bust('dress', 5, 1, false); }
+    else { bust('dress', 10, 1, true); bust('dark', 1, 1, false); }
+    return groupIcons[kind] = c.toDataURL();
+  }
   const faceCache = new Map();
   function iconOf(e) {
     if (!e) return icon('ref');
@@ -1489,6 +1500,6 @@ const People = (function () {
     x.drawImage(sprite(e, NEUTRAL, 0, false, 0, null, 'i', e.z ? 1 : 0, 0), 0, 2, SW, 16, 1, 0, SW, 16);
     u = c.toDataURL(); if (faceCache.size > 400) faceCache.clear(); faceCache.set(key, u); return u;
   }
-  const api = { init, draw, icon, iconFor: iconOf, look, wear, festival, randomForm, FORMS, compose, sprite, animate, NEUTRAL, T: 0, setSel(id) { selId = id; }, setSocMark(v) { socMark = !!v; }, get canvas() { return lay; } };
+  const api = { init, draw, icon, groupIcon, iconFor: iconOf, look, wear, festival, randomForm, FORMS, compose, sprite, animate, NEUTRAL, T: 0, setSel(id) { selId = id; }, setSocMark(v) { socMark = !!v; }, get canvas() { return lay; } };
   return api;
 })();

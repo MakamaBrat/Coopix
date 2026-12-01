@@ -872,6 +872,36 @@ const Sim = (function () {
       }
     }
   }
+  /* трещины: большой кусок без опоры (не держится за край мира, дно, гранит, постройки) не висит вечно — время от
+     времени трескается, и снизу откалываются обломки по 20–60 клеток; чем тяжелее кусок, тем чаще. Мелочь до 6 клеток
+     падает сразу (tidyBand). Кусок больше 6000 клеток не проверяется (shortcut: огромные пещеры держатся сами) */
+  const CRACK_MAX = 6000;
+  function crackStep() {
+    for (let k = 0; k < 4; k++) {
+      const x = 2 + ((rnd() * (W - 4)) | 0); let i0 = -1;   /* низ куска: по столбцу сверху вниз — твёрдое, под ним воздух */
+      for (let y = 2 + ((rnd() * (H - 6)) | 0); y < H - 3; y++) { const i = y * W + x; if (KIND[type[i]] === K.SOLID && !fl[i] && type[i + W] === AIR) { i0 = i; break; } }
+      if (i0 < 0 || anchored(i0)) continue;
+      const seen = new Uint8Array(W * H), q = [i0], comp = [i0]; seen[i0] = 1; let held = false;
+      while (q.length) {
+        const c = q.pop();
+        for (const j of [c - 1, c + 1, c - W, c + W]) {
+          if (seen[j] || !solidish(type[j]) || fl[j]) continue;
+          seen[j] = 1; if (anchored(j)) { held = true; break; }
+          comp.push(j); q.push(j); if (comp.length > CRACK_MAX) { held = true; break; }
+        }
+        if (held) break;
+      }
+      if (held || comp.length <= 6 || rnd() > Math.min(.5, comp.length / 1500)) continue;
+      /* обломок: от случайной нижней клетки куска вверх и в стороны, 20–60 клеток */
+      const bottom = comp.filter((j) => type[j + W] === AIR || fl[j + W]); const st = bottom[(rnd() * bottom.length) | 0];
+      const want = 20 + ((rnd() * 40) | 0), part = [st], vis = new Set([st]);
+      for (let p = 0; p < part.length && part.length < want; p++) for (const j of [part[p] - 1, part[p] + 1, part[p] - W]) if (!vis.has(j) && seen[j] && solidish(type[j]) && !fl[j] && part.length < want) { vis.add(j); part.push(j); }
+      const vx = (rnd() - .5) * .25;
+      for (const j of part) { if (type[j] === LEAF) conv(j, LITTER); else launch(j, vx + (rnd() - .5) * .08, 0); }
+      sfx('crack', Math.min(.8, .3 + part.length / 120)); S.shake = Math.max(S.shake, Math.min(4, part.length / 20));
+      return;   /* одна трещина за раз — осыпается постепенно */
+    }
+  }
   /* ---------- вес и работа воды (полосами по 20 колонок, весь мир ~за 2 с) ----------
      по каждой колонке считается толща воды над клеткой (d):
      - земля, песок, пепел на дне раскисают в грязь (d ≥ 4), грязь и песок на склоне дна сползают в сторону, где вода (d ≥ 6), — грунт двигается;
@@ -967,6 +997,7 @@ const Sim = (function () {
     if (S.frame % 1500 === 733) reseed();
     if (S.frame % 120 === 61) healFlying();
     if (S.frame % 6 === 2) tidyBand();
+    if (S.frame % 40 === 23) crackStep();
     if (S.frame % 8 === 5) floodBand();
     weatherTick(); stepMeteors(); stepBolts(); stepFlying();
     if (S.pressure && (fr & 1) === 0) pressurePass();

@@ -328,11 +328,11 @@
      «Следить»: камера приближает и ведёт выбранного человечка (follow), сверху стоит плашка с его именем. */
   const pv = { tab: 'list', sel: null, sub: 'info', rf: 'all', strangers: false, flt: 'all', fold: {}, sopen: {} };
   let pvLive = [], pvSig = '', pvTouch = 0, pvOrder = [], followId = null;
-  const PI = (k) => (UIA.pi && UIA.pi[k]) || '';
+  const PI = (k) => (k === 'pair' || k === 'grad' || k === 'crowd') && People.groupIcon ? People.groupIcon(k === 'grad' ? 'kid' : k) : (UIA.pi && UIA.pi[k]) || '';   /* жители и дети — из спрайтов людей */
   const icon = (k, cls) => { const i = img(PI(k), 'pi ' + (cls || '')); return i; };
   const PROF_ICON = { pirate: 'a_fish', lumber: 'p_lumber', mason: 'p_mason', builder: 'p_builder', fisher: 'p_fisher', farmer: 'p_farmer', trader: 'p_bow', priest: 'p_priest', scholar: 'p_scholar', barkeep: 'p_barkeep', crafter: 'p_crafter', none: 'p_none' };
   const TASK_ICON = { sleep: 'a_sleep', camp: 'a_fire', fire: 'a_fire', house: 'build', build: 'build', chat: 'a_talk', together: 'a_love', wed: 'a_love', rest: 'smile', wander: 'a_run', play: 'a_run', follow: 'a_run', mourn: 'm_sad', bury: 'm_sad', quarrel: 'm_angry', sulk: 'm_sad',
-    preach: 'p_priest', pray: 'p_priest', study: 'a_read', read: 'a_read', learn: 'grad', drink: 'a_music', serve: 'a_music', craft: 'a_craft', trade: 'a_talk', work: 'build', quarry: 'a_quarry', shaft: 'a_quarry', climb: 'a_run', dockwork: 'build', exercise: 'health', eat: 'a_eat', visit: 'a_talk', dance: 'a_music', stars: 'star', fl: 'star', tag: 'a_run', explore: 'search', water: 'drop', forage: 'food', repair: 'build', gawk: 'search', shelter: 'house', chop: 'a_chop', fish: 'a_fish', sow: 'a_sow', swim: 'drop', arm: 'sword', fight: 'sword', hearth: 'a_fire' };
+    preach: 'p_priest', pray: 'p_priest', study: 'a_read', read: 'a_read', learn: 'a_read', drink: 'a_music', serve: 'a_music', craft: 'a_craft', trade: 'a_talk', work: 'build', quarry: 'a_quarry', shaft: 'a_quarry', climb: 'a_run', dockwork: 'build', exercise: 'health', eat: 'a_eat', visit: 'a_talk', dance: 'a_music', stars: 'star', fl: 'star', tag: 'a_run', explore: 'search', water: 'drop', forage: 'food', repair: 'build', gawk: 'search', shelter: 'house', chop: 'a_chop', fish: 'a_fish', sow: 'a_sow', swim: 'drop', arm: 'sword', fight: 'sword', hearth: 'a_fire' };
   const taskIcon = (e) => e.dying ? 'm_sad' : e.burn > 0 ? 'a_fire' : e.fear > 0 ? 'a_run' : TASK_ICON[e.task] || 'smile';
   /* лицо-настроение по тому, что сейчас происходит */
   function moodOf(e) {
@@ -1274,7 +1274,7 @@
 
   /* ---------- заставка ---------- */
   const title = $('#title');
-  const TIPS = ['Хочешь построить мир? Начнём с песка!', 'Земля и вода — это грязь. А грязь — это жизнь!', 'Поджигай осторожно: огонь любит деревья.', 'Молния плавит песок в стекло. Проверим?', 'Семя у воды вырастет в дерево.', 'Соль топит лёд. Разве ты не знал?'];
+  const TIPS = ['Хочешь построить мир? Начни с песка и воды, а потом посади семя у берега — вырастет дерево.', 'Земля и вода дают грязь, а там, где грязь и солнце, скоро зазеленеет жизнь.', 'Поджигай осторожно: огонь любит деревья и сухую траву, а ветер разносит искры.', 'Молния плавит песок в стекло. Устрой грозу над пляжем и посмотри, что выйдет!', 'Поставь пару жителей: они сами построят дома, заведут семьи и напишут летопись.', 'Соль топит лёд, а лава превращает воду в камень. Пробуй смешивать всё подряд!'];
   /* заставка по присланному макету: фон-пейзаж (свой для телефона и для широкого экрана), логотип, волшебник с советом,
      окно в золотой рамке с кнопками. Без MNA (не собран menuassets.js) — старый вид из атласа */
   function buildTitle() {
@@ -1288,7 +1288,7 @@
     if (M) top.appendChild(mimg('logo'));
     else { const logo = h('div', 'logo'); logo.innerHTML = '<span class="o">PIXXELIA</span><span class="f">PIXXELIA</span>'; top.append(logo, h('div', 'sub', 'песочница миров')); top.style.textAlign = 'center'; }
     const hero = h('div'); hero.id = 'hero'; const bub = h('div', 'bubble'); bub.id = 'tbubble';
-    if (M) { bub.appendChild(h('b', '', 'Совет волшебника')); bub.appendChild(document.createTextNode(TIPS[(Math.random() * TIPS.length) | 0])); hero.append(bub, mimg('wizard', 'wiz')); }
+    if (M) { bub.appendChild(h('b', '', 'Совет:')); bub.appendChild(document.createTextNode(TIPS[(Math.random() * TIPS.length) | 0])); hero.append(bub, mimg('wizard', 'wiz')); }
     else {
       bub.textContent = TIPS[(Math.random() * TIPS.length) | 0];
       const cv = document.createElement('canvas'); cv.width = 32; cv.height = 24; const c = cv.getContext('2d');
@@ -1304,15 +1304,31 @@
       const t = h('span', '', txt); if (sm) t.appendChild(h('small', '', sm)); b.appendChild(t);
       b.onclick = () => { Snd.init(); Snd.resume(); Snd.sfx('tap'); f(); }; menu.appendChild(b);
     };
-    mb('Кампания', 'flame', 'i_sword', 'от пещеры до города', () => startCampaign(), 'gold');
-    mb('Свободный режим', 'pencil', 'i_play', 'рисуй свой мир', () => startGame(false));
-    if (typeof SaveKit !== 'undefined') mb('Сохранения', 'folder', 'i_chest', 'продолжить игру', () => slotsModal(false));
+    mb('Кампания', 'flame', 'i_sword', M ? '' : 'от пещеры до города', () => startCampaign(), 'gold');
+    mb(M ? 'Песочница' : 'Свободный режим', 'pencil', 'i_play', '', () => startGame(false));
+    if (typeof SaveKit !== 'undefined') mb(M ? 'Загрузить' : 'Сохранения', 'folder', 'i_chest', M ? '' : 'продолжить игру', () => slotsModal(false));
+    if (M) { mb('Настройки', 'gear', 'i_gear', '', () => titleModal('Настройки', pSettings)); mb('Обучение', 'book', 'i_book', '', () => titleModal('Обучение', pHelp)); }
     const tb = h('div', 'tbar'); const snd = h('button', 'mini pb'); const sIc = img(Icons.ui(G.sound ? 'sound' : 'mute')); snd.appendChild(sIc);
     snd.title = 'Звук'; snd.setAttribute('aria-label', 'Звук');
     snd.onclick = () => { G.sound = !G.sound; Snd.on = G.sound; sIc.src = Icons.ui(G.sound ? 'sound' : 'mute'); saveSet(); Snd.init(); };
     tb.appendChild(snd);
     if (M) { menu.appendChild(tb); title.append(bgl, top, hero, menu); }
     else { const bottom = h('div'); bottom.style.cssText = 'display:flex;flex-direction:column;align-items:center'; bottom.append(menu, tb); title.append(top, hero, bottom); }
+  }
+  /* окно поверх заставки: заголовок с крестиком и содержимое */
+  function titleModal(name, fill) {
+    const w = h('div'); const hd = h('div', 'phead'); hd.appendChild(h('span', '', name)); const x = h('button', 'x'); x.appendChild(img(Icons.ui('close'))); x.onclick = hideModal; hd.appendChild(x);
+    const body = h('div', 'pbody'); fill(body); w.append(hd, body); showModal(w);
+  }
+  /* обучение: коротко, как играть, со значками интерфейса */
+  function pHelp(body) {
+    const L = [['hand', 'Рука', 'Двигай мир пальцем, щипком или колесом мыши приближай. На старте включена она.'],
+      ['pencil', 'Предмет', 'Нажми на ячейку слева вверху: выбери материал, растение, животное или жителя и рисуй прямо в мире.'],
+      ['eraser', 'Ластик', 'Стирает всё под кистью. Нажми на ячейку предмета — и снова рисуешь.'],
+      ['pause', 'Пауза', 'Останавливает мир и открывает меню: новый мир, сохранения, настройки.'],
+      ['sage', 'Жители', 'Люди живут сами: строят дома, женятся, ссорятся. Их летопись — в окне «Жители».'],
+      ['flame', 'Кампания', 'От пещеры до города: цели дня, открытия, новые эпохи. В песочнице всё открыто сразу.']];
+    for (const [ic, t, d] of L) { const r = h('div', 'goal pb'); r.appendChild(img(Icons.ui(ic))); const tx = h('div'); tx.appendChild(h('b', '', t)); tx.appendChild(h('div', '', d)); r.appendChild(tx); body.appendChild(r); }
   }
   let titleTimer = 0;
   function showTitle() { buildTitle(); title.classList.remove('hide'); $('#app').classList.add('intitle'); autosave(); }
