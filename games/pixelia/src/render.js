@@ -321,6 +321,20 @@ const Render = (function () {
     /* дома: окна, лампы и очаги светят ночью; задняя стена и мебель — на своём слое за миром */
     if (typeof Houses !== 'undefined') { const nt = Sky.Y.night || 0; Houses.lights((x, y, r, g, b) => { const yy = (y | 0) >> 1, xx = (x | 0) >> 1; if (yy < 0 || yy >= lh || xx < 0 || xx >= lw) return; const li = yy * lw3 + xx * 3; light[li] += r; light[li + 1] += g; light[li + 2] += b; }, nt); Houses.drawBg(am.amb, am.ambKey, nt); if (typeof Flight !== 'undefined') Flight.lights((x, y, r, g, b) => { const yy = (y | 0) >> 1, xx = (x | 0) >> 1; if (yy < 0 || yy >= lh || xx < 0 || xx >= lw) return; const li = yy * lw3 + xx * 3; light[li] += r; light[li + 1] += g; light[li + 2] += b; }, nt); if (typeof Works !== 'undefined') Works.lights((x, y, r, g, b) => { const yy = (y | 0) >> 1, xx = (x | 0) >> 1; if (yy < 0 || yy >= lh || xx < 0 || xx >= lw) return; const li = yy * lw3 + xx * 3; light[li] += r; light[li + 1] += g; light[li + 2] += b; }, nt); }
     if (typeof People !== 'undefined') People.draw(S.ents, S.frame, am.amb, am.ambKey, lightAt);
+    /* цельные глыбы в падении (sim.js: makeChunk): обратный поворот каждого пикселя рамки в сетку глыбы — без дыр при вращении;
+       верхний край светлее, нижний темнее — видно объём */
+    for (const ch of S.chunks || []) {
+      const co = Math.cos(ch.a), si = Math.sin(ch.a), R = ch.R + 1, g = ch.g, bw = ch.bw, bh = ch.bh;
+      const xa = Math.max(0, Math.floor(ch.x - R)), xb = Math.min(W - 1, Math.ceil(ch.x + R)), ya = Math.max(0, Math.floor(ch.y - R)), yb = Math.min(H - 1, Math.ceil(ch.y + R));
+      for (let Y = ya; Y <= yb; Y++) for (let X = xa; X <= xb; X++) {
+        const dx = X - ch.x, dy = Y - ch.y, q = Math.round(dx * co + dy * si + ch.cx), k = Math.round(-dx * si + dy * co + ch.cy);
+        if (q < 0 || k < 0 || q >= bw || k >= bh) continue;
+        const t = g[k * bw + q]; if (!t) continue;
+        let c = PAL[(t - 1) * 256 + ch.gv[k * bw + q]];
+        if (k === 0 || !g[(k - 1) * bw + q]) c = mix(c, 255, 250, 235, .22); else if (k === bh - 1 || !g[(k + 1) * bw + q]) c = mix(c, 30, 22, 40, .35);
+        u32[Y * W + X] = c;
+      }
+    }
     /* молнии */
     for (const bolt of S.bolts) {
       const k = bolt.ttl / 8;

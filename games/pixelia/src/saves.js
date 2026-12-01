@@ -26,6 +26,7 @@ const SaveKit = (function () {
   const mode = () => (typeof Era !== 'undefined' && Era.on) ? 'camp' : 'free';
 
   function snapshot() {
+    if (Sim.settleChunks) Sim.settleChunks();   /* глыбы в полёте ложатся, чтобы не пропасть из сохранения */
     const S = Sim, L = Life.exportState(), all = new Set(L.reg);
     for (const e of S.ents) all.add(e);
     for (const c of Flight.crafts) for (const e of c.crew) all.add(e);

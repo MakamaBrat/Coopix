@@ -1300,12 +1300,12 @@
     const menu = h('div', M ? 'tmenu mframe' : 'menu');
     const mb = (txt, ic, mic, sm, f, cls) => {
       const b = h('button', M ? 'mbtn ' + (cls === 'gold' ? 'go' : '') : 'btn pb ' + (cls || ''));
-      b.appendChild(M && mic ? mimg(mic) : img(Icons.ui(ic)));
+      if (M && mic && mic.startsWith('el:')) { const i = img(iconOf(mic.slice(3))); i.style.imageRendering = 'pixelated'; b.appendChild(i); } else b.appendChild(M && mic ? mimg(mic) : img(Icons.ui(ic)));   /* el: — значок материала игры */
       const t = h('span', '', txt); if (sm) t.appendChild(h('small', '', sm)); b.appendChild(t);
       b.onclick = () => { Snd.init(); Snd.resume(); Snd.sfx('tap'); f(); }; menu.appendChild(b);
     };
     mb('Кампания', 'flame', 'i_sword', M ? '' : 'от пещеры до города', () => startCampaign(), 'gold');
-    mb(M ? 'Песочница' : 'Свободный режим', 'pencil', 'i_play', '', () => startGame(false));
+    mb(M ? 'Песочница' : 'Свободный режим', 'pencil', 'el:EARTH', '', () => startGame(false));
     if (typeof SaveKit !== 'undefined') mb(M ? 'Загрузить' : 'Сохранения', 'folder', 'i_chest', M ? '' : 'продолжить игру', () => slotsModal(false));
     if (M) { mb('Настройки', 'gear', 'i_gear', '', () => titleModal('Настройки', pSettings)); mb('Обучение', 'book', 'i_book', '', () => titleModal('Обучение', pHelp)); }
     const tb = h('div', 'tbar'); const snd = h('button', 'mini pb'); const sIc = img(Icons.ui(G.sound ? 'sound' : 'mute')); snd.appendChild(sIc);
@@ -1409,9 +1409,17 @@
   stage.style.backgroundImage = 'url(' + rockTile() + ')'; stage.style.backgroundSize = '144px 144px'; stage.style.imageRendering = 'pixelated';
   Snd.on = G.sound;
   /* звук события по настроению: радость, горе, тревога или просто новость */
-  const JOY = /поженил|[Рр]одил|близнец|Рекорд|спас|Новый год|Карнавал|торгует|сдалось|отступила|кончилась|прощен|простил/, SAD = /погиб|пал[а]? в бою|Не стало|умер|умерл|Болезнь:|убит|случайно убил/, ALARM = /Война|комет|Засуха|переворот|напал|варвар|застал|ушёл от|ушла от|рушится|Пожар/;
-  const moodOf2 = (t) => JOY.test(t) ? 'joy' : SAD.test(t) ? 'sad' : ALARM.test(t) ? 'alarm' : 'news';
-  if (typeof Town !== 'undefined') Town.onNote = (t, at) => { if (title.classList.contains('hide')) { toast(t, false, at); Snd.jingle(moodOf2(t)); } };
+  /* звук заметки: мелодия — только у больших событий (радость, смерть, опасность), драма — тихие тона вниз, остальное — мягкий звон;
+     мелодии не чаще раза в 20 с, иначе короткий звук */
+  const JOY = /поженил|[Рр]одил|близнец|Рекорд|Новый год|Карнавал|спас/, SAD = /погиб|пал[а]? в бою|Не стало|умер|умерл|убит|случайно убил/,
+    DANGER = /Война|напал|варвар|Пожар|комет|переворот/, DRAMA = /ушёл от|ушла от|застал|рушится|Засуха:|Болезнь:|ссор/;
+  let lastJingle = -1e9;
+  const noteSound = (t) => {
+    const mood = JOY.test(t) ? 'joy' : SAD.test(t) ? 'sad' : DANGER.test(t) ? 'alarm' : null, now = performance.now();
+    if (mood && now - lastJingle > 20000) { lastJingle = now; Snd.jingle(mood); return; }
+    Snd.sfx(mood === 'joy' ? 'chime' : mood || DRAMA.test(t) ? 'hmm' : 'note');
+  };
+  if (typeof Town !== 'undefined') Town.onNote = (t, at) => { if (title.classList.contains('hide')) { toast(t, false, at); noteSound(t); } };
   /* «Показать»: следить за человеком из события, а если его нет — приблизить место */
   function showAt(at) { if (at.id != null && Life.byId(at.id) && !Life.byId(at.id).dying) { setFollow(at.id); return; } if (at.x == null) return; setFollow(null); view.z = Math.max(view.z, 2.2); view.x = -((at.x / W - .5) * W * cs) * view.z; view.y = -(((at.y || H / 2) / H - .5) * H * cs) * view.z; applyView(); }
   Sky.set({ time: G.time, auto: G.tcycle, lock: G.biome, slen: G.slen, day: G.sday, dsec: G.dsec });

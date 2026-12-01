@@ -880,8 +880,8 @@ button.sdrow:hover{background:rgba(255,255,255,.06)}
   color:#f6e7cf;font-family:"Nunito","Segoe UI","Trebuchet MS",Roboto,system-ui,sans-serif;font-weight:900;font-size:calc(var(--bh) * .48);line-height:1;white-space:nowrap;letter-spacing:.5px;
   text-shadow:2px 0 0 #2a1426,-2px 0 0 #2a1426,0 2px 0 #2a1426,0 -2px 0 #2a1426,2px 2px 0 #2a1426,-2px 2px 0 #2a1426,2px -2px 0 #2a1426,-2px -2px 0 #2a1426,0 4px 0 rgba(0,0,0,.35);cursor:pointer;transition:transform .08s,filter .12s}
 .mbtn.go{border-image-source:var(--m-btn_green);color:#fffbe8;text-shadow:2px 0 0 #3a4418,-2px 0 0 #3a4418,0 2px 0 #3a4418,0 -2px 0 #3a4418,2px 2px 0 #3a4418,0 4px 0 rgba(0,0,0,.3)}
-.mbtn>img{position:absolute;left:calc(var(--bh) * .06);top:50%;width:calc(var(--bh) * .66);height:calc(var(--bh) * .66);transform:translateY(-50%);object-fit:contain;filter:drop-shadow(0 2px 0 rgba(0,0,0,.35))}
-.mbtn>span{padding-left:calc(var(--bh) * .6)}
+.mbtn>img{position:absolute;left:calc(var(--bh) * -.04);top:50%;width:calc(var(--bh) * .92);height:calc(var(--bh) * .8);transform:translateY(-50%);object-fit:contain;filter:drop-shadow(0 2px 0 rgba(0,0,0,.35))}
+.mbtn>span{padding-left:calc(var(--bh) * .7)}
 .mbtn small{display:none}
 .mbtn:hover{filter:brightness(1.12)}.mbtn:active{transform:translateY(2px);filter:brightness(.95)}
 .mbtn:focus-visible{outline:2px solid #ffd86a;outline-offset:3px}
@@ -893,7 +893,7 @@ button.sdrow:hover{background:rgba(255,255,255,.06)}
 @keyframes rays{50%{opacity:.35}}
 /* заставка: всё ставится долями экрана, как на макете для телефона (941x1672) */
 #title.mnew{display:block!important;padding:0!important;overflow:hidden;isolation:isolate;background:#6a9be0!important}
-#title.mnew .tbg{position:absolute;inset:-2%;z-index:-1;background:var(--m-bg_tall) center/cover no-repeat;animation:tbgdrift 40s ease-in-out infinite alternate;pointer-events:none}
+#title.mnew .tbg{position:absolute;inset:-2%;z-index:-1;background:var(--m-bg_tall) center/cover no-repeat;image-rendering:pixelated;animation:tbgdrift 40s ease-in-out infinite alternate;pointer-events:none}
 @keyframes tbgdrift{from{transform:scale(1.02)}to{transform:scale(1.06) translate(-1%,-.8%)}}
 #title.mnew .leaf{position:absolute;top:-4%;width:7px;height:5px;background:#e8732a;box-shadow:2px 1px 0 #b84a1c;animation:leaffall 14s linear infinite;z-index:1;pointer-events:none}
 #title.mnew .leaf:nth-child(3n){background:#f2b040;box-shadow:2px 1px 0 #c47a1c}

@@ -26,10 +26,7 @@ FRAME = (14, 333, 450, 861)
 PLATE = (1100, 214, 1516, 332)   # плашка с камнем под облачком
 S = 72   # угол рамки в точках листа (уголки-завитки целиком)
 BTN = {"btn_green": (469, 368, 804, 473), "btn": (471, 481, 803, 572)}
-ICONS = {"i_sword": (824, 354, 962, 493), "i_chest": (969, 354, 1104, 493), "i_gear": (1110, 354, 1242, 493), "i_book": (1247, 354, 1383, 493),
-         "i_exit": (1387, 354, 1520, 493), "i_play": (826, 515, 913, 599), "i_pause": (919, 515, 1007, 599), "i_list": (1014, 515, 1105, 599),
-         "i_save": (1114, 515, 1205, 600), "i_trash": (1213, 515, 1304, 600)}
-PARTS = {"wizard": (777, 32, 1057, 321), "bubble": (1099, 43, 1519, 227), "divider": (821, 690, 1164, 750), "leaves": (836, 749, 1146, 828)}
+PARTS = {"wizard": (777, 32, 1057, 321), "bubble": (1099, 43, 1519, 227)}
 
 
 def enc(im, fmt="WEBP", q=88):
@@ -78,36 +75,7 @@ def plate(sheet):
     return im, gem
 
 
-def bare(im):
-    """значок без рамки: фон внутри рамки (цвет берётся у верхней кромки изнутри) убирается целиком, тёмная обводка
-    значка остаётся; дыры фонового цвета внутри значка (центр шестерёнки) тоже прозрачные"""
-    a = np.array(im).astype(int); h, w = a.shape[:2]
-    best = None
-    for fy, fx in ((.17, .5), (.5, .17), (.83, .5), (.5, .83), (.25, .25), (.75, .75), (.25, .75), (.75, .25)):   # фон — там, где одноцветная область больше
-        y, x = int(h * fy), int(w * fx); c = a[y, x, :3]
-        near = (np.abs(a[..., :3] - c).sum(-1) < 48) & (a[..., 3] > 40)
-        lab, n = nd.label(near); r = lab == lab[y, x]
-        if lab[y, x] and (best is None or r.sum() > best[0].sum()): best = (r, lab, n, lab[y, x])
-    ring = best[0]; bgc = np.median(a[ring][:, :3], 0)
-    notbg = (np.abs(a[..., :3] - bgc).sum(-1) >= 48) & (a[..., 3] > 40)
-    lab, n = nd.label(notbg); outer = nd.binary_dilation(a[..., 3] <= 40, iterations=2)
-    frame_ids = set(np.unique(lab[outer & notbg])) - {0}   # рамка касается внешней прозрачности, значок — нет
-    inside = np.zeros_like(notbg)
-    for k in range(1, n + 1):
-        if k in frame_ids: continue
-        m = lab == k
-        if m.sum() > 15: inside |= m
-    if inside.sum() < notbg.sum() * .15:   # значок касается рамки (меч углом) — срезаем полосу рамки по толщине
-        dt = nd.distance_transform_edt(a[..., 3] > 40); band = notbg & (dt > min(h, w) * .19)
-        lab, n = nd.label(band); inside = np.zeros_like(band)
-        for k in range(1, n + 1):
-            m = lab == k; cy, cx = nd.center_of_mass(m)
-            if m.sum() > 15 and .25 < cy / h < .75 and .25 < cx / w < .75: inside |= m   # обрезки рамки лежат у краёв
-    out = np.zeros_like(a); out[inside] = a[inside]; out[..., 3] = np.where(inside, 255, 0)
-    o = Image.fromarray(out.astype(np.uint8), "RGBA"); return o.crop(o.getbbox())
-
-
-ICONS2 = {"i_sword": (28, 413), "i_chest": (402, 867), "i_gear": (874, 1251), "i_book": (1251, 1727), "i_exit": (1728, 2150)}
+ICONS2 = {"i_sword": (28, 413), "i_chest": (402, 867), "i_gear": (874, 1251), "i_book": (1251, 1727)}   # дверь (1728, 2150) — пока без кнопки «Выход»
 
 
 def icons2():
@@ -120,7 +88,7 @@ def icons2():
         ids = [i + 1 for i, (cy, cx) in enumerate(cm) if x0 <= cx < x1 and sz[i] > 30]
         b = a.copy(); b[~np.isin(lab, ids)] = 0
         im = Image.fromarray(b, "RGBA"); im = im.crop(im.getbbox())
-        out[k] = im.resize((round(im.width * 128 / im.height), 128), Image.LANCZOS)
+        out[k] = im.resize((round(im.width * 96 / im.height), 96), Image.LANCZOS)
     return out
 
 
@@ -131,17 +99,16 @@ def main():
     P["frame"], P["gem_t"], P["gem_b"] = half(fr), half(gt), half(gb)
     P["plate"], P["gem_p"] = plate(sheet)
     for k, box in BTN.items(): P[k] = half(biggest(sheet.crop(box)))
-    for k, box in ICONS.items(): P[k] = half(bare(biggest(sheet.crop(box))))
     for k, box in PARTS.items(): P[k] = half(biggest(sheet.crop(box)))
     P.update(icons2())
     logo = Image.open(os.path.join(ART, "menu_logo.webp")).convert("RGBA"); logo = logo.crop(logo.getbbox())
-    P["logo"] = logo.resize((1100, round(logo.height * 1100 / logo.width)), Image.LANCZOS)
+    P["logo"] = logo.resize((780, round(logo.height * 780 / logo.width)), Image.LANCZOS)
     parts = []
     for k, im in P.items():
         parts.append(' "%s": "%s"' % (k, enc(im))); print("  ", k, im.size)
-    for k, name, size in (("bg_tall", "menu_bg_tall.webp", (941, 1672)), ("bg_wide", "menu_bg_wide.webp", (1672, 941))):
-        im = Image.open(os.path.join(ART, name)).convert("RGB").resize(size, Image.LANCZOS)
-        parts.append(' "%s": "%s"' % (k, enc(im, q=78))); print("  ", k, size)
+    for k, name, size in (("bg_tall", "menu_bg_tall.webp", (470, 836)), ("bg_wide", "menu_bg_wide.webp", (836, 470))):   # вдвое: пиксель картинки ~4 точки -> 2, на экране без сглаживания
+        im = Image.open(os.path.join(ART, name)).convert("RGB").resize(size, Image.BOX)
+        parts.append(' "%s": "%s"' % (k, enc(im, q=86))); print("  ", k, size)
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("'use strict';\n/* СГЕНЕРИРОВАНО scripts/build_pixelia_menu.py из games/pixelia/art/menu_*.webp, руками не править */\n"
                 "const MNA = {\n" + ",\n".join(parts) + "\n};\nconst MNA_SLICE = %d;\n" % S)

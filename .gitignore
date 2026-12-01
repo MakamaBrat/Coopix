@@ -6,3 +6,5 @@ node_modules/
 
 # рабочие планы скила planning-with-files
 .planning/
+
+scripts/.cache_pixelia_webp/

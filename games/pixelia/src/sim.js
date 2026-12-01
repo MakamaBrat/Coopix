@@ -7,7 +7,7 @@ const Sim = (function () {
   let W = 0, H = 0, N = 0;
   let type, Tm, life, aux, vv, burn, vy, fl, stamp, pr;
   let fr = 1, NB4, NB8, DIRS;
-  const S = { realism: false, camps: [], homes: [], graves: [], tod: .3, wind: 0, weather: 0, shake: 0, pressure: true, A: {}, bolts: [], meteors: [], W: 0, H: 0, frame: 0, sfx: null,
+  const S = { realism: false, camps: [], homes: [], graves: [], tod: .3, wind: 0, weather: 0, shake: 0, pressure: true, A: {}, bolts: [], meteors: [], chunks: [], W: 0, H: 0, frame: 0, sfx: null,
     stats: { blasts: 0, lightning: 0, meteors: 0 }, act: { p: 0, l: 0, f: 0 } };
   const act = S.act;
   /* летящие обломки */
@@ -26,7 +26,7 @@ const Sim = (function () {
     vv = new Uint8Array(N); burn = new Uint8Array(N); vy = new Int8Array(N); fl = new Uint8Array(N); stamp = new Uint16Array(N); pr = new Uint8Array(N);
     for (let i = 0; i < N; i++) vv[i] = (rnd() * 256) | 0;
     NB4 = [-W, W, -1, 1]; NB8 = [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1]; DIRS = [-W, -W + 1, 1, W + 1, W, W - 1, -1, -W - 1];
-    nf = 0; S.camps.length = 0; S.homes.length = 0; S.graves.length = 0; S.bolts.length = 0; S.meteors.length = 0; if (S.ents) S.ents.length = 0; if (S.plants) S.plants.length = 0; if (S.bodies) S.bodies.length = 0;
+    nf = 0; S.camps.length = 0; S.homes.length = 0; S.graves.length = 0; S.bolts.length = 0; S.meteors.length = 0; S.chunks.length = 0; if (S.ents) S.ents.length = 0; if (S.plants) S.plants.length = 0; if (S.bodies) S.bodies.length = 0;
     S.A = { type, Tm, life, aux, vv, burn, fl, vy }; S.W = W; S.H = H; S.tscale = Math.max(.75, Math.min(1.3, Math.min(W, H * 1.6) / 190));
     borders();
   }
@@ -36,7 +36,7 @@ const Sim = (function () {
   }
   function clear() {
     type.fill(0); Tm.fill(AMB); life.fill(0); aux.fill(0); burn.fill(0); vy.fill(0); fl.fill(0); pr.fill(0); nf = 0;
-    S.camps.length = 0; S.homes.length = 0; S.graves.length = 0; S.bolts.length = 0; S.meteors.length = 0; if (S.ents) S.ents.length = 0; if (S.plants) S.plants.length = 0; if (S.bodies) S.bodies.length = 0; borders();
+    S.camps.length = 0; S.homes.length = 0; S.graves.length = 0; S.bolts.length = 0; S.meteors.length = 0; S.chunks.length = 0; if (S.ents) S.ents.length = 0; if (S.plants) S.plants.length = 0; if (S.bodies) S.bodies.length = 0; borders();
   }
   function initLife(i, t) {
     switch (t) {
@@ -846,7 +846,7 @@ const Sim = (function () {
   }
   const solidish = (t) => t !== AIR && (KIND[t] === K.SOLID || KIND[t] === K.POWDER);
   function tidyBand() {
-    const x0 = tidyX, x1 = Math.min(W - 2, x0 + 24); tidyX = x1 >= W - 2 ? 1 : x1 + 1;
+    const x0 = tidyX, x1 = Math.min(W - 2, x0 + 48); tidyX = x1 >= W - 2 ? 1 : x1 + 1;
     const seen = new Set();
     for (let x = x0; x <= x1; x++) for (let y = 2; y < H - 2; y++) {
       const i = y * W + x, t = type[i];
@@ -864,7 +864,7 @@ const Sim = (function () {
           vis.push(j); seen.add(j); q.push(j); if (vis.length > 6) { ok = false; break; }
         }
       }
-      if (!ok || rnd() > .35) continue;   /* не сразу: висящее отрывается через несколько секунд */
+      if (!ok || rnd() > .75) continue;   /* почти сразу: висящая мелочь отрывается за секунду-две */
       for (const j of vis) {
         const tj = type[j];
         if (tj === LEAF) { conv(j, LITTER); continue; }   /* листва без опоры осыпается */
@@ -876,30 +876,168 @@ const Sim = (function () {
      времени трескается, и снизу откалываются обломки по 20–60 клеток; чем тяжелее кусок, тем чаще. Мелочь до 6 клеток
      падает сразу (tidyBand). Кусок больше 6000 клеток не проверяется (shortcut: огромные пещеры держатся сами) */
   const CRACK_MAX = 6000;
+  /* вес: камень под толщей грунта ломается, если это тонкая колонна (до 5 клеток) или перемычка над пустотой; чем выше
+     толща над ним, тем чаще (от 25 клеток). Обломки падают, грунт сверху сползает в пустоты. Гранит, дома, крепь не ломаются */
+  const STRONG = { [STONE]: 25, [GLASS]: 18, [ICE]: 16, [METAL]: 70 };
+  function crushStep() {
+    let done = 0;
+    for (let k = 0; k < 20 && done < 4; k++) {
+      const x = 3 + ((rnd() * (W - 6)) | 0); let h = 0, pw = 0;
+      for (let y = 2; y < H - 3; y++) {
+        const i = y * W + x, t = type[i];
+        if (!solidish(t) || fl[i]) { h = 0; pw = 0; continue; }
+        h++; if (KIND[t] === K.POWDER) pw++;
+        const lim = STRONG[t]; if (!lim || pw < lim) continue;   /* груз — только насыпь сверху (земля, песок…): каменная балка на ножках стоит */
+        let span = 0; if (type[i + W] === AIR) { span = 1; for (let d = 1; d <= 6 && type[i + W - d] === AIR; d++) span++; for (let d = 1; d <= 6 && type[i + W + d] === AIR; d++) span++; }
+        const over = span >= (pw > 60 ? 2 : 3);   /* перемычка над пустотой (под большой толщей хватает и узкой) */
+        let w = 1; for (let d = 1; d <= 12 && solidish(type[i - d]) && !fl[i - d]; d++) w++; for (let d = 1; d <= 12 && solidish(type[i + d]) && !fl[i + d]; d++) w++;
+        if (!over && w > 3 + pw / 12) continue;   /* колонна тоньше, чем выдерживает груз: под 100 клетками — до 11 */
+        const load = Math.min(1, (pw - lim) / 70 + .15);
+        if (rnd() > load * .6 || anchored(i)) continue;
+        if (typeof Works !== 'undefined' && Works.mines.some((m) => Math.abs(m.x0 - x) < 80 && m.steps.some(([sx, sy]) => Math.abs(sx - x) <= 5 && Math.abs(sy - y) <= 20))) continue;   /* шахты держит крепь */
+        for (const j of [i, i - 1, i + 1]) if (KIND[type[j]] === K.SOLID && !fl[j] && !anchored(j)) launch(j, (rnd() - .5) * .4, .2);
+        crackSfx(Math.min(.45, .2 + pw / 250)); S.shake = Math.max(S.shake, Math.min(3, pw / 40));
+        done++; break;
+      }
+    }
+  }
+  let lastCrack = -1e9;   /* треск осыпания не чаще раза в секунду: иначе один звук накладывается сам на себя */
+  const crackSfx = (v) => { if (S.frame - lastCrack < 60) return; lastCrack = S.frame; sfx('crack', v); };
+  let landings = [];   /* глыбы в полёте: когда долетят — удар (тряска, грохот, пыль) */
+  function landStep() {
+    for (let k = landings.length - 1; k >= 0; k--) {
+      const L = landings[k]; if (S.frame < L.at) continue; landings.splice(k, 1); slam(L);
+    }
+  }
+  function slam(L) {
+    {
+      S.shake = Math.max(S.shake, Math.min(14, 3 + L.n / 60)); sfx('boom', Math.min(1, .35 + L.n / 800));
+      const span = Math.min(60, 8 + L.n / 20);
+      for (let q = 0; q < Math.min(30, L.n / 30); q++) {   /* брызги: края глыбы откалываются и разлетаются в стороны */
+        const x = L.x + (((rnd() - .5) * span * 1.6) | 0), y0 = L.y - ((rnd() * 10) | 0);
+        for (let y = y0; y > y0 - 12 && y > 2; y--) { const i = y * W + x; if (x > 1 && x < W - 2 && KIND[type[i]] === K.SOLID && type[i - W] === AIR && !anchored(i)) { launch(i, (x < L.x ? -1 : 1) * (.4 + rnd() * .9), -.8 - rnd() * 1.2); break; } }
+      }
+      for (let q = 0; q < Math.min(40, 6 + L.n / 25); q++) { const x = L.x + (((rnd() - .5) * Math.min(60, 8 + L.n / 20)) | 0), y = L.y - 1 - ((rnd() * 4) | 0), i = y * W + x; if (x > 1 && x < W - 2 && y > 1 && y < H - 2 && type[i] === AIR) put(i, SMOKE); }
+    }
+  }
+
+  /* ---------- цельные глыбы: кусок вынимается из сетки и падает как твёрдое тело — с поворотом, отскоком и закруткой от
+     точки удара; на 3-м ударе (или когда почти остановился) ложится обратно клетками. Рисуется в render.js поверх мира.
+     Сетка глыбы: g (тип+1, 0 — пусто), gv (оттенок), размер bw×bh; (cx, cy) — центр масс в клетках сетки */
+  function makeChunk(cells, vx) {
+    let x0 = W, y0 = H, x1 = 0, y1 = 0, sx = 0, sy = 0;
+    for (const j of cells) { const x = j % W, y = (j / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; sx += x; sy += y; }
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1, g = new Uint8Array(bw * bh), gv = new Uint8Array(bw * bh);
+    for (const j of cells) { const k = ((j / W) | 0) - y0, q = j % W - x0, t = type[j]; if (t === LEAF) { conv(j, LITTER); continue; } g[k * bw + q] = t + 1; gv[k * bw + q] = vv[j]; put(j, AIR); }
+    const cx = sx / cells.length - x0, cy = sy / cells.length - y0, edge = [];
+    for (let k = 0; k < bh; k++) for (let q = 0; q < bw; q++) { if (!g[k * bw + q]) continue; if (q === 0 || k === 0 || q === bw - 1 || k === bh - 1 || !g[k * bw + q - 1] || !g[k * bw + q + 1] || !g[(k - 1) * bw + q] || !g[(k + 1) * bw + q]) edge.push(q - cx, k - cy); }
+    if (S.ents) for (const e of S.ents) if (!e.dying && Math.abs(e.x - (x0 + cx)) < bw / 2 + 14 && e.y > y0 && e.y - 40 < y1 + 60) { e.fear = Math.max(e.fear || 0, 70); e.dir = e.x < x0 + cx ? -1 : 1; e.task = null; e.tt = 0; }
+    S.chunks.push({ g, gv, bw, bh, cx, cy, x: x0 + cx, y: y0 + cy, vx, vy: 0, a: 0, va: (rnd() - .5) * .03, hits: 0, n: cells.length, edge, R: Math.hypot(Math.max(cx, bw - cx), Math.max(cy, bh - cy)) });
+  }
+  function chunkHit(c, x, y, a) {   /* касание: край глыбы в положении (x, y, a) попал в твёрдое или сыпучее; возвращает среднее x касания или null */
+    const co = Math.cos(a), si = Math.sin(a), e = c.edge; let n = 0, sx = 0;
+    for (let k = 0; k < e.length; k += 2) {
+      const px = Math.round(x + e[k] * co - e[k + 1] * si), py = Math.round(y + e[k] * si + e[k + 1] * co);
+      if (px < 1 || px >= W - 1 || py >= H - 1) { n++; sx += px; continue; }
+      if (py < 1) continue;
+      const i = py * W + px; if (solidish(type[i]) && !fl[i]) { n++; sx += px; }
+    }
+    return n ? sx / n : null;
+  }
+  function settleChunk(c) {   /* глыба ложится клетками; на занятое место — на клетку-две выше; при сильном ударе края откалываются */
+    const co = Math.cos(c.a), si = Math.sin(c.a), sp = Math.hypot(c.vx, c.vy);
+    for (let k = 0; k < c.bh; k++) for (let q = 0; q < c.bw; q++) {
+      const t = c.g[k * c.bw + q]; if (!t) continue;
+      const lx = q - c.cx, ly = k - c.cy; let px = Math.round(c.x + lx * co - ly * si), py = Math.round(c.y + lx * si + ly * co);
+      for (let up = 0; up < 4; up++, py--) {
+        if (px < 1 || px >= W - 1 || py < 1 || py >= H - 1) break;
+        const i = py * W + px, ti = type[i];
+        if (ti === AIR || KIND[ti] === K.GAS || KIND[ti] === K.LIQUID) { put(i, t - 1); vv[i] = c.gv[k * c.bw + q]; if (sp > 2.2 && rnd() < .06) launch(i, (rnd() - .5) * 1.4, -.6 - rnd()); break; }
+      }
+    }
+    let low = 0; for (let k = 0; k < c.edge.length; k += 2) low = Math.max(low, c.y + c.edge[k] * si + c.edge[k + 1] * co);
+    slam({ x: Math.round(c.x), y: Math.round(low), n: c.n });
+  }
+  /* глыба и люди: кто под ней на скорости — получает удар по силе (большая быстрая глыба убивает сразу), медленная — отталкивает в сторону */
+  function chunkEnts(c) {
+    if (!S.ents || !S.ents.length) return;
+    const co = Math.cos(c.a), si = Math.sin(c.a), sp = Math.hypot(c.vx, c.vy);
+    for (const e of S.ents) {
+      if (e.dying || e.carriedBy != null || e.heldBy != null || Math.abs(e.x - c.x) > c.R + 2 || e.y < c.y - c.R - 1 || e.y - 13 > c.y + c.R) continue;
+      let hit = false;
+      for (const hh of [.5, 4, 8, 12]) {
+        const dx = e.x - c.x, dy = e.y - hh - c.y, q = Math.round(dx * co + dy * si + c.cx), k = Math.round(-dx * si + dy * co + c.cy);
+        if (q >= 0 && k >= 0 && q < c.bw && k < c.bh && c.g[k * c.bw + q]) { hit = true; break; }
+      }
+      if (!hit) continue;
+      if (sp > 1.2 && e.crushBy !== c) {
+        e.crushBy = c; e.hp -= (c.n > 200 && sp > 2 ? 999 : 12 + 14 * sp * Math.min(3, c.n / 80)); e.hurt = 14; e.stun = Math.max(e.stun || 0, 16);
+        if (e.hp <= 0) dieEnt(e, 'crush', 'придавило глыбой');
+      } else if (sp <= 1.2) { const d = e.x < c.x ? -1 : 1; e.x = Math.max(2, Math.min(W - 3, e.x + d)); e.kx = (e.kx || 0) + d * .4; }
+    }
+  }
+  function settleChunks() { while (S.chunks.length) settleChunk(S.chunks.pop()); }   /* перед сохранением: глыбы в полёте ложатся сразу */
+  function stepChunks() {
+    for (let q = S.chunks.length - 1; q >= 0; q--) {
+      const c = S.chunks[q];
+      c.vy = Math.min(4, c.vy + .2); c.vx *= .995;
+      const steps = Math.max(1, Math.ceil(Math.max(Math.abs(c.vx), Math.abs(c.vy), Math.abs(c.va) * c.R) / .7));
+      let hit = null;
+      for (let k = 0; k < steps; k++) {
+        const nx = c.x + c.vx / steps, ny = c.y + c.vy / steps, na = c.a + c.va / steps;
+        hit = chunkHit(c, nx, ny, na); if (hit !== null) break;
+        c.x = nx; c.y = ny; c.a = na;
+      }
+      chunkEnts(c);
+      if (hit === null) continue;
+      const sp = Math.hypot(c.vx, c.vy);
+      c.hits++;
+      if (c.hits >= 3 || sp < .9) { S.chunks.splice(q, 1); settleChunk(c); continue; }
+      /* отскок: вверх теряет скорость, закручивается вокруг точки касания — дальняя сторона продолжает падать */
+      const off = Math.max(-1, Math.min(1, (c.x - hit) / Math.max(4, c.R)));
+      c.va = c.va * .5 + off * .1 * Math.min(1, sp / 2.5) + (rnd() - .5) * .02; c.vy = -c.vy * .25; c.vx = c.vx * .6 + off * .35;
+      S.shake = Math.max(S.shake, Math.min(8, 2 + c.n / 120)); sfx('crack', Math.min(.8, .3 + c.n / 500));
+    }
+  }
   function crackStep() {
-    for (let k = 0; k < 4; k++) {
+    let done = 0;
+    for (let k = 0; k < 6 && done < 2; k++) {
       const x = 2 + ((rnd() * (W - 4)) | 0); let i0 = -1;   /* низ куска: по столбцу сверху вниз — твёрдое, под ним воздух */
       for (let y = 2 + ((rnd() * (H - 6)) | 0); y < H - 3; y++) { const i = y * W + x; if (KIND[type[i]] === K.SOLID && !fl[i] && type[i + W] === AIR) { i0 = i; break; } }
       if (i0 < 0 || anchored(i0)) continue;
+      /* держится всё, что хоть как-то соединено с опорой (край мира, дно, гранит, дома, крепь); тонкие перемычки под грузом
+         ломает crushStep */
       const seen = new Uint8Array(W * H), q = [i0], comp = [i0]; seen[i0] = 1; let held = false;
-      while (q.length) {
+      while (q.length && !held) {
         const c = q.pop();
         for (const j of [c - 1, c + 1, c - W, c + W]) {
           if (seen[j] || !solidish(type[j]) || fl[j]) continue;
           seen[j] = 1; if (anchored(j)) { held = true; break; }
           comp.push(j); q.push(j); if (comp.length > CRACK_MAX) { held = true; break; }
         }
-        if (held) break;
       }
-      if (held || comp.length <= 6 || rnd() > Math.min(.5, comp.length / 1500)) continue;
+      if (held || comp.length <= 6 || rnd() > Math.min(.6, comp.length / 1500 + .3)) continue;
       /* обломок: от случайной нижней клетки куска вверх и в стороны, 20–60 клеток */
-      const bottom = comp.filter((j) => type[j + W] === AIR || fl[j + W]); const st = bottom[(rnd() * bottom.length) | 0];
+      if (rnd() < .3) {   /* оползень: кусок отрывается целиком и падает одной глыбой, сохраняя форму */
+        const cells = comp;
+        if (cells.length >= 30 && cells.length <= 4000 && S.chunks.length < 8) { makeChunk(cells, (rnd() - .5) * .3); sfx('crack', 1); S.shake = Math.max(S.shake, Math.min(6, cells.length / 80)); done++; continue; }
+        if (cells.length <= 4000 && nf + cells.length < MAXF) {
+          cells.sort((p, q) => q - p);   /* снизу вверх: нижние клетки двигаются первыми, верхние следом — глыба летит цельной */
+          const vx = (rnd() - .5) * .3; let low = 0;
+          for (const j of cells) { if (type[j] === LEAF) conv(j, LITTER); else launch(j, vx, 0); low = Math.max(low, j); }
+          let h = 0; for (let j = low + W; j < W * H && (type[j] === AIR || KIND[type[j]] === K.GAS) && h < H; j += W) h++;
+          landings.push({ at: S.frame + Math.round(Math.sqrt(2 * Math.max(1, h) / .2)) + 2, n: cells.length, x: low % W, y: ((low / W) | 0) + h });
+          sfx('crack', 1); S.shake = Math.max(S.shake, Math.min(6, cells.length / 80));
+          done++; continue;
+        }
+      }
+      const st = i0;   /* обломок: от найденной нижней клетки вверх и в стороны, 20–60 клеток */
       const want = 20 + ((rnd() * 40) | 0), part = [st], vis = new Set([st]);
-      for (let p = 0; p < part.length && part.length < want; p++) for (const j of [part[p] - 1, part[p] + 1, part[p] - W]) if (!vis.has(j) && seen[j] && solidish(type[j]) && !fl[j] && part.length < want) { vis.add(j); part.push(j); }
+      for (let p = 0; p < part.length && part.length < want; p++) for (const j of [part[p] - 1, part[p] + 1, part[p] - W]) if (!vis.has(j) && solidish(type[j]) && !fl[j] && !anchored(j) && part.length < want) { vis.add(j); part.push(j); }
       const vx = (rnd() - .5) * .25;
       for (const j of part) { if (type[j] === LEAF) conv(j, LITTER); else launch(j, vx + (rnd() - .5) * .08, 0); }
-      sfx('crack', Math.min(.8, .3 + part.length / 120)); S.shake = Math.max(S.shake, Math.min(4, part.length / 20));
-      return;   /* одна трещина за раз — осыпается постепенно */
+      crackSfx(Math.min(.5, .25 + part.length / 200)); S.shake = Math.max(S.shake, Math.min(4, part.length / 20));
+      done++;   /* не больше двух трещин за раз — осыпается постепенно */
     }
   }
   /* ---------- вес и работа воды (полосами по 20 колонок, весь мир ~за 2 с) ----------
@@ -997,7 +1135,10 @@ const Sim = (function () {
     if (S.frame % 1500 === 733) reseed();
     if (S.frame % 120 === 61) healFlying();
     if (S.frame % 6 === 2) tidyBand();
-    if (S.frame % 40 === 23) crackStep();
+    if (S.frame % 30 === 23) crackStep();
+    if (S.frame % 30 === 8) crushStep();
+    if (landings.length) landStep();
+    if (S.chunks.length) stepChunks();
     if (S.frame % 8 === 5) floodBand();
     weatherTick(); stepMeteors(); stepBolts(); stepFlying();
     if (S.pressure && (fr & 1) === 0) pressurePass();
@@ -1133,6 +1274,7 @@ const Sim = (function () {
     return out;
   }
   function pack() {
+    settleChunks();   /* глыбы в полёте ложатся клетками до упаковки мира */
     const lo = new Uint8Array(N), hi = new Uint8Array(N);
     for (let i = 0; i < N; i++) { const v = Math.max(-300, Math.min(3000, Math.round(Tm[i]))) + 300; lo[i] = v & 255; hi[i] = v >> 8; }
     return { v: 1, w: W, h: H, t: enc(type), l: enc(life), a: enc(aux), b: enc(burn), tl: enc(lo), th: enc(hi) };
@@ -1583,7 +1725,7 @@ const Sim = (function () {
 
   Object.assign(S, {
     die: (e, k, w) => dieEnt(e, k, w), launch, alloc, clear, step, put, conv, paint, heatArea, pushArea, blast, lightning, meteor, census, generate, plantInstant, pack, unpack, ignite,
-    spawnEnt, rnd, rn, get frameNo() { return fr; }, get flying() { return nf; }
+    spawnEnt, rnd, rn, settleChunks, get frameNo() { return fr; }, get flying() { return nf; }
   });
   return S;
 })();

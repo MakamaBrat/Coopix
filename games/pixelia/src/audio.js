@@ -48,6 +48,8 @@ const Snd = (function () {
       case 'pop': tone(520, .07, .07, 'triangle', 780); break;
       case 'engine': burst(160, 'lowpass', .5, .16 * v, 90); tone(55, .4, .07 * v, 'sawtooth', 48); break;   /* гул мотора */
       case 'sputter': [0, 110, 260, 330, 520].forEach((d) => setTimeout(() => burst(500, 'bandpass', .07, .2, 200), d)); break;   /* мотор чихает */
+      case 'note': tone(784, .16, .045, 'sine'); setTimeout(() => tone(1047, .24, .04, 'sine'), 110); break;   /* обычная новость: мягкий звон */
+      case 'hmm': tone(523, .2, .045, 'triangle'); setTimeout(() => tone(392, .3, .04, 'triangle'), 150); break;   /* драма: два тихих тона вниз */
       case 'chime': [880, 1109, 1319, 1760].forEach((f, i) => setTimeout(() => tone(f, .35, .05, 'sine'), i * 90)); break;   /* находка, чудо */
       case 'ufo': tone(420, .6, .05 * v, 'sine', 640); setTimeout(() => tone(640, .5, .04 * v, 'sine', 380), 300); break;
     }
