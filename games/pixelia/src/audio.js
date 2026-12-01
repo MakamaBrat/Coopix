@@ -63,5 +63,33 @@ const Snd = (function () {
     jEnd = ctx.currentTime + .4;   /* пока раскодируется — другие ждут */
     fetch(SFXA[kind]).then((r) => r.arrayBuffer()).then((a) => new Promise((res, rej) => ctx.decodeAudioData(a, res, rej))).then((buf) => { jb[kind] = buf; jEnd = 0; play(buf); }).catch(() => { jEnd = 0; });
   }
-  return { init, resume, update, sfx, jingle, set on(v) { on = !!v; }, get on() { return on; } };
+  /* музыка: ночью (и днём, когда будут дневные треки) — случайный трек своей группы, плавно входит; кончился — через 8–20 с
+     следующий; группа сменилась (рассвет) — текущий плавно гаснет за 4 с. Громкость музыки ниже джинглов */
+  const mb = {}; let mGroup = null, mSrc = null, mGain = null, mNext = 0, mLast = null, mLoading = false;
+  const MVOL = .5;
+  function mStop(fade) {
+    if (!mSrc) return; const s = mSrc, g = mGain, t = ctx.currentTime; mSrc = null; mGain = null;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + fade); try { s.stop(t + fade + .05); } catch (er) { /* уже остановлен */ }
+  }
+  function mPlay(key) {
+    const go = (buf) => {
+      if (mGroup === null || !key.startsWith(mGroup)) return;
+      const s = ctx.createBufferSource(), g = ctx.createGain(), t = ctx.currentTime; s.buffer = buf; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(MVOL, t + 3);
+      s.connect(g); g.connect(master); s.start(); mSrc = s; mGain = g; mLast = key;
+      s.onended = () => { if (mSrc === s) { mSrc = null; mGain = null; mNext = performance.now() + (mGroup === 'day' ? 20000 + Math.random() * 25000 : 8000 + Math.random() * 12000); } };   /* днём паузы длиннее — музыка не играет без перерыва */
+    };
+    if (mb[key]) { go(mb[key]); return; }
+    mLoading = true;
+    fetch(SFXA[key]).then((r) => r.arrayBuffer()).then((a) => new Promise((res, rej) => ctx.decodeAudioData(a, res, rej))).then((buf) => { mb[key] = buf; mLoading = false; go(buf); }).catch(() => { mLoading = false; });
+  }
+  function music(group) {
+    if (!ctx || !ready || typeof SFXA === 'undefined') return;
+    if (!on) group = null;
+    if (group !== mGroup) { mGroup = group; mStop(4); mNext = performance.now() + (group === 'day' ? 6000 : 3000); }   /* рассвет: ночная гаснет, дневная входит чуть погодя */
+    if (!group || mSrc || mLoading || performance.now() < mNext) return;
+    const L = Object.keys(SFXA).filter((k) => k.startsWith(group) && /\d$/.test(k)); if (!L.length) return;
+    const pick = L.length > 1 ? L.filter((k) => k !== mLast) : L;
+    mPlay(pick[(Math.random() * pick.length) | 0]);
+  }
+  return { init, resume, update, sfx, jingle, music, get track() { return mSrc ? mLast : null; }, set on(v) { on = !!v; }, get on() { return on; } };
 })();

@@ -6,6 +6,7 @@ menu_ui.webp   — лист интерфейса с настоящей проз�
 menu_logo.webp — логотип PIXXELIA с прозрачностью;
 menu_bg_tall.webp / menu_bg_wide.webp — фон заставки для телефона и для широкого экрана.
 menu_icons.png — значки кнопок (меч, сундук, шестерёнка, книга, дверь);
+menu_people_icons.png — значки окна «Жители»: люди, настроения, профессии, вещи (PI_MAP);
 menu_ref_*.webp — присланные макеты (только образец, в игру не идут).
 
 Сетка у листа нецелая (около 4,5–6 точек), поэтому детали не сжимаются до пикселей, а идут в половинном размере
@@ -13,7 +14,7 @@ menu_ref_*.webp — присланные макеты (только образе
 её можно было растягивать как border-image на окно любого размера.
 Запуск: python scripts/build_pixelia_menu.py   Потом: python scripts/build_pixelia.py
 """
-import base64, io, os
+import base64, io, json, os
 import numpy as np
 from PIL import Image
 import scipy.ndimage as nd
@@ -29,9 +30,9 @@ BTN = {"btn_green": (469, 368, 804, 473), "btn": (471, 481, 803, 572)}
 PARTS = {"wizard": (777, 32, 1057, 321), "bubble": (1099, 43, 1519, 227)}
 
 
-def enc(im, fmt="WEBP", q=88):
+def enc(im, fmt="WEBP", q=88, lossless=False):
     b = io.BytesIO()
-    if fmt == "WEBP": im.save(b, "WEBP", quality=q, method=6)
+    if fmt == "WEBP": im.save(b, "WEBP", quality=100 if lossless else q, method=6, lossless=lossless)
     else: im.save(b, "PNG", optimize=True)
     return "data:image/%s;base64,%s" % (fmt.lower(), base64.b64encode(b.getvalue()).decode())
 
@@ -92,6 +93,27 @@ def icons2():
     return out
 
 
+# значки окна «Жители» и карточек из menu_people_icons.png (8 строк: 11,16,16,15,17,16,19,18 картинок; номер — по порядку слева направо)
+PI_ROWS = [11, 16, 16, 15, 17, 16, 19, 18]
+PI_MAP = {"pair": 0, "crowd": 1, "grad": 4, "flag": 8, "scroll": 9, "crown": 10, "female": 12, "male": 13, "tent": 18, "sword": 19,
+          "m_happy": 20, "smile": 20, "m_calm": 21, "m_sad": 22, "m_angry": 23, "m_sleep": 24, "a_sleep": 24,
+          "p_mason": 27, "p_fisher": 28, "a_fish": 28, "p_builder": 29, "build": 29, "p_cook": 30, "a_cook": 30, "p_farmer": 31, "health": 32,
+          "p_potion": 33, "p_scholar": 34, "p_soldier": 37, "shield": 37, "p_barkeep": 38, "a_music": 38, "p_crafter": 39, "a_craft": 39, "p_lumber": 40,
+          "house": 44, "house2": 45, "coin": 58, "wood": 63, "stone": 65, "food": 70, "a_eat": 70, "a_read": 84,
+          "banner0": 91, "banner1": 92, "banner2": 93, "banner3": 94, "star": 97, "trophy": 100, "medal": 101, "a_sow": 103, "a_plant": 103,
+          "search": 105, "calendar": 107, "prev": 115, "next": 116, "ok": 121, "close": 122}
+
+
+def people_icons():
+    from build_pixelia_ui import segment
+    im = Image.open(os.path.join(ART, "menu_people_icons.png")).convert("RGBA")
+    boxes = segment(np.array(im)[..., 3], PI_ROWS); assert len(boxes) == sum(PI_ROWS), len(boxes)
+    out = {}
+    for n in sorted(set(PI_MAP.values())):   # каждая картинка один раз; имена -> номер в MNA_PI
+        ic = im.crop(boxes[n]); ic.thumbnail((48, 48), Image.LANCZOS); out["pi%d" % n] = ic
+    return out
+
+
 def main():
     sheet = Image.open(os.path.join(ART, "menu_ui.webp")).convert("RGBA")
     P = {}
@@ -101,17 +123,18 @@ def main():
     for k, box in BTN.items(): P[k] = half(biggest(sheet.crop(box)))
     for k, box in PARTS.items(): P[k] = half(biggest(sheet.crop(box)))
     P.update(icons2())
+    P.update(people_icons())
     logo = Image.open(os.path.join(ART, "menu_logo.webp")).convert("RGBA"); logo = logo.crop(logo.getbbox())
     P["logo"] = logo.resize((780, round(logo.height * 780 / logo.width)), Image.LANCZOS)
     parts = []
     for k, im in P.items():
-        parts.append(' "%s": "%s"' % (k, enc(im))); print("  ", k, im.size)
+        parts.append(' "%s": "%s"' % (k, enc(im, q=85 if k.startswith("pi") else 88))); print("  ", k, im.size)
     for k, name, size in (("bg_tall", "menu_bg_tall.webp", (470, 836)), ("bg_wide", "menu_bg_wide.webp", (836, 470))):   # вдвое: пиксель картинки ~4 точки -> 2, на экране без сглаживания
         im = Image.open(os.path.join(ART, name)).convert("RGB").resize(size, Image.BOX)
         parts.append(' "%s": "%s"' % (k, enc(im, q=86))); print("  ", k, size)
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("'use strict';\n/* СГЕНЕРИРОВАНО scripts/build_pixelia_menu.py из games/pixelia/art/menu_*.webp, руками не править */\n"
-                "const MNA = {\n" + ",\n".join(parts) + "\n};\nconst MNA_SLICE = %d;\n" % S)
+                "const MNA = {\n" + ",\n".join(parts) + "\n};\nconst MNA_SLICE = %d;\nconst MNA_PI = %s;\n" % (S, json.dumps(PI_MAP)))
     print("OK", round(os.path.getsize(OUT) / 1024), "KB")
 
 

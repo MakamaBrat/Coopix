@@ -966,3 +966,6 @@ html.mui .phead>span:before{content:''!important;display:block!important;positio
 html.mui .phead>span:after{display:none!important}
 html.mui #modal .phead>span{padding:0 6px!important;max-width:calc(100% - 46px)}
 @media (max-width:420px){ html.mui .phead>span{min-width:140px;font-size:16px} }
+/* выбор перетаскиванием (ui.js: pkHold): предмет под пальцем */
+.pk-item.hov{outline:2px solid #ffd86a;outline-offset:-2px;filter:brightness(1.18);transform:scale(1.06)}
+.slot.itemslot{touch-action:none}

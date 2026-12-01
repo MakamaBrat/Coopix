@@ -927,6 +927,7 @@ const People = (function () {
     const st = animate0(e, T), P = st.P;
     if (e.dying || e.z) return st;
     if (!st.rot) {
+      if (e.hold && e.hold.k === 'ore' && !P.sit) { P.al = [2.6, 1.1]; P.ar = [2.8, .9]; }   /* ноша из шахты — двумя руками */
       if (e.carry != null) { const p = Life.byId(e.carry); if (p && p.carriedBy === e.id) { P.al = [2.8, 1.2]; P.ar = [2.8, .8]; } }
       if (e.task === 'carrykid' && e.kidId != null) { const k = Life.byId(e.kidId); if (k && k.heldBy === e.id) { P.al = [2.0, 1.8]; P.ar = [2.4, 1.4]; } else if (k && k.rideOn === e.id) { P.al = [1.0, -1.4]; P.ar = [1.2, -1.6]; } }
       if (e.para) { P.al = [1.0, -3.4]; P.ar = [1.0, -3.4]; P.look = -1; P.mouth = 1; }   /* на парашюте: держится за стропы */
@@ -950,7 +951,7 @@ const People = (function () {
       }
       if (e.cheerT > 0 && !P.sit && !e.walk && !(e.hugT > 0)) { const j = Math.sin(T / 3.2 + e.id); P.al = [2.2 + j * .5, -3.0]; P.ar = [2.2 - j * .5, -3.0]; P.mouth = 3; P.look = 0; if (j > .4) { P.up = 1; st.oy = (st.oy || 0) - 2; } }   /* радуется: руки вверх, подпрыгивает */
     }
-    if (e.preg > 300) P.belly = Math.min(3, 1 + Math.floor(e.preg / 800));
+    if (e.preg > 220) P.belly = Math.min(3, 1 + Math.floor(e.preg / 600));
     if (!st.hold && e.hold && !st.rot) st.hold = e.hold.k;
     return st;
   }
@@ -991,6 +992,12 @@ const People = (function () {
       c.fillStyle = '#5a3a1e'; for (let k = 1; k <= 9; k++) c.fillRect(x + d * k, y - Math.round(k * .45), 1, 1);
       const tx = x + d * 10 - (d < 0 ? 1 : 0), ty = y - 6, ph = ((T + ((e.seed | 0) * 37)) % 720) / 720, col = ph < .45 ? '#fffaf0' : ph < .8 ? '#ecc070' : '#a8743e';
       c.fillStyle = o; c.fillRect(tx - 1, ty - 1, 4, 4); c.fillStyle = col; c.fillRect(tx, ty, 2, 2);
+    }
+    else if (kind === 'ore') {   /* горка камней из шахты; железо — серебристыми искрами */
+      const bx = x - (d > 0 ? 1 : 5), ld = e.load || { stone: 6 }, C = [];   /* по составу ноши: железо, камень, брёвна, еда */
+      for (const [k, c1, c2] of [['metal', '#c8d0dc', '#aab4c4'], ['stone', '#8a8a92', '#a2a0a8'], ['wood', '#8a5a30', '#6e4424'], ['food', '#d86a3a', '#e8b040']]) for (let q = 0; q < Math.ceil((ld[k] || 0) / 2); q++) C.push(q & 1 ? c2 : c1);
+      const R = [[0, 0], [2, 0], [4, 0], [1, -2], [3, -2], [2, -4], [0, -2]];
+      for (let k = 0; k < Math.min(7, Math.max(2, C.length)); k++) { const [px, py] = R[k]; box(bx + px, y - 1 + py, 2, 2, C[k] || '#a2a0a8'); }
     }
     else if (kind === 'rock') box(x + (d > 0 ? 0 : -2), y - 1, 3, 3, skin);
     else if (kind === 'paper') { box(x + (d > 0 ? 0 : -4), y, 5, 1, skin); }
@@ -1480,17 +1487,6 @@ const People = (function () {
       CATS.splice(CATS.indexOf(life) + 1, 0, { id: 'people', name: 'Люди', icon: 'people', els: ['t:HUMAN', 't:CHILD'].concat(Object.keys(FORMS).filter((k) => k !== 'ref' && !C[k]).map((k) => 't:P_' + k), ['t:ZOMBIE']) });
     }
   }
-  /* значки групп из самих жителей (вместо картинок атласа): pair — мужчина и женщина в полный рост, kid — ребёнок */
-  const groupIcons = {};
-  function groupIcon(kind) {   /* погрудные портреты: пара — женщина позади, мужчина спереди; ребёнок — поменьше */
-    if (groupIcons[kind]) return groupIcons[kind];
-    const c = document.createElement('canvas'); c.width = 24; c.height = 18; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-    const bust = (form, dx, sc, flip) => x.drawImage(sprite({ form, seed: 0 }, NEUTRAL, 0, flip, 0, null, 'i', 0, 0), 0, 2, SW, 16, dx, 18 - Math.round(16 * sc), Math.round(SW * sc), Math.round(16 * sc));
-    if (kind === 'kid') { bust('tail', 2, 1, false); bust('blond', 10, .82, true); }
-    else if (kind === 'crowd') { bust('red', 12, .86, true); bust('blond', -1, .86, false); bust('dress', 5, 1, false); }
-    else { bust('dress', 10, 1, true); bust('dark', 1, 1, false); }
-    return groupIcons[kind] = c.toDataURL();
-  }
   const faceCache = new Map();
   function iconOf(e) {
     if (!e) return icon('ref');
@@ -1500,6 +1496,6 @@ const People = (function () {
     x.drawImage(sprite(e, NEUTRAL, 0, false, 0, null, 'i', e.z ? 1 : 0, 0), 0, 2, SW, 16, 1, 0, SW, 16);
     u = c.toDataURL(); if (faceCache.size > 400) faceCache.clear(); faceCache.set(key, u); return u;
   }
-  const api = { init, draw, icon, groupIcon, iconFor: iconOf, look, wear, festival, randomForm, FORMS, compose, sprite, animate, NEUTRAL, T: 0, setSel(id) { selId = id; }, setSocMark(v) { socMark = !!v; }, get canvas() { return lay; } };
+  const api = { init, draw, icon, iconFor: iconOf, look, wear, festival, randomForm, FORMS, compose, sprite, animate, NEUTRAL, T: 0, setSel(id) { selId = id; }, setSocMark(v) { socMark = !!v; }, get canvas() { return lay; } };
   return api;
 })();

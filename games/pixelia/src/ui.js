@@ -17,7 +17,7 @@
   /* старые сохранения хранили тему неба: переводим в время суток */
   { const sv = store.get('set', {}); if (sv.time === undefined && sv.theme) { G.time = { night: .02, day: .5, dusk: .74, cave: .3 }[sv.theme] || .3; if (sv.theme === 'cave') G.biome = 'cave'; } }
   /* человечек всегда под рукой на нижней полке */
-  G.paused = false; G.menuPause = false; G.lens = false; G.weather = 0; G.wind = 0; G.camp = false; G.mode = 'brush';   /* настройки кисти убраны: всегда обычная кисть, размер — в окне выбора */
+  G.sel = 'EARTH'; G.paused = false; G.menuPause = false; G.lens = false; G.weather = 0; G.wind = 0; G.camp = false; G.mode = 'brush';   /* настройки кисти убраны: всегда обычная кисть, размер — в окне выбора */
   let prog = store.get('prog', null) || { day: 1, unlocked: ['EARTH', 'WATER', 'STONE', 't:HUMAN'], done: {}, finished: false };
   const saveSet = () => store.set('set', { sel: G.sel, size: G.size, shape: G.shape, mode: G.mode, replace: G.replace, speed: 1, cs: G.cs, sound: G.sound, time: Sky.time, tcycle: G.tcycle, biome: G.biome, sday: Sky.day, dsec: Sky.Y.daySec, slen: Sky.Y.slen, cal3: 1, cal2: 1, wauto: G.wauto, lastEl: G.lastEl, recent: G.recent, real: !!G.real, cat: G.cat, big: G.big, calm: G.calm });
   if (prog.unlocked && prog.unlocked.indexOf('t:HUMAN') < 0) prog.unlocked.push('t:HUMAN');
@@ -212,7 +212,7 @@
   /* ---------- вкладки интерфейса ---------- */
   const hud = $('#hud'), bar = $('#bar'), panel = $('#panel');
   const slotDefs = [
-    { id: 'it', tip: 'Предмет: выбрать из всех групп', icon: () => iconOf(spawnSel()), act: () => { if (pkDrag.moved) { pkDrag.moved = false; return; } if (G.panMode) { G.panMode = false; zoomCtl.style.display = 'none'; updateHud(); } if (G.sel === 't:ERASE') select(spawnSel(), true); togglePicker(); } },   /* нажал на ячейку предмета — рука выключается, материал сразу в руке */
+    { id: 'it', tip: 'Предмет: выбрать из всех групп', icon: () => iconOf(spawnSel()), act: () => { if (pkDrag.moved) { pkDrag.moved = false; return; } if (pkHold.openedNow) { pkHold.openedNow = false; return; } toSpawn(); togglePicker(); } },   /* нажал на ячейку предмета — рука выключается, материал сразу в руке */
     { id: 'mv', tip: 'Рука: двигать и приближать мир', icon: () => Icons.ui('hand'), act: () => { G.panMode = !G.panMode; zoomCtl.style.display = G.panMode ? 'flex' : 'none'; if (openedPanel) closePanel(); closePicker(); updateHud(); toast(G.panMode ? 'Рука: двигай мир пальцем, щипок или колесо — приблизить' : 'Рука выключена — снова рисуешь'); } },
     { id: 'er', tip: 'Ластик', icon: () => Icons.ui('eraser'), act: toggleErase },
     { id: 'we', tip: 'Небо и погода', icon: () => Icons.ui('cloud'), act: () => openPanel('weather') },
@@ -238,7 +238,8 @@
   }
   const stepBtn = $('#stepbtn'); stepBtn.className = 'pb'; stepBtn.title = 'Один шаг мира'; stepBtn.setAttribute('aria-label', stepBtn.title); stepBtn.appendChild(img(Icons.ui('step'))); stepBtn.onclick = () => Sim.step();
   /* ячейка предмета всегда показывает материал спавна; ластик — отдельный режим и ячейку не подменяет */
-  function spawnSel() { return G.sel !== 't:ERASE' ? G.sel : G.last && G.last !== 't:ERASE' && exists(G.last) ? G.last : 'WATER'; }
+  function spawnSel() { return G.sel !== 't:ERASE' ? G.sel : G.last && G.last !== 't:ERASE' && exists(G.last) ? G.last : 'EARTH'; }
+  function toSpawn() { if (G.panMode) { G.panMode = false; zoomCtl.style.display = 'none'; updateHud(); } if (G.sel === 't:ERASE') select(spawnSel(), true); }   /* рука и ластик выключаются — в руке материал спавна */
   function toggleErase() { closePicker(); if (G.sel === 't:ERASE' && !G.panMode) select(spawnSel(), true); else { if (G.sel !== 't:ERASE') G.last = G.sel; select('t:ERASE', true); } }
   function select(k, quiet) {
     if (!exists(k)) return; if (!isUnlocked(k)) { toast(lockHint(k)); Snd.sfx('nope'); return; }
@@ -262,8 +263,9 @@
     b.title = nameOf(k) + (lock ? ' (закрыто)' : ''); b.setAttribute('aria-label', b.title);
     b.appendChild(img(iconOf(k), 'el')); b.appendChild(h('span', '', nameOf(k))); if (lock) b.appendChild(img(Icons.ui('lock'), 'lk'));
     const say = () => { hint.textContent = nameOf(k) + ': ' + (lock ? lockHint(k) : (hintOf(k) || '')); };
-    b.onmouseenter = say; b.onfocus = say;
-    b.onclick = () => { if (pkDrag.moved) return; Snd.init(); Snd.resume(); if (lock) { say(); Snd.sfx('nope'); return; } select(k); closePicker(); };   /* палец водили по меню — это не выбор */
+    b.onmouseenter = say; b.onfocus = say; b._say = say;
+    b._pick = () => { Snd.init(); Snd.resume(); if (lock) { say(); Snd.sfx('nope'); return; } select(k); closePicker(); };
+    b.onclick = () => { if (pkDrag.moved) return; b._pick(); };   /* палец водили по меню — это не выбор */
     return b;
   }
   function fillPicker() {
@@ -277,7 +279,7 @@
     };
     CATS.forEach((c, i) => {
       const b = h('button', 'pk-cat'); b.title = c.name; b.appendChild(img(catIcon(c))); b.appendChild(h('span', '', c.name));
-      b.onclick = () => { Snd.sfx('tap'); showCat(i); }; b.onmouseenter = () => { if (hoverOK() && pickCat !== i) showCat(i); };
+      b.onclick = () => { Snd.sfx('tap'); showCat(i); }; b._show = () => { if (pickCat !== i) { Snd.sfx('tap'); showCat(i); } }; b.onmouseenter = () => { if (hoverOK() && pickCat !== i) showCat(i); };
       cats.appendChild(b);
     });
     { const row = h('div', 'pk-sizes'); row.appendChild(h('span', 'pk-sub', 'Кисть'));
@@ -299,6 +301,30 @@
   function closePicker() { if (!picker.classList.contains('open')) return; picker.classList.remove('open'); updateHud(); }
   const pkDrag = { x: 0, y: 0, moved: false };   /* касание в меню выбора: сдвинул палец больше чем на 10 px — плитка не нажимается */
   for (const el of [slotEls.it]) { el.addEventListener('pointerdown', (ev) => { pkDrag.x = ev.clientX; pkDrag.y = ev.clientY; pkDrag.moved = false; }); el.addEventListener('pointermove', (ev) => { if ((ev.buttons || ev.pointerType === 'touch') && Math.hypot(ev.clientX - pkDrag.x, ev.clientY - pkDrag.y) > 10) pkDrag.moved = true; }); }
+  const pkHold = { id: null, openedNow: false, hov: null };
+  const pkUnder = (ev) => { const t = document.elementFromPoint(ev.clientX, ev.clientY); return t && picker.contains(t) ? t : null; };
+  const pkHov = (b) => { if (pkHold.hov === b) return; if (pkHold.hov) pkHold.hov.classList.remove('hov'); pkHold.hov = b; if (b) { b.classList.add('hov'); if (b._say) b._say(); } };
+  slotEls.it.addEventListener('pointerdown', (ev) => {
+    if (ev.button > 0) return;
+    pkHold.id = ev.pointerId; pkHold.openedNow = false;
+    if (!picker.classList.contains('open')) { toSpawn(); openPicker(); pkHold.openedNow = true; }
+    try { slotEls.it.setPointerCapture(ev.pointerId); } catch (er) { /* старые браузеры */ }
+  });
+  slotEls.it.addEventListener('pointermove', (ev) => {
+    if (pkHold.id !== ev.pointerId || !pkDrag.moved) return;
+    const t = pkUnder(ev), cat = t && t.closest('.pk-cat'), it = t && t.closest('.pk-item');
+    if (cat && cat._show) cat._show();
+    pkHov(it && it._pick ? it : null);
+  });
+  const pkRelease = (ev) => {
+    if (pkHold.id !== ev.pointerId) return; pkHold.id = null;
+    const it = pkHold.hov; pkHov(null);
+    if (!pkDrag.moved) return;   /* просто нажал — меню остаётся открытым */
+    pkHold.openedNow = false;
+    const t = ev.type === 'pointerup' ? pkUnder(ev) : null, under = t && t.closest('.pk-item');
+    if (under && under._pick) under._pick(); else if (it && ev.type === 'pointerup' && it === under) it._pick();
+  };
+  slotEls.it.addEventListener('pointerup', pkRelease); slotEls.it.addEventListener('pointercancel', pkRelease);
   picker.addEventListener('pointerdown', (ev) => { pkDrag.x = ev.clientX; pkDrag.y = ev.clientY; pkDrag.moved = false; }, true);
   picker.addEventListener('pointermove', (ev) => { if (ev.buttons || ev.pointerType === 'touch') if (Math.hypot(ev.clientX - pkDrag.x, ev.clientY - pkDrag.y) > 10) pkDrag.moved = true; }, true);
   function togglePicker() { if (picker.classList.contains('open')) closePicker(); else openPicker(); }
@@ -328,7 +354,7 @@
      «Следить»: камера приближает и ведёт выбранного человечка (follow), сверху стоит плашка с его именем. */
   const pv = { tab: 'list', sel: null, sub: 'info', rf: 'all', strangers: false, flt: 'all', fold: {}, sopen: {} };
   let pvLive = [], pvSig = '', pvTouch = 0, pvOrder = [], followId = null;
-  const PI = (k) => (k === 'pair' || k === 'grad' || k === 'crowd') && People.groupIcon ? People.groupIcon(k === 'grad' ? 'kid' : k) : (UIA.pi && UIA.pi[k]) || '';   /* жители и дети — из спрайтов людей */
+  const PI = (k) => (typeof MNA_PI !== 'undefined' && MNA_PI[k] != null && MNA['pi' + MNA_PI[k]]) || (UIA.pi && UIA.pi[k]) || '';   /* значки «Жителей» из нового набора (menu_people_icons.png), остальные — из атласа */
   const icon = (k, cls) => { const i = img(PI(k), 'pi ' + (cls || '')); return i; };
   const PROF_ICON = { pirate: 'a_fish', lumber: 'p_lumber', mason: 'p_mason', builder: 'p_builder', fisher: 'p_fisher', farmer: 'p_farmer', trader: 'p_bow', priest: 'p_priest', scholar: 'p_scholar', barkeep: 'p_barkeep', crafter: 'p_crafter', none: 'p_none' };
   const TASK_ICON = { sleep: 'a_sleep', camp: 'a_fire', fire: 'a_fire', house: 'build', build: 'build', chat: 'a_talk', together: 'a_love', wed: 'a_love', rest: 'smile', wander: 'a_run', play: 'a_run', follow: 'a_run', mourn: 'm_sad', bury: 'm_sad', quarrel: 'm_angry', sulk: 'm_sad',
@@ -1370,6 +1396,7 @@
     const sh = Sim.shake; { const t = sh > .3 ? 'translate(' + ((Math.random() - .5) * sh * cs * .5).toFixed(1) + 'px,' + ((Math.random() - .5) * sh * cs * .5).toFixed(1) + 'px)' : ''; if (t !== shakeT) { shakeT = t; applyView(); } }
     $('#flash').style.opacity = Math.max(Sim.bolts.length ? Math.max.apply(null, Sim.bolts.map((b) => b.ttl)) / 8 * .22 : 0, typeof Arms !== 'undefined' ? Math.min(.95, Arms.flash / 40 * 1.1) : 0).toFixed(2);
     frameN++;
+    if (frameN % 30 === 0) Snd.music(title.classList.contains('hide') ? ((Sky.Y.night || 0) > .5 ? 'night' : 'day') : null);   /* ночью — ночная музыка, на заставке тихо */
     if (frameN % 6 === 0) { Snd.update(Sim.act, Sim.weather); Sim.act.p = Sim.act.l = Sim.act.f = 0; }
     Sim.tod = Sky.time;
     if (cardEnt) { if (Sim.ents.indexOf(cardEnt) < 0) closeCard(); else { if (frameN % 6 === 0) cardText(); placeCard(); } }

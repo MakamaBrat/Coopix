@@ -14,6 +14,7 @@ const Sim = (function () {
   const MAXF = 5000;
   const fIdx = new Int32Array(MAXF), fx = new Float32Array(MAXF), fy = new Float32Array(MAXF), fvx = new Float32Array(MAXF), fvy = new Float32Array(MAXF), fttl = new Uint8Array(MAXF);
   let nf = 0;
+  let zs = new Uint8Array(0);   /* сила волны тока в клетке: с каждым шагом на 1 меньше, на нуле волна гаснет */
 
   let seed = ((Date.now() ^ 0x9e3779b9) | 0) || 1;
   function rnd() { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) * 2.3283064365386963e-10; }
@@ -23,11 +24,11 @@ const Sim = (function () {
   function alloc(w, h) {
     W = w; H = h; N = w * h;
     type = new Uint8Array(N); Tm = new Float32Array(N).fill(AMB); life = new Uint8Array(N); aux = new Uint8Array(N);
-    vv = new Uint8Array(N); burn = new Uint8Array(N); vy = new Int8Array(N); fl = new Uint8Array(N); stamp = new Uint16Array(N); pr = new Uint8Array(N);
+    vv = new Uint8Array(N); burn = new Uint8Array(N); vy = new Int8Array(N); fl = new Uint8Array(N); zs = new Uint8Array(N); stamp = new Uint16Array(N); pr = new Uint8Array(N);
     for (let i = 0; i < N; i++) vv[i] = (rnd() * 256) | 0;
     NB4 = [-W, W, -1, 1]; NB8 = [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1]; DIRS = [-W, -W + 1, 1, W + 1, W, W - 1, -1, -W - 1];
     nf = 0; S.camps.length = 0; S.homes.length = 0; S.graves.length = 0; S.bolts.length = 0; S.meteors.length = 0; S.chunks.length = 0; if (S.ents) S.ents.length = 0; if (S.plants) S.plants.length = 0; if (S.bodies) S.bodies.length = 0;
-    S.A = { type, Tm, life, aux, vv, burn, fl, vy }; S.W = W; S.H = H; S.tscale = Math.max(.75, Math.min(1.3, Math.min(W, H * 1.6) / 190));
+    S.A = { type, Tm, life, aux, vv, burn, fl, vy, zs }; S.W = W; S.H = H; S.tscale = Math.max(.75, Math.min(1.3, Math.min(W, H * 1.6) / 190));
     borders();
   }
   function borders() {
@@ -60,6 +61,7 @@ const Sim = (function () {
     const f = Tm[a]; Tm[a] = Tm[b]; Tm[b] = f;
     t = life[a]; life[a] = life[b]; life[b] = t;
     t = aux[a]; aux[a] = aux[b]; aux[b] = t;
+    t = zs[a]; zs[a] = zs[b]; zs[b] = t;
     t = vv[a]; vv[a] = vv[b]; vv[b] = t;
     t = burn[a]; burn[a] = burn[b]; burn[b] = t;
     t = vy[a]; vy[a] = vy[b]; vy[b] = t;
@@ -220,7 +222,7 @@ const Sim = (function () {
       const tj = type[j];
       if (tj === SAND && d <= 1) { conv(j, GLASS); Tm[j] = 1250; }
       else if (FLAMM[tj] !== 0) ignite(j);
-      if (ISCOND[tj] && (tj !== WATER || d <= 1)) aux[j] = 1;
+      if (ISCOND[tj] && (tj !== WATER || d <= 1)) { aux[j] = 1; zs[j] = tj === METAL ? 90 : 70; }
     }
     blast(x, y, 3, .3); if (S.ents.length) { entShock(x, y, 3); entBlast(x, y, 5, 1); }
   }
@@ -755,9 +757,10 @@ const Sim = (function () {
         let head = false;
         if (ISCOND[t]) head = aux[i] === 1; else if (t === SPARK) head = true; else if (t === BATT) head = life[i] === 0; else continue;
         if (!head) continue;
+        const st = ISCOND[t] ? zs[i] : 250;   /* искра и батарейка питают провод свежей силой */
         for (let k = 0; k < 4; k++) {
           const n = i + NB4[k], tn = type[n];
-          if (ISCOND[tn]) { if (aux[n] === 0 && rnd() < CONDP[tn]) aux[n] = 3; }
+          if (ISCOND[tn]) { if (aux[n] === 0 && st > 1 && rnd() < CONDP[tn] + (1 - CONDP[tn]) * Math.min(1, st / 90)) { aux[n] = 3; zs[n] = st - 1; } }   /* сильная волна проходит почти наверняка, слабеющая — всё реже */
           else if (tn === LAMP) life[n] = 26;
           else if ((tn === GAS || tn === GUNP) && rnd() < .3) ignite(n);
           else if (tn === OIL && rnd() < .04) ignite(n);
@@ -878,7 +881,7 @@ const Sim = (function () {
   const CRACK_MAX = 6000;
   /* вес: камень под толщей грунта ломается, если это тонкая колонна (до 5 клеток) или перемычка над пустотой; чем выше
      толща над ним, тем чаще (от 25 клеток). Обломки падают, грунт сверху сползает в пустоты. Гранит, дома, крепь не ломаются */
-  const STRONG = { [STONE]: 25, [GLASS]: 18, [ICE]: 16, [METAL]: 70 };
+  const STRONG = { [STONE]: 25, [GLASS]: 12, [ICE]: 10, [WOOD]: 35, [METAL]: 70 };   /* сколько насыпи выдерживает (мокрое — в 1,7 раза меньше) */
   function crushStep() {
     let done = 0;
     for (let k = 0; k < 20 && done < 4; k++) {
@@ -887,7 +890,7 @@ const Sim = (function () {
         const i = y * W + x, t = type[i];
         if (!solidish(t) || fl[i]) { h = 0; pw = 0; continue; }
         h++; if (KIND[t] === K.POWDER) pw++;
-        const lim = STRONG[t]; if (!lim || pw < lim) continue;   /* груз — только насыпь сверху (земля, песок…): каменная балка на ножках стоит */
+        let lim = STRONG[t]; if (!lim) continue; if (KIND[type[i - 1]] === K.LIQUID || KIND[type[i + 1]] === K.LIQUID || KIND[type[i + W]] === K.LIQUID) lim = (lim / 1.7) | 0; if (pw < lim) continue;   /* груз — только насыпь сверху (земля, песок…): каменная балка на ножках стоит */
         let span = 0; if (type[i + W] === AIR) { span = 1; for (let d = 1; d <= 6 && type[i + W - d] === AIR; d++) span++; for (let d = 1; d <= 6 && type[i + W + d] === AIR; d++) span++; }
         const over = span >= (pw > 60 ? 2 : 3);   /* перемычка над пустотой (под большой толщей хватает и узкой) */
         let w = 1; for (let d = 1; d <= 12 && solidish(type[i - d]) && !fl[i - d]; d++) w++; for (let d = 1; d <= 12 && solidish(type[i + d]) && !fl[i + d]; d++) w++;
@@ -932,7 +935,7 @@ const Sim = (function () {
     const cx = sx / cells.length - x0, cy = sy / cells.length - y0, edge = [];
     for (let k = 0; k < bh; k++) for (let q = 0; q < bw; q++) { if (!g[k * bw + q]) continue; if (q === 0 || k === 0 || q === bw - 1 || k === bh - 1 || !g[k * bw + q - 1] || !g[k * bw + q + 1] || !g[(k - 1) * bw + q] || !g[(k + 1) * bw + q]) edge.push(q - cx, k - cy); }
     if (S.ents) for (const e of S.ents) if (!e.dying && Math.abs(e.x - (x0 + cx)) < bw / 2 + 14 && e.y > y0 && e.y - 40 < y1 + 60) { e.fear = Math.max(e.fear || 0, 70); e.dir = e.x < x0 + cx ? -1 : 1; e.task = null; e.tt = 0; }
-    S.chunks.push({ g, gv, bw, bh, cx, cy, x: x0 + cx, y: y0 + cy, vx, vy: 0, a: 0, va: (rnd() - .5) * .03, hits: 0, n: cells.length, edge, R: Math.hypot(Math.max(cx, bw - cx), Math.max(cy, bh - cy)) });
+    S.chunks.push({ g, gv, bw, bh, cx, cy, x: x0 + cx, y: y0 + cy, vx, vy: 0, a: 0, va: (rnd() - .5) * .03, hits: 0, float: 0, n: cells.length, mat: (() => { const m = {}; for (let z = 0; z < g.length; z += 3) if (g[z]) m[g[z] - 1] = (m[g[z] - 1] || 0) + 1; let b = STONE, n = 0; for (const t in m) if (m[t] > n) { n = m[t]; b = +t; } return b; })(), edge, R: Math.hypot(Math.max(cx, bw - cx), Math.max(cy, bh - cy)) });
   }
   function chunkHit(c, x, y, a) {   /* касание: край глыбы в положении (x, y, a) попал в твёрдое или сыпучее; возвращает среднее x касания или null */
     const co = Math.cos(a), si = Math.sin(a), e = c.edge; let n = 0, sx = 0;
@@ -976,11 +979,24 @@ const Sim = (function () {
       } else if (sp <= 1.2) { const d = e.x < c.x ? -1 : 1; e.x = Math.max(2, Math.min(W - 3, e.x + d)); e.kx = (e.kx || 0) + d * .4; }
     }
   }
+  function shatterChunk(c) {   /* стекло и лёд: глыба разлетается осколками во все стороны */
+    const co = Math.cos(c.a), si = Math.sin(c.a);
+    for (let k = 0; k < c.bh; k++) for (let q = 0; q < c.bw; q++) {
+      const t = c.g[k * c.bw + q]; if (!t) continue;
+      const lx = q - c.cx, ly = k - c.cy, px = Math.round(c.x + lx * co - ly * si), py = Math.round(c.y + lx * si + ly * co) - 1;
+      if (px < 1 || px >= W - 1 || py < 1 || py >= H - 1) continue; const i = py * W + px;
+      if (type[i] !== AIR) continue; put(i, t - 1); if (nf < MAXF - 10) launch(i, lx * .08 + (rnd() - .5) * 1.4, -.4 - rnd() * 1.4);
+    }
+    S.shake = Math.max(S.shake, Math.min(8, 2 + c.n / 120)); sfx('crack', 1); sfx('pop', .6);
+  }
   function settleChunks() { while (S.chunks.length) settleChunk(S.chunks.pop()); }   /* перед сохранением: глыбы в полёте ложатся сразу */
   function stepChunks() {
     for (let q = S.chunks.length - 1; q >= 0; q--) {
       const c = S.chunks[q];
-      c.vy = Math.min(4, c.vy + .2); c.vx *= .995;
+      { const ci = Math.round(c.y) * W + Math.round(c.x), inW = ci > 0 && ci < W * H && KIND[type[ci]] === K.LIQUID;   /* в воде: тонет медленно, вязнет, брызги на входе */
+        if (inW && !c.wet) { c.wet = 1; for (let q2 = 0; q2 < 12; q2++) { const x = Math.round(c.x + (rnd() - .5) * c.R * 2), y = Math.round(c.y - c.R) - 1, i = y * W + x; if (x > 1 && x < W - 2 && y > 1 && type[i] === AIR) { put(i, WATER); launch(i, (rnd() - .5) * 1.2, -1 - rnd() * 1.5); } } sfx('hiss', .4); }
+        if (inW) { if (c.mat === WOOD) { c.vy *= .8; if (++c.float > 50) { S.chunks.splice(q, 1); settleChunk(c); continue; } } else c.vy = Math.min(.7, c.vy + .06); c.vx *= .9; c.va *= .9; } else c.vy = Math.min(4, c.vy + .2); }   /* дерево в воде не тонет: затихает и ложится на месте */
+      c.vx *= .995;
       const steps = Math.max(1, Math.ceil(Math.max(Math.abs(c.vx), Math.abs(c.vy), Math.abs(c.va) * c.R) / .7));
       let hit = null;
       for (let k = 0; k < steps; k++) {
@@ -992,6 +1008,7 @@ const Sim = (function () {
       if (hit === null) continue;
       const sp = Math.hypot(c.vx, c.vy);
       c.hits++;
+      if ((c.mat === GLASS || c.mat === ICE) && sp > 1.4) { S.chunks.splice(q, 1); shatterChunk(c); continue; }   /* хрупкое бьётся вдребезги */
       if (c.hits >= 3 || sp < .9) { S.chunks.splice(q, 1); settleChunk(c); continue; }
       /* отскок: вверх теряет скорость, закручивается вокруг точки касания — дальняя сторона продолжает падать */
       const off = Math.max(-1, Math.min(1, (c.x - hit) / Math.max(4, c.R)));
@@ -1003,7 +1020,7 @@ const Sim = (function () {
     let done = 0;
     for (let k = 0; k < 6 && done < 2; k++) {
       const x = 2 + ((rnd() * (W - 4)) | 0); let i0 = -1;   /* низ куска: по столбцу сверху вниз — твёрдое, под ним воздух */
-      for (let y = 2 + ((rnd() * (H - 6)) | 0); y < H - 3; y++) { const i = y * W + x; if (KIND[type[i]] === K.SOLID && !fl[i] && type[i + W] === AIR) { i0 = i; break; } }
+      for (let y = 2 + ((rnd() * (H - 6)) | 0); y < H - 3; y++) { const i = y * W + x; if (KIND[type[i]] === K.SOLID && !fl[i] && (type[i + W] === AIR || KIND[type[i + W]] === K.LIQUID)) { i0 = i; break; } }
       if (i0 < 0 || anchored(i0)) continue;
       /* держится всё, что хоть как-то соединено с опорой (край мира, дно, гранит, дома, крепь); тонкие перемычки под грузом
          ломает crushStep */
@@ -1016,9 +1033,16 @@ const Sim = (function () {
           comp.push(j); q.push(j); if (comp.length > CRACK_MAX) { held = true; break; }
         }
       }
-      if (held || comp.length <= 6 || rnd() > Math.min(.6, comp.length / 1500 + .3)) continue;
+      if (held || comp.length <= 6) continue;
+      /* из чего кусок и мокрый ли: вода размывает (трескается в 2,5 раза чаще), стекло и лёд хрупкие (осыпаются осколками),
+         металл и дерево держатся цельно и падают одним куском, камень сначала крошится, потом отрывается глыбой */
+      const mc = {}; let wet = 0;
+      for (let z = 0, nz = Math.min(comp.length, 500); z < nz; z++) { const j = comp[(z * 7919) % comp.length], t = type[j]; mc[t] = (mc[t] || 0) + 1; if (KIND[type[j + W]] === K.LIQUID || KIND[type[j - 1]] === K.LIQUID || KIND[type[j + 1]] === K.LIQUID) wet++; }
+      let mat = STONE, best = 0; for (const t in mc) if (mc[t] > best) { best = mc[t]; mat = +t; }
+      const brittle = mat === GLASS || mat === ICE, rigid = mat === METAL || mat === WOOD;
+      if (rnd() > Math.min(.95, (comp.length / 1500 + .3) * (wet ? 2.5 : 1) * (brittle ? 1.8 : rigid ? .8 : 1))) continue;
       /* обломок: от случайной нижней клетки куска вверх и в стороны, 20–60 клеток */
-      if (rnd() < .3) {   /* оползень: кусок отрывается целиком и падает одной глыбой, сохраняя форму */
+      if (rnd() < (rigid ? 1 : brittle ? 0 : wet ? .5 : .3)) {   /* оползень: кусок отрывается целиком и падает одной глыбой, сохраняя форму */
         const cells = comp;
         if (cells.length >= 30 && cells.length <= 4000 && S.chunks.length < 8) { makeChunk(cells, (rnd() - .5) * .3); sfx('crack', 1); S.shake = Math.max(S.shake, Math.min(6, cells.length / 80)); done++; continue; }
         if (cells.length <= 4000 && nf + cells.length < MAXF) {
@@ -1034,8 +1058,8 @@ const Sim = (function () {
       const st = i0;   /* обломок: от найденной нижней клетки вверх и в стороны, 20–60 клеток */
       const want = 20 + ((rnd() * 40) | 0), part = [st], vis = new Set([st]);
       for (let p = 0; p < part.length && part.length < want; p++) for (const j of [part[p] - 1, part[p] + 1, part[p] - W]) if (!vis.has(j) && solidish(type[j]) && !fl[j] && !anchored(j) && part.length < want) { vis.add(j); part.push(j); }
-      const vx = (rnd() - .5) * .25;
-      for (const j of part) { if (type[j] === LEAF) conv(j, LITTER); else launch(j, vx + (rnd() - .5) * .08, 0); }
+      const vx = (rnd() - .5) * .25, sh = brittle ? .9 : .08;   /* стекло и лёд разлетаются осколками */
+      for (const j of part) { if (type[j] === LEAF) conv(j, LITTER); else launch(j, vx + (rnd() - .5) * sh, brittle ? -rnd() * .5 : 0); }
       crackSfx(Math.min(.5, .25 + part.length / 200)); S.shake = Math.max(S.shake, Math.min(4, part.length / 20));
       done++;   /* не больше двух трещин за раз — осыпается постепенно */
     }
@@ -1314,8 +1338,21 @@ const Sim = (function () {
   function blockedC(x, y) { if (x < 1 || x >= W - 1 || y < 1 || y >= H - 1) return true; const t = type[y * W + x]; if (t === AIR) return false; const k = KIND[t]; return k === K.SOLID || k === K.POWDER; }
   function bodyFree(cx, fy) { for (let k = 0; k < HB; k++) if (blockedC(cx, fy - k)) return false; return true; }
   /* смерть не мгновенная: человечек падает, горит или тонет на глазах, потом исчезает (сгоревший оставляет пепел) */
+  function scatterLoad(e) {
+    const ld = e.load; if (!ld) return; e.load = null; if (e.hold && e.hold.k === 'ore') e.hold = null;
+    const L = []; for (const [k, t] of [['metal', METAL], ['stone', STONE], ['wood', WOOD], ['food', LITTER]]) for (let q = 0; q < (ld[k] || 0); q++) L.push(t);   /* еда падает трухой */
+    const n = Math.min(40, L.length), cx = Math.round(e.x), cy = Math.round(e.y) - 6;
+    for (let k = 0; k < n; k++) {
+      const t = L[k];
+      for (let tries = 0; tries < 6; tries++) {
+        const x = cx + rn(5) - 2, y = cy - rn(4), i = y * W + x;
+        if (x > 1 && x < W - 2 && y > 1 && y < H - 2 && type[i] === AIR) { put(i, t); launch(i, (rnd() - .5) * 1.6, -.6 - rnd() * 1.2); break; }
+      }
+    }
+    sfx('crack', .4);
+  }
   function dieEnt(e, kind, why) {
-    if (e.dying) return;
+    if (e.dying) return; if (e.load) scatterLoad(e);
     e.dying = kind; e.why = why || ''; e.dt = 0; e.hp = 0; e.walk = false; e.jump = false; e.fear = 0; e.atk = 0; e.turn = 0; e.stun = 0; e.act = null; e.at = 0; e.idle = 0;
     if (kind !== 'burn') e.burn = 0;
     if (typeof Life !== 'undefined') Life.onDeath(e, S);
@@ -1426,12 +1463,15 @@ const Sim = (function () {
       if (e.pop) { e.vy = e.pop; e.pop = 0; ground = false; }
       if (e.climbOut > 0 && !e.dying) ground = false;   /* вылезает из воды на высокий берег (подъём — ниже, после плавучести и тяжести) */
       e.swim = inLiq >= 6; e.air = !ground && !e.swim;
+      if (e.air && !e.para && e.carriedBy == null && e.heldBy == null) e.fallTop = e.fallTop == null ? e.y : Math.min(e.fallTop, e.y); else if (!ground) e.fallTop = null;   /* верх полёта: с какой высоты падает */
       if (e.swim && !wasSwim && e.vy > .8 && !e.dying) splash(cx, fy, Math.min(1.5, e.vy / 2));
       if (e.swim && !e.dying) { e.vy = Math.max(-.28, e.vy - .05); if (ground && e.vy > 0) e.vy = 0; }
       else if (!ground) e.vy = Math.min(e.swim ? .6 : e.para ? .28 : 3.2, e.vy + (e.swim ? .04 : .2 * (ab.grav || 1)));
       else {
         if (e.vy > 1.1 && !e.dying) e.land = Math.min(12, 4 + Math.round(e.vy * 3));
-        if (e.vy > 2.5) { e.hp -= (e.vy - 2.3) * (e.tumble > 0 ? 40 : 80) / (ab.tough || 1); e.hurt = 14; if (!e.dying && e.hp > 0) e.stun = Math.max(e.stun, 12); }
+        { const fh = e.fallTop != null ? e.y - e.fallTop : 0; e.fallTop = null;   /* высота убивает: до 12 клеток не больно, дальше по 5 за клетку — с 32 насмерть */
+          if (fh > 6 && e.load) scatterLoad(e);   /* споткнулся с высоты с ношей — камни вылетают из рук */
+          if (fh > 12) { e.hp -= (fh - 12) * 5 / (ab.tough || 1); e.hurt = 14; if (!e.dying && e.hp > 0) e.stun = Math.max(e.stun, 12 + Math.min(40, fh)); } }
         if (e.tumble > 0 && e.vy > .6 && !e.dying && !e.z && e.hp > 0) { e.ko = 84; e.stun = Math.max(e.stun, 84); e.tumble = 0; }   /* отбросило — лежит в нокдауне */
         e.vy = 0;
       }

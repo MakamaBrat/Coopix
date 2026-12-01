@@ -239,7 +239,7 @@ const Flight = (function () {
     for (const e of S.ents) {
       if (!human(e) || e.sleep || e.fight || e.age < 3 || e.carriedBy != null || e.heldBy != null || e.swim || e.room) continue;
       if (e.flj && (e.flj.k === 'board' || e.task === 'fl')) continue;
-      if (e.task === 'heal' || e.task === 'bury' || e.task === 'fight' || e.task === 'arm' || e.task === 'wed' || e.preg > 2000) continue;
+      if (e.task === 'heal' || e.task === 'bury' || e.task === 'fight' || e.task === 'arm' || e.task === 'wed' || e.preg > 1500) continue;
       if (Math.abs(e.x - c.x) > 180 || rf() < .12) continue;
       const sd = e.x < c.x ? -1 : 1, d = c.wc / 2 + 5 + rf() * 22, tx = Math.max(4, Math.min(S.W - 5, c.x + sd * d));
       Life.start(e, 'fl', why === 'greet' ? 'Бежит встречать ' + c.K.a + ' «' + c.name + '»' : 'Смотрит на испытание ' + c.K.g + ' «' + c.name + '»', 2600, tx);

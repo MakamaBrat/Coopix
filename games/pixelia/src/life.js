@@ -98,7 +98,15 @@ const Life = (function () {
   const nowDay = () => (typeof Sky !== 'undefined' ? Sky.day + Sky.time : 0);
   const hungerOf = (e) => { const n = nowDay(); if (e.meal == null) e.meal = n; return n - e.meal; };
   /* добыча: в общество, а у одиночки — в свой мешок */
-  function gain(e, res, n) { if (n <= 0) return; if (HAS() && e.soc != null && Town.byId(e.soc)) Town.give(e, res, n); else { e.stash = e.stash || {}; e.stash[res] = (e.stash[res] || 0) + n; } }
+  /* добыча из рук — в запасы общества: камень, железо (в казну, как раньше) */
+  const loadN = (e) => { let n = 0; if (e.load) for (const k in e.load) n += e.load[k] || 0; return n; };
+  function depositLoad(e) {
+    const ld = e.load; if (!ld) return; e.load = null; if (e.hold && e.hold.k === 'ore') e.hold = null;
+    const sc = HAS() && Town.byId(e.soc), NM = { stone: 'камня', metal: 'железа', wood: 'дерева', food: 'еды' }, got = [];
+    for (const k in ld) { const n = ld[k]; if (!n) continue; got.push(n + ' ' + (NM[k] || k)); if (!sc) { e.stash = e.stash || {}; e.stash[k] = (e.stash[k] || 0) + n; } else if (k === 'metal') sc.bank += n; else Town.give(e, k, n); }
+    if (got.length) { emote(e, 'money', 70); if (S.sfx) S.sfx('pop', .5); plog(e, 'Сложил' + (e.fem ? 'а' : '') + ' в сундук общины: ' + got.join(', ')); }
+  }
+  function gain(e, res, n) { if (n <= 0) return; if (HAS() && e.soc != null && Town.byId(e.soc)) { const ld = e.load || (e.load = {}); ld[res] = (ld[res] || 0) + n; }   /* добыча — в руки, запасом станет в сундуке общины (depositLoad) */ else { e.stash = e.stash || {}; e.stash[res] = (e.stash[res] || 0) + n; } }
   function foodFor(e) { const sc = HAS() && e.soc != null ? Town.byId(e.soc) : null; return (sc ? sc.food || 0 : 0) + ((e.stash && e.stash.food) || 0); }
   /* что у человека в руке, когда он ест (people.js рисует и обкусывает): у своих домов — хлеб, пирог, сыр; в диком краю — мясо на кости, рыба, ягоды */
   const MEAL_WILD = ['leg', 'fish', 'apple', 'berries', 'leg', 'carrot'], MEAL_TOWN = ['bread', 'apple', 'pie', 'cheese', 'leg', 'carrot', 'bread'], MEAL_TABLE = ['bowl', 'plate', 'bowl', 'plate'];
@@ -621,8 +629,9 @@ const Life = (function () {
       if (f <= .12 && !m.dry) { m.dry = true; m.done = true; e.sh.why = 'dry'; Town.note('Шахта выработана — ' + (Town.byId(e.soc) || {}).name + ' будут искать новое место', Town.byId(e.soc), true); }
     }
     const gs = Math.round(stone * f), gm = Math.round(metal * f), gx = Math.round(misc * f);
-    if (gs) { Town.give(e, 'stone', gs); Town.earn(e, 1); }
-    if (gm || gx) { Town.earn(e, gm * 2 + Math.ceil(gx / 3)); const sc = Town.byId(e.soc); if (sc) sc.bank += gm; oreFound(e, gm ? E.METAL : E.GUNP); }
+    if (gs || gm) { gain(e, 'stone', gs); gain(e, 'metal', gm); if (gs) Town.earn(e, 1); }   /* добытое копится в руках — домой в сундук его несут сами */
+    if (gm || gx) { Town.earn(e, gm * 2 + Math.ceil(gx / 3)); oreFound(e, gm ? E.METAL : E.GUNP); }
+    if (loadN(e) >= 10) { e.sh.why = 'full'; return false; }   /* руки полны — несёт домой, шахту не бросает */
     return f > .12;
   }
   /* игрок что-то насыпал или налил рядом: опасное пугает, остальное вызывает любопытство */
@@ -796,6 +805,11 @@ const Life = (function () {
   function pick(e) {
     const tod = S.tod === undefined ? .4 : S.tod, night = tod > .85 || tod < .2, dusk = tod > .7 && tod <= .85, kid = e.age < 14, elder = e.age >= 62;
     const hx = Math.floor(e.x);
+    if (loadN(e) > 0 && !inWater(e)) {   /* с добычей — сначала домой, сложить в сундук */
+      const hh = HAS() && Town.homeOf(e), sc = HAS() && Town.byId(e.soc), tx = hh ? hh.b.x0 + hh.b.w / 2 : sc && Town.center(sc) || null;
+      if (!e.hold || e.holdT == null || e.holdT <= 0) { e.hold = { k: 'ore' }; e.holdT = null; }
+      if (tx == null) { depositLoad(e); } else { start(e, 'haul', 'Несёт добычу домой в сундук', 2400, tx); e.dur = 40; return; }
+    }
     if (inWater(e) && !night) { const sx = shoreOf(e); if (sx != null) { start(e, 'shore', 'Плывёт к берегу', 1400, sx); e.dur = 2; return; } }   /* оказался в воде без дела (не купается) — сначала на берег */
     if (night && tod > .86 && tod < .93 && !kid && rf() < .08) { start(e, 'stars', 'Смотрит на звёзды', 300 + rr(200)); return; }
     if (night && HAS() && !(e.homeBad != null && S.frame - e.homeBad < 20000)) { const hh = Town.homeOf(e); if (hh) { goRoom(e, { b: hh.b, r: hh.r, ri: e.home.r }, 'sleep', 'Идёт домой спать', 99999, 99999, true); { const bx = bedSpot(e, hh.b, hh.r); if (e.nav) e.nav.x = bx; e.goal = bx; } return; } }
@@ -1094,7 +1108,7 @@ const Life = (function () {
             while (q.length && seen.size < 700) { const i = q.pop(); const t = A.type[i]; if (t === E.WOOD && A.aux[i] !== 0) { S.put(i, E.AIR); nw++; } else if (t === E.LEAF) { S.put(i, rf() < .3 ? E.LITTER : E.AIR); continue; }   /* крона срубленного: часть опадает, остальное — труха */ else continue;
               for (const j of [i - 1, i + 1, i - W, i + W, i - W - 1, i - W + 1, i + W - 1, i + W + 1]) if (!seen.has(j) && ((A.type[j] === E.WOOD && A.aux[j] !== 0) || A.type[j] === E.LEAF)) { seen.add(j); q.push(j); } }
             gain(e, 'wood', Math.max(1, Math.round((n + nw) * .5))); if (HAS()) Town.earn(e, e.prof === 'lumber' ? 3 : 1);
-          } else if (n && HAS()) { Town.give(e, 'wood', n + 4); Town.earn(e, e.prof === 'lumber' ? 3 : 1); }
+          } else if (n && HAS()) { gain(e, 'wood', n + 4); Town.earn(e, e.prof === 'lumber' ? 3 : 1); }
         }
       } break;
       case 'bury': if (e.phase === 'do') {
@@ -1135,7 +1149,7 @@ const Life = (function () {
         const q = Works.bedOf(e.job); if (!q) { e.tt = 0; break; }
         e.idle = 1; e.dir = sgn(q.x - e.x) || e.dir; const a = e.job.act;
         if (a === 'hoe') { e.act = 'dig'; e.at = 3; } else if (a === 'plant' || a === 'harvest') { e.act = 'seed'; e.at = 3; }
-        if (e.tt === 1) { const got = Works.bedDo(e.job); if (got) { e.hold = { k: 'veg', c: got }; e.holdT = 500; if (HAS()) { Town.give(e, 'food', 5); Town.earn(e, e.prof === 'farmer' ? 2 : 1); } emote(e, 'meat', 80); } }
+        if (e.tt === 1) { const got = Works.bedDo(e.job); if (got) { e.hold = { k: 'veg', c: got }; e.holdT = 500; if (HAS()) { gain(e, 'food', 5); Town.earn(e, e.prof === 'farmer' ? 2 : 1); } emote(e, 'meat', 80); } }
       } break;
       case 'hunt': {
         const bd = Works.birdById(e.bird); if (!bd) { e.tt = 0; break; }
@@ -1198,6 +1212,7 @@ const Life = (function () {
         if (Houses.build(b, (e.prof === 'builder' ? 2 : 1) / (b.rooms.length * 1000 + 600))) { emote(e, 'heart', 120); e.tt = 2; }
         if (e.tt % 150 === 0) Town.earn(e, 1);
       } break;
+      case 'haul': if (e.phase === 'do') { e.idle = 1; e.act = 'dig'; e.at = 2; if (e.tt === 1 || e.tt === 2) { depositLoad(e); e.tt = 1; } } break;   /* у дома: складывает в сундук */
       case 'quarry': if (e.phase === 'do') {
         e.idle = 1; e.dir = sgn(e.tx - e.x); e.act = 'dig'; e.at = 3;
         if (e.tt === 1) { const A = S.A; let n = 0; for (let dx = -1; dx <= 1; dx++) for (let y = e.ty; y <= e.ty + 2; y++) { const i = y * W + e.tx + dx; if (A.type[i] === E.STONE && n < 5) { S.put(i, E.AIR); n++; } } if (n) { gain(e, 'stone', REAL() ? n : n + 2); if (HAS()) Town.earn(e, 2); emote(e, 'money', 70); } }   /* в реализме — ровно сколько выбили */
@@ -1212,7 +1227,7 @@ const Life = (function () {
       case 'explore': case 'gawk': if (e.phase === 'do') { e.idle = rf() < .97 ? 1 : 0; if (rf() < .01) e.dir = -e.dir; if (rf() < .006) emote(e, e.task === 'gawk' ? 'ask' : 'spark', 70); } break;
       case 'shaft': if (e.phase === 'do') {
         e.idle = 1; e.act = 'dig'; e.at = 3; e.dir = e.sh.dir;
-        if (e.tt % 18 === 0) { const ok = e.sh.steps < e.sh.max && shaftStep(e); if (!ok) { if (e.sh.why != null && e.sh.mine) { const mm = Works.mines.find((q) => q.id === e.sh.mine); if (mm) mm.done = true; } const x0 = e.sh.x0; start(e, 'climb', 'Выбирается из шахты', 1200, x0); e.dur = 2; emote(e, 'note', 80); } }
+        if (e.tt % 18 === 0) { const ok = e.sh.steps < e.sh.max && shaftStep(e); if (!ok) { if (e.load) e.hold = { k: 'ore' }; if (e.sh.why != null && e.sh.why !== 'full' && e.sh.mine) { const mm = Works.mines.find((q) => q.id === e.sh.mine); if (mm) mm.done = true; } const x0 = e.sh.x0; start(e, 'climb', 'Выбирается из шахты', 1200, x0); e.dur = 2; emote(e, 'note', 80); } }
       } break;
       case 'dockwork': if (e.phase === 'do') {
         const o = Works.docks.find((q) => q.id === e.did); if (!o || o.done) { e.tt = Math.min(e.tt, 2); break; }
@@ -1351,9 +1366,9 @@ const Life = (function () {
     /* пара: рождение ребёнка */
     /* беременность: живот растёт ~40 с, потом рождается ребёнок рядом с мамой */
     if (e.preg) {
-      if (++e.preg >= 2400) { e.preg = 0; const m = byId(e.mate); S.spawnEnt(Math.round(e.x), e.y, false, People.randomForm(), null, { age: 0, par: e.id, par2: e.mate, kid: true });
+      if (++e.preg >= 1800) { e.preg = 0; const m = byId(e.mate); S.spawnEnt(Math.round(e.x), e.y, false, People.randomForm(), null, { age: 0, par: e.id, par2: e.mate, kid: true });
         if (rf() < .08) { const k1 = S.ents[S.ents.length - 1]; S.spawnEnt(Math.round(e.x) + 1, e.y, false, People.randomForm(), null, { age: 0, par: e.id, par2: e.mate, kid: true }); const k2 = S.ents[S.ents.length - 1]; if (HAS() && k1 && k2) Town.note('Родились близнецы: ' + k1.name + ' и ' + k2.name + ' (мама — ' + e.name + ')', Town.byId(e.soc), true, { id: e.id }); } { const kid = S.ents[S.ents.length - 1]; if (kid && typeof Era !== 'undefined') Era.born(kid, e, m); joy(e, 'родился ребёнок', 9000); joy(m, 'родился ребёнок', 9000); plog(e, 'Родился ребёнок: ' + (kid && kid.name || '')); if (m) plog(m, 'Родился ребёнок: ' + (kid && kid.name || '')); if (kid) plog(kid, 'Родился. Мама — ' + e.name + (m ? ', папа — ' + m.name : '')); } emote(e, 'heart', 200); if (m && alive(m)) emote(m, 'heart', 200); if (HAS()) Town.note(e.name + ' родила ребёнка', Town.byId(e.soc), true); }
-    } else if (e.fem && e.mate != null && e.mst === 2 && e.age > 19 && e.age < 44 && S.tod > .25 && S.tod < .7 && S.ents.length < 50 && rf() < 1 / 3700) {
+    } else if (e.fem && e.mate != null && e.mst === 2 && e.age > 19 && e.age < 44 && S.tod > .25 && S.tod < .7 && S.ents.length < 70 && rf() < 1 / 1700) {   /* рождаемость выше: зачатие ~вдвое чаще, беременность 30 с */
       const m = byId(e.mate); if (alive(m) && Math.abs(m.x - e.x) < 30) { e.preg = 1; emote(e, 'heart', 120); emote(m, 'heart', 120); if (HAS()) Town.note(e.name + ' ждёт ребёнка', Town.byId(e.soc)); }
     }
     { const tod = S.tod === undefined ? .4 : S.tod; if ((tod > .85 || tod < .2) && e.task !== 'sleep' && e.task !== 'camp' && e.task !== 'fire' && e.task !== 'chat') e.tt = 0; }
