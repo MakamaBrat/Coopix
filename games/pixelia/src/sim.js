@@ -21,7 +21,9 @@ const Sim = (function () {
   function rn(n) { return (rnd() * n) | 0; }
   const sfx = (n, v) => { if (S.sfx) S.sfx(n, v); };
 
+  let liqY0 = 1, liqY1 = 1e9, liqAll = true, elecIdle = false;   /* оптимизация давления и тока (pressurePass, electric) */
   function alloc(w, h) {
+    liqAll = true; elecIdle = false;
     W = w; H = h; N = w * h;
     type = new Uint8Array(N); Tm = new Float32Array(N).fill(AMB); life = new Uint8Array(N); aux = new Uint8Array(N);
     vv = new Uint8Array(N); burn = new Uint8Array(N); vy = new Int8Array(N); fl = new Uint8Array(N); zs = new Uint8Array(N); stamp = new Uint16Array(N); pr = new Uint8Array(N);
@@ -51,11 +53,12 @@ const Sim = (function () {
     }
   }
   function put(i, t, temp) {
+    if (KIND[t] === K.LIQUID) liqAll = true; else if (t === SPARK || t === BATT) elecIdle = false;   /* оптимизация: см. pressurePass, electric */
     type[i] = t; life[i] = 0; aux[i] = 0; burn[i] = 0; vy[i] = 0; fl[i] = 0; vv[i] = (rnd() * 256) | 0;
     Tm[i] = temp === undefined ? (T0[t] === 20 ? AMB : T0[t]) : temp;
     initLife(i, t);
   }
-  function conv(i, t) { type[i] = t; life[i] = 0; aux[i] = 0; burn[i] = 0; initLife(i, t); }
+  function conv(i, t) { if (KIND[t] === K.LIQUID) liqAll = true; type[i] = t; life[i] = 0; aux[i] = 0; burn[i] = 0; initLife(i, t); }
   function swap(a, b) {
     let t = type[a]; type[a] = type[b]; type[b] = t;
     const f = Tm[a]; Tm[a] = Tm[b]; Tm[b] = f;
@@ -223,7 +226,7 @@ const Sim = (function () {
       const tj = type[j];
       if (tj === SAND && d <= 1) { conv(j, GLASS); Tm[j] = 1250; }
       else if (FLAMM[tj] !== 0) ignite(j);
-      if (ISCOND[tj] && (tj !== WATER || d <= 1)) { aux[j] = 1; zs[j] = tj === METAL ? 90 : 70; }
+      if (ISCOND[tj] && (tj !== WATER || d <= 1)) { aux[j] = 1; zs[j] = tj === METAL ? 90 : 70; elecIdle = false; }
     }
     blast(x, y, 3, .3); if (S.ents.length) { entShock(x, y, 3); entBlast(x, y, 5, 1); } if (typeof Fauna !== 'undefined') Fauna.shock(x, y, 3);
   }
@@ -348,20 +351,25 @@ const Sim = (function () {
     tryRise(i, i + d, t, type[i + d]);
   }
   /* давление воды: сообщающиеся сосуды */
+  /* оптимизация: давление считается только в полосе рядов, где в прошлый раз была жидкость (±8 — успевает упасть);
+     новая жидкость (put, conv) или новый мир — весь мир (liqAll) */
   function pressurePass() {
-    for (let y = 1; y < H - 1; y++) {
+    const yA = liqAll ? 1 : Math.max(1, liqY0 - 8), yB = liqAll ? H - 2 : Math.min(H - 2, liqY1 + 8); let n0 = 1e9, n1 = -1; liqAll = false;
+    for (let y = yA; y <= yB; y++) {
       const b = y * W;
       for (let x = 1; x < W - 1; x++) {
         const i = b + x;
+        if (KIND[type[i]] === K.LIQUID) { if (y < n0) n0 = y; if (y > n1) n1 = y; }
         if (KIND[type[i]] === K.LIQUID && vy[i] === 0) { const a = i - W; pr[i] = KIND[type[a]] === K.LIQUID ? Math.min(pr[a] + 1, 200) : 0; } else pr[i] = 0;
       }
       for (let x = 2; x < W - 1; x++) { const i = b + x; if (pr[i] !== 0 || KIND[type[i]] === K.LIQUID) { if (KIND[type[i]] === K.LIQUID && KIND[type[i - 1]] === K.LIQUID && pr[i - 1] > pr[i]) pr[i] = pr[i - 1]; } }
       for (let x = W - 3; x > 0; x--) { const i = b + x; if (KIND[type[i]] === K.LIQUID && KIND[type[i + 1]] === K.LIQUID && pr[i + 1] > pr[i]) pr[i] = pr[i + 1]; }
     }
-    for (let y = H - 3; y >= 1; y--) {
+    for (let y = Math.min(H - 3, yB); y >= yA; y--) {
       const b = y * W;
       for (let x = 1; x < W - 1; x++) { const i = b + x; if (KIND[type[i]] === K.LIQUID && KIND[type[i + W]] === K.LIQUID) { const v = pr[i + W] - 1; if (v > pr[i]) pr[i] = v; } }
     }
+    liqY0 = n0; liqY1 = n1;   /* жидкости нет — пусто (n0 > n1): дальше проход ничего не делает, пока не появится новая */
   }
 
   /* ---------- реакции ---------- */
@@ -732,8 +740,15 @@ const Sim = (function () {
   }
 
   /* ---------- тепло ---------- */
+  /* оптимизация: почти везде температура фоновая (AMB) и меняться нечему — считаем только ряды, где есть отклонение, и соседние */
+  let rowHot = new Uint8Array(0);
   function thermal() {
+    if (rowHot.length < H + 2) rowHot = new Uint8Array(H + 2);
+    let any = false;
+    for (let y = 1; y < H - 1; y++) { const b = y * W; let h = 0; for (let x = 1; x < W - 1; x++) if (Tm[b + x] !== AMB) { h = 1; break; } rowHot[y] = h; if (h) any = true; }
+    if (!any) return;
     for (let y = 1; y < H - 1; y++) {
+      if (!rowHot[y] && !rowHot[y - 1] && !rowHot[y + 1]) continue;
       const b = y * W;
       for (let x = 1; x < W - 1; x++) {
         const i = b + x, ti = type[i];
@@ -751,6 +766,7 @@ const Sim = (function () {
   }
   /* ---------- ток: волны по металлу и воде ---------- */
   function electric() {
+    if (elecIdle) return;   /* оптимизация: тока нет нигде — ждём искру, батарею или молнию (put, strike) */
     for (let y = 1; y < H - 1; y++) {
       const b = y * W;
       for (let x = 1; x < W - 1; x++) {
@@ -768,11 +784,14 @@ const Sim = (function () {
         }
       }
     }
+    let live = 0;
     for (let i = W; i < N - W; i++) {
       const t = type[i];
-      if (ISCOND[t]) { const a = aux[i]; if (a !== 0) aux[i] = a === 1 ? 2 : a === 2 ? 0 : 1; }
-      else if (t === BATT) life[i] = (life[i] + 1) & 7;
+      if (ISCOND[t]) { const a = aux[i]; if (a !== 0) { aux[i] = a === 1 ? 2 : a === 2 ? 0 : 1; live++; } }
+      else if (t === BATT) { life[i] = (life[i] + 1) & 7; live++; }
+      else if (t === SPARK) live++;
     }
+    if (!live) elecIdle = true;
   }
 
   /* ---------- погода ---------- */
@@ -793,8 +812,9 @@ const Sim = (function () {
   function cellUpd(i, x, y) {
     let t = type[i];
     if (burn[i] !== 0) { burnStep(i, x, y, t); t = type[i]; if (t === AIR || stamp[i] === fr) return; }
+    if ((t === STONE || t === METAL) && Tm[i] < 900) return;   /* оптимизация: камень и металл реагируют только на жар (плавление > 1400°) */
     const rp = RXP[t];
-    if (rp !== 0 && (rp >= 1 || rnd() < rp)) { if (react(i, x, y, t)) return; t = type[i]; }
+    if (rp !== 0 && (rp >= 1 || rnd() < rp) && !(t === EARTH && type[i - 1] !== WATER && type[i + 1] !== WATER && type[i - W] !== WATER && type[i + W] !== WATER)) { if (react(i, x, y, t)) return; t = type[i]; }   /* земля реагирует только с водой рядом */
     const k = KIND[t];
     if (k === K.POWDER) updPowder(i, x, y, t); else if (k === K.LIQUID) updLiquid(i, x, y, t);
   }
@@ -1153,7 +1173,9 @@ const Sim = (function () {
       conv(i, SAND);
     }
   }
+  /* S.prof = {} — замер частей шага в мс (для отладки производительности: Sim.prof = {} в консоли), иначе не стоит ничего */
   function step() {
+    const P = S.prof; let t0 = P ? performance.now() : 0; const lap = P ? (k) => { const t = performance.now(); P[k] = (P[k] || 0) + t - t0; t0 = t; } : null;
     fr = (fr + 1) & 0xffff; if (fr === 0) fr = 1; S.frame++; eqBudget = 10;
     if (S.frame % 45 === 17) leafSupport();
     if (S.frame % 60 === 31) weathering();
@@ -1166,21 +1188,26 @@ const Sim = (function () {
     if (S.chunks.length) stepChunks();
     if (S.frame % 8 === 5) floodBand();
     weatherTick(); stepMeteors(); stepBolts(); stepFlying();
+    if (P) lap('разное (трещины, глыбы, погода)');
     if (S.pressure && (fr & 1) === 0) pressurePass();
+    if (P) lap('давление');
     for (let y = H - 2; y >= 1; y--) {
       const b = y * W;
       if (((y + fr) & 1) === 0) { for (let x = 1; x < W - 1; x++) { const i = b + x, t = type[i]; if (t === AIR || stamp[i] === fr || fl[i] !== 0 || KIND[t] === K.GAS) continue; cellUpd(i, x, y); } }
       else { for (let x = W - 2; x >= 1; x--) { const i = b + x, t = type[i]; if (t === AIR || stamp[i] === fr || fl[i] !== 0 || KIND[t] === K.GAS) continue; cellUpd(i, x, y); } }
     }
+    if (P) lap('клетки');
     for (let y = 1; y < H - 1; y++) {
       const b = y * W;
       if (((y + fr) & 1) === 0) { for (let x = 1; x < W - 1; x++) { const i = b + x, t = type[i]; if (KIND[t] !== K.GAS || stamp[i] === fr || fl[i] !== 0) continue; gasCell(i, x, y); } }
       else { for (let x = W - 2; x >= 1; x--) { const i = b + x, t = type[i]; if (KIND[t] !== K.GAS || stamp[i] === fr || fl[i] !== 0) continue; gasCell(i, x, y); } }
     }
-    stepEnts(); if (plants.length) stepPlants(); stepTrees();
-    thermal();
-    if ((fr & 1) === 0) electric();
+    if (P) lap('газы');
+    stepEnts(); if (P) lap('люди и всё живое'); if (plants.length) stepPlants(); stepTrees(); if (P) lap('растения');
+    thermal(); if (P) lap('тепло');
+    if ((fr & 1) === 0) electric(); if (P) lap('ток');
     if (S.shake > 0) S.shake = Math.max(0, S.shake - .6);
+    if (P) P.n = (P.n || 0) + 1;
   }
 
   /* ---------- кисти ---------- */
@@ -1318,6 +1345,7 @@ const Sim = (function () {
     return { v: 1, w: W, h: H, t: enc(type), l: enc(life), a: enc(aux), b: enc(burn), tl: enc(lo), th: enc(hi) };
   }
   function unpack(d, mapW, mapH) {
+    liqAll = true; elecIdle = false;   /* загруженный мир — пересчитать давление и ток целиком */
     const ow = d.w, oh = d.h, on = ow * oh;
     const ot = dec(d.t, on), ol = dec(d.l, on), oa = dec(d.a, on), ob = dec(d.b, on), tl = dec(d.tl, on), th = dec(d.th, on);
     if (mapW) { if (mapW !== W || mapH !== H) alloc(mapW, mapH); else clear(); } else if (!type || ow !== W || oh !== H) alloc(ow, oh); else clear();
