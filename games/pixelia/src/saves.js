@@ -40,7 +40,7 @@ const SaveKit = (function () {
       sim: S.pack(), ents: S.ents.filter((e) => e.id != null && !e.barbDead).map((e) => e.id), people, life: { nextId: L.nextId },
       camps: plain(S.camps, null, []), homes: plain(S.homes, null, []), graves: plain(S.graves, null, []),
       town: plain(Town.exportState(), foreignT, []), houses: plain(Houses.exportState(), null, []), works: plain(Works.exportState(), null, []),
-      era: plain(Era.exportState(), null, []), flight: plain(Flight.exportState(), null, []), live
+      era: plain(Era.exportState(), null, []), flight: plain(Flight.exportState(), null, []), fauna: typeof Fauna !== 'undefined' ? Fauna.exportState() : null, live
     };
   }
   function restore(d) {
@@ -67,6 +67,7 @@ const SaveKit = (function () {
     Works.importState(d.works || {});
     if (typeof Era !== 'undefined' && d.era) Era.importState(d.era);
     Flight.importState(d.flight || {}, (id) => byId.get(id) || null); if (kx !== 1 || ky !== 1) Flight.rescale(kx, ky);
+    if (typeof Fauna !== 'undefined') Fauna.importState(d.fauna || null, kx, ky);   /* старые сохранения — без зверей */
     return d;
   }
 

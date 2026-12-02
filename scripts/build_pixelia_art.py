@@ -1,6 +1,6 @@
 """Готовит картинки фонов Пикселии: games/pixelia/art/*.webp (исходники, сгенерированные нейросетью) -> games/pixelia/src/bgassets.js.
 
-Сцены (sea, plains, desert, beach, snow) — пейзаж с прозрачным небом, уменьшается до 960 px по ширине и сохраняется в WebP.
+Сцены (sea, plains, desert, beach, snow, rock) — пейзаж с прозрачным небом, уменьшается до 960 px по ширине и сохраняется в WebP.
 Небо (sky.webp) разбирается на маску облаков из четырёх тонов (нет, тень, середина, свет): цвет неба и облаков игра берёт сама по времени суток,
 а форму облаков — из картинки. Запуск: python scripts/build_pixelia_art.py   Потом: python scripts/build_pixelia.py
 """
@@ -11,7 +11,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, "games", "pixelia", "art")
 OUT = os.path.join(ROOT, "games", "pixelia", "src", "bgassets.js")
-SCENES = ["sea", "plains", "desert", "beach", "snow"]
+SCENES = ["sea", "plains", "desert", "beach", "snow", "rock"]   # rock — каменная горная пустыня (фон «Скалы»)
 SEASON_SCENES = ["plains_spring", "plains_autumn", "plains_winter"]   # необязательные сезонные версии луга: если файл art/<имя>.webp есть, берётся в своё время года
 
 

@@ -128,6 +128,19 @@ const Houses = (function () {
     if (typeof Arms !== 'undefined' && Arms.puffs) for (let q = 0; q < 14; q++) Arms.puffs.push({ x: b.x0 + Math.random() * b.w, y: b.g - 2 - Math.random() * 14, vx: (Math.random() - .5) * .3, vy: -.05 - Math.random() * .1, r: 1 + Math.random() * 1.5, l: 50 + ((Math.random() * 30) | 0), L: 80, dust: 1 });
     remove(b); return Math.round(n / 4) + (b.kind === 'hut' ? 3 : 0);
   }
+  /* разборка старого дома по кускам сверху вниз (кампания: дом прошлой эпохи) — за вызов один кусок.
+     Возвращает [дерево, камень, разобран]; когда остаётся меньше трети — остаток разбирают целиком (dismantle) */
+  function takeApart(b) {
+    const C = b.ch;
+    if (!C || !b.cache || C.left <= C.total * .3) { const w = dismantle(b); return [w, 0, true]; }
+    let top = -1; for (let k = 0; k < C.has.length; k++) if (C.has[k] && C.alive[k]) { top = (k / C.nx) | 0; break; }
+    if (top < 0) { const w = dismantle(b); return [w, 0, true]; }
+    const row = []; for (let i = 0; i < C.nx; i++) { const k = top * C.nx + i; if (C.has[k] && C.alive[k]) row.push(k); }
+    const k = row[(Math.random() * row.length) | 0], stone = C.mat[k] === 1, i = k % C.nx, cx = (b.cache.x + i * CH + 4) / 2, cy = (b.cache.y + top * CH + 4) / 2;
+    killChunk(b, k, null);
+    if (typeof Arms !== 'undefined' && Arms.puffs) for (let q = 0; q < 3; q++) Arms.puffs.push({ x: cx + (Math.random() - .5) * 3, y: cy + (Math.random() - .5) * 3, vx: (Math.random() - .5) * .3, vy: -.05 - Math.random() * .1, r: 1 + Math.random(), l: 40 + ((Math.random() * 30) | 0), L: 70, dust: 1 });
+    return [!stone && Math.random() < .4 ? 1 : 0, stone && Math.random() < .4 ? 1 : 0, false];
+  }
   /* шаг: двери закрываются, обломки летят; у готовых домов — огонь (раз в 6 тактов) и опора (раз в 12); у недостроенных —
      целы ли уложенные перекрытия. Перекрытия сверяются раз в полсекунды, чтобы доски рисовались только над целыми клетками */
   /* силуэт дома: стены и скат крыши (скат — 1 клетка вверх на 1 вбок, свес 4 клетки). Деревья не растут внутрь силуэта,
@@ -522,7 +535,7 @@ const Houses = (function () {
   /* ---------- хижина каменного века: целая картинка с листа (huts_stone.webp), людям видно нутро — очаг, лежанку, шкуры ---------- */
   const HUT_FIRE = { hide: [.35, .82], straw: [.30, .84], cave: [.32, .83] };
   function renderHut(b) {
-    const im = img['hut_' + b.hv + (b.nr === 1 ? '_s' : '')], ok = im && im.complete && im.width;
+    const im = img['hut_' + b.hv + '_s'] || img['hut_' + b.hv], ok   /* всегда обычный шалаш: большая картинка была у многокомнатных шалашей из старых сохранений */ = im && im.complete && im.width;
     const iw = ok ? im.width : b.w * 2 + 16, ih = ok ? im.height : 60, cxp = (b.x0 + b.w / 2) * 2, bot = b.g * 2 + 5;
     const left = Math.round(cxp - iw / 2) - 4, top = bot - ih - 8, W2 = iw + 8, H2 = ih + 12;
     const mk = () => { const c = document.createElement('canvas'); c.width = W2; c.height = H2; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; return [c, x]; };
@@ -776,5 +789,5 @@ const Houses = (function () {
   }
   function exportState() { return { nextId, list: list.map((b) => { const o = Object.assign({}, b); delete o.cache; delete o.ch; delete o.chDirty; if (b.ch) o.chSave = { alive: Array.from(b.ch.alive), char: Array.from(b.ch.char), nx: b.ch.nx, ny: b.ch.ny }; return o; }) }; }
   function importState(d) { list.length = 0; debris.length = 0; for (const b of d.list || []) { b.cache = null; b.ch = null; b.chDirty = false; b.ver = (b.ver | 0) + 1; list.push(b); } nextId = d.nextId || 1; bgDirty = true; }
-  return { exportState, importState, dismantle, bannerIcon, blocks, zone, init, img: (k) => img[k], list, byId, create, build, remove, step, clear, blast, debris, rescale, findSite, floorOf, where, standY, floorRow, doorX, roomX, useDoor, drawBg, drawFg, lights, lightFor, nameOf, floorOK, damaged, repair, ROLES, RW, FH, get ready() { return ready; }, set sim(v) { S = v; } };
+  return { exportState, importState, dismantle, takeApart, bannerIcon, blocks, zone, init, img: (k) => img[k], list, byId, create, build, remove, step, clear, blast, debris, rescale, findSite, floorOf, where, standY, floorRow, doorX, roomX, useDoor, drawBg, drawFg, lights, lightFor, nameOf, floorOK, damaged, repair, ROLES, RW, FH, get ready() { return ready; }, set sim(v) { S = v; } };
 })();

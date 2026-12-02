@@ -9,7 +9,7 @@
 const Sky = (function () {
   const NB = 7, B_FOREST = 0, B_DESERT = 1, B_SNOW = 2, B_ROCK = 3, B_VOLC = 4, B_SEA = 5, B_BEACH = 6;
   const LOCKS = ['auto', 'forest', 'desert', 'snow', 'rock', 'volcano', 'sea', 'beach', 'cave'];
-  const HZ = [.62, .62, .62, .82, .82, .62, .62];   /* линия горизонта по сценам: у моря выше */
+  const HZ = [.62, .62, .62, .62, .82, .62, .62];   /* у скал теперь картинка (art/rock.webp) — горизонт как у других картинок */   /* линия горизонта по сценам: у моря выше */
   const DAY_SEC = 240, SC = 2;
   const Y = { time: .3, auto: true, lock: 'auto', day: 0, ov: 0, night: 0, ambKey: 0, amb: [1, 1, 1], cave: false, daySec: DAY_SEC, slen: 3, season: 1, dos: 0, year: 1, sp: .25, sblend: 0 };
   const clamp01 = (v) => v < 0 ? 0 : v > 1 ? 1 : v;
@@ -356,7 +356,7 @@ const Sky = (function () {
     }
   }
   /* ---------- нарисованные сцены (PNG/WebP с прозрачным небом) и облака из картинки ---------- */
-  const ART = { plains: B_FOREST, desert: B_DESERT, snow: B_SNOW, sea: B_SEA, beach: B_BEACH }, HFR = { plains: .66, plains_spring: .66, plains_autumn: .66, plains_winter: .66, desert: .66, snow: .72, sea: .63, beach: .62 };
+  const ART = { plains: B_FOREST, desert: B_DESERT, snow: B_SNOW, sea: B_SEA, beach: B_BEACH, rock: B_ROCK }, HFR = { plains: .66, plains_spring: .66, plains_autumn: .66, plains_winter: .66, desert: .66, snow: .72, sea: .63, beach: .62, rock: .62 };
   /* отдельные нарисованные картинки на сезон (если файла нет, берётся летняя с окраской): луг */
   const SEAS_ART = [['plains_spring'], [], ['plains_autumn'], ['plains_winter']];
   const artImg = {}, artPix = {}; let cloudTex = null;

@@ -18,6 +18,10 @@ const Works = (function () {
   /* шахта держится на земле: рама входа без почвы под ней рушится (доски падают), балки и фонари хода без пола под ними
      выпадают по одной; шахта без входа исчезает (Life: копатель бросает её) */
   function dropWood(x, y, vx, vy) { if (x < 2 || x >= S.W - 2 || y < 2 || y >= S.H - 2) return; const i = y * S.W + x; if (S.A.type[i] !== E.AIR) return; S.put(i, E.WOOD); S.A.aux[i] = 0; if (S.launch) S.launch(i, vx, vy); }
+  /* разборка брошенной шахты: балки и фонари хода (с самого дальнего), потом рама входа */
+  function beamsLeft(m) { const out = []; m.steps.forEach((st, q) => { if ((q % 5 === 2 || q % 7 === 5) && !(m.brk && m.brk[q])) out.push(q); }); return out; }
+  function takeBeam(m, q) { (m.brk || (m.brk = {}))[q] = 1; ver++; }
+  function removeMine(m) { const k = mines.indexOf(m); if (k >= 0) { mines.splice(k, 1); ver++; } }
   function minesStep() {
     const W = S.W;
     for (let k = mines.length - 1; k >= 0; k--) {
@@ -307,7 +311,7 @@ const Works = (function () {
     if (job.act === 'hoe' && q.st === 0) q.st = 1;
     else if (job.act === 'plant' && q.st === 1) { q.st = 2; q.t = 0; q.wet = Math.max(q.wet, 600); }
     else if (job.act === 'water') q.wet = 3600;
-    else if (job.act === 'harvest' && q.st === 6) { q.st = 0; q.t = 0; const c = q.crop; q.crop = CROPS[(CROPS.indexOf(c) + 1 + ((Math.random() * 3) | 0)) % CROPS.length]; return c; }
+    else if (job.act === 'harvest' && q.st === 6) { if (typeof Era !== 'undefined') Era.ev('harvest'); q.st = 0; q.t = 0; const c = q.crop; q.crop = CROPS[(CROPS.indexOf(c) + 1 + ((Math.random() * 3) | 0)) % CROPS.length]; return c; }
     return null;
   }
 
@@ -352,6 +356,7 @@ const Works = (function () {
         break;
       }
       for (const b of birds) if (!b.dead && Math.abs(b.x - a.x) < 1.6 && Math.abs(b.y - a.y) < 1.4) { b.dead = true; b.vx *= .4; b.vy = -.2; a.hit = b.id; const sh = byIdEnt(a.by); if (sh) sh.birdHit = b.id; }
+      if (!a.hit && typeof Fauna !== 'undefined' && Fauna.hitAt(a.x, a.y, a.by)) a.hit = 1;   /* стрела в зверя */
       if (a.hit) { arrows.splice(k, 1); continue; }
       const cx = Math.floor(a.x), cy = Math.floor(a.y);
       if (cx < 1 || cx >= S.W - 1 || cy >= S.H - 1 || a.y < -40) { arrows.splice(k, 1); continue; }
@@ -506,5 +511,5 @@ const Works = (function () {
   function lights(fn, night) { for (const r of rods) if (r.hit > 0) fn(r.x, r.g - ROD_H, 1.6 * r.hit / 30, 1.5 * r.hit / 30, 1 * r.hit / 30); if (night < .05) return; for (const m of mines) m.steps.forEach(([x, y], k) => { if (k % 7 === 5) fn(x, y - 10, .8 * night, .6 * night, .3 * night); }); for (const m of mines) fn(m.x0 + m.dir * 3, m.g - 10, .6 * night, .45 * night, .2 * night); }
   function exportState() { return { mines, docks, rods, gardens, nextId, birdId }; }
   function importState(d) { for (const [L, k] of [[mines, 'mines'], [docks, 'docks'], [rods, 'rods'], [gardens, 'gardens']]) { L.length = 0; for (const o of d[k] || []) L.push(o); } birds.length = 0; arrows.length = 0; nextId = d.nextId || 1; birdId = d.birdId || 1; ver++; graveSig = ''; }
-  return { aim, exportState, importState, gardens, gardenJob, bedOf, bedDo, CROP_RU, birds, birdNear, birdById, takeBird, shoot, mines, docks, rods, benches, benchNear, rodSite, buildRod, rodFor, mineNear, newMine, addStep, findShore, newDock, buildDock, fishSpot, shootAt, step, clear, drawBg, drawFg, lights, get ver() { return ver; } };
+  return { beamsLeft, takeBeam, removeMine, gateX, aim, exportState, importState, gardens, gardenJob, bedOf, bedDo, CROP_RU, birds, birdNear, birdById, takeBird, shoot, mines, docks, rods, benches, benchNear, rodSite, buildRod, rodFor, mineNear, newMine, addStep, findShore, newDock, buildDock, fishSpot, shootAt, step, clear, drawBg, drawFg, lights, get ver() { return ver; } };
 })();

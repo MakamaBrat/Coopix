@@ -143,7 +143,7 @@ const Town = (function () {
     for (let k = socs.length - 1; k >= 0; k--) {
       const s = socs[k], m = members(s);
       if (!m.length) { if (!S.ents.some((e) => e.soc === s.id && alive(e)) && !(typeof Flight !== 'undefined' && Flight.aboard().some((e) => e.soc === s.id))) { note('Общество «' + s.name + '» опустело', s, true); socs.splice(k, 1); for (const b of Houses.list) if (b.soc === s.id) { b.soc = null; b.ver++; } } continue; }
-      if (!alive(ent(s.leader)) || ent(s.leader).soc !== s.id) elect(s);
+      if (!alive(ent(s.leader)) || ent(s.leader).soc !== s.id) { if (!(typeof Drama !== 'undefined' && Drama.succession(s))) elect(s); }   /* днём главу выбирает сход (drama.js) */
       /* развитое общество: людей много или уже несколько домов — жители начинают носить цвета своего знамени (People: socTint) */
       { const hs = Houses.list.filter((b) => b.soc === s.id && b.done && !b.ruin).length; if (!s.dev && (m.length >= 6 || (m.length >= 4 && hs >= 2))) { s.dev = true; note('«' + s.name + '» окрепло: жители начинают носить цвета своего знамени', s); } else if (s.dev && m.length < 3) s.dev = false; }
       if (s.barb) { bandTick(s, m); continue; }   /* банда не строит, не селится и не раскалывается — она грабит */
@@ -227,13 +227,13 @@ const Town = (function () {
   function civicNeed(s, m) { const n = m.length, out = []; if (typeof Era !== 'undefined' && !Era.civicOK()) return out; if (n >= 5 && !hasRole(s, 'church')) out.push('church'); if (n >= 4 && !hasRole(s, 'workshop')) out.push('workshop'); if (n >= 6 && !hasRole(s, 'tavern')) out.push('tavern'); if (n >= 7 && !hasRole(s, 'library')) out.push('library'); return out; }
   function planBuilding(s, m) {
     if (Houses.list.some((b) => b.soc === s.id && !b.done && !b.ruin)) { s.want = null; return; }
-    if (Houses.list.length >= 9) return;
     const T = eraT(s);
     /* кампания: дом прошлой эпохи перестраивают — по одному за раз: его жильцы считаются бездомными, новый дом строят для них */
     if (typeof Era !== 'undefined' && Era.on && !Houses.list.some((b) => b.soc === s.id && b.retire)) {
       const ob = Houses.list.find((b) => b.soc === s.id && b.done && !b.ruin && b.old && (b.tier == null || b.tier < T));
       if (ob) { ob.retire = true; note('«' + s.name + '» решило заменить ' + ob.name.toLowerCase() + ' домом новой эпохи', s); }
     }
+    if (Houses.list.length >= 9) return;
     /* бездомных семей больше, чем свободных жилых комнат в своих домах */
     let vacant = 0; for (const b of Houses.list) if (b.soc === s.id && b.done && !b.ruin && !b.retire) for (const r of b.rooms) if (r.role === 'home' && !r.owners.length) vacant++;
     const fam = homeless(s, m).slice(vacant), civ = Houses.list.some((b) => b.soc === s.id && b.retire) ? [] : civicNeed(s, m);   /* перестройка: сперва жильё переселенцам, общественное — потом */ if (!fam.length && !civ.length) { s.want = null; return; }
@@ -264,7 +264,10 @@ const Town = (function () {
     /* широкий дом не встал (холмы, вода) — строят узкий, повыше: по комнате на этаж */
     if (!site && nr === 2) { nr = 1; roles.length = Math.min(roles.length, 3); nf = roles.length; site = Houses.findSite(sx, Houses.RW + 2, (nf * Houses.FH + 4), 160); }
     if (!site && roles.length > 1) { roles.length = 1; nf = 1; site = Houses.findSite(sx, Houses.RW + 2, (Houses.FH + 4), 180); }
-    if (!site) return;
+    if (!site) {   /* места под новый дом нет — сперва разбирают старый (жильцы пока ночуют где придётся), на его месте и построят */
+      const ob = Houses.list.find((b) => b.soc === s.id && b.retire && !b.razb); if (ob) { ob.razb = true; note('Места под новый дом нет — «' + s.name + '» сначала разбирает ' + ob.name.toLowerCase(), s); }
+      return;
+    }
     const style = T === 0 ? (cave ? 'stone' : 'wood') : roles.indexOf('church') >= 0 && roles.length === 1 ? 'stone' : roles.indexOf('library') >= 0 ? 'plaster' : (rf() < .5 ? 'wood' : 'plaster');
     const rooms2 = roles.length, k2 = rooms2 / want.n;
     s.wood = Math.max(0, s.wood - Math.round((want.wood - 4) * k2 + 4)); s.stone = Math.max(0, s.stone - (T === 0 ? want.stone : 2 * rooms2)); s.bank = Math.max(0, s.bank - (T === 0 ? 0 : (T === 2 ? 5 : 3) * rooms2)); s.short = 0; s.want = null;
@@ -279,7 +282,7 @@ const Town = (function () {
   function settle(s, m) {
     for (const b of Houses.list.slice()) {
       if (b.soc !== s.id || !b.done || b.ruin) continue;
-      if (b.retire) { if (!b.rooms.some((r) => r.owners.some((id) => { const o = Life.byId(id); return alive(o) && o.home && o.home.b === b.id; }))) { note('Старое жильё «' + s.name + '» разобрали: ' + b.name.toLowerCase(), s); s.wood += Houses.dismantle(b); } continue; }
+      if (b.retire) { if (!b.razb && !b.rooms.some((r) => r.owners.some((id) => { const o = Life.byId(id); return alive(o) && o.home && o.home.b === b.id; }))) { b.razb = true; note('Жильцы переехали — «' + s.name + '» разбирает ' + b.name.toLowerCase() + ' на брёвна и камень', s); } continue; }   /* разбирают руками (Life: razb), по кускам сверху */
       if (!b.announced) { b.announced = true; if (typeof Era !== 'undefined') Era.add(12); note('Достроено: ' + b.name.toLowerCase() + ' («' + s.name + '»)', s, true); for (const e of m) if (Math.abs(e.x - (b.x0 + b.w / 2)) < 80) Life.emote(e, 'heart', 120); }
       b.rooms.forEach((r, ri) => {
         r.owners = r.owners.filter((id) => { const o = Life.byId(id); return alive(o) && o.home && o.home.b === b.id && o.home.r === ri; });
@@ -390,7 +393,9 @@ const Town = (function () {
   /* караван: дошёл и наторговал — уходит за край; ушедших убирает летописец */
   function caravanArrived(e) { const s = byId(e.caravan.soc); if (!s) return; s.food = (s.food || 0) + 12; s.wood = (s.wood || 0) + 6; s.stone = (s.stone || 0) + 4; note('Караван торгует в «' + s.name + '»: еда +12, дерево +6, камень +4', s, true, { id: e.id }); }
 
-  function clear() { socs.length = 0; log.length = 0; nameK = 0; Houses.clear(); if (typeof Works !== 'undefined') Works.clear(); }
+  /* раскол после проигранного схода (drama.js): группа уходит, если есть куда — свой дом */
+  function secede(s, group) { const hs = houseFor(group); if (!hs) return false; found(group, s, hs); return true; }
+  function clear() { socs.length = 0; log.length = 0; nameK = 0; if (typeof Drama !== 'undefined') Drama.clear(); Houses.clear(); if (typeof Works !== 'undefined') Works.clear(); }
   /* ---------- отношения между обществами и войны ----------
      Отношение (−10..10) тянется к средней симпатии их жителей друг к другу (×1,5), тесное соседство давит (−0,25 за проверку,
      иногда спор из-за земли), браки между обществами мирят. Ниже −6 — может начаться война; после потерь или со временем — мир. */
@@ -533,7 +538,8 @@ const Town = (function () {
     const sv = byId(v.soc), sk = byId(k.soc);
     if (sv) sv.lost++;
     if (sk && sv && sk !== sv) setRel(sk, sv, relOf(sk, sv) - 2);
-    for (const o of S.ents) if (o !== v && alive(o) && (o.mate === v.id || o.par === v.id || v.par === o.id)) { o.rel[k.id] = -8; }
+    for (const { o } of Life.family(v)) if (o !== k && alive(o)) o.rel[k.id] = -8;   /* вдова тоже: её ссылку на супруга смерть уже стёрла */
+    if (typeof Drama !== 'undefined') Drama.slain(k, v);   /* родня запомнит убийцу */
     note(v.name + (v.fem ? ' пала' : ' пал') + ' в бою — ' + k.name + (sk && sv && sk !== sv ? ' («' + sk.name + '»)' : ''), sv, true);
   }
   function relSocLabel(v, war) { if (war) return 'Война'; if (v >= 5) return 'Союзники'; if (v >= 2) return 'Дружат'; if (v > -3) return 'Нейтрально'; if (v > -6) return 'Напряжённо'; return 'Враждуют'; }
@@ -551,5 +557,5 @@ const Town = (function () {
   function importState(d) { story = d.story || { next: 0, bad: false, rec: {} }; if (!story.rec) story.rec = {}; socs.length = 0; log.length = 0; for (const s of d.socs || []) socs.push(s); for (const l of d.log || []) log.push(l); nextId = d.nextId || 1; nameK = d.nameK || 0; bandK = d.bandK || 0; festWas = d.festWas || 0; }
   /* под землю (шахты) — не в каменном веке: в кампании с «Древнего мира», в песочнице — когда община выросла из шалашей */
   const deepOK = (sc) => typeof Era !== 'undefined' && Era.on ? Era.idx > 0 : eraT(sc) > 0;
-  return { deepOK, caravanArrived, exportState, importState, setRelation, dayStr, step, clear, earn, give, pay, place, site, homeOf, members, byId, socs, log, PROF, relLabel, center, note, onSlain, incident, relSocLabel, set onNote(f) { onNote = f; } };
+  return { secede, declareWar, deepOK, caravanArrived, exportState, importState, setRelation, dayStr, step, clear, earn, give, pay, place, site, homeOf, members, byId, socs, log, PROF, relLabel, center, note, onSlain, incident, relSocLabel, set onNote(f) { onNote = f; } };
 })();

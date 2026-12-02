@@ -119,6 +119,7 @@ const Sim = (function () {
     if (typeof Arms !== 'undefined' && Arms.fx) Arms.fx(cx, cy, R, power);   /* огненный шар, искры, дым */
     if (typeof Houses !== 'undefined') Houses.blast(cx, cy, R, power);
     if (typeof Flight !== 'undefined') Flight.blast(cx, cy, R, power);   /* корабли, гости, находки */
+    if (typeof Fauna !== 'undefined') Fauna.blast(cx, cy, R, power);
     sfx('boom', Math.min(1, power * R / 8));
     /* воронка в сыпучем: радиус чуть больше огненного шара (бомба R7 ×1,1 — ~8,7 клетки); в середине грунт выбивает весь,
        к краю всё реже — рваный край. Выбитое: большей частью распыляется (облако пыли), четверть вылетает комьями */
@@ -224,7 +225,7 @@ const Sim = (function () {
       else if (FLAMM[tj] !== 0) ignite(j);
       if (ISCOND[tj] && (tj !== WATER || d <= 1)) { aux[j] = 1; zs[j] = tj === METAL ? 90 : 70; }
     }
-    blast(x, y, 3, .3); if (S.ents.length) { entShock(x, y, 3); entBlast(x, y, 5, 1); }
+    blast(x, y, 3, .3); if (S.ents.length) { entShock(x, y, 3); entBlast(x, y, 5, 1); } if (typeof Fauna !== 'undefined') Fauna.shock(x, y, 3);
   }
   function meteor(x, dir, vx) {
     S.meteors.push({ x: x, y: 1, vx: vx != null ? vx : (dir || (rnd() < .5 ? -1 : 1)) * (.9 + rnd() * .8), vy: vx != null ? 2 : 1.9 + rnd() * .5, trail: [] });
@@ -1262,6 +1263,19 @@ const Sim = (function () {
         for (let n = 6 + rn(9); n > 0; n--) { for (const [dx, dy] of [[0, 0], [1, 0], [0, 1]]) if (inStone(x + dx, y + dy) && rnd() < .8) put((y + dy) * W + x + dx, METAL); x += rn(3) - 1; y += rnd() < .3 ? rn(3) - 1 : 0; }
       }
       if (rnd() < .65) { const x = 20 + rn(W - 40), y = Math.min(H - 8, hm[x] + 24 + rn(16)); for (let dy = -3; dy <= 3; dy++) for (let dx = -6; dx <= 6; dx++) if (dx * dx / 36 + dy * dy / 9 <= 1 && inStone(x + dx, y + dy)) put((y + dy) * W + x + dx, OIL); }
+      /* ещё 2–5 случайных карманов: каждый мир под землёй разный. Нефть — с газовой шапкой сверху (скважина), порох, соль, газ,
+         подземное озеро, песчаная линза, богатая железная жила */
+      const KINDS = [['oil', 3], ['gas', 2], ['gunp', 2], ['salt', 2], ['water', 2], ['sand', 2], ['metal', 2]], tot = KINDS.reduce((a, k) => a + k[1], 0);
+      for (let v = 2 + rn(4); v > 0; v--) {
+        let r = rnd() * tot, kd = KINDS[0][0]; for (const [k, w] of KINDS) { if ((r -= w) < 0) { kd = k; break; } }
+        const x = 16 + rn(W - 32), y = Math.min(H - 8, hm[x] + 18 + rn(Math.max(4, H - 10 - hm[x] - 18))), rx = 3 + rn(5), ry = 2 + rn(3);
+        for (let dy = -ry; dy <= ry; dy++) for (let dx = -rx; dx <= rx; dx++) {
+          const d = dx * dx / (rx * rx) + dy * dy / (ry * ry); if (d > 1 - rnd() * .25 || !inStone(x + dx, y + dy)) continue;
+          const i = (y + dy) * W + x + dx, top = dy < -ry * .35;
+          if (kd === 'metal') { if (rnd() < .7) put(i, METAL); }
+          else put(i, kd === 'oil' ? (top ? GAS : OIL) : kd === 'gas' ? GAS : kd === 'gunp' ? (top ? AIR : GUNP) : kd === 'salt' ? SALT : kd === 'water' ? (top ? AIR : WATER) : SAND);
+        }
+      }
     }
     if (kind === 'camp') {   /* кампания: валуны на равнине и каменистое взгорье — каменщикам есть что бить (в реализме камень только из мира) */
       for (let x = 14; x < W * .78; x += 16 + rn(14)) {
@@ -1356,6 +1370,7 @@ const Sim = (function () {
     e.dying = kind; e.why = why || ''; e.dt = 0; e.hp = 0; e.walk = false; e.jump = false; e.fear = 0; e.atk = 0; e.turn = 0; e.stun = 0; e.act = null; e.at = 0; e.idle = 0;
     if (kind !== 'burn') e.burn = 0;
     if (typeof Life !== 'undefined') Life.onDeath(e, S);
+    if (typeof Era !== 'undefined') Era.died(e);   /* цели эпохи: смерти от голода и холода */
   }
   /* удар молнии: все рядом с местом удара погибают от тока */
   function entShock(cx, cy, R) { for (const e of ents) { if (e.dying) continue; if (Math.abs(e.x - cx) <= R && cy >= e.y - HB - 1 && cy <= e.y + 3) dieEnt(e, 'shock', 'ударом молнии'); } }

@@ -33,9 +33,10 @@
   const nameOf = (k) => isTool(k) ? TOOLS[k.slice(2)].name : NAME[E[k]];
   const hintOf = (k) => isTool(k) ? TOOLS[k.slice(2)].hint : HINT[E[k]];
   const formOf = (k) => isTool(k) && TOOLS[k.slice(2)] && TOOLS[k.slice(2)].form;
-  const iconOf = (k) => k === 't:HUMAN' || k === 't:ZOMBIE' || k === 't:CHILD' ? People.icon('ref', k === 't:ZOMBIE') : formOf(k) ? People.icon(formOf(k)) : isTool(k) ? (UIA.icon[k] || (typeof Arms !== 'undefined' && Arms.icon(k.slice(2))) || Icons.ui(TOOL_ICON[k.slice(2)])) : Icons.el(k);
+  const faunaOf = (k) => isTool(k) && TOOLS[k.slice(2)] && TOOLS[k.slice(2)].fauna;
+  const iconOf = (k) => faunaOf(k) && typeof Fauna !== 'undefined' && Fauna.icon(faunaOf(k)) ? Fauna.icon(faunaOf(k)) : k === 't:HUMAN' || k === 't:ZOMBIE' || k === 't:CHILD' ? People.icon('ref', k === 't:ZOMBIE') : formOf(k) ? People.icon(formOf(k)) : isTool(k) ? (UIA.icon[k] || (typeof Arms !== 'undefined' && Arms.icon(k.slice(2))) || Icons.ui(TOOL_ICON[k.slice(2)])) : Icons.el(k);
   const img = (src, cls) => Icons.img(src, cls);
-  const catIcon = (c) => UIA.icon['cat:' + c.icon] || ({ pile: Icons.el('SAND'), drop: Icons.el('WATER'), puff: Icons.el('STEAM'), block: Icons.el('STONE'), seed: Icons.el('SEED'), bulb: Icons.el('LAMP'), bolt: Icons.ui('bolt'), people: People.icon('ref'), costumes: People.icon('king') })[c.icon];
+  const catIcon = (c) => UIA.icon['cat:' + c.icon] || ({ pile: Icons.el('SAND'), drop: Icons.el('WATER'), puff: Icons.el('STEAM'), block: Icons.el('STONE'), seed: Icons.el('SEED'), bulb: Icons.el('LAMP'), bolt: Icons.ui('bolt'), paw: (typeof Fauna !== 'undefined' && Fauna.icon('cat')) || Icons.el('SEED'), people: People.icon('ref'), costumes: People.icon('king') })[c.icon];
 
   /* ---------- кампания ---------- */
   const DAYS = [
@@ -205,6 +206,7 @@
     if (typeof Town !== 'undefined') Town.clear();
     if (typeof Flight !== 'undefined') Flight.clear();
     Sim.generate(kind, { plain: G.camp && prog.day === 1 && !prog.finished });
+    if (typeof Fauna !== 'undefined') { if (G.camp) Fauna.clear(); else Fauna.populate(kind); }   /* новый мир — свои звери (у Мудреца мир пустой) */
     Sim.stats.blasts = Sim.stats.lightning = Sim.stats.meteors = 0;
     G.weather = Sim.weather = 0; Sim.wind = G.wind = 0; undoStack.length = 0;
   }
@@ -339,6 +341,7 @@
     const d = undoStack.pop(), cur = Sim.ents.slice();
     const back = d.ents ? d.ents.filter((it) => (it.ref.dying || it.ref.dead || cur.indexOf(it.ref) < 0) && !JSON.parse(it.data).dying).length : 0;
     loadPack(d.cells || d);   /* (загрузка клеток очищает список жителей — ниже он восстанавливается) */
+    if (d.fauna && typeof Fauna !== 'undefined') Fauna.importState(JSON.parse(d.fauna));   /* звери — как были до действия */
     if (d.ents) {
       Sim.ents.length = 0;
       for (const it of d.ents) { const e = it.ref, data = JSON.parse(it.data); for (const k of Object.keys(e)) if (!(k in data) && k[0] !== '_') delete e[k]; Object.assign(e, data); e.ry = e.y; Sim.ents.push(e); }
@@ -346,8 +349,8 @@
     }
     Snd.sfx('tap');
   }
-  function pushUndo() { undoStack.push({ cells: Sim.pack(), ents: entSnap() }); if (undoStack.length > 8) undoStack.shift(); }
-  function loadPack(d) { Sim.unpack(d, W, H); if (typeof Flight !== 'undefined') Flight.clear(); }
+  function pushUndo() { undoStack.push({ cells: Sim.pack(), ents: entSnap(), fauna: typeof Fauna !== 'undefined' ? JSON.stringify(Fauna.exportState()) : null }); if (undoStack.length > 8) undoStack.shift(); }
+  function loadPack(d) { Sim.unpack(d, W, H); if (typeof Flight !== 'undefined') Flight.clear(); if (typeof Fauna !== 'undefined') Fauna.clear(); }
 
   /* ---------- жители: список с фильтрами, карточка жителя (обзор и отношения), общества, летопись ----------
      Значки — из листа people_icons.png (UIA.pi). Панель не пересобирается сама: раз в полсекунды обновляются только
@@ -690,7 +693,7 @@
     }
   }
   /* ---------- летопись ---------- */
-  const LOG_ICON = [[/застал/, 'm_angry'], [/предложение/, 'a_love'], [/ждёт ребёнка|Родил|родила/, 'heart'], [/Тайно/, 'a_love'], [/цветок/, 'heart'], [/Война/, 'sword'], [/Мир /, 'a_talk'], [/пал[а]? в бою|погиб/, 'm_sad'], [/поженил/, 'a_love'], [/заселил/, 'house'], [/заложил|Достроено/, 'build'], [/рушится|разрушен/, 'stone'], [/Основано|Раскол|опустело/, 'flag'], [/глава/, 'crown'], [/сделал/, 'sword'], [/подрались/, 'm_angry'], [/теперь/, 'p_none'], [/Спор/, 'm_angry']];
+  const LOG_ICON = [[/[Цц]ел[ьи] эпохи/, 'crown'], [/застал/, 'm_angry'], [/предложение/, 'a_love'], [/ждёт ребёнка|Родил|родила/, 'heart'], [/Тайно/, 'a_love'], [/цветок/, 'heart'], [/Война/, 'sword'], [/Мир /, 'a_talk'], [/пал[а]? в бою|погиб/, 'm_sad'], [/поженил/, 'a_love'], [/заселил/, 'house'], [/заложил|Достроено/, 'build'], [/рушится|разрушен/, 'stone'], [/Основано|Раскол|опустело/, 'flag'], [/глава/, 'crown'], [/сделал/, 'sword'], [/подрались/, 'm_angry'], [/теперь/, 'p_none'], [/Спор/, 'm_angry']];
   /* ---------- родословная: все, кто за эту игру продолжил род (Life.lineage); можно сохранить и смотреть потом ---------- */
   function treeData(L) {   /* в JSON для сохранения: имя, пол, умер ли, иконка, пары и дети */
     const P = (o) => ({ id: o.id, n: o.name, f: o.fem ? 1 : 0, d: (o.dying || Sim.ents.indexOf(o) < 0) ? 1 : 0, a: Math.floor(o.age || 0), i: People.iconFor(o), c: (Town.byId(o.soc) || {}).color || null });
@@ -941,6 +944,21 @@
     add('Главное меню', 'home', () => { closePanel(); showTitle(); });
   }
   /* ---------- кампания «От пещеры до города» (era.js) ---------- */
+  /* цели эпохи: галочка, название, что нужно и сколько есть, полоска, награда */
+  function goalsBox(body) {
+    const G = Era.goals(); if (!G.length) return;
+    body.appendChild(h('div', 'lbl', 'Цели эпохи · ' + G.filter((q) => q.done).length + ' из ' + G.length));
+    const box = h('div', 'eragoals');
+    for (const q of G) {
+      const r = h('div', 'eragoal' + (q.done ? ' done' : '')); r.appendChild(img(Icons.ui('check')));
+      r.appendChild(h('b', '', q.t));
+      r.appendChild(h('small', '', q.h + (q.done ? '' : ' · ' + q.cur + ' из ' + q.need + (q.wait ? ' — запас есть, ждём зимы' : ''))));
+      const bar = h('i'), f = h('em'); f.style.width = Math.round(Math.min(1, q.cur / q.need) * 100) + '%'; bar.appendChild(f); r.appendChild(bar);
+      r.appendChild(h('small', 'rw', (q.done ? 'Получено: ' : 'Награда: ') + q.rw)); box.appendChild(r);
+    }
+    body.appendChild(box);
+    body.appendChild(h('div', 'hint', 'Цели не обязательны: эпоху меняют знания и новое поколение, а цели ускоряют путь и пополняют сундук рода.'));
+  }
   function pEra(body) {
     if (typeof Era === 'undefined' || !Era.on) { body.appendChild(h('div', 'hint', 'Прохождение не идёт. Начать его можно в главном меню.')); return; }
     const L = Era.LIST[Era.idx], g = Era.goal();
@@ -952,11 +970,12 @@
       bar('Знания: ' + g.knowN + ' из ' + g.needN, g.know, g.know >= 1);
       bar('Поколение: нужны взрослые ' + g.genNeed + '-го, сейчас старшее взрослое — ' + g.gen + '-е', Math.min(1, g.gen / g.genNeed), g.gen >= g.genNeed);
       body.appendChild(h('div', 'hint', 'Знания копят взрослые, дома, рождения и находки в шахтах. Новое поколение вырастает примерно за 8 минут игры (быстрее на ускорении).'));
+      goalsBox(body);
       const ul = h('ul', 'eralist'); for (const t of g.next.open) ul.appendChild(h('li', '', t)); body.appendChild(h('div', 'lbl', 'Откроется')); body.appendChild(ul);
-    } else { body.appendChild(h('div', 'hint', 'Род дошёл до Нового времени. Прохождение завершено — мир живёт дальше.')); flyRow(body, true); }
+    } else { body.appendChild(h('div', 'hint', 'Род дошёл до Нового времени. Прохождение завершено — мир живёт дальше.')); goalsBox(body); flyRow(body, true); }
     const live = Sim.ents.filter((e) => !e.z && !e.dying && !e.dead && e.name).length;
     body.appendChild(h('div', 'hint', 'Жителей: ' + live + ' · прошло лет: ' + Era.years() + ' · старшее поколение: ' + Era.gen));
-    const lad = h('div', 'eraladder'); Era.LIST.forEach((q, i) => { const r = h('div', 'erastep' + (i < Era.idx ? ' done' : i === Era.idx ? ' now' : '')); r.appendChild(img(Icons.ui(i < Era.idx ? 'check' : q.ic))); r.appendChild(h('span', '', q.n)); lad.appendChild(r); }); body.appendChild(lad);
+    const lad = h('div', 'eraladder'); Era.LIST.forEach((q, i) => { const r = h('div', 'erastep' + (i < Era.idx ? ' done' : i === Era.idx ? ' now' : '')); r.appendChild(img(Icons.ui(i < Era.idx ? 'check' : q.ic))); r.appendChild(h('span', '', q.n + (i <= Era.idx ? ' · цели ' + Era.goalsDone(i) + '/4' : ''))); lad.appendChild(r); }); body.appendChild(lad);
     const rr = h('div', 'row'); const b = btn('Начать прохождение заново', false, 'wide', 'undo'); b.onclick = () => confirmBox('Начать прохождение сначала? Текущий род пропадёт.', () => startCampaign()); rr.appendChild(b); body.appendChild(rr);
   }
   const eraChip = h('button', 'erachip pb'); eraChip.title = 'Прохождение: эпоха и что нужно до следующей'; eraChip.onclick = () => { Snd.sfx('tap'); openPanel('era'); };
@@ -965,7 +984,7 @@
     const on = typeof Era !== 'undefined' && Era.on && title.classList.contains('hide'); eraChip.style.display = on ? '' : 'none'; if (!on) return;
     const L = Era.LIST[Era.idx], g = Era.goal(), p = g ? Math.min(g.know, g.gen / g.genNeed) : 1;
     eraChip.innerHTML = ''; eraChip.appendChild(img(Icons.ui(L.ic)));
-    const t = h('div', '', '<b>' + L.n + '</b><small>' + (g ? 'поколение ' + Era.gen + ' · ' + Math.round(p * 100) + '%' : 'прохождение завершено') + '</small>'); eraChip.appendChild(t);
+    const t = h('div', '', '<b>' + L.n + '</b><small>' + (g ? 'поколение ' + Era.gen + ' · ' + Math.round(p * 100) + '%' : 'прохождение завершено') + ' · цели ' + Era.goalsDone(Era.idx) + '/4' + '</small>'); eraChip.appendChild(t);
     const q = h('i'); const f = h('em'); f.style.width = Math.round(p * 100) + '%'; q.appendChild(f); eraChip.appendChild(q);
   }
   setInterval(() => { eraChipUpdate(); if (openedPanel === 'era' && !G.paused) { const sc = panel.querySelector('.pbody'), st = sc ? sc.scrollTop : 0; openPanel('era', true); const sc2 = panel.querySelector('.pbody'); if (sc2) sc2.scrollTop = st; } }, 1000);
@@ -978,6 +997,7 @@
     const w = h('div'); w.appendChild(h('div', 'phead', '<span>От пещеры до города</span>'));
     w.appendChild(h('div', 'hint', 'Десять человек каменного века. Им предстоит пережить зимы и голод, завести семьи и через четыре поколения дойти до Нового времени: от хижин из шкур — к домам с черепицей и современным домам с большими окнами.'));
     w.appendChild(h('div', 'hint', 'Мир всегда в режиме «Реализм»: еду, дерево и камень добывают только из мира, холод и голод убивают. Новых людей ставить нельзя — только рождаются. Если умрут все — игра окончена.'));
+    w.appendChild(h('div', 'hint', 'В каждой эпохе — четыре цели: пережить зиму, сыграть свадьбу, вырастить урожай… Выполненная цель даёт знания и припасы. Цели — в окне эпохи (плашка слева вверху).'));
     const r = h('div', 'row'); const a = btn('Начать', false, 'gold wide', 'play'); a.onclick = hideModal; r.appendChild(a); w.appendChild(r); showModal(w);
   }
   if (typeof Era !== 'undefined') {
@@ -985,18 +1005,24 @@
       eraChipUpdate(); Snd.sfx('ok');
       const w = h('div'); w.appendChild(h('div', 'phead', '<span>Новая эпоха: ' + L.n + '</span>')); w.appendChild(h('div', 'hint', L.d));
       const ul = h('ul', 'eralist'); for (const t of L.open) ul.appendChild(h('li', '', t)); w.appendChild(ul);
+      { const G = Era.goals(i); if (G.length) { w.appendChild(h('div', 'lbl', 'Новые цели')); const ul2 = h('ul', 'eralist'); for (const q of G) ul2.appendChild(h('li', '', '<b>' + q.t + '</b> — ' + q.h.charAt(0).toLowerCase() + q.h.slice(1))); w.appendChild(ul2); } }
       if (i >= 3) w.appendChild(h('div', 'hint', '<b>Прохождение завершено!</b> Род дошёл до Нового времени за ' + Era.gen + ' поколений. Мир живёт дальше.'));
       const r = h('div', 'row'); const a = btn('Дальше', false, 'gold wide', 'play'); a.onclick = hideModal; r.appendChild(a); w.appendChild(r); showModal(w);
     };
+    Era.cb.goal = (g, rw) => { toast('Цель эпохи: ' + g.t + ' — ' + rw, true); eraChipUpdate(); };
     Era.cb.over = (sm) => {
       eraChipUpdate();
       const w = h('div'); w.appendChild(h('div', 'phead', '<span>Род угас</span>'));
       w.appendChild(h('div', 'hint', 'Не осталось ни одного человека. Игра окончена.'));
       w.appendChild(h('div', 'hint', 'Эпоха: ' + sm.era + ' · поколений: ' + sm.gen + ' · прожито лет: ' + sm.years + ' · больше всего жителей: ' + sm.peak + ' · родилось: ' + sm.born));
       const r = h('div', 'row');
-      const a = btn('Новое прохождение', false, 'gold', 'undo'); a.onclick = () => startCampaign();
+      const a = btn('Новый мир', false, 'gold', 'undo'); a.onclick = () => startCampaign();
+      const c = btn('Заново в этом мире', false, '', 'play'); c.onclick = () => {   /* тот же рельеф и следы прошлого рода (ямы, тела), новые десять человек каменного века */
+        hideModal(); closePanel(); Era.stop(); if (typeof Arms !== 'undefined') Arms.list.length = 0; Town.clear(); if (typeof Flight !== 'undefined') Flight.clear(); undoStack.length = 0;
+        Era.start(Sim); updateHud(); renderBar(); eraChipUpdate();
+      };
       const b = btn('Главное меню', false, '', 'home'); b.onclick = () => { hideModal(); if (typeof Era !== 'undefined') { Era.stop(); Sim.realism = !!G.real; } showTitle(); };
-      r.append(a, b); w.appendChild(r); showModal(w);
+      r.append(a, c, b); w.appendChild(r); showModal(w);
     };
   }
   function setReal(v) { G.real = !!v; Sim.realism = G.real; saveSet(); updateHud(); toast(G.real ? 'Реализм: ничего из пустоты, голод и холод опасны' : 'Аркада: ресурсы с запасом, без голода и холода'); }
@@ -1223,7 +1249,8 @@
     const k = G.sel, sq = G.shape === 'sq';
     if (isTool(k)) {
       const t = k.slice(2);
-      if (t === 'ERASE') Sim.paint(x, y, G.size, 0, sq, true, 1);
+      if (t === 'ERASE') { Sim.paint(x, y, G.size, 0, sq, true, 1); if (typeof Fauna !== 'undefined') Fauna.erase(x, y, G.size); }
+      else if (TOOLS[t] && TOOLS[t].fauna) { if (first || ptr.held % 30 === 0) { if (Fauna.spawn(TOOLS[t].fauna, x, y)) { if (first) Snd.sfx('pop'); } else if (first) toast('Зверей в мире уже много'); } }
       else if ((t === 'CHILD' || t === 'HUMAN' || (TOOLS[t] && TOOLS[t].form)) && typeof Era !== 'undefined' && Era.on) { if (first) toast('В прохождении новые люди только рождаются'); }
       else if (t === 'CHILD') { if (first || ptr.held % 36 === 0) Sim.spawnEnt(x, y, false, People.randomForm(), null, { kid: true }); }
       else if (t === 'LIGHTNING') { if (first || ptr.held % 28 === 0) Sim.lightning(x); }
@@ -1493,7 +1520,7 @@
   /* звук события по настроению: радость, горе, тревога или просто новость */
   /* звук заметки: мелодия — только у больших событий (радость, смерть, опасность), драма — тихие тона вниз, остальное — мягкий звон;
      мелодии не чаще раза в 20 с, иначе короткий звук */
-  const JOY = /поженил|[Рр]одил|близнец|Рекорд|Новый год|Карнавал|спас/, SAD = /погиб|пал[а]? в бою|Не стало|умер|умерл|убит|случайно убил/,
+  const JOY = /поженил|[Рр]одил|близнец|Рекорд|Новый год|Карнавал|спас|Цель эпохи|цели эпохи/, SAD = /погиб|пал[а]? в бою|Не стало|умер|умерл|убит|случайно убил/,
     DANGER = /Война|напал|варвар|Пожар|комет|переворот/, DRAMA = /ушёл от|ушла от|застал|рушится|Засуха:|Болезнь:|ссор/;
   let lastJingle = -1e9;
   const noteSound = (t) => {

@@ -363,7 +363,7 @@ const People = (function () {
     { W: [120, 214, 200], w: [84, 170, 160], R: [240, 240, 236], P: [244, 244, 240], p: [200, 200, 206] },
     { W: [236, 96, 80], w: [190, 64, 56], R: [40, 36, 44], P: [44, 40, 52], p: [28, 26, 34] }
   ];
-  const TASK_OUT = { quarry: 'mason', shaft: 'mason', climb: 'mason', chop: 'lumber', house: 'builder', repair: 'builder', build: 'builder', rod: 'builder', fish: 'fisher', dockfish: 'fisher', sow: 'farmer', dock: 'pirate', dockwork: 'pirate', trade: 'trader', preach: 'priest', study: 'scholar', craft: 'crafter', serve: 'barkeep', heal: 'doctor' };
+  const TASK_OUT = { quarry: 'mason', shaft: 'mason', climb: 'mason', unmine: 'mason', digout: 'mason', razb: 'builder', chop: 'lumber', house: 'builder', repair: 'builder', build: 'builder', rod: 'builder', fish: 'fisher', dockfish: 'fisher', sow: 'farmer', dock: 'pirate', dockwork: 'pirate', trade: 'trader', preach: 'priest', study: 'scholar', craft: 'crafter', serve: 'barkeep', heal: 'doctor' };
   function wear(e) {
     const base = e.form || 'ref'; if (!FORMS[base] && base.startsWith('n:')) normForm(base);   /* после загрузки сохранения образ обычного жителя собирается заново по ключу */
     const F = FORMS[base];
@@ -892,7 +892,7 @@ const People = (function () {
         return true; }
     }
     if (t === 'hunt' && e.aimAt != null && typeof Works !== 'undefined') {   /* целится из лука в птицу: передняя рука с луком к цели, задняя натягивает тетиву */
-      const b = Works.birdById(e.aimAt);
+      const b = e.prey != null && typeof Fauna !== 'undefined' ? (() => { const q = Fauna.byId(e.prey); return q && { x: q.x, y: q.y - 3, dead: q.dead }; })() : Works.birdById(e.aimAt);   /* птица или зверь */
       if (b && !b.dead) { const d = e.dir < 0 ? -1 : 1, dx = Math.max(1, (b.x - e.x) * d), dy = b.y - (e.y - 8), a = Math.atan2(dy, dx), c = Math.cos(a), sn = Math.sin(a);
         P.ar = [3.6 * c, 3.6 * sn]; P.al = e.drawT > 0 ? [-1.0, 1.6] : [-2.2 * c + .6, 2.2 * sn + .8]; P.look = 1; P.hdy = 0; st.bow = a; return true; }
     }
@@ -984,6 +984,8 @@ const People = (function () {
     }
     else if (kind === 'veg') { const im = typeof Houses !== 'undefined' && Houses.img('veg_' + (((e.hold && e.hold.c) || 'wheat') === 'pumpkin' ? 'pumpkin' : ((e.hold && e.hold.c) || 'wheat'))); if (im && im.width) c.drawImage(im, x - (im.width >> 1), y - im.height + 2); }   /* урожай в руке */
     else if (kind === 'bird') { c.fillStyle = o; c.fillRect(x - 1, y, 3, 6); c.fillStyle = '#6a4a34'; c.fillRect(x, y + 1, 1, 4); c.fillStyle = '#9a7454'; c.fillRect(x - 1, y + 2, 1, 3); c.fillStyle = '#e0a040'; c.fillRect(x, y + 5, 1, 1); }   /* птица за лапки, головой вниз */
+    else if (kind === 'flag') { c.fillStyle = '#5a3a1e'; c.fillRect(x, y - 9, 1, 11); c.fillStyle = o; c.fillRect(x + 1, y - 10, 5, 5); c.fillStyle = '#e8d8a0'; c.fillRect(x + 1, y - 9, 4, 3); c.fillStyle = '#c03838'; c.fillRect(x + 2, y - 8, 2, 1); }   /* флажок посла */
+    else if (kind === 'meat') { c.fillStyle = o; c.fillRect(x - 2, y - 1, 5, 5); c.fillStyle = '#a8582a'; c.fillRect(x - 1, y, 3, 3); c.fillStyle = '#c87040'; c.fillRect(x - 1, y, 2, 1); c.fillStyle = '#f2ead8'; c.fillRect(x, y + 3, 1, 2); c.fillRect(x - 1, y + 5, 3, 1); }   /* окорок с косточкой */
     else if (kind === 'can') {   /* лейка и струйки воды на грядку */
       box(x + (d > 0 ? 0 : -4), y - 2, 4, 3, '#9aa4ae'); c.fillStyle = '#c8d0d8'; c.fillRect(x + (d > 0 ? 0 : -4), y - 2, 4, 1); c.fillStyle = o; for (let k = 1; k <= 3; k++) c.fillRect(x + d * (3 + k), y - 1 - k, 1, 1);
       c.fillStyle = 'rgba(120,190,255,.85)'; for (let k = 0; k < 4; k++) { const f = ((T + k * 5) % 20) / 20; c.fillRect(Math.round(x + d * (7 + f * 3)), Math.round(y - 4 + f * 14), 1, 2); }
@@ -1381,6 +1383,7 @@ const People = (function () {
     if (typeof Works !== 'undefined') Works.drawFg(lctx, T, amb);
     if (typeof Arms !== 'undefined') Arms.draw(lctx, T);
     if (typeof Flight !== 'undefined') Flight.draw(lctx, T, amb, ambKey, night);   /* площадки, корабли, гости, тарелка (за людьми) */
+    if (typeof Fauna !== 'undefined') Fauna.draw(lctx, T, amb);   /* животные — за людьми */
     /* порядок: кто на плечах — позади взрослого, кого несут на руках — впереди */
     const order = ents.filter((o) => o.rideOn != null).concat(ents.filter((o) => o.rideOn == null && o.heldBy == null && o.carriedBy == null), ents.filter((o) => o.heldBy != null || o.carriedBy != null));
     const selE = selId !== null && relFn ? ents.find((q) => q.id === selId && !q.dying) : null;
