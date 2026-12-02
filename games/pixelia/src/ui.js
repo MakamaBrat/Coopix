@@ -538,7 +538,9 @@
       onLive(() => {
         const fam = Life.family ? Life.family(e) : [], kids = fam.filter((x) => x.rel === 'сын' || x.rel === 'дочь').map((x) => x.o), pars = Life.parentsOf ? Life.parentsOf(e) : [], mate = Life.byId(e.mate), cha = e.cha || 0;
         const rows = [
-          ['m_happy', 'Характер', cha > .66 ? 'общительный, тянется к людям' : cha > .33 ? 'спокойный' : 'замкнутый, любит одиночество'],
+          ['m_happy', 'Характер', (typeof Persona !== 'undefined' ? Persona.card(e).traits.join(', ') + '; ' : '') + (cha > .66 ? 'общител' + (e.fem ? 'ьная' : 'ьный') : cha > .33 ? 'спокойн' + (e.fem ? 'ая' : 'ый') : 'замкнут' + (e.fem ? 'ая' : 'ый'))],
+          ...(typeof Persona !== 'undefined' ? Persona.card(e).why.map((w) => ['m_happy', 'Черта', w]) : []),
+          ...(typeof Persona !== 'undefined' && Persona.card(e).heart ? [['a_love', 'Сердце', Persona.card(e).heart]] : []),
           ['book', 'Учёность', (e.smart || 0) >= 4 ? 'образован' + (e.fem ? 'а' : '') : (e.smart || 0) >= 1 ? 'немного учил' + (e.fem ? 'ась' : 'ся') : 'не учил' + (e.fem ? 'ась' : 'ся')],
           ['a_love', 'Пара', mate ? mate.name + (e.mst === 2 ? (e.fem ? ' — муж' : ' — жена') : ' — встречаются') : 'нет'],
           ['pair', 'Дети', kids.length ? kids.map((o) => o.name + (o.dying ? ' †' : '')).join(', ') : 'нет'],

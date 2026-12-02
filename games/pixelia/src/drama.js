@@ -198,7 +198,8 @@ const Drama = (function () {
     for (const s of socs) {
       if (list.some((sc) => sc.soc === s.id) || S.frame - (s.dramaF || -1e9) < DAY * 1.5 || (s.war && Object.values(s.war).some(Boolean))) continue;
       const L = P(s.leader), ad = adults(s); if (!L || ad.length < 5 || rf() > .06) continue;
-      const cands = ad.filter((e) => e !== L && e.age >= 18 && e.age < 60 && free(e) && (e.rel[L.id] || 0) < 1 && (e.cha || .5) > .45);
+      const amb = (e) => typeof Persona !== 'undefined' && Persona.has(e, 'ambit');   /* честолюбивый метит в главы и без обиды */
+      const cands = ad.filter((e) => e !== L && e.age >= 18 && e.age < 60 && free(e) && (e.rel[L.id] || 0) < (amb(e) ? 2.5 : 1) && ((e.cha || .5) > .45 || amb(e)));
       for (const C of cands) { const fans = ad.filter((e) => e !== C && e !== L && (e.rel[C.id] || 0) > (e.rel[L.id] || 0) + .5).length; if (fans >= 2 && free(L)) { startPower(s, C, L, 'challenge'); return; } }
     }
     /* дань: сильный сосед давит слабого (в 260 клетках, не друзья, не на войне), раз в двое суток на пару */

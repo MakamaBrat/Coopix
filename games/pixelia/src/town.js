@@ -172,7 +172,7 @@ const Town = (function () {
       }
       if (rf() < .3) { const tr = m.filter((e) => e.prof === 'trader').length; if (!tr && m.length >= 4) { const c = m.find((e) => e.age >= 18 && e.prof !== 'builder' && !CIVIC_PROF[roleOfProf(e.prof)]); if (c) c.prof = 'trader'; } }
       /* пожертвования: у кого много монет, часть отдаёт в казну, когда идёт стройка */
-      if (needBuild(s)) for (const e of m) if ((e.money || 0) > 8) { const n = Math.floor(e.money * .4); e.money -= n; s.bank += n; }
+      if (needBuild(s)) for (const e of m) if ((e.money || 0) > 8 && !(typeof Persona !== 'undefined' && Persona.has(e, 'greedy'))) { const n = Math.floor(e.money * .4); e.money -= n; s.bank += n; }
       /* закупка: если на стройку не хватает дерева или камня, а деньги в казне есть — покупают у соседей */
       if (s.want && S.realism) {   /* реализм: купить можно только у соседа, у которого есть лишнее (дерево и камень не берутся из пустоты) */
         for (const k of ['wood', 'stone']) { const need = s.want[k] - s[k]; if (need <= 0 || s.bank < 4) continue;
