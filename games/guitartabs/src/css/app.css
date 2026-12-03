@@ -383,6 +383,28 @@ img.col-art { object-fit: cover; transition: transform 0.5s var(--ease); }
 .fb-lab { fill: #1b1305; font-size: 10px; font-weight: 700; text-anchor: middle; font-family: inherit; }
 .fb-num { fill: var(--tx3); font-size: 9px; text-anchor: middle; font-family: inherit; }
 .fb-capo { fill: #c9c9d1; }
+/* позиция руки: полоса ладов под рукой и куда рука пойдёт дальше */
+.fb-next { fill: none; stroke: var(--acc); stroke-width: 1.5; stroke-dasharray: 5 4; animation: gt-blink 0.9s ease-in-out infinite alternate; }
+@keyframes gt-blink { from { opacity: 0.35; } to { opacity: 1; } }
+/* рука на грифе (фото): номера пальцев на ногтях, метки нажатых нот на струнах */
+.fb-tip { fill: rgba(24, 18, 12, 0.6); stroke: rgba(255, 255, 255, 0.55); stroke-width: 1.2; }
+.fb-tip.on { fill: var(--acc); stroke: #fff3d9; stroke-width: 1.5; }
+.fb-tn { fill: #f4e6d6; font-size: 11px; font-weight: 700; text-anchor: middle; font-family: inherit; }
+.fb-tn.on { fill: #1b1305; font-size: 12px; }
+.fb-mk { fill: var(--acc); stroke: #fff3d9; stroke-width: 1.5; filter: drop-shadow(0 0 4px rgba(255, 170, 40, 0.85)); }
+.fb-nn { fill: var(--acc); font-size: 11px; font-weight: 700; font-family: inherit; }
+.fb-num.big { font-size: 12px; fill: var(--tx2); }
+.hand { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; font-size: 13px; color: var(--tx2); margin-bottom: 3px; }
+.hand b { color: var(--tx); font-weight: 700; }
+.hand-n { color: var(--tx3); }
+.hand.soon .hand-n { color: var(--acc); }
+.hand.soon .hand-n b { color: var(--acc); }
+/* метка смены позиции в табе */
+.pm-l { stroke: var(--acc); stroke-width: 1.2; stroke-dasharray: 3 3; opacity: 0.75; }
+.pm-a { fill: var(--acc); }
+.pm-t { fill: var(--acc); font-weight: 700; font-family: inherit; }
+.pm-s { fill: var(--tx3); font-weight: 500; }
+.pm.start .pm-l { opacity: 0.35; }
 .bbar { display: flex; gap: 8px; padding: 6px 12px; flex-shrink: 0; }
 .bb { background: var(--card); border: 1px solid var(--line); border-radius: 16px; display: flex; align-items: center; gap: 8px; padding: 5px 8px; min-width: 0; }
 .bb.sp { flex: 1.7; }

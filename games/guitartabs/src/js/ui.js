@@ -4,7 +4,7 @@
   const { $, esc, t, ic, store } = GT;
 
   /* ---------- состояние ---------- */
-  const DEF_SET = { font: 1, autoscroll: true, countIn: false, metroVol: 0.6, vol: 0.9, sound: "auto", lefty: false, names: false, lang: "auto", stems: true };
+  const DEF_SET = { font: 1, autoscroll: true, countIn: false, metroVol: 0.6, vol: 0.9, sound: "auto", lefty: false, names: false, lang: "auto", stems: true, hand: true };
   const S = (GT.state = {
     set: Object.assign({}, DEF_SET, store.get("set", {})),
     fav: store.get("fav", []),

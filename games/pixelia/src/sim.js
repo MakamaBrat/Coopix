@@ -1503,6 +1503,7 @@ const Sim = (function () {
         }
       }
       let ground = blockedC(cx, fy + 1);
+      if (!ground && e.ladder == null && typeof Works !== 'undefined') for (const l of Works.ladders) if (l.x === cx && l.exitY === fy) { ground = true; break; }   /* поверх хода готовой лестницы — как по мостику, не проваливается */
       if (e.ladder != null && !e.dying) { ground = true; e.vy = 0; e.fy = 0; e.fallTop = null; }   /* держится за лестницу (Life двигает вверх-вниз) */
       const wasSwim = e.swim;
       if (e.jump) { e.jump = false; if (ground && inLiq < 6) { e.vy = -1.45 * (ab.jump || 1); ground = false; } }

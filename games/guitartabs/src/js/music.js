@@ -352,5 +352,93 @@
     return tl;
   }
 
-  GT.music = { parseBar, parseAscii, isTabLine, toAscii, convertOverLyrics, parseSheet, sheetChords, buildTab, buildChords, DUR };
+  /* Позиции левой руки. Рука без сдвига достаёт 4 лада подряд (палец на лад: указательный на ладу pos).
+   * Открытые струны и глушение руку не держат. Идём по нотам и расширяем окно, пока все прижатые лады
+   * помещаются в 4 лада; первая нота, которая не помещается, — смена позиции. Жадный проход даёт наименьшее число смен.
+   * Возвращает {segs: [{pos, lo, hi, first, last, from}], of: Int32Array(событие → номер отрезка, −1 до первой прижатой ноты)}.
+   * from — доля, после которой рука свободна (конец последней прижатой ноты прошлой позиции): между from и началом
+   * отрезка звучат только открытые струны или паузы — удобное время для сдвига. */
+  const SPAN = 3;
+  function handPositions(tl) {
+    const segs = [], of = new Int32Array(tl.events.length).fill(-1);
+    let cur = null, lastEnd = 0;
+    tl.events.forEach((e, i) => {
+      let a = 99, b = 0;
+      e.notes.forEach((n) => {
+        if (n.f > 0) {
+          a = Math.min(a, n.f);
+          b = Math.max(b, n.f);
+        }
+      });
+      if (b) {
+        const lo = cur ? Math.min(cur.lo, a) : a, span = cur ? Math.max(cur.hi, b) - lo : 0;
+        /* растяжка: указательный остаётся на месте (не у порожка), мизинец тянется на лад дальше — рука не сдвигается */
+        const stretch = cur && span === SPAN + 1 && lo === cur.lo && lo >= 2;
+        if (!cur || (span > SPAN && !stretch)) {
+          cur = { lo: a, hi: b, first: i, last: i, from: cur ? lastEnd : 0 };
+          segs.push(cur);
+        } else {
+          cur.lo = Math.min(cur.lo, a);
+          cur.hi = Math.max(cur.hi, b);
+          cur.last = i;
+        }
+        lastEnd = e.beat + e.dur;
+      }
+      of[i] = segs.length - 1;
+    });
+    /* у порожка (всё в пределах 1–4 лада) — первая позиция; иначе указательный на самом нижнем ладу */
+    const posOf = (g) => (g.hi <= SPAN + 1 ? 1 : g.lo);
+    segs.forEach((g) => (g.pos = posOf(g)));
+    /* соседние отрезки с одной позицией — одна позиция (рука на месте) */
+    for (let k = segs.length - 1; k > 0; k--) {
+      const p = segs[k - 1], g = segs[k];
+      if (p.pos !== g.pos || Math.max(p.hi, g.hi) - Math.min(p.lo, g.lo) > SPAN + 1) continue;
+      p.lo = Math.min(p.lo, g.lo);
+      p.hi = Math.max(p.hi, g.hi);
+      p.last = g.last;
+      p.pos = posOf(p);
+      segs.splice(k, 1);
+    }
+    segs.forEach((g) => (g.stretch = g.hi - g.lo > SPAN));
+    of.fill(-1);
+    segs.forEach((g, k) => {
+      const end = k + 1 < segs.length ? segs[k + 1].first : of.length;
+      for (let i = g.first; i < end; i++) of[i] = k;
+    });
+    return { segs, of };
+  }
+
+  /* Какой палец жмёт какую ноту, если указательный стоит на ладу pos (1 — указательный … 4 — мизинец).
+   * Лады по возрастанию; на одном ладу несколько струн — соседние пальцы, бас — младшим пальцем (как в Am, E, F);
+   * не хватает пальцев — баррэ одним пальцем. → [{n, f, ss: [струны], barre}] */
+  function fingering(notes, pos) {
+    const by = {};
+    notes.forEach((x) => x.f > 0 && (by[x.f] = by[x.f] || []).push(x.s));
+    const frets = Object.keys(by).map(Number).sort((a, b) => a - b);
+    const out = [];
+    let next = 1;
+    frets.forEach((f, gi) => {
+      const ss = by[f].sort((a, b) => b - a), k = ss.length, room = 4 - (frets.length - gi - 1);
+      const base = Math.max(1, Math.min(4, f - pos + 1));
+      const start = Math.max(next, Math.min(base, room - k + 1));
+      /* несколько струн на ладу указательного, а дальше ещё ноты — указательный кладут баррэ (как в F) */
+      if (k > 1 && (start + k - 1 > room || (base === 1 && next === 1 && gi < frets.length - 1))) {
+        const n = Math.min(4, Math.max(next, Math.min(base, room)));
+        out.push({ n, f, ss, barre: true });
+        next = n + 1;
+        return;
+      }
+      ss.forEach((s, j) => out.push({ n: Math.min(4, start + j), f, ss: [s] }));
+      next = Math.min(4, start + k - 1) + 1;
+    });
+    return out;
+  }
+  /* позиция по самой аппликатуре (для аккордов): всё до 4 лада — 1, иначе указательный на нижнем ладу */
+  function posOfNotes(notes) {
+    const fr = notes.filter((x) => x.f > 0).map((x) => x.f);
+    if (!fr.length) return 1;
+    return Math.max(...fr) <= SPAN + 1 ? 1 : Math.min(...fr);
+  }
+
+  GT.music = { parseBar, parseAscii, isTabLine, toAscii, convertOverLyrics, parseSheet, sheetChords, buildTab, buildChords, handPositions, fingering, posOfNotes, DUR };
 })(window.GT);

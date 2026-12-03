@@ -83,7 +83,7 @@
   const field = $('#field'), stage = $('#stage'), ring = $('#ring'), fx = $('#fx'), fxc = fx.getContext('2d');
   let W = 0, H = 0, cs = 4;
   /* Размер мира не зависит от устройства: всегда ~42 000 клеток, меняется только форма (под экран). Клетка = целое число физических пикселей, поэтому без размытия и одинаково на телефоне и ПК. */
-  const CELLS = 42000, GROW = 1.2;   /* GROW: мир крупнее на 20% по ширине и высоте — клетка дробная (pixelated) */
+  const CELLS = 42000, GROW = 1.2, WIDER = 1.1;   /* WIDER: мир на 10% шире экрана — края за экраном, видна середина, к краям — «Рукой» */   /* GROW: мир крупнее на 20% по ширине и высоте — клетка дробная (pixelated) */
   function gridFor() {
     /* поле всегда закрывает сцену целиком (без пустых полос): клетка — прежний целый размер, делённый на GROW (дробная),
        клеток примерно CELLS (не больше 1,6×), край обрезается меньше чем на клетку.
@@ -93,7 +93,7 @@
     let sc = Math.max(1, Math.round(Math.sqrt(vw * sh * dpr * dpr / CELLS)));
     while (Math.ceil(vw * dpr / sc) * Math.ceil(sh * dpr / sc) > CELLS * 1.6) sc++;
     sc /= GROW;   /* ровно +20% клеток по каждой стороне: клетка — дробное число пикселей, пиксели местами чуть разной толщины */
-    return { c: sc / dpr, w: Math.max(60, Math.ceil(vw * dpr / sc)), h: Math.max(40, Math.ceil(sh * dpr / sc)), wide };
+    return { c: sc / dpr, w: Math.max(60, Math.ceil(vw * dpr / sc * WIDER)), h: Math.max(40, Math.ceil(sh * dpr / sc)), wide };
   }
   /* ---------- зум и сдвиг поля: колесо, щипок двумя пальцами, правая кнопка, кнопки в панели «Мир» ---------- */
   const view = { z: 1, x: 0, y: 0 }; let shakeT = '', gapOY = 0;

@@ -542,12 +542,14 @@ const Life = (function () {
       const nx = x + d; if (nx < 3 || nx >= W - 3) break;
       let ny = null; for (let up = 0; up <= 5; up++) if (freeB(nx, y - up)) { ny = y - up; break; }   /* ступень до 3, выше — перепрыгивают (прыжок ~5 клеток, sim.js) */
       if (ny == null) break;
-      let g = 0; while (g < 14 && ny < S.H - 3 && !roofCell((ny + 1) * W + nx) && KIND[S.A.type[(ny + 1) * W + nx]] !== K.LIQUID) { ny++; g++; }
+      let g = 0; while (g < 14 && ny < S.H - 3 && !ladTop(nx, ny) && !roofCell((ny + 1) * W + nx) && KIND[S.A.type[(ny + 1) * W + nx]] !== K.LIQUID) { ny++; g++; }
       if (g > 12) break;
       x = nx; y = ny; if (sky == null && skyAbove(x, y)) sky = x + .5;
     }
     return { n: k, sky, y };
   }
+  /* верх готовой лестницы: через её узкий ход проходят поверху, как по мостику (sim.js держит так же) */
+  const ladTop = (x, y) => { if (typeof Works === 'undefined') return false; for (const l of Works.ladders) if (l.x === x && l.exitY === y) return true; return false; };
   const walkY = (e, d) => { const w = walk(e, d, 40); return w.y; };   /* на какой высоте упёрся, идя в сторону d */
   /* в яме: под открытым небом, но стены выше роста ступени с обеих сторон — шагов десять, и всё */
   const pitted = (e) => !e.swim && !e.room && !e.z && !inWater(e) && !(HAS() && Houses.where(e)) && walk(e, -1, 12).n + walk(e, 1, 12).n < 12;   /* у стены с открытой другой стороной — не яма */
@@ -567,23 +569,29 @@ const Life = (function () {
     for (let k = 1; k < 90; k++) { const x = cx + pref * k; if (x < 4 || x >= S.W - 4 || (HAS() && Houses.list.some((b) => x >= b.x0 - 3 && x <= b.x0 + b.w + 3))) break; let t = 2; while (t < S.H - 1 && !roofCell(t * S.W + x) && KIND[S.A.type[t * S.W + x]] !== K.LIQUID) t++; if (KIND[S.A.type[t * S.W + x]] === K.LIQUID) continue; if ((fy - k) - (t - 1) <= 0) return pref; }
     return digDir(e, pref); }
   /* шаг лаза: колонна впереди выкапывается на рост человека с запасом и на клетку выше пола; сыпучее над ходом и впереди — подпирают досками */
+  /* сбоку от лестницы не яма: оттуда можно уйти шагов на двенадцать хоть в одну сторону (через верх лестницы — тоже) */
+  function outOK(e, x, y, cx) { const ox = e.x, oy = e.y, ol = e.ladder; e.x = x + .5; e.y = y; Works.ladders.push({ x: cx, exitY: y, tmp: 1 }); const ok = !pitted(e); Works.ladders.pop(); e.x = ox; e.y = oy; e.ladder = ol; return ok; }
   function digOutStep(e) {
     const W = S.W, A = S.A, fy = Math.round(e.y), cx = Math.floor(e.x);
     const tx = e.dg.tx;
     if (tx != null ? !underground(e) && (Math.abs(tx - e.x) <= 10 || reach(e, tx)) : skyAbove(cx, fy) && !pitted(e)) return 'done';
     if (++e.dg.n > 160) { e.dg.why = 1; return 'fail'; }
     if (e.dg.lad) {   /* лестница: держится за неё, выкапывает над головой, поднимается на клетку, перекладины растут */
+      if (e.dg.lid == null && !roofCell((fy + 1) * W + cx)) { e.dg.why = 13; return 'fail'; }   /* под ногами пусто (падает) — лестницу в воздухе не ставят */
       if (e.dg.lid == null) { const l = Works.newLadder(cx, fy, e.soc); e.dg.lid = l.id; e.ladder = l.id; e.x = cx + .5; }
       const l = Works.ladderById(e.dg.lid); if (!l) { e.ladder = null; e.dg.why = 9; return 'fail'; }
-      for (let u = 0; u <= 2; u++) for (const d of [e.dg.d, -e.dg.d]) { const x = cx + d, y = fy - u; if (fy <= l.y1 - 3 && x > 2 && x < W - 2 && freeB(x, y) && roofCell((y + 1) * W + x) && skyAbove(x, y)) {   /* поднялся, сбоку земля на уровне ног (или на ступеньку-две выше) под открытым небом — сходит */
+      for (let u = 0; u <= 2; u++) for (const d of [e.dg.d, -e.dg.d]) { const x = cx + d, y = fy - u; if (fy <= l.y1 - 3 && x > 2 && x < W - 2 && freeB(x, y) && roofCell((y + 1) * W + x) && skyAbove(x, y) && outOK(e, x, y, cx)) {   /* поднялся, сбоку земля на уровне ног (или на ступеньку-две выше) под открытым небом — сходит */
         for (let k = 1; k <= u; k++) { const j = (fy - 11 - k) * W + cx; if (A.type[j] !== E.AIR && soft(A.type[j])) S.put(j, E.AIR); }   /* докопать над головой, чтобы влезть на ступеньку */
         l.exitY = y; l.exitD = d; l.top = Math.min(l.top, y); Works.touch(); e.ladder = null; e.x = x + .5; e.y = y; e.txt = 'Выбрал' + (e.fem ? 'ась' : 'ся') + ' наверх'; return 'done'; } }
-      { const wall = (x) => { for (let y = fy - 10; y <= fy - 2; y += 2) if (roofCell(y * W + x)) return true; return false; };   /* лестница — только вдоль стены */
-        e.dg.air = wall(cx - 1) || wall(cx + 1) ? 0 : (e.dg.air || 0) + 1; if (e.dg.air > 4) { e.dg.why = 11; e.ladder = null; return 'fail'; } }
+      { /* лестница — только вдоль настоящей стены: камень, земля, песок, металл… Не граница мира (WALL у края — до неба)
+           и не доски (столбы досок из старых сохранений тоже уходят в небо) */
+        const wall = (x) => { if (x <= 1 || x >= W - 2) return false; for (let y = fy - 10; y <= fy - 2; y += 2) { const j = y * W + x, q = A.type[j]; if (q !== E.WALL && q !== E.WOOD && roofCell(j)) return true; } return false; };
+        e.dg.air = wall(cx - 1) || wall(cx + 1) || !skyAbove(cx, fy) ? 0 : (e.dg.air || 0) + 1; if (e.dg.air > 3) { e.dg.why = 11; return 'fail'; } }   /* опасно только под открытым небом без стены: под потолком пещеры лестница упрётся в грунт и прокопает его */
+      if (l.y1 - fy > 80) { e.dg.why = 12; return 'fail'; }   /* выше 80 клеток не строят */
       const i = (fy - 12) * W + cx, t = A.type[i];
-      if (fy - 14 < 2 || KIND[t] === K.LIQUID || KIND[A.type[(fy - 13) * W + cx]] === K.LIQUID) { e.dg.why = 3; e.ladder = null; return 'fail'; }
-      if (HAS() && Houses.list.some((b) => cx >= b.x0 - 1 && cx <= b.x0 + b.w)) { e.dg.why = 10; e.ladder = null; return 'fail'; }   /* над головой дом — не подкапывает */
-      if (t !== E.AIR && KIND[t] !== K.GAS) { if (!(soft(t) || t === E.METAL || t === E.WOOD)) { e.dg.why = 4; e.ladder = null; return 'fail'; } if (t === E.STONE && rf() < .35) gain(e, 'stone', 1); S.put(i, E.AIR); }
+      if (fy - 14 < 2 || KIND[t] === K.LIQUID || KIND[A.type[(fy - 13) * W + cx]] === K.LIQUID) { e.dg.why = 3; return 'fail'; }
+      if (HAS() && Houses.list.some((b) => cx >= b.x0 - 1 && cx <= b.x0 + b.w)) { e.dg.why = 10; return 'fail'; }   /* над головой дом — не подкапывает */
+      if (t !== E.AIR && KIND[t] !== K.GAS) { if (!(soft(t) || t === E.METAL || t === E.WOOD)) { e.dg.why = 4; return 'fail'; } if (t === E.STONE && rf() < .35) gain(e, 'stone', 1); S.put(i, E.AIR); }
       e.y = fy - 1; e.x = cx + .5; l.top = Math.min(l.top, fy - 1); Works.touch(); e.txt = 'Строит лестницу наверх'; e.idle = 1; return 'ok';
     }
     if (e.dg.flat) {   /* дорогу перегородил завал (обломки дерева, ветки, земля) — разобрать перед собой на рост человека и шагнуть */
@@ -641,12 +649,28 @@ const Life = (function () {
     const l = walk(e, -1, 40).n, rr2 = walk(e, 1, 40).n, d = l === rr2 ? (rf() < .5 ? -1 : 1) : l > rr2 ? -1 : 1;
     start(e, 'wander', 'Ищет, чем заняться', 240); e.wdir = d; e.dir = d; e.wgo = e.x + d * Math.max(4, Math.min(30, d < 0 ? l : rr2)); e.t2 = 240; emote(e, 'ask', 60);
   }
+  /* стройка лестницы кончилась удачно, но не через «сошёл вбок» (дошёл до дома, вышел под небо) — запомнить выход, чтобы лестницей
+     пользовались другие; низкую (меньше 3 клеток) — убрать */
+  function finishLadder(e) {
+    const l = e.dg && e.dg.lid != null && typeof Works !== 'undefined' && Works.ladderById(e.dg.lid); if (!l || l.exitY != null) return;
+    const fy = Math.round(e.y); if (fy > l.y1 - 3) { Works.removeLadder(l.id); return; }
+    let d = e.dir || 1; for (const q of [d, -d]) if (roofCell((fy + 1) * S.W + l.x + q)) { d = q; break; }
+    l.exitY = Math.min(fy, l.top); l.exitD = d; Works.touch();
+  }
   /* подъём по лестнице: 0,3 клетки за кадр; наверху сходит на землю в сторону выхода */
   function climbStep(e) {
     const l = typeof Works !== 'undefined' && Works.ladderById(e.ladder);
     if (!l || e.sleep || e.fight) { e.ladder = null; return; }
     e.x = l.x + .5; e.idle = 1; e.goal = null; e.act = 'dig'; e.at = 3; e.txt = 'Лезет по лестнице'; e.tt = Math.max(e.tt, 30);
-    const stop = l.exitY != null ? l.exitY : l.top; e.y = Math.max(stop, e.y - .3);
+    if (e.ladDown) {   /* слезает вниз (стройка сорвалась): внизу лестницу без выхода убирают */
+      e.txt = 'Слезает по лестнице'; e.cAcc = (e.cAcc || 0) + .3; if (e.cAcc >= 1) { e.cAcc -= 1; e.y = Math.min(l.y1, Math.round(e.y) + 1); }   /* целыми клетками: физика округляет высоту */
+      if (e.y >= l.y1 - .01) { e.ladder = null; e.ladDown = false; e.tt = 0; if (l.exitY == null) Works.removeLadder(l.id); }
+      return;
+    }
+    const stop = l.exitY != null ? l.exitY : l.top;
+    { const hy = Math.round(e.y) - 12, j = hy * S.W + l.x, t = S.A.type[j];   /* в ход насыпало или завалило: мягкое — разгребает, твёрдое — слезает */
+      if (hy > 1 && t !== E.AIR && roofCell(j)) { if (soft(t) || t === E.WOOD) { if (rf() < .25) S.put(j, E.AIR); return; } e.ladDown = true; return; } }
+    e.cAcc = (e.cAcc || 0) + .3; if (e.cAcc >= 1) { e.cAcc -= 1; e.y = Math.max(stop, Math.round(e.y) - 1); }   /* 0,3 клетки за кадр — переставляем целыми клетками (sim.js округляет высоту) */
     if (e.y <= stop + .01) { const d = l.exitD || 1; e.ladder = null; e.x = l.x + .5 + d; e.y = stop; e.tt = 0; e.dir = d; }
   }
   /* ---------- охота на зверей и хищники (fauna.js) ---------- */
@@ -1018,15 +1042,15 @@ const Life = (function () {
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const i = (f.y + dy) * S.W + f.x + dx; if (S.A.type[i] === E.LEAF && S.A.aux[i] >= 9 && S.A.aux[i] <= 17) { S.put(i, E.AIR); got = true; } }
     e.hold = { k: 'flower', c: f.c - 9 }; e.holdT = null; e.txt = 'Нюхает цветок'; if (got) emote(e, 'heart', 50);
   }
-  function start(e, id, txt, tt, goal) { if (e.carry != null) dropCarry(e); if (e.kidId != null) dropKid(e); e.sitT = 0; e.restSit = false; e.greet = null; e.greetWait = false; e.rps = null; e.hugT = 0; e.hugWith = null; e.kiss = false; e.dockSit = false; e.aimAt = null; e.prey = null; e.bst = null; e.job = null; if (id !== 'toladder' && id !== 'digout') e.ladder = null; e.hurry = false; e.badGraves = null; if (e.grave != null) { const b = byId(e.bt); if (b && b.dragBy === e.id) b.dragBy = null; e.grave = null; } e.fin = null; e.nav = null; e.dur = 0; e.bc = null; e.done = false; e.task = id; e.txt = txt; e.tt = tt; e.goal = goal == null ? null : goal; e.phase = goal == null ? 'do' : 'go'; e.sleep = 0; e.idle = 0; }
+  function start(e, id, txt, tt, goal) { if (e.carry != null) dropCarry(e); if (e.kidId != null) dropKid(e); e.sitT = 0; e.restSit = false; e.greet = null; e.greetWait = false; e.rps = null; e.hugT = 0; e.hugWith = null; e.kiss = false; e.dockSit = false; e.aimAt = null; e.prey = null; e.bst = null; e.job = null; if (id !== 'toladder' && id !== 'digout') { e.ladder = null; e.ladDown = false; } e.hurry = false; e.badGraves = null; if (e.grave != null) { const b = byId(e.bt); if (b && b.dragBy === e.id) b.dragBy = null; e.grave = null; } e.fin = null; e.nav = null; e.dur = 0; e.bc = null; e.done = false; e.task = id; e.txt = txt; e.tt = tt; e.goal = goal == null ? null : goal; e.phase = goal == null ? 'do' : 'go'; e.sleep = 0; e.idle = 0; }
   function pick(e) {
     const tod = S.tod === undefined ? .4 : S.tod, night = tod > .85 || tod < .2, dusk = tod > .7 && tod <= .85, kid = e.age < 14, elder = e.age >= 62;
     const hx = Math.floor(e.x);
     /* под землёй, в яме или в провале, откуда пешком до дома не дойти — сначала выбраться (иначе мечется у стены и «тупит») */
-    if (!(e.dgFail != null && S.frame - e.dgFail < 2400) && e.age >= 6 && !e.swim && !e.room && !e.z && !inWater(e) && e.heldBy == null) {
+    if (!(e.dgFail != null && S.frame - e.dgFail < 900) && e.age >= 6 && roofCell((Math.round(e.y) + 1) * S.W + Math.floor(e.x)) && !e.swim && !e.room && !e.z && !inWater(e) && e.heldBy == null) {
       const hh = HAS() && Town.homeOf(e), sc0 = HAS() && Town.byId(e.soc), tx0 = hh ? hh.b.x0 + hh.b.w / 2 : sc0 ? Town.center(sc0) : null, tx = tx0 != null && isFinite(tx0) ? tx0 : null, ug = underground(e);
       if (ug || pitted(e) || (tx != null && Math.abs(tx - e.x) > 10 && !(HAS() && Houses.where(e)) && !reach(e, tx))) {
-        const pref = tx != null ? (sgn(tx - e.x) || 1) : (rf() < .5 ? -1 : 1);
+        let pref = tx != null ? (sgn(tx - e.x) || 1) : (rf() < .5 ? -1 : 1);
         if (e.task !== 'exit' && ug) for (const d of [pref, -pref]) { const w = walk(e, d, 90); if (w.sky != null) { start(e, 'exit', 'Выбирается наверх', 1500, w.sky); e.dur = 2; return; } }
         const flat = !ug && !pitted(e) && tx != null && Math.abs(walkY(e, pref) - e.y) < 3;   /* не яма и не провал — просто завал на пути */
         if (!flat && typeof Works !== 'undefined') {   /* готовая лестница, до низа которой можно дойти пешком — к ней и наверх */
@@ -1036,7 +1060,8 @@ const Life = (function () {
         }
         if (flat) { start(e, 'digout', 'Расчищает дорогу', 4000); e.dg = { d: pref, flip: false, shore: null, tx, n: 0, flat }; emote(e, 'alert', 80); return; }
         /* лестница: под землёй — прямо здесь; в яме или провале — сначала к стене в сторону дома, там вверх */
-        const wn = ug ? 0 : walk(e, pref, 90).n, gx = ug ? e.x : e.x + pref * wn;
+        let wn = ug ? 0 : walk(e, pref, 90).n, gx = ug ? e.x : e.x + pref * wn;
+        if (!ug && (gx < 5 || gx > S.W - 6)) { const p2 = -pref, w2 = walk(e, p2, 90).n, g2 = e.x + p2 * w2; if (g2 >= 5 && g2 <= S.W - 6) { pref = p2; wn = w2; gx = g2; } }   /* у края карты стены нет — к другой стороне ямы */
         start(e, 'digout', 'Строит лестницу наверх', 4000, Math.abs(gx - e.x) > 1 ? gx : null); e.dur = 4000; e.dg = { d: pref, lad: true, flip: false, shore: null, tx, n: 0 }; emote(e, 'alert', 80); return;
       }
     }
@@ -1496,7 +1521,7 @@ const Life = (function () {
       } break;
       case 'digout': if (e.phase === 'do') {
         e.idle = 1; e.act = 'dig'; e.at = 3; if (e.dg) e.dir = e.dg.d;
-        if (e.tt % 16 === 0 && e.dg) { const q = digOutStep(e); if (q === 'done') { e.tt = 1; e.dg = null; e.ladder = null; emote(e, 'spark', 80); } else if (q === 'fail') { e.tt = 1; e.dgWhy = e.dg.why; if (e.dg.lid != null && typeof Works !== 'undefined') { const l = Works.ladderById(e.dg.lid); if (l && l.exitY == null) Works.removeLadder(l.id); } e.dg = null; e.ladder = null; e.dgFail = S.frame;   /* недостроенная лестница без выхода — убирают */ emote(e, 'ask', 80); } }
+        if (e.tt % 16 === 0 && e.dg) { const q = digOutStep(e); if (q === 'done') { finishLadder(e); e.tt = 1; e.dg = null; e.ladder = null; emote(e, 'spark', 80); } else if (q === 'fail') { e.tt = 1; e.dgWhy = e.dg.why; { const l = e.dg.lid != null && typeof Works !== 'undefined' && Works.ladderById(e.dg.lid); if (l && l.exitY == null) { if (e.y < l.y1 - .5) { e.ladder = l.id; e.ladDown = true; e.task = 'toladder'; e.phase = 'do'; e.tt = 2000; } else { Works.removeLadder(l.id); e.ladder = null; } } else e.ladder = null; } e.dg = null; e.dgFail = S.frame;   /* сорвалось на высоте — слезает вниз по своей лестнице */   /* недостроенная лестница без выхода — убирают */ emote(e, 'ask', 80); } }
       } break;
       case 'haul': if (e.phase === 'do') { e.idle = 1; e.act = 'dig'; e.at = 2; if (e.tt === 1 || e.tt === 2) { depositLoad(e); e.tt = 1; } } break;   /* у дома: складывает в сундук */
       case 'quarry': if (e.phase === 'do') {
@@ -1720,7 +1745,7 @@ const Life = (function () {
     if (typeof Works !== 'undefined') Works.step(S);
     if (typeof Flight !== 'undefined') Flight.step(S);
     if (typeof Fauna !== 'undefined') Fauna.step(S);   /* животные */
-    if (S.frame % 600 === 123 && typeof Works !== 'undefined' && Works.ladders.length) for (const l of Works.ladders.slice()) if (l.exitY == null && !S.ents.some((o) => o.dg && o.dg.lid === l.id)) Works.removeLadder(l.id);   /* брошенная недостроенная лестница */
+    if (S.frame % 600 === 123 && typeof Works !== 'undefined' && Works.ladders.length) for (const l of Works.ladders.slice()) if ((l.exitY == null || !roofCell((l.y1 + 1) * S.W + l.x)) && !S.ents.some((o) => (o.dg && o.dg.lid === l.id) || o.ladder === l.id)) Works.removeLadder(l.id);   /* брошенная недостроенная или висящая в воздухе (низ ни на чём не стоит) */
     if (typeof Drama !== 'undefined') Drama.step(S);
     if (typeof Persona !== 'undefined') Persona.step(S);   /* характер, детство, свидания, серенады, тоска */   /* сцены: сход, поединок, дань, соперники, месть */
     if (S.frame % 120 === 11) for (const c of S.camps) { const cx = Math.floor(c.x); for (let dy = -3; dy <= 0; dy++) for (let dx = -11; dx <= 11; dx++) { if (Math.abs(dx) < 2) continue; const j = (c.y + dy) * S.W + cx + dx; if (GRASS.has(S.A.type[j])) S.put(j, E.AIR); } }   /* у костра траву вытоптали */

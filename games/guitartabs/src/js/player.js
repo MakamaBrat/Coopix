@@ -106,7 +106,10 @@
     const s = P.song;
     if (s.type === "chords") P.tl = M.buildChords(P.sheet, { barBeats: barBeats(s), pattern: s.strum || defStrum(s), shift: P.transpose - P.capo, tun: tunN(), pick: (n) => P.variants[n] || 0 });
     else P.tl = M.buildTab(P.secs, barBeats(s));
+    P.hand = M.handPositions(P.tl);
   }
+  const handOn = () => S.set.hand !== false && P.hand && P.hand.segs.length;
+  const tabOpts = (o) => Object.assign(o, { stems: S.set.stems, hand: handOn() ? P.hand : null });
   function rebuild() {
     build();
     E.tl = P.tl;
@@ -224,7 +227,7 @@
     if (s.type === "tab" && P.capo) h += '<div class="note-capo">' + ic("capo") + t("Каподастр на " + P.capo + " ладу: лады в табе считаются от него", "Capo on fret " + P.capo + ": tab frets count from it") + "</div>";
     P.tl.sections.forEach((x, i) => {
       h += '<section class="tsec" data-si="' + i + '"><div class="tsec-h"><h4>' + esc(x.name) + '</h4><button class="ibtn sm" data-act="pl-expand" data-si="' + i + '" aria-label="Expand">' + ic("expand") + "</button></div>" +
-        GT.draw.tabSection(P.tl, x, { width: w, scale: sc, stems: S.set.stems }) + "</section>";
+        GT.draw.tabSection(P.tl, x, tabOpts({ width: w, scale: sc })) + "</section>";
     });
     return h || '<div class="empty sm"><p>' + t("В табулатуре нет нот", "The tab has no notes") + "</p></div>";
   }
@@ -313,7 +316,7 @@
         }
       });
     }
-    if (P.fret) paintFret(e);
+    if (P.fret) paintFret(e, i);
     if (focus && E.playing && S.set.autoscroll && Date.now() - P.userAt > 2500) follow(body, focus);
   }
   function follow(body, el) {
@@ -323,9 +326,34 @@
       body.scrollTo({ top: body.scrollTop + (er.top - br.top) - br.height * 0.28, behavior: "smooth" });
     }
   }
-  function paintFret(e) {
+  /* подсказка «где рука»: текущая позиция, следующая смена и через сколько; i — индекс события (−1 — ещё не начали) */
+  function handHint(i) {
+    if (!handOn()) return null;
+    const segs = P.hand.segs, k = i >= 0 ? P.hand.of[i] : -1;
+    const g = k >= 0 ? segs[k] : null, n = segs[k + 1] || null;
+    const win = (x) => [x.pos + P.capo, Math.max(x.pos + 3, x.hi) + P.capo];
+    const lad = (x) => t(x.pos + " лад", "fret " + x.pos);
+    const now = i >= 0 ? P.tl.events[i].beat : 0;
+    let cur, next = "", soon = false;
+    if (g) cur = t("Рука: ", "Hand: ") + "<b>" + lad(g) + "</b>" + (g.stretch ? ' <span class="dim">· ' + t("растяжка мизинцем", "pinky stretch") + "</span>" : "");
+    else cur = t("Начало: ", "Start: ") + "<b>" + lad(n) + "</b>";
+    if (g && n) {
+      const at = P.tl.events[n.first].beat, left = at - now, bb = P.tl.barBeats;
+      const dir = n.pos > g.pos ? t("вверх", "up") : t("вниз", "down");
+      if (left <= bb + 1e-6) {
+        soon = true;
+        next = t("Сдвиг ", "Shift ") + dir + ": <b>" + lad(n) + "</b>" + (at - n.from > 0.2 ? " · " + t("пока звучат открытые струны", "while open strings ring") : "");
+      } else {
+        const bars = Math.round(left / bb);
+        next = t("Дальше ", "Next ") + dir + ": " + lad(n) + t(", через ", " in ") + bars + " " + GT.plural(bars, "такт", "такта", "тактов", "bar", "bars");
+      }
+    } else if (g) next = t("до конца без сдвига", "no more shifts");
+    return { html: '<div class="hand' + (soon ? " soon" : "") + '"><span>' + cur + "</span><span class=\"hand-n\">" + next + "</span></div>", pos: (g || n).pos, next: soon ? win(n) : null };
+  }
+  function paintFret(e, i) {
     const el = $("#plFret");
     if (!el) return;
+    if (i == null) i = e ? P.tl.events.indexOf(e) : -1;
     let notes = e ? e.notes : [], label = "";
     if (isCh() && e) {
       const cr = P.tl.crefs[e.ci];
@@ -334,7 +362,12 @@
       notes = v ? v.f.map((f, i) => ({ s: 6 - i, f })).filter((n) => n.f >= 0) : [];
       label = cr.shape;
     }
-    el.innerHTML = (label ? '<div class="fretp-l">' + esc(label) + "</div>" : "") + GT.draw.fretboard(notes, { tun: tunN(), capo: P.capo, lefty: S.set.lefty, names: S.set.names });
+    /* в аккордах позиция показывается только во вкладке «Табы» — в остальных видах важнее сама аппликатура */
+    const h = !isCh() || P.view === "tabs" ? handHint(i) : null;
+    /* рука на грифе: в табах — позиция из разметки песни, у аккордов — по самой аппликатуре */
+    const pos = h ? h.pos : S.set.hand !== false && isCh() && notes.length ? M.posOfNotes(notes) : 0;
+    el.innerHTML = (label ? '<div class="fretp-l">' + esc(label) + "</div>" : "") + (h ? h.html : "") +
+      GT.draw.fretboard(notes, { tun: tunN(), capo: P.capo, lefty: S.set.lefty, names: S.set.names, hand: pos ? { pos } : null, next: h && h.next });
   }
   function loopBar() {
     const el = $("#plLoop");
@@ -743,7 +776,7 @@
     const i = +el.dataset.si, s = P.tl.sections[i];
     const w = Math.min(window.innerWidth, 900) - 40;
     const sh = GT.sheet(
-      '<div class="sh-pad"><h3 class="sh-t">' + esc(s.name) + '</h3></div><div class="xsec" id="xsec">' + GT.draw.tabSection(P.tl, s, { width: w, scale: Math.max(1.35, S.set.font * 1.3), stems: S.set.stems }) + "</div>" +
+      '<div class="sh-pad"><h3 class="sh-t">' + esc(s.name) + '</h3></div><div class="xsec" id="xsec">' + GT.draw.tabSection(P.tl, s, tabOpts({ width: w, scale: Math.max(1.35, S.set.font * 1.3) })) + "</div>" +
       '<div class="sh-pad"><div class="sh-btns"><button class="btn" data-act="pl-xloop" data-si="' + i + '">' + ic("loop") + t("Повторять часть", "Loop section") + '</button><button class="btn primary" data-act="pl-from" data-b="' + s.start + '">' + ic("play") + t("Играть отсюда", "Play from here") + "</button></div></div>",
       { full: true }
     );
@@ -774,7 +807,7 @@
       '<div class="set-col"><span>' + ic("metro") + t("Громкость метронома", "Metronome volume") + '</span><input type="range" class="range" data-rng="metroVol" min="0" max="120" value="' + Math.round(S.set.metroVol * 100) + '"></div>' +
       "</div>" +
       tog("autoscroll", t("Автопрокрутка", "Auto-scroll"), "sections") + tog("countIn", t("Отсчёт перед стартом", "Count-in before start"), "metro") +
-      tog("stems", t("Ритм под табами", "Rhythm under tabs"), "note") + tog("names", t("Названия нот на грифе", "Note names on fretboard"), "fret") +
+      tog("stems", t("Ритм под табами", "Rhythm under tabs"), "note") + tog("hand", t("Смена позиции руки", "Hand position shifts"), "hand") + tog("names", t("Названия нот на грифе", "Note names on fretboard"), "fret") +
       tog("lefty", t("Для левши", "Left-handed"), "hand") + '<div class="sh-gap"></div>'
     );
   }
@@ -822,7 +855,7 @@
     GT.saveSet();
     el.classList.toggle("on", S.set[k]);
     applyEngine();
-    if (k === "stems" || k === "lefty") renderBody();
+    if (k === "stems" || k === "lefty" || k === "hand") renderBody();
     if ((k === "names" || k === "lefty") && P.fret) paintFret(P.cur >= 0 ? P.tl.events[P.cur] : null);
   };
   A["set-snd"] = (el) => {
