@@ -213,31 +213,70 @@
       s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="8.5" class="fb-dot"/><text x="' + cx.toFixed(1) + '" y="' + (cy + 3.6).toFixed(1) + '" class="fb-lab">' + esc(lab) + "</text>";
     });
     if (press) {
-      const pos = hand.pos + capo, fw = (f) => Math.abs(X(f - 1) - X(f));
-      /* снимок с баррэ — только для настоящего баррэ (от 4 струн); мини-баррэ на 2–3 тонких струнах — обычная постановка */
-      const ph = IMG ? GT.HAND[press.some((x) => x.barre && x.ss.length >= 4) ? "barre" : "pos"] : null;
+      const pos = hand.pos + capo;
+      /* где палец жмёт ноту: у ладовой пластины; несколько пальцев на одном ладу — рядом, младший дальше от пластины
+       * (как средний и безымянный в A7 или Am), иначе они налезают друг на друга */
+      const noteX = (x) => {
+        const f = x.f + capo, same = press.filter((y) => !y.barre && y.f === x.f).map((y) => y.n).sort((a, b) => a - b);
+        if (x.barre || same.length < 2) return atFret(f);
+        return X(f) + (X(f - 1) - X(f)) * (0.72 - (0.5 * same.indexOf(x.n)) / (same.length - 1));
+      };
       let nail = null;
-      if (ph) {
-        /* фото: гриф на снимке совмещается с нарисованным грифом по высоте, по горизонтали кончики пальцев
-         * встают над ладами позиции (указательный — на ладу pos); масштаб один, рука не искажается */
-        const k = (yb + 6 - (y0 - 6)) / (ph.neck[1] - ph.neck[0]);
+      if (IMG) {
+        /* Рука из фото. Кисть общая; каждый палец — из того кадра, где его кончик ближе всего к нужной струне
+         * (кадры без баррэ s*, с баррэ b*), и кончик подгоняется точно на струну и лад: палец чуть тянется или поджимается
+         * от основания и наклоняется (матрица с опорой на верх полосы пальца). Свободный палец — из кадра с поднятыми
+         * пальцами (free / bfree), а если такого нет — из кадра 1-й струны, чуть приподнят. Снимок с баррэ (своя кисть
+         * и указательный) — при баррэ от 4 струн. */
+        const HD = GT.HAND, k = (yb + 6 - (y0 - 6)) / (HD.neck[1] - HD.neck[0]);
+        const barreImg = press.some((x) => x.barre && x.ss.length >= 4);
         const tgt = [0, 1, 2, 3].map((i) => atFret(GT.clamp(pos + i, F0 + 1, F1)));
-        const tx = ph.tips.map((t) => (opts.lefty ? ph.w - t[0] : t[0]) * k);
-        const x = tgt.reduce((a, b) => a + b, 0) / 4 - tx.reduce((a, b) => a + b, 0) / 4;
-        const y = y0 - 6 - ph.neck[0] * k;
-        s += '<g class="fb-hand" mask="url(#gth-fade)">' + sprite(ph === GT.HAND.pos ? "pos" : "barre", x, y, k, k, opts.lefty, false) + "</g>";
-        nail = ph.tips.map((t, i) => [x + tx[i], y + t[1] * k - fw(GT.clamp(pos + i, F0 + 1, F1)) * 0.22]);
+        const mx = (px) => (opts.lefty ? HD.w - px : px) * k;
+        const hx = tgt.reduce((a, b) => a + b, 0) / 4 - HD.tips.reduce((a, t) => a + mx(t[0]), 0) / 4;
+        const hy = y0 - 6 - HD.neck[0] * k, By = hy + HD.top * k;
+        const at = (P) => [hx + (opts.lefty ? HD.w - P.x - P.w : P.x) * k, hy + P.y * k];
+        const tipY = (P) => hy + P.tip[1] * k;
+        const pressing = (f) => f !== "barre" && !/free$/.test(f) && f[0] === (barreImg ? "b" : "s");
+        let set = Object.keys(HD.fingers).filter(pressing);
+        if (!set.length) set = Object.keys(HD.fingers).filter((f) => f[0] === "s");
+        /* кадр, где кончик пальца j ближе всего к высоте y */
+        const pick = (j, y) => set.map((f) => HD.fingers[f][j]).filter(Boolean).reduce((a, b) => (Math.abs(tipY(b) - y) < Math.abs(tipY(a) - y) ? b : a));
+        const free = HD.fingers[barreImg ? "bfree" : "free"];
+        let fs = "";
+        nail = [];
+        for (let j = 0; j < 4; j++) {
+          const mine = press.filter((x) => x.n === j + 1);
+          let P, T1 = null;
+          if (barreImg && j === 0) P = HD.fingers.barre[0];
+          else if (mine.length) {
+            const t = Math.max(...mine.map((x) => Math.max(...x.ss)));
+            T1 = [noteX(mine[0]), SY(t) + 2];
+            P = pick(j, T1[1]);
+          } else P = free && free[j] ? free[j] : pick(j, SY(1));
+          const T0 = [hx + mx(P.tip[0]), tipY(P)];
+          if (!T1) T1 = (barreImg && j === 0) || (free && free[j]) ? T0 : [T0[0], T0[1] - 8];   /* свободный — как в кадре или чуть над грифом */
+          const d0 = T0[1] - By, sy = GT.clamp((T1[1] - By) / d0, 0.7, 1.35), kx = GT.clamp((T1[0] - T0[0]) / d0, -0.45, 0.45);
+          const [px, py] = at(P);
+          fs += '<g transform="matrix(1 0 ' + kx.toFixed(4) + " " + sy.toFixed(4) + " " + (-kx * By).toFixed(2) + " " + (By - sy * By).toFixed(2) + ')">' +
+            sprite("gth-f-" + P.id, P, px, py, k, k, opts.lefty) + "</g>";
+          nail.push([T1[0], By + sy * (T0[1] - By) - (yb - y0) * 0.13]);
+        }
+        const PP = HD.palm[barreImg ? "barre" : "pos"], [ppx, ppy] = at(PP);
+        /* сначала кисть, поверх — пальцы слева направо (каждый плавно ложится на соседа и на кисть у костяшек) */
+        /* пальцы не заходят ниже грифа (растянутый палец иначе показал бы из-под грифа край своей полосы) — там только большой */
+        s += '<clipPath id="gth-neck"><rect x="-50" y="-400" width="' + (W + 100) + '" height="' + (yb + 6 + 400).toFixed(1) + '"/></clipPath>';
+        s += '<g class="fb-hand" mask="url(#gth-fade)">' + sprite("gth-palm-" + (barreImg ? "barre" : "pos"), PP, ppx, ppy, k, k, opts.lefty) + '<g clip-path="url(#gth-neck)">' + fs + "</g></g>";
       }
       /* номера пальцев на ногтях: янтарный — палец сейчас жмёт, серый — свободен */
       if (nail) nail.forEach(([nx, ny], i) => {
         const mine = press.filter((x) => x.n === i + 1), on = mine.length > 0;
         /* метка нажатой ноты оказалась прямо под ногтем — второй номер рядом не нужен */
-        if (mine.some((x) => x.ss.some((st) => Math.hypot(atFret(x.f + capo) - nx, SY(st) - ny) < 24))) return;
+        if (mine.some((x) => x.ss.some((st) => Math.hypot(noteX(x) - nx, SY(st) - ny) < 24))) return;
         s += '<circle cx="' + nx.toFixed(1) + '" cy="' + ny.toFixed(1) + '" r="8" class="fb-tip' + (on ? " on" : "") + '"/><text x="' + nx.toFixed(1) + '" y="' + (ny + 4).toFixed(1) + '" class="fb-tn' + (on ? " on" : "") + '">' + (i + 1) + "</text>";
       });
       /* нажатые ноты: метка на струне у ладовой пластины с номером пальца; баррэ — полоса поперёк струн */
       press.forEach((x) => {
-        const cx = atFret(x.f + capo);
+        const cx = noteX(x);
         if (x.barre) {
           const t = SY(Math.min(...x.ss)) - 9, b = SY(Math.max(...x.ss)) + 9;
           s += '<rect x="' + (cx - 9).toFixed(1) + '" y="' + t.toFixed(1) + '" width="18" height="' + (b - t).toFixed(1) + '" rx="9" class="fb-mk"/>';
@@ -248,7 +287,7 @@
           s += '<circle cx="' + cx.toFixed(1) + '" cy="' + SY(st).toFixed(1) + '" r="9.5" class="fb-mk"/><text x="' + cx.toFixed(1) + '" y="' + (SY(st) + 4.5).toFixed(1) + '" class="fb-tn on">' + x.n + "</text>";
         });
       });
-      if (opts.names) press.forEach((x) => x.ss.forEach((st) => (s += '<text x="' + (atFret(x.f + capo) + 12).toFixed(1) + '" y="' + (SY(st) - 6).toFixed(1) + '" class="fb-nn">' + esc(nm(st, x.f + capo)) + "</text>")));
+      if (opts.names) press.forEach((x) => x.ss.forEach((st) => (s += '<text x="' + (noteX(x) + 12).toFixed(1) + '" y="' + (SY(st) - 6).toFixed(1) + '" class="fb-nn">' + esc(nm(st, x.f + capo)) + "</text>")));
     }
     /* номера ладов: приближенный гриф — под каждым ладом */
     for (let f = F0 + 1; f <= F1; f++) if (hand || [1, 3, 5, 7, 9, 12, 15].includes(f)) s += '<text x="' + mid(f).toFixed(1) + '" y="' + (H - 2) + '" class="fb-num' + (hand ? " big" : "") + '">' + f + "</text>";
@@ -256,15 +295,17 @@
   }
 
   /* Картинки руки (GT.HAND из build_guitartabs_hand.py) кладутся один раз в скрытый <svg><defs>, на грифе — ссылки <use>:
-   * панель перерисовывается на каждой ноте, и таскать ≈90 КБ картинок в каждой перерисовке незачем. */
+   * панель перерисовывается на каждой ноте, и таскать ≈300 КБ картинок в каждой перерисовке незачем. */
   let defsReady = false;
   function spriteDefs() {
     if (defsReady) return true;
     if (!document.body) return false;
     const H = GT.HAND;
+    const img = (id, P) => '<image id="' + id + '" href="' + P.u + '" width="' + P.w + '" height="' + P.h + '" preserveAspectRatio="none"/>';
     const d = document.createElement("div");
     d.innerHTML = '<svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true"><defs>' +
-      Object.keys(H).map((k) => '<image id="gth-' + k + '" href="' + H[k].u + '" width="' + H[k].w + '" height="' + H[k].h + '" preserveAspectRatio="none"/>').join("") +
+      Object.keys(H.palm).map((k) => img("gth-palm-" + k, H.palm[k])).join("") +
+      Object.keys(H.fingers).map((f) => H.fingers[f].map((P, j) => (P ? img("gth-f-" + (P.id = f + "-" + j), P) : "")).join("")).join("") +
       /* кисть уходит за верхний край панели — там она плавно растворяется, а не обрезается линией */
       '<linearGradient id="gth-fg" gradientUnits="userSpaceOnUse" x1="0" y1="2" x2="0" y2="40"><stop offset="0" stop-color="#000"/><stop offset="1" stop-color="#fff"/></linearGradient>' +
       '<mask id="gth-fade" maskUnits="userSpaceOnUse" x="-200" y="-200" width="1100" height="800"><rect x="-200" y="-200" width="1100" height="800" fill="url(#gth-fg)"/></mask>' +
@@ -272,10 +313,10 @@
     document.body.appendChild(d.firstChild);
     return (defsReady = true);
   }
-  /* картинка руки в прямоугольнике с левым верхним углом (x, y) и масштабами sx, sy (от пикселей картинки); flipX/flipY — зеркально */
-  function sprite(k, x, y, sx, sy, flipX, flipY) {
-    const P = GT.HAND[k], w = P.w * sx, h = P.h * sy;
-    return '<use href="#gth-' + k + '" transform="translate(' + (x + (flipX ? w : 0)).toFixed(1) + " " + (y + (flipY ? h : 0)).toFixed(1) + ") scale(" + (flipX ? -sx : sx).toFixed(4) + " " + (flipY ? -sy : sy).toFixed(4) + ')"/>';
+  /* картинка руки P (из <defs>, id) с левым верхним углом в (x, y), масштаб sx, sy от её точек; flipX — зеркально (левша) */
+  function sprite(id, P, x, y, sx, sy, flipX) {
+    const w = P.w * sx;
+    return '<use href="#' + id + '" transform="translate(' + (x + (flipX ? w : 0)).toFixed(1) + " " + y.toFixed(1) + ") scale(" + (flipX ? -sx : sx).toFixed(4) + " " + sy.toFixed(4) + ')"/>';
   }
 
   GT.draw = { tabSection, sheet, fretboard };
