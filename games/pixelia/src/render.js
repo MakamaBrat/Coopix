@@ -170,21 +170,30 @@ const Render = (function () {
     for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) { const o = x * 3 + c; let s = 0; for (let k = -r; k <= r; k++) s += ltmp[Math.max(0, Math.min(h - 1, k)) * w3 + o]; for (let y = 0; y < h; y++) { dst[y * w3 + o] = s / n; s += ltmp[Math.min(h - 1, y + r + 1) * w3 + o] - ltmp[Math.max(0, y - r) * w3 + o]; } }
   }
   /* освещение: днём мир как есть; в сумерках и ночью он темнеет до цвета окружающего света, а огонь, лава, лампы, искры и молнии освещают всё вокруг */
+  let shM = null;
   function shade(am) {
     const ar = am.amb[0], ag = am.amb[1], ab = am.amb[2];
     if (ar > .985 && ag > .985 && ab > .985) return;
+    const W = R.W, H = R.H, K = LK, nl = lw * lh;
+    /* оптимизация: карта света (4 размытия) и множители — через кадр; свет меняется плавно, мерцание на глаз то же */
+    const fresh = !shM || shM.length !== nl * 3 || (tick & 1) === 0;
+    if (fresh) {
     blurLight(light, lit, 4); blurLight(lit, lit, 4);
     /* широкий мягкий ореол: костёр, окна и лава кладут тёплое пятно на землю и людей далеко вокруг */
     blurLight(lit, wid, 10); blurLight(wid, wid, 6);
     for (let k = 0, n = lit.length; k < n; k++) lit[k] += wid[k] * LKW;
-    const W = R.W, H = R.H, lw3 = lw * 3, K = LK;
+    /* множитель света — один раз на ячейку карты света (2x2 клетки), в клетке — целое умножение (>> 8) */
+    if (!shM || shM.length !== nl * 3) shM = new Int32Array(nl * 3);
+    for (let k = 0, li = 0; k < nl; k++, li += 3) { shM[li] = Math.min(1.18, ar + lit[li] * K) * 256 | 0; shM[li + 1] = Math.min(1.15, ag + lit[li + 1] * K) * 256 | 0; shM[li + 2] = Math.min(1.12, ab + lit[li + 2] * K) * 256 | 0; }
+    }
     for (let y = 0; y < H; y++) {
-      const lr = (y >> 1) * lw3, row = y * W;
+      const lr = (y >> 1) * lw, row = y * W;
       for (let x = 0; x < W; x++) {
         const i = row + x, c = u32[i]; if (c === 0) continue;
-        const li = lr + (x >> 1) * 3;
-        const fr = Math.min(1.18, ar + lit[li] * K), fg = Math.min(1.15, ag + lit[li + 1] * K), fb = Math.min(1.12, ab + lit[li + 2] * K);
-        u32[i] = ((c & 0xff000000) | (clamp(((c >> 16) & 255) * fb) << 16) | (clamp(((c >> 8) & 255) * fg) << 8) | clamp((c & 255) * fr)) >>> 0;
+        const li = (lr + (x >> 1)) * 3;
+        let r = ((c & 255) * shM[li]) >> 8, g = (((c >> 8) & 255) * shM[li + 1]) >> 8, b = (((c >> 16) & 255) * shM[li + 2]) >> 8;
+        if (r > 255) r = 255; if (g > 255) g = 255; if (b > 255) b = 255;
+        u32[i] = ((c & 0xff000000) | (b << 16) | (g << 8) | r) >>> 0;
       }
     }
   }
@@ -194,13 +203,16 @@ const Render = (function () {
     const am = Sky.Y.amb, xx = Math.max(0, Math.min(lw - 1, (x | 0) >> 1)), yy = Math.max(0, Math.min(lh - 1, (y | 0) >> 1)), li = (yy * lw + xx) * 3;
     LA[0] = am[0] + lit[li] * LK; LA[1] = am[1] + lit[li + 1] * LK; LA[2] = am[2] + lit[li + 2] * LK; return LA;
   }
+  let glowBlank = false, glowQ = -1; const GLUT = new Uint8Array(1024);
+  /* R.prof = {} (Render.prof в консоли) — время частей кадра в мс, для отладки производительности */
   function draw(S) {
+    const P = R.prof; let t0 = P ? performance.now() : 0; const lap = P ? (k) => { const t = performance.now(); P[k] = (P[k] || 0) + t - t0; t0 = t; } : null; if (P) P.n = (P.n || 0) + 1;
     tick++;
     const am = Sky.ambient(); if (litKey !== 0) applyAmb({ amb: [1, 1, 1], ambKey: 0 });
     const A = S.A, type = A.type, Tm = A.Tm, life = A.life, aux = A.aux, vv = A.vv, burn = A.burn;
     const W = R.W, H = R.H, lens = R.lens, wave = tick >> 2;
     light.fill(0);
-    const relief = R.relief; if (relief && (terrN !== W * H || tick % 3 === 0)) terrain(type);
+    const relief = R.relief; if (relief && (terrN !== W * H || tick % 6 === 0)) terrain(type);   /* оптимизация: тени рельефа раз в 6 кадров (3 прохода по всему миру) */
     const lw3 = lw * 3;
     const flash = S.bolts.length ? Math.max.apply(null, S.bolts.map(b => b.ttl)) / 8 : 0;
     for (let y = 0; y < H; y++) {
@@ -311,6 +323,7 @@ const Render = (function () {
         if (er + eg + eb > .01) { const li = lrow + (x >> 1) * 3; light[li] += er; light[li + 1] += eg; light[li + 2] += eb; }
       }
     }
+    if (P) lap('клетки');
     /* человечки и зомби: спрайт 10x23 на слое с двойным разрешением (people.js); здесь только свет от горящих */
     for (const e of S.ents) if (e.ab && e.ab.light) {
       /* фонарь шахтёра и посох мага светятся */
@@ -320,7 +333,9 @@ const Render = (function () {
     for (const e of S.ents) if (e.burn > 0) { const cx = Math.floor(e.x), fy = Math.round(e.y), li = (fy >> 1) * lw3 + (cx >> 1) * 3; if (li >= 0 && li < light.length - 2) { light[li] += 1.4; light[li + 1] += .6; light[li + 2] += .1; } }
     /* дома: окна, лампы и очаги светят ночью; задняя стена и мебель — на своём слое за миром */
     if (typeof Houses !== 'undefined') { const nt = Sky.Y.night || 0; Houses.lights((x, y, r, g, b) => { const yy = (y | 0) >> 1, xx = (x | 0) >> 1; if (yy < 0 || yy >= lh || xx < 0 || xx >= lw) return; const li = yy * lw3 + xx * 3; light[li] += r; light[li + 1] += g; light[li + 2] += b; }, nt); Houses.drawBg(am.amb, am.ambKey, nt); if (typeof Flight !== 'undefined') Flight.lights((x, y, r, g, b) => { const yy = (y | 0) >> 1, xx = (x | 0) >> 1; if (yy < 0 || yy >= lh || xx < 0 || xx >= lw) return; const li = yy * lw3 + xx * 3; light[li] += r; light[li + 1] += g; light[li + 2] += b; }, nt); if (typeof Works !== 'undefined') Works.lights((x, y, r, g, b) => { const yy = (y | 0) >> 1, xx = (x | 0) >> 1; if (yy < 0 || yy >= lh || xx < 0 || xx >= lw) return; const li = yy * lw3 + xx * 3; light[li] += r; light[li + 1] += g; light[li + 2] += b; }, nt); }
+    if (P) lap('свет построек');
     if (typeof People !== 'undefined') People.draw(S.ents, S.frame, am.amb, am.ambKey, lightAt);
+    if (P) lap('люди, звери, дома');
     /* цельные глыбы в падении (sim.js: makeChunk): обратный поворот каждого пикселя рамки в сетку глыбы — без дыр при вращении;
        верхний край светлее, нижний темнее — видно объём */
     for (const ch of S.chunks || []) {
@@ -364,10 +379,18 @@ const Render = (function () {
       if (o.dead || (o.k !== 'ROCKET' && o.k !== 'GRENADE')) continue; const mx = Math.round(o.x), my = Math.round(o.y); if (mx < 0 || mx >= W || my < 0 || my >= H) continue;
       const li = (my >> 1) * lw3 + (mx >> 1) * 3, k = o.k === 'ROCKET' ? 1.5 : .3; light[li] += 1.6 * k; light[li + 1] += 1.0 * k; light[li + 2] += .3 * k;
     }
-    shade(am);
-    ctx.putImageData(img, 0, 0);
-    /* свечение: размытие 3x3 и вывод; ночью огонь и лава светят сильнее */
+    if (P) lap('глыбы, молнии');
+    shade(am); if (P) lap('затенение');
+    ctx.putImageData(img, 0, 0); if (P) lap('вывод клеток');
+    /* свечение: размытие 3x3 и вывод; ночью огонь и лава светят сильнее.
+       Оптимизация: нет ни одного источника и вспышки — слой уже пустой с прошлого кадра, пересчитывать нечего */
+    let lit0 = flash > 0; if (!lit0) for (let k = 0, n = lw * lh * 3; k < n; k++) if (light[k] !== 0) { lit0 = true; break; }
+    if ((!lit0 && glowBlank) || (lit0 && !glowBlank && (tick & 1) && flash === 0)) { Sky.draw(S, tick); if (P) lap('небо'); return; }   /* свечение без вспышек — через кадр (холст хранит прошлое) */
+    glowBlank = !lit0;
     const gain = 1.6 * (1 + .35 * am.night);
+    /* оптимизация: (1 − e^(−v·gain))·255 — по таблице на 1024 шага (v до 8), пересчёт при смене силы */
+    const gq = Math.round(gain * 50); if (gq !== glowQ) { glowQ = gq; for (let k = 0; k < 1024; k++) GLUT[k] = clamp((1 - Math.exp(-(k / 128) * gq / 50)) * 255); }
+    const G = (v) => GLUT[v >= 7.99 ? 1023 : v <= 0 ? 0 : (v * 128) | 0];
     for (let y = 0; y < lh; y++) {
       for (let x = 0; x < lw; x++) {
         let r = 0, g = 0, b = 0, wsum = 0;
@@ -380,11 +403,11 @@ const Render = (function () {
           }
         }
         r = r / 16 + flash * .22; g = g / 16 + flash * .26; b = b / 16 + flash * .4;
-        gu32[y * lw + x] = px(clamp((1 - Math.exp(-r * gain)) * 255), clamp((1 - Math.exp(-g * gain)) * 255), clamp((1 - Math.exp(-b * gain)) * 255), 255);
+        gu32[y * lw + x] = px(G(r), G(g), G(b), 255);
       }
     }
-    gctx.putImageData(gimg, 0, 0);
-    Sky.draw(S, tick);
+    gctx.putImageData(gimg, 0, 0); if (P) lap('свечение');
+    Sky.draw(S, tick); if (P) lap('небо');
   }
   function snapshot(w, h) {
     const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false;

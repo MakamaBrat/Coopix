@@ -131,7 +131,7 @@ def main():
         parts.append(' "%s": "%s"' % (k, enc(im, q=85 if k.startswith("pi") else 88))); print("  ", k, im.size)
     for k, name, size in (("bg_tall", "menu_bg_tall.webp", (470, 836)), ("bg_wide", "menu_bg_wide.webp", (836, 470))):   # вдвое: пиксель картинки ~4 точки -> 2, на экране без сглаживания
         im = Image.open(os.path.join(ART, name)).convert("RGB").resize(size, Image.BOX)
-        parts.append(' "%s": "%s"' % (k, enc(im, q=86))); print("  ", k, size)
+        parts.append(' "%s": "%s"' % (k, enc(im, q=78))); print("  ", k, size)   # фон заставки: 78 — на глаз то же, на четверть меньше
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("'use strict';\n/* СГЕНЕРИРОВАНО scripts/build_pixelia_menu.py из games/pixelia/art/menu_*.webp, руками не править */\n"
                 "const MNA = {\n" + ",\n".join(parts) + "\n};\nconst MNA_SLICE = %d;\nconst MNA_PI = %s;\n" % (S, json.dumps(PI_MAP)))

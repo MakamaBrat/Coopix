@@ -21,9 +21,9 @@ const Sim = (function () {
   function rn(n) { return (rnd() * n) | 0; }
   const sfx = (n, v) => { if (S.sfx) S.sfx(n, v); };
 
-  let liqY0 = 1, liqY1 = 1e9, liqAll = true, elecIdle = false;   /* оптимизация давления и тока (pressurePass, electric) */
+  let liqY0 = 1, liqY1 = 1e9, liqAll = true, elecIdle = false, gasAny = true;   /* оптимизация давления и тока (pressurePass, electric) */
   function alloc(w, h) {
-    liqAll = true; elecIdle = false;
+    liqAll = true; elecIdle = false; gasAny = true;
     W = w; H = h; N = w * h;
     type = new Uint8Array(N); Tm = new Float32Array(N).fill(AMB); life = new Uint8Array(N); aux = new Uint8Array(N);
     vv = new Uint8Array(N); burn = new Uint8Array(N); vy = new Int8Array(N); fl = new Uint8Array(N); zs = new Uint8Array(N); stamp = new Uint16Array(N); pr = new Uint8Array(N);
@@ -53,12 +53,12 @@ const Sim = (function () {
     }
   }
   function put(i, t, temp) {
-    if (KIND[t] === K.LIQUID) liqAll = true; else if (t === SPARK || t === BATT) elecIdle = false;   /* оптимизация: см. pressurePass, electric */
+    if (KIND[t] === K.LIQUID) liqAll = true; else if (t === SPARK || t === BATT) elecIdle = false; else if (KIND[t] === K.GAS) gasAny = true;   /* оптимизация: см. pressurePass, electric */
     type[i] = t; life[i] = 0; aux[i] = 0; burn[i] = 0; vy[i] = 0; fl[i] = 0; vv[i] = (rnd() * 256) | 0;
     Tm[i] = temp === undefined ? (T0[t] === 20 ? AMB : T0[t]) : temp;
     initLife(i, t);
   }
-  function conv(i, t) { if (KIND[t] === K.LIQUID) liqAll = true; type[i] = t; life[i] = 0; aux[i] = 0; burn[i] = 0; initLife(i, t); }
+  function conv(i, t) { if (KIND[t] === K.LIQUID) liqAll = true; else if (KIND[t] === K.GAS) gasAny = true; type[i] = t; life[i] = 0; aux[i] = 0; burn[i] = 0; initLife(i, t); }
   function swap(a, b) {
     let t = type[a]; type[a] = type[b]; type[b] = t;
     const f = Tm[a]; Tm[a] = Tm[b]; Tm[b] = f;
@@ -1197,11 +1197,13 @@ const Sim = (function () {
       else { for (let x = W - 2; x >= 1; x--) { const i = b + x, t = type[i]; if (t === AIR || stamp[i] === fr || fl[i] !== 0 || KIND[t] === K.GAS) continue; cellUpd(i, x, y); } }
     }
     if (P) lap('клетки');
+    if (gasAny) { let ng = 0;   /* оптимизация: газа (дым, пар, огонь, газ) нет нигде — проход не нужен, пока он не появится (put, conv) */
     for (let y = 1; y < H - 1; y++) {
       const b = y * W;
-      if (((y + fr) & 1) === 0) { for (let x = 1; x < W - 1; x++) { const i = b + x, t = type[i]; if (KIND[t] !== K.GAS || stamp[i] === fr || fl[i] !== 0) continue; gasCell(i, x, y); } }
-      else { for (let x = W - 2; x >= 1; x--) { const i = b + x, t = type[i]; if (KIND[t] !== K.GAS || stamp[i] === fr || fl[i] !== 0) continue; gasCell(i, x, y); } }
+      if (((y + fr) & 1) === 0) { for (let x = 1; x < W - 1; x++) { const i = b + x, t = type[i]; if (KIND[t] !== K.GAS) continue; ng++; if (stamp[i] === fr || fl[i] !== 0) continue; gasCell(i, x, y); } }
+      else { for (let x = W - 2; x >= 1; x--) { const i = b + x, t = type[i]; if (KIND[t] !== K.GAS) continue; ng++; if (stamp[i] === fr || fl[i] !== 0) continue; gasCell(i, x, y); } }
     }
+    if (!ng) gasAny = false; }
     if (P) lap('газы');
     stepEnts(); if (P) lap('люди и всё живое'); if (plants.length) stepPlants(); stepTrees(); if (P) lap('растения');
     thermal(); if (P) lap('тепло');
@@ -1345,7 +1347,7 @@ const Sim = (function () {
     return { v: 1, w: W, h: H, t: enc(type), l: enc(life), a: enc(aux), b: enc(burn), tl: enc(lo), th: enc(hi) };
   }
   function unpack(d, mapW, mapH) {
-    liqAll = true; elecIdle = false;   /* загруженный мир — пересчитать давление и ток целиком */
+    liqAll = true; elecIdle = false; gasAny = true;   /* загруженный мир — пересчитать давление и ток целиком */
     const ow = d.w, oh = d.h, on = ow * oh;
     const ot = dec(d.t, on), ol = dec(d.l, on), oa = dec(d.a, on), ob = dec(d.b, on), tl = dec(d.tl, on), th = dec(d.th, on);
     if (mapW) { if (mapW !== W || mapH !== H) alloc(mapW, mapH); else clear(); } else if (!type || ow !== W || oh !== H) alloc(ow, oh); else clear();
@@ -1501,6 +1503,7 @@ const Sim = (function () {
         }
       }
       let ground = blockedC(cx, fy + 1);
+      if (e.ladder != null && !e.dying) { ground = true; e.vy = 0; e.fy = 0; e.fallTop = null; }   /* держится за лестницу (Life двигает вверх-вниз) */
       const wasSwim = e.swim;
       if (e.jump) { e.jump = false; if (ground && inLiq < 6) { e.vy = -1.45 * (ab.jump || 1); ground = false; } }
       if (e.pop) { e.vy = e.pop; e.pop = 0; ground = false; }

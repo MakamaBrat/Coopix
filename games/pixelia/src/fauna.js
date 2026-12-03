@@ -186,6 +186,7 @@ const Fauna = (function () {
     a.st = K.mv === 'hop' ? 'hop' : 'walk'; a.dir = rf() < .5 ? -1 : 1; a.t = 90 + (rf() * 240 | 0);
   }
   function stepOne(a) {
+    if (S.frame % 30 === a.seed % 30 && leaving(a)) return;
     const K = KINDS[a.k], { bh } = dims(a), cx = Math.floor(a.x), fy = Math.round(a.y);
     a.ft++;
     /* гибель: огонь, лава, кислота в теле */
@@ -341,7 +342,7 @@ const Fauna = (function () {
     const byK = {}; for (const a of live) (byK[a.k] = byK[a.k] || []).push(a);
     for (const k in byK) if (byK[k].length >= 3) low[k] = 0;
     for (const k in byK) {
-      const L = byK[k], ad = L.filter((a) => !a.baby && a.st !== 'fly'), cap = KINDS[k].sc > 1 ? 5 : 10;
+      const L = byK[k], ad = L.filter((a) => !a.baby && a.st !== 'fly' && !a.wild), cap = KINDS[k].sc > 1 ? 5 : 10;
       if (L.length >= cap || ad.length < 2 || rf() > .08) continue;
       const a = ad[(rf() * ad.length) | 0], b = ad.find((o) => o !== a && Math.abs(o.x - a.x) < 40 && Math.abs(o.y - a.y) < 15); if (!b) continue;
       const kid = spawn(k, Math.floor(a.x), Math.round(a.y), { baby: DAY * 2, mom: a.id, st: 'tail', t: 400 }); if (kid) { kid.dir = a.dir; if (typeof Life !== 'undefined' && rf() < .3) for (const p of S.ents) if (alivePerson(p) && p.age < 14 && Math.abs(p.x - a.x) < 30) Life.emote(p, 'heart', 90); }
@@ -390,6 +391,7 @@ const Fauna = (function () {
   /* ---------- новый мир: несколько зверей по суше и птицы в небе ---------- */
   function populate(kind) {
     list.length = 0; if (!S) S = Sim;
+    return;   /* в начале игры зверей нет: они изредка прибегают из-за края карты (wander) и уходят обратно */
     const land = ['cat', 'dog', 'fox', 'rabbit', 'chick', 'turtle', 'frog', 'panda', 'bear', 'lion', 'elephant', 'penguin'], n = Math.round(S.W / 30) + (rf() * 4 | 0);
     for (let k = 0, tries = 0; k < n && tries < 200; tries++) {
       const x = 8 + (rf() * (S.W - 16) | 0); let g = 3; while (g < S.H - 2 && !hard(x, g) && !liquid(x, g)) g++;
@@ -434,15 +436,31 @@ const Fauna = (function () {
     c.filter = 'none';
   }
 
+  /* раз в ~полсуток с шансом 60% из-за края карты выбегают 1–2 зверя (чаще дичь, иногда хищник, редко диковинка);
+     гуляют день-два и уходят за край. Диких одновременно не больше шести */
+  const VISIT = [['rabbit', 4], ['chick', 2], ['fox', 2], ['turtle', 1], ['frog', 1], ['pigeon', 1], ['bird', 1], ['bear', .6], ['lion', .4], ['panda', .3], ['elephant', .25], ['penguin', .25], ['owl', .3], ['dog', .3], ['cat', .3]];
+  const VSUM = VISIT.reduce((t, v) => t + v[1], 0);
   function wander() {
-    const prey = list.filter((a) => !a.dead && KINDS[a.k].meat && !KINDS[a.k].beast).length; if (prey >= Math.max(4, S.W / 40) || rf() > .5) return;
-    const ks = ['rabbit', 'rabbit', 'fox', 'chick', 'turtle', 'frog'], k = ks[(rf() * ks.length) | 0], side = rf() < .5;
+    if (rf() > .6 || list.filter((a) => a.wild && !a.dead).length >= 6) return;
+    let r = rf() * VSUM, k = 'rabbit'; for (const [kk, w] of VISIT) { if ((r -= w) < 0) { k = kk; break; } }
+    const side = rf() < .5, n = KINDS[k].beast || KINDS[k].sc > 1 ? 1 : 1 + (rf() < .5 ? 1 : 0);
     for (let d = 4; d < 60; d += 2) { const x = side ? d : S.W - 1 - d; let g = 3; while (g < S.H - 2 && !hard(x, g) && !liquid(x, g)) g++; if (g >= S.H - 2 || liquid(x, g)) continue;
-      for (let q = 0; q < 2; q++) { const a = spawn(k, x + q * (side ? 3 : -3), g - 1); if (a) { a.dir = side ? 1 : -1; a.st = KINDS[k].mv === 'hop' ? 'hop' : 'walk'; a.t = 300; } } return; }
+      for (let q = 0; q < n; q++) { const a = spawn(k, x + q * (side ? 3 : -3), KINDS[k].mv === 'fly' ? Math.max(8, g - 20) : g - 1); if (a) { a.wild = true; a.leaveF = S.frame + DAY * (1 + rf()); a.dir = side ? 1 : -1; if (KINDS[k].mv !== 'fly') { a.st = KINDS[k].mv === 'hop' ? 'hop' : 'walk'; a.t = 300; } } }
+      if (typeof Town !== 'undefined' && Town.note && (KINDS[k].beast || rf() < .3)) Town.note((KINDS[k].beast ? 'Опасность: ' : 'В округе видели: ') + KINDS[k].n.toLowerCase() + (n > 1 ? ' (двое)' : ''), null, !!KINDS[k].beast);
+      return; }
+  }
+  /* дикий зверь нагулялся — идёт (летит) к ближнему краю и уходит за него */
+  function leaving(a) {
+    if (!a.wild || a.dead || S.frame < (a.leaveF || 1e18) || a.st === 'stalk' || a.st === 'eat') return false;
+    const d = a.x < S.W / 2 ? -1 : 1;
+    if (a.x < 4 || a.x > S.W - 5) { list.splice(list.indexOf(a), 1); return true; }
+    if (KINDS[a.k].mv === 'fly') { if (a.st !== 'fly') { a.st = 'fly'; a.vy = -.5; } a.tx = d < 0 ? -10 : S.W + 10; a.ty = Math.max(6, a.y - 10); a.t = 999; a.landing = false; return false; }
+    if (a.st !== 'swim') { a.dir = d; a.st = KINDS[a.k].mv === 'hop' ? 'hop' : 'walk'; a.t = 60; }
+    return false;
   }
   function step(sim) { S = sim; if (!ready) return; if (S.frame % 600 === 301) breed(); if (S.frame % (DAY / 2) === 777) wander(); for (let i = list.length - 1; i >= 0; i--) if (list[i]) stepOne(list[i]); }
   function clear() { list.length = 0; }
-  const SAVE = ['id', 'k', 'x', 'y', 'dir', 'st', 't', 'dead', 'why', 'char', 'tx', 'ty', 'seed', 'hp', 'baby', 'mom', 'hunger', 'hmax', 'dt'];
+  const SAVE = ['id', 'k', 'x', 'y', 'dir', 'st', 't', 'dead', 'why', 'char', 'tx', 'ty', 'seed', 'hp', 'baby', 'mom', 'hunger', 'hmax', 'dt', 'wild', 'leaveF'];
   function exportState() { return { nextId, list: list.map((a) => { const o = {}; for (const k of SAVE) if (a[k] !== undefined) o[k] = a[k]; return o; }) }; }
   function importState(d, kx, ky) {
     list.length = 0; if (!d) return; nextId = d.nextId || 1;

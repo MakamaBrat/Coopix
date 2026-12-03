@@ -169,7 +169,9 @@ const Era = (function () {
   function advance() {
     st.idx++; st.know = 0; st.calmD0 = typeof Sky !== 'undefined' ? Sky.day : 0;   /* «год без голода» считается в новой эпохе заново */
     const L = LIST[st.idx];
-    if (typeof Houses !== 'undefined') for (const b of Houses.list) if (b.tier != null && b.tier < L.tier) b.old = true;   /* старые дома постепенно перестраивают */
+    /* старые постройки прошлой эпохи рушатся (брёвна — в сундук общины): люди строят дома нового времени */
+    if (typeof Houses !== 'undefined') { let n = 0; for (const b of Houses.list.slice()) if (b.tier != null && b.tier < L.tier && !b.ruin) { const sc = typeof Town !== 'undefined' && Town.byId(b.soc), w = Houses.dismantle(b); if (sc) sc.wood = (sc.wood || 0) + w; n++; }
+      if (n) note('Старые жилища рушатся (' + n + '): пора строить дома нового времени — брёвна от них сложены в сундук', true); }
     note('Наступила новая эпоха — ' + L.n + '. ' + L.d, true);
     if (st.idx >= 3) { st.won = true; note('Род дошёл до Нового времени за ' + st.gen + ' поколени' + (st.gen < 5 ? 'я' : 'й'), true); }
     if (cb.change) cb.change(L, st.idx);

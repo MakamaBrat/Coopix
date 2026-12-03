@@ -7,6 +7,11 @@
    якорь, бочки, буёк. На краю причала рыбачат. Картинки — из houseassets.js (HSA: mine_*, dock_*, cart*, anchor, buoy, barrels). */
 const Works = (function () {
   const mines = [], docks = [], rods = [];
+  /* лестницы из пещер и ям: x — колонна, y1 — низ (ноги внизу), top — до куда поднята, exitY/exitD — где и куда сходят наверху */
+  const ladders = [];
+  function newLadder(x, y1, soc) { const l = { id: nextId++, x, y1, top: y1, exitY: null, exitD: 1, soc }; ladders.push(l); ver++; return l; }
+  const ladderById = (id) => ladders.find((l) => l.id === id) || null;
+  function removeLadder(id) { const k = ladders.findIndex((l) => l.id === id); if (k >= 0) { ladders.splice(k, 1); ver++; } }
   let S = null, nextId = 1, ver = 0;
   const img = (k) => (typeof Houses !== 'undefined' && Houses.img) ? Houses.img(k) : null;
   /* ---------- шахты ---------- */
@@ -411,12 +416,19 @@ const Works = (function () {
     for (const o of docks) { if (!o.done) continue; const k = (Math.random() * 4) | 0, x = deckX(o, o.len - 2 - k), d = Math.abs(x - e.x); if (d < bd) { bd = d; best = { x: x + .5, wx: deckX(o, o.len + 2), dock: o, edge: k === 0 }; } }
     return best;
   }
-  function clear() { mines.length = 0; docks.length = 0; rods.length = 0; gardens.length = 0; birds.length = 0; arrows.length = 0; ver++; }
+  function clear() { ladders.length = 0; mines.length = 0; docks.length = 0; rods.length = 0; gardens.length = 0; birds.length = 0; arrows.length = 0; ver++; }
   /* ---------- рисование ---------- */
   const draw1 = (c, k, x, y, flip) => { const im = img(k); if (!im || !im.complete || !im.width) return null; if (flip) { c.save(); c.translate(Math.round(x) + im.width, Math.round(y)); c.scale(-1, 1); c.drawImage(im, 0, 0); c.restore(); } else c.drawImage(im, Math.round(x), Math.round(y)); return im; };
   /* за миром (слой домов): балки и фонари в шахте, сваи причала, рама входа, ворот, вагонетка */
   function drawBg(c, T) {
     drawGraves(c);
+    /* лестницы: две жерди и перекладины через клетку */
+    for (const l of ladders) {
+      const x = l.x * 2, yt = (l.top - 11) * 2, yb = (l.y1 + 1) * 2; if (yb - yt < 4) continue;
+      c.fillStyle = '#4a2e18'; c.fillRect(x - 1, yt, 1, yb - yt); c.fillRect(x + 2, yt, 1, yb - yt);
+      c.fillStyle = '#8a5a32'; for (let y = yb - 3; y >= yt; y -= 4) c.fillRect(x - 1, y, 4, 1);
+      c.fillStyle = '#b07a48'; for (let y = yb - 3; y >= yt; y -= 4) c.fillRect(x, y, 2, 1);
+    }
     for (const m of mines) {
       m.steps.forEach(([x, y], k) => {
         if (m.brk && m.brk[k]) return;
@@ -509,7 +521,7 @@ const Works = (function () {
   }
   /* свет фонарей в шахтах ночью */
   function lights(fn, night) { for (const r of rods) if (r.hit > 0) fn(r.x, r.g - ROD_H, 1.6 * r.hit / 30, 1.5 * r.hit / 30, 1 * r.hit / 30); if (night < .05) return; for (const m of mines) m.steps.forEach(([x, y], k) => { if (k % 7 === 5) fn(x, y - 10, .8 * night, .6 * night, .3 * night); }); for (const m of mines) fn(m.x0 + m.dir * 3, m.g - 10, .6 * night, .45 * night, .2 * night); }
-  function exportState() { return { mines, docks, rods, gardens, nextId, birdId }; }
-  function importState(d) { for (const [L, k] of [[mines, 'mines'], [docks, 'docks'], [rods, 'rods'], [gardens, 'gardens']]) { L.length = 0; for (const o of d[k] || []) L.push(o); } birds.length = 0; arrows.length = 0; nextId = d.nextId || 1; birdId = d.birdId || 1; ver++; graveSig = ''; }
-  return { beamsLeft, takeBeam, removeMine, gateX, aim, exportState, importState, gardens, gardenJob, bedOf, bedDo, CROP_RU, birds, birdNear, birdById, takeBird, shoot, mines, docks, rods, benches, benchNear, rodSite, buildRod, rodFor, mineNear, newMine, addStep, findShore, newDock, buildDock, fishSpot, shootAt, step, clear, drawBg, drawFg, lights, get ver() { return ver; } };
+  function exportState() { return { mines, docks, rods, gardens, ladders, nextId, birdId }; }
+  function importState(d) { for (const [L, k] of [[mines, 'mines'], [docks, 'docks'], [rods, 'rods'], [gardens, 'gardens'], [ladders, 'ladders']]) { L.length = 0; for (const o of d[k] || []) L.push(o); } birds.length = 0; arrows.length = 0; nextId = d.nextId || 1; birdId = d.birdId || 1; ver++; graveSig = ''; }
+  return { ladders, newLadder, ladderById, removeLadder, touch: () => { ver++; }, beamsLeft, takeBeam, removeMine, gateX, aim, exportState, importState, gardens, gardenJob, bedOf, bedDo, CROP_RU, birds, birdNear, birdById, takeBird, shoot, mines, docks, rods, benches, benchNear, rodSite, buildRod, rodFor, mineNear, newMine, addStep, findShore, newDock, buildDock, fishSpot, shootAt, step, clear, drawBg, drawFg, lights, get ver() { return ver; } };
 })();
