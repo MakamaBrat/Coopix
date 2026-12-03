@@ -1405,7 +1405,9 @@ html:not(.desk) .ns .nw-tag,html:not(.desk) .ns .nw-h time{font-size:12.5px}
 .chc-gb{height:12px;border-radius:999px;border:1px solid hsl(calc(264 + var(--th)) 100% 71.0% / .3);background:hsl(calc(251 + var(--th)) 65% 6.7% / .7)}
 .chc-gb i{border-radius:999px;background:linear-gradient(90deg,#ff5ec4,hsl(calc(264 + var(--th)) 100% 71.0%),#4dd2ff);background-size:100% 100%;animation:none}
 .chc-lg .ll{height:3px;border-radius:2px;background:linear-gradient(90deg,#ff5ec4,#4dd2ff)}.chc-lg .lb{background:linear-gradient(hsl(calc(263 + var(--th)) 100% 82.0%),hsl(calc(255 + var(--th)) 86% 59.4%))}
-.chc-lg .ls2{border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff1a8,#ffcf3f 55%,#c8871a);box-shadow:none}
+.chc-lg .ls2{width:12px;height:12px;border-radius:0;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);background:linear-gradient(160deg,#fff1a8,#ffcf3f 50%,#c8871a);box-shadow:none}
+.chc .sa{fill:#ffcf3f;fill-opacity:.09}.chc .sl{fill:none;stroke:#ffcf3f;stroke-opacity:.3;stroke-width:1;stroke-linejoin:round}
+.chc-tip .ks{width:11px;height:11px;border-radius:0;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);background:linear-gradient(160deg,#fff1a8,#ffcf3f 50%,#c8871a)}
 /* квадратные плашки → скруглённые, как на референсе */
 .chip{border-radius:999px}
 .btn,.in,textarea.in,.chc,.chc-tip,.chg,.pf-lv,.pf-st,.pf-sub,.thx-in,.wr{border-radius:16px}
@@ -2691,8 +2693,10 @@ function initCharts(root){
      Сетка сплошная и тихая; без svg-фильтров свечения и бесконечных анимаций: линия прорисовывается один раз. */
   const colPath=(x,y,w,h)=>{const r=Math.min(3,w/2,h),f=v=>v.toFixed(1);
     return `M${f(x)} ${f(y+h)}V${f(y+r)}Q${f(x)} ${f(y)} ${f(x+r)} ${f(y)}H${f(x+w-r)}Q${f(x+w)} ${f(y)} ${f(x+w)} ${f(y+r)}V${f(y+h)}Z`};
-  const coin=(x,y,s)=>{const h=s/2,f=v=>v.toFixed(1); /* круглая золотая монетка с бликом */
-    return `<circle class="cn" cx="${f(x)}" cy="${f(y)}" r="${f(h)}"/><circle class="cnh" cx="${f(x-h*.25)}" cy="${f(y-h*.3)}" r="${f(h*.35)}"/>`};
+  const STAR=[[0,-1],[.24,-.33],[.95,-.31],[.38,.12],[.59,.81],[0,.4],[-.59,.81],[-.38,.12],[-.95,-.31],[-.24,-.33]];
+  const coin=(x,y,s)=>{const h=s/2*1.15,f=v=>v.toFixed(1); /* золотая звёздочка с бликом */
+    const pt=STAR.map(([a,b])=>f(x+a*h)+" "+f(y+b*h)).join("L");
+    return `<path class="cn" d="M${pt}Z"/><path class="cnh" d="M${f(x)} ${f(y-h*.78)}L${f(x+h*.2)} ${f(y-h*.3)}L${f(x)} ${f(y-h*.05)}L${f(x-h*.2)} ${f(y-h*.3)}Z"/>`};
   const PLA=["событие","события","событий"],PLS=["звезда","звезды","звёзд"],PLO=["очко","очка","очков"];
   wire(root.querySelector("#chA"),(pi,svg,box)=>{
     const H=svg.viewBox.baseVal.height||HA,dt=getAct(pi),n=dt.length;if(n<2){empty(box,svg,H);return}
@@ -2716,6 +2720,8 @@ function initCharts(root){
       if(F[0]!=="vis"||!dt[i].vv.n||!dt[i].vv.r)return`<path class="bar${F[0]==="vis"&&dt[i].vv.n?" bn":""}" data-i="${i}" d="${colPath(xs[i]-bw/2,y0,bw,hh)}"/>`;
       const hn=Math.max(2,hh*dt[i].vv.n/a),hr=hh-hn; /* новые сверху (розовые), вернувшиеся снизу */
       return`<path class="bar" data-i="${i}" d="${colPath(xs[i]-bw/2,aB-hr,bw,hr)}"/><path class="bar bn" data-i="${i}" d="${colPath(xs[i]-bw/2,y0,bw,hn)}"/>`}).join("");
+    const sYs=stars.map(v=>sY-1-13*(v/(mxS||1))),sd=mxS>0?curve(xs,sYs):"";
+    const sgraph=mxS>0?`<path class="sa" d="${sd}L${xs[n-1].toFixed(1)} ${sY}L${xs[0].toFixed(1)} ${sY}Z"/><path class="sl" d="${sd}"/>`:"";
     const coins=mxS>0?stars.map((v,i)=>v?coin(xs[i],sY,Math.min(Math.max(slot-2,4),6+8*Math.sqrt(v/mxS))):"").join(""):"";
     const tix=[...new Set((narrow?[0,.5,1]:[0,.25,.5,.75,1]).map(k=>Math.round(k*(n-1))))];
     const tx=tix.map(i=>`<text class="ax" x="${xs[i].toFixed(1)}" y="${xB}" text-anchor="${i===0?"start":i===n-1?"end":"middle"}">${dt[i].t}</text>`).join("");
@@ -2726,7 +2732,7 @@ function initCharts(root){
       <path class="ar${an?" fi":""}" d="${d}L${xs[n-1].toFixed(1)} ${lB}L${xs[0].toFixed(1)} ${lB}Z"/>
       <path class="ln${an?" dr":""}" pathLength="1" d="${d}"/>
       <circle class="ed" cx="${xs[n-1].toFixed(1)}" cy="${ys[n-1].toFixed(1)}" r="4"/>
-      <g class="${an?"fi":""}">${bars}${coins}</g>
+      <g class="${an?"fi":""}">${sgraph}${bars}${coins}</g>
       ${quiet?`<text class="hd" x="${cx}" y="${(lT+lB)/2}" text-anchor="middle">Пока тихо</text><text class="hs" x="${cx}" y="${(lT+lB)/2+18}" text-anchor="middle">каждое действие игроков добавит очки</text>`:""}
       <g data-x style="display:none"><line class="xh" y1="${lT-4}" y2="${sY+8}"/><circle class="xd" r="4"/></g>`;
     const G=svg.querySelector("[data-x]"),gl=G.querySelector("line"),gc=G.querySelector("circle");let hb=null;
