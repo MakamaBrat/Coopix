@@ -1,4 +1,4 @@
--- Звёзды за покупки игр теперь тоже попадают на график «Пульс маркета» (строка со звёздами).
+-- Все звёзды (покупки игр и предметов, донаты «Спасибо автору», pro) попадают на график «Пульс маркета» (строка со звёздами).
 -- Выполните один раз в Supabase → SQL Editor (нужна таблица purchases из schema.sql). Повторный запуск безопасен.
 create or replace function public.activity_series(p_start timestamptz, p_step_sec int, p_n int)
 returns jsonb
@@ -17,10 +17,11 @@ as $$
        order by e.user_id, e.game_id, e.type, e.ts
     ) f
     union all
-    select e.ts, 0, coalesce((e.meta->>'s')::int, 0), false, 'star' from public.events e where e.type = 'thank'
+    -- «Спасибо автору» берём из таблицы thanks (один платёж = одна строка, ничего не теряется и не задваивается)
+    select t.created_at, 0, t.stars, false, 'star' from public.thanks t
     union all
-    -- звёзды за покупки платных игр и предметов внутри игр (таблица purchases; бесплатные «админские» покупки с суммой 0 дают 0 звёзд)
-    select pr.created_at, 0, pr.amount, false, 'star' from public.purchases pr where pr.kind in ('game', 'item') and pr.status = 'paid' and pr.currency = 'XTR' and pr.amount > 0
+    -- все платежи звёздами: покупки платных игр, предметы внутри игр, pro и прочее (бесплатные «админские» покупки с суммой 0 дают 0 звёзд)
+    select pr.created_at, 0, pr.amount, false, 'star' from public.purchases pr where pr.status = 'paid' and pr.currency = 'XTR' and pr.amount > 0
   )
   select jsonb_build_object(
     'base', (select coalesce(sum(w), 0) from k where ts < p_start),

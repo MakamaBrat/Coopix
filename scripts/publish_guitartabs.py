@@ -23,7 +23,8 @@ cover = jpg("cover.jpg")
 row = {
     "id": "guitartabs", "title": "Guitar Tabs", "tags": ["Music", "Education"],
     "description": "Табы и аккорды со звуком: плеер с подсветкой нот, темп, транспонирование, библиотека аккордов и свои песни.\nPremium открывает закрытые песни, свои песни без лимита и повтор A–B.",
-    "changes": "Первая версия", "version": "1.0", "author_name": "Coopix",
+    "changes": "Подсказка смены позиции руки: метки «5 лад» в табах, а на грифе — рука в позиции с номерами пальцев и метками нажатых нот.",
+    "version": "1.1", "author_name": "Coopix",
     "item": "cd", "cover": "img:" + hashlib.sha256(cover.encode()).hexdigest()[:12], "cover_img": cover,
     "shot_img": jpg("shot.jpg"), "access": ACCESS, "sort": 8,
     "play_kind": "music", "file_html": rd("GuitarTabs.html"),

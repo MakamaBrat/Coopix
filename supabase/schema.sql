@@ -282,54 +282,7 @@ $$;
 -- График «Пульс маркета»: только ключевые действия.
 --   регистрация (первый заход игрока, вес 10), новый отзыв (не правка), первый запуск и первая загрузка игры игроком;
 --   заходы, избранное, повторные запуски и прочее на график не попадают (они остаются в журнале действий).
--- Звёзды «спасибо автору» идут отдельной строкой (s) и в действия/очки не входят.
--- Звёзды за покупки игр добавляет supabase/stars_purchases.sql (заменяет эту функцию; нужна таблица purchases ниже по файлу).
--- p_n корзин по p_step_sec секунд от p_start; base = очки ключевых действий до начала окна.
-create index if not exists events_first_idx on public.events (user_id, game_id, type, ts) where type in ('play', 'download');
-create or replace function public.activity_series(p_start timestamptz, p_step_sec int, p_n int)
-returns jsonb
-language sql stable
-set search_path = public
-as $$
-  with k as (
-    select u.registered_at as ts, 10 as w, 0 as s, true as act, 'reg' as kd from public.users u
-    union all
-    select e.ts, e.weight, 0, true, 'rev' from public.events e where e.type = 'review' and not (e.meta ? 'e')
-    union all
-    select f.ts, f.weight, 0, true, case when f.type = 'play' then 'play' else 'dl' end from (
-      select distinct on (e.user_id, e.game_id, e.type) e.ts, e.weight, e.type
-        from public.events e
-       where e.type in ('play', 'download') and e.game_id is not null
-       order by e.user_id, e.game_id, e.type, e.ts
-    ) f
-    union all
-    select e.ts, 0, coalesce((e.meta->>'s')::int, 0), false, 'star' from public.events e where e.type = 'thank'
-  )
-  select jsonb_build_object(
-    'base', (select coalesce(sum(w), 0) from k where ts < p_start),
-    -- сколько каждого вида было до начала окна (для линии «всего» по выбранному фильтру): регистрации, отзывы, первые запуски, первые скачивания
-    'bases', (select jsonb_build_array(count(*) filter (where kd = 'reg'), count(*) filter (where kd = 'rev'), count(*) filter (where kd = 'play'), count(*) filter (where kd = 'dl')) from k where ts < p_start),
-    'rows', (
-      select coalesce(jsonb_agg(jsonb_build_array(b.a, b.w, b.s, b.reg, b.rev, b.pl, b.dl) order by b.i), '[]'::jsonb)
-        from (
-          -- a = ключевые действия, w = очки, s = звёзды «спасибо автору», дальше по видам: регистрации, отзывы, первые запуски, первые скачивания
-          select g.i, count(k.ts) filter (where k.act) as a, coalesce(sum(k.w), 0) as w, coalesce(sum(k.s), 0) as s,
-                 count(k.ts) filter (where k.kd = 'reg') as reg, count(k.ts) filter (where k.kd = 'rev') as rev,
-                 count(k.ts) filter (where k.kd = 'play') as pl, count(k.ts) filter (where k.kd = 'dl') as dl
-            from generate_series(0, least(greatest(p_n, 1), 100) - 1) as g(i)
-            left join k
-              on k.ts >= p_start + (g.i * p_step_sec) * interval '1 second'
-             and k.ts <  p_start + ((g.i + 1) * p_step_sec) * interval '1 second'
-           group by g.i
-        ) b
-    )
-  );
-$$;
-
-revoke all on function public.game_stats(text[])                     from public, anon, authenticated;
-revoke all on function public.activity_series(timestamptz, int, int) from public, anon, authenticated;
 grant execute on function public.game_stats(text[])                     to service_role;
-grant execute on function public.activity_series(timestamptz, int, int) to service_role;
 
 
 -- =====================================================================================
@@ -614,3 +567,55 @@ create index if not exists game_stats_game_idx on public.game_stats (game_id, be
 -- как и всё остальное: доступ только у сервера (service_role)
 alter table public.game_stats enable row level security;
 revoke all on public.game_stats from anon, authenticated;
+
+-- ---- график активности: в конце файла, потому что читает таблицы thanks и purchases ----
+-- Звёзды идут отдельной строкой (s) и в действия/очки не входят: донаты «Спасибо автору» (thanks) и все платежи (purchases: игры, предметы в играх).
+-- p_n корзин по p_step_sec секунд от p_start; base = очки ключевых действий до начала окна.
+create index if not exists events_first_idx on public.events (user_id, game_id, type, ts) where type in ('play', 'download');
+create or replace function public.activity_series(p_start timestamptz, p_step_sec int, p_n int)
+returns jsonb
+language sql stable
+set search_path = public
+as $$
+  with k as (
+    select u.registered_at as ts, 10 as w, 0 as s, true as act, 'reg' as kd from public.users u
+    union all
+    select e.ts, e.weight, 0, true, 'rev' from public.events e where e.type = 'review' and not (e.meta ? 'e')
+    union all
+    select f.ts, f.weight, 0, true, case when f.type = 'play' then 'play' else 'dl' end from (
+      select distinct on (e.user_id, e.game_id, e.type) e.ts, e.weight, e.type
+        from public.events e
+       where e.type in ('play', 'download') and e.game_id is not null
+       order by e.user_id, e.game_id, e.type, e.ts
+    ) f
+    union all
+    -- «Спасибо автору» берём из таблицы thanks (один платёж = одна строка, ничего не теряется и не задваивается)
+    select t.created_at, 0, t.stars, false, 'star' from public.thanks t
+    union all
+    -- все платежи звёздами: покупки платных игр, предметы внутри игр, pro и прочее (бесплатные «админские» покупки с суммой 0 дают 0 звёзд)
+    select pr.created_at, 0, pr.amount, false, 'star' from public.purchases pr where pr.status = 'paid' and pr.currency = 'XTR' and pr.amount > 0
+  )
+  select jsonb_build_object(
+    'base', (select coalesce(sum(w), 0) from k where ts < p_start),
+    -- сколько каждого вида было до начала окна (для линии «всего» по выбранному фильтру): регистрации, отзывы, первые запуски, первые скачивания
+    'bases', (select jsonb_build_array(count(*) filter (where kd = 'reg'), count(*) filter (where kd = 'rev'), count(*) filter (where kd = 'play'), count(*) filter (where kd = 'dl')) from k where ts < p_start),
+    'rows', (
+      select coalesce(jsonb_agg(jsonb_build_array(b.a, b.w, b.s, b.reg, b.rev, b.pl, b.dl) order by b.i), '[]'::jsonb)
+        from (
+          -- a = ключевые действия, w = очки, s = звёзды «спасибо автору», дальше по видам: регистрации, отзывы, первые запуски, первые скачивания
+          select g.i, count(k.ts) filter (where k.act) as a, coalesce(sum(k.w), 0) as w, coalesce(sum(k.s), 0) as s,
+                 count(k.ts) filter (where k.kd = 'reg') as reg, count(k.ts) filter (where k.kd = 'rev') as rev,
+                 count(k.ts) filter (where k.kd = 'play') as pl, count(k.ts) filter (where k.kd = 'dl') as dl
+            from generate_series(0, least(greatest(p_n, 1), 100) - 1) as g(i)
+            left join k
+              on k.ts >= p_start + (g.i * p_step_sec) * interval '1 second'
+             and k.ts <  p_start + ((g.i + 1) * p_step_sec) * interval '1 second'
+           group by g.i
+        ) b
+    )
+  );
+$$;
+
+revoke all on function public.game_stats(text[])                     from public, anon, authenticated;
+revoke all on function public.activity_series(timestamptz, int, int) from public, anon, authenticated;
+grant execute on function public.activity_series(timestamptz, int, int) to service_role;
