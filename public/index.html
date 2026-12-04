@@ -153,6 +153,8 @@ w.ready();w.expand();try{window.__lockP&&window.__lockP()}catch(e){}
 /* «Назад» из игры переживает перезагрузку страницы (Telegram её помнит), но обработчика уже нет — кнопка в шапке «залипает»
    и мини-приложение нельзя закрыть. На старте маркета её всегда прячем: в шапке снова «Закрыть». */
 try{w.BackButton&&w.BackButton.hide()}catch(e){}
+/* приложения со своей шапкой (Guitar Tabs) открываются в обычном окне Telegram, с его шапкой, а не на весь экран */
+try{if(/^guitartabs/i.test(window.sp||"")){window.__tgFs=1;if(w.isFullscreen&&w.exitFullscreen)w.exitFullscreen()}}catch(e){}
 try{if(!window.__tgFs&&w.requestFullscreen&&/^(tdesktop|macos|weba|webk|web|unigram)$/.test(w.platform||"")){window.__tgFs=1;document.documentElement.classList.add("fs");w.requestFullscreen()}}catch(e){}try{if(w.isFullscreen)document.documentElement.classList.add("fs");w.onEvent&&w.onEvent("fullscreenChanged",function(){document.documentElement.classList.toggle("fs",!!w.isFullscreen)})}catch(e){}try{w.disableVerticalSwipes&&w.disableVerticalSwipes()}catch(e){}try{w.setHeaderColor("#07040f");w.setBackgroundColor("#07040f")}catch(e){}}catch(e){}};
 if(window.Telegram)tgInit();else document.addEventListener("DOMContentLoaded",function(){window.tgInit()});</script>
 <title>Coopix Market</title>
@@ -3554,6 +3556,8 @@ function gameMode(html,title,gid,saved,items){window.__gm=1;
   const de=document.documentElement;de.classList.remove("rotate");
   try{screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}
   const TGW=window.Telegram&&Telegram.WebApp;try{TGW&&TGW.unlockOrientation&&TGW.unlockOrientation()}catch(e){}
+  /* Guitar Tabs — в обычном окне Telegram с его шапкой: выходим из полного экрана; после игры маркет перезагружается и вернёт его сам */
+  try{if(gid==="guitartabs"&&TGW&&TGW.isFullscreen&&TGW.exitFullscreen)TGW.exitFullscreen()}catch(e){}
   const o=document.createElement("div");o.className="gmv";const f=document.createElement("iframe");
   f.setAttribute("sandbox","allow-scripts allow-pointer-lock");f.setAttribute("allow","fullscreen; autoplay; gamepad"+(gid==="guitartabs"?"; microphone":""));f.title=title||"Игра";f.srcdoc=gid?withSave(html,saved,items):html;o.append(f);
   /* игра в изолированном окне сама ссылки открыть не может: «Ещё игры» в ней шлёт сюда сообщение {coopix:"market"}, магазин открывает своего бота */

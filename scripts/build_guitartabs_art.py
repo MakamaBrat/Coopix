@@ -36,10 +36,17 @@ NEED = {}
 COVERS = {
     "mountain-king": "b_drums", "korobeiniki": "a_cassette", "rising-sun": "a_neon", "greensleeves": "b_notes", "ode-to-joy": "a_statue",
     "fur-elise": "a_synth", "minuet-g": "a_notes", "blues-e": "a_electric", "waltz-am": "a_vinyl", "love-song": "b_records",
-    "golden-brown": "b_guitar", "where-is-my-mind": "a_neon@0.25", "amazing-grace": "b_phones", "oh-susanna": "a_guitar", "scarborough-fair": "a_phones",
+    "golden-brown": "b_guitar", "where-is-my-mind": "a_neon@0.25", "ruins": "a_statue", "amazing-grace": "b_phones", "oh-susanna": "a_guitar", "scarborough-fair": "a_phones",
     "red-river-valley": "b_guitarist", "auld-lang-syne": "b_concert", "silent-night": "b_wave", "danny-boy": "a_concert",
     "drunken-sailor": "a_drums", "ochi-chornye": "b_vinyl", "oi-to-ne-vecher": "b_mic", "chorny-voron": "a_neon@0", "vecherny-zvon": "a_sunset",
 }
+# каталог урезан списком SHOWN в songs.js — обложки скрытых песен в сборку не кладём (файл приложения у предела 1,5 МБ);
+# уберут список — обложки вернутся сами при следующей сборке
+_songs = open(os.path.join(ROOT, "games", "guitartabs", "src", "js", "songs.js"), encoding="utf-8").read()
+_m = re.search(r"const SHOWN = \[([^\]]*)\]", _songs)
+if _m:
+    _shown = set(re.findall(r'"([^"]+)"', _m.group(1)))
+    COVERS = {k: v for k, v in COVERS.items() if k in _shown}
 for v in set(COVERS.values()):
     tile, _, anc = v.partition("@")
     NEED["c:" + v] = (tile, 1.0, 256, 10, float(anc) if anc else 0.5)   # квадрат по короткой стороне плитки

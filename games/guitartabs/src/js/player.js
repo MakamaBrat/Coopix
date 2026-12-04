@@ -138,7 +138,8 @@
     return { notes, active };
   }
   const handOn = () => S.set.hand !== false && P.hand && P.hand.segs.length;
-  const tabOpts = (o) => Object.assign(o, { stems: S.set.stems, hand: handOn() ? P.hand : null });
+  /* метки «5 лад» в табе — по желанию (настройка posMarks, по умолчанию выключена — просьба владельца 04.12) */
+  const tabOpts = (o) => Object.assign(o, { stems: S.set.stems, hand: handOn() && S.set.posMarks ? P.hand : null });
   function rebuild() {
     build();
     E.tl = P.tl;
@@ -855,7 +856,7 @@
       '<div class="set-col"><span>' + ic("metro") + t("Громкость метронома", "Metronome volume") + '</span><input type="range" class="range" data-rng="metroVol" min="0" max="120" value="' + Math.round(S.set.metroVol * 100) + '"></div>' +
       "</div>" +
       tog("autoscroll", t("Автопрокрутка", "Auto-scroll"), "sections") + tog("countIn", t("Отсчёт перед стартом", "Count-in before start"), "metro") +
-      tog("stems", t("Ритм под табами", "Rhythm under tabs"), "note") + tog("hand", t("Смена позиции руки", "Hand position shifts"), "hand") + tog("names", t("Названия нот на грифе", "Note names on fretboard"), "fret") +
+      tog("stems", t("Ритм под табами", "Rhythm under tabs"), "note") + tog("hand", t("Смена позиции руки", "Hand position shifts"), "hand") + tog("posMarks", t("Метки позиции в табе", "Position marks in tabs"), "sections") + tog("names", t("Названия нот на грифе", "Note names on fretboard"), "fret") +
       tog("lefty", t("Для левши", "Left-handed"), "hand") + '<div class="sh-gap"></div>'
     );
   }
@@ -906,7 +907,7 @@
     GT.saveSet();
     el.classList.toggle("on", S.set[k]);
     applyEngine();
-    if (k === "stems" || k === "lefty" || k === "hand") renderBody();
+    if (k === "stems" || k === "lefty" || k === "hand" || k === "posMarks") renderBody();
     if ((k === "names" || k === "lefty") && P.fret) paintFret(P.cur >= 0 ? P.tl.events[P.cur] : null);
   };
   A["set-snd"] = (el) => {

@@ -34,14 +34,39 @@
       const k = hand.of[ix], g = k >= 0 ? hand.segs[k] : null;
       return g && g.first === ix ? { g, prev: k > 0 ? hand.segs[k - 1] : null } : null;
     };
-    const markH = 13 * sc;
+    const markH = 15 * sc;   /* высота ряда подписей позиций (ряды не касаются друг друга) */
 
     let html = "";
     rows.forEach((r) => {
       const k = r.last && r.sum < avail * 0.6 ? 1 : avail / r.sum;
       const W = padL + r.sum * k + 2;
-      const marked = hand && r.bars.some(({ B }) => B.ev.some(posAt));
-      const top = top0 + (marked ? markH : 0), rowH = rowH0 + (marked ? markH : 0);
+      /* подписи позиций: если подпись не помещается правее предыдущей (смены идут через ноту), она уходит рядом выше —
+       * подписи не налезают друг на друга; у строки таба сверху столько места, сколько рядов понадобилось */
+      const fsM = 10.5 * sc, level = {};
+      let levels = 0;
+      if (hand) {
+        const right = [];
+        let xx = padL;
+        r.bars.forEach(({ B, w }) => {
+          const bw = w * k, inner = bw - 2 * pad;
+          B.ev.forEach((ix) => {
+            const pm = posAt(ix);
+            if (!pm) return;
+            const mx = xx + pad + ((tl.events[ix].beat - B.start) / B.beats) * inner - 9 * sc - 1.5 * sc;
+            const label = GT.t(pm.g.pos + " лад", "fret " + pm.g.pos) + (pm.g.stretch ? " " + GT.t("растяжка", "stretch") : "");
+            const wd = (pm.prev ? 8.2 * sc : 0) + 3 * sc + label.length * fsM * 0.66;
+            /* у правого края подпись встаёт слева от своей линии, а не обрезается */
+            const flip = mx + wd > width - 2 * sc, a0 = flip ? mx - wd : mx, a1 = flip ? mx : mx + wd;
+            let L = 0;
+            while ((right[L] || []).some(([b0, b1]) => a0 < b1 + 6 * sc && b0 < a1 + 6 * sc)) L++;
+            (right[L] = right[L] || []).push([a0, a1]);
+            level[ix] = { L, flip };
+            levels = Math.max(levels, L + 1);
+          });
+          xx += bw;
+        });
+      }
+      const top = top0 + levels * markH, rowH = rowH0 + levels * markH;
       let s = '<svg class="tabrow" viewBox="0 0 ' + width + " " + rowH.toFixed(1) + '" width="100%" style="max-width:' + width + 'px">';
       for (let i = 0; i < 6; i++) s += '<line class="tl" x1="1" x2="' + W.toFixed(1) + '" y1="' + (top + i * gap).toFixed(1) + '" y2="' + (top + i * gap).toFixed(1) + '"/>';
       s += '<line class="tb" x1="1" x2="1" y1="' + top + '" y2="' + (top + staffH).toFixed(1) + '"/>';
@@ -56,7 +81,7 @@
           const cx = x + pad + ((e.beat - B.start) / B.beats) * inner;
           const hw = 9 * sc;
           const pm = posAt(ix);
-          if (pm) s += posMark(pm, cx - hw - 1.5 * sc, top, staffH, sc);
+          if (pm) s += posMark(pm, cx - hw - 1.5 * sc, top, staffH, sc, level[ix] ? level[ix].L * markH : 0, level[ix] && level[ix].flip);
           s += '<g class="ev" data-i="' + ix + '"><rect class="hl" x="' + (cx - hw).toFixed(1) + '" y="2" width="' + (2 * hw).toFixed(1) + '" height="' + (rowH - 4).toFixed(1) + '" rx="' + 3 * sc + '"/>';
           s += '<rect class="hit" x="' + (cx - hw).toFixed(1) + '" y="0" width="' + (2 * hw).toFixed(1) + '" height="' + rowH.toFixed(1) + '"/>';
           const fs = 12.5 * sc;
@@ -80,11 +105,21 @@
 
   /* метка смены позиции: пунктир через нотный стан и подпись «5 лад» со стрелкой (вверх по грифу — вправо, к порожку — влево).
    * Первая позиция песни — подпись без стрелки (откуда начинать) */
-  function posMark(pm, x, top, staffH, sc) {
+  function posMark(pm, x, top, staffH, sc, lift, flip) {
     const g = pm.g, dir = pm.prev ? Math.sign(g.pos - pm.prev.pos) : 0;
-    const y = top - 6 * sc, fs = 10.5 * sc;
+    const y = top - 6 * sc - (lift || 0), fs = 10.5 * sc;   /* lift — подпись поднята на ряд выше, чтобы не налезать на соседнюю */
     const label = GT.t(g.pos + " лад", "fret " + g.pos);
     let s = '<g class="pm' + (pm.prev ? "" : " start") + '"><line class="pm-l" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + (y + 2 * sc).toFixed(1) + '" y2="' + (top + staffH).toFixed(1) + '"/>';
+    if (flip) {   /* у правого края: текст слева от линии (по правому краю), стрелка — справа от линии */
+      let f = '<text class="pm-t" x="' + (x - 3 * sc).toFixed(1) + '" y="' + y.toFixed(1) + '" font-size="' + fs.toFixed(1) + '" text-anchor="end">' + esc(label) + (g.stretch ? '<tspan class="pm-s"> ' + GT.t("растяжка", "stretch") + "</tspan>" : "") + "</text>";
+      if (dir) {
+        const a = 4 * sc, cy = y - fs * 0.32, ax = x + 3 * sc;
+        f += '<path class="pm-a" d="' + (dir > 0
+          ? "M" + ax.toFixed(1) + " " + (cy - a).toFixed(1) + "l" + (a * 1.3).toFixed(1) + " " + a.toFixed(1) + "l" + (-a * 1.3).toFixed(1) + " " + a.toFixed(1)
+          : "M" + (ax + a * 1.3).toFixed(1) + " " + (cy - a).toFixed(1) + "l" + (-a * 1.3).toFixed(1) + " " + a.toFixed(1) + "l" + (a * 1.3).toFixed(1) + " " + a.toFixed(1)) + 'z"/>';
+      }
+      return s + f + "</g>";
+    }
     let tx = x + 3 * sc;
     if (dir) {
       const a = 4 * sc, cy = y - fs * 0.32;
@@ -236,7 +271,8 @@
          * пальцами (free / bfree), а если такого нет — из кадра 1-й струны, чуть приподнят. Снимок с баррэ (своя кисть
          * и указательный) — при баррэ от 4 струн. */
         const HD = GT.HAND, k = (yb + 6 - (y0 - 6)) / (HD.neck[1] - HD.neck[0]);
-        const barreImg = press.some((x) => x.barre && x.ss.length >= 4);
+        /* снимок с баррэ — только если баррэ кладёт указательный (баррэ безымянным и т. п. — обычная рука, палец до нижней струны баррэ) */
+        const barreImg = press.some((x) => x.barre && x.ss.length >= 4 && x.n === 1);
         const tgt = [0, 1, 2, 3].map((i) => atFret(GT.clamp(pos + i, F0 + 1, F1)));
         const mx = (px) => (opts.lefty ? HD.w - px : px) * k;
         let hx = tgt.reduce((a, b) => a + b, 0) / 4 - HD.tips.reduce((a, t) => a + mx(t[0]), 0) / 4;
