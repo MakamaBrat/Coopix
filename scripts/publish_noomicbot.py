@@ -29,3 +29,5 @@ if st not in (200, 201, 204):
     sys.exit(f"ОШИБКА {st}: {out[:400].decode('utf-8','replace')}")
 st, out = req("GET", f"{url}/rest/v1/games?id=eq.noomicbot&select=title,price,dl_off,access,has_play,has_file,has_shot", key)
 print("ГОТОВО:", out.decode())
+# файл игры ещё и статикой на CDN Vercel (public/games, см. static_games.py): у игроков появится после коммита и деплоя
+import static_games; static_games.main(["noomicbot"])

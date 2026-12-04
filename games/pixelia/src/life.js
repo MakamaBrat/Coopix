@@ -68,11 +68,22 @@ const Life = (function () {
     }
     return best;
   }
-  function nearWater(e) {
-    const A = S.A, W = S.W, fy = Math.round(e.y); let best = null, bd = 1e9;
-    for (let dx = -50; dx <= 50; dx++) {
-      const x = Math.floor(e.x) + dx; if (x < 4 || x >= W - 4 || Math.abs(dx) < 4 || Math.abs(dx) >= bd) continue;
-      for (let y = fy - 3; y <= fy + 3; y++) { const i = y * W + x; if (A.type[i] === E.WATER && A.type[i - W] === E.AIR) { best = { x: x - sgn(dx) * 2, wx: x }; bd = Math.abs(dx); break; } }
+  /* водоём: сколько клеток воды связано с этой (до 200) и какая глубина (рыбу ловят только там, где воды много) */
+  function pond(i0) {
+    const A = S.A, W = S.W, q = [i0], seen = new Set([i0]); let top = 1e9, bot = 0;
+    while (q.length && seen.size < 200) { const i = q.pop(), y = (i / W) | 0; if (y < top) top = y; if (y > bot) bot = y; for (const j of [i - 1, i + 1, i - W, i + W]) if (!seen.has(j) && (A.type[j] === E.WATER || A.type[j] === E.BRINE)) { seen.add(j); q.push(j); } }
+    return { n: seen.size, deep: bot - top + 1 };
+  }
+  /* ближайшая вода, к которой можно подойти: в 50 клетках, от 3 выше ног до 12 ниже (у берега и в низинке); прямо у ног — тоже.
+     minN — сколько клеток воды нужно (для рыбалки — пруд, а не лужа) */
+  function nearWater(e, minN, minDeep, R) {
+    const A = S.A, W = S.W, fy = Math.round(e.y), cx = Math.floor(e.x); let best = null, bd = 1e9; R = R || 50;
+    for (let dx = -R; dx <= R; dx++) {
+      const x = cx + dx; if (x < 4 || x >= W - 4 || Math.abs(dx) >= bd) continue;
+      for (let y = Math.max(2, fy - (R > 60 ? 25 : 3)); y <= Math.min(S.H - 2, fy + (R > 60 ? 45 : 12)); y++) { const i = y * W + x; if (A.type[i] === E.WATER && A.type[i - W] === E.AIR) {   /* далёкий поиск — и в низине под горой */
+        { let open = true; for (let yy = y - 1; yy > 1; yy--) if (roofCell(yy * W + x)) { open = false; break; } if (!open) break; }   /* вода под открытым небом (не подземное озеро под ногами) */
+        if (minN) { const p = pond(i); if (p.n < minN || p.deep < (minDeep || 1)) break; }
+        best = { x: Math.abs(dx) <= 2 ? e.x : x - sgn(dx) * 2, wx: x }; bd = Math.abs(dx); break; } }
     }
     return best;
   }
@@ -101,6 +112,8 @@ const Life = (function () {
   const hungerOf = (e) => { const n = nowDay(); if (e.meal == null) e.meal = n; return n - e.meal; };
   /* добыча: в общество, а у одиночки — в свой мешок */
   /* добыча из рук — в запасы общества: камень, железо (в казну, как раньше) */
+  /* где дом: своя комната, иначе середина своей деревни */
+  const homeX = (e) => { if (!HAS()) return null; const hh = Town.homeOf(e); if (hh) return hh.b.x0 + hh.b.w / 2; const sc = Town.byId(e.soc), c = sc && Town.center(sc); return c != null && isFinite(c) ? c : null; };
   const loadN = (e) => { let n = 0; if (e.load) for (const k in e.load) n += e.load[k] || 0; return n; };
   function depositLoad(e) {
     const ld = e.load; if (!ld) return; e.load = null; e.haulTry = 0; if (e.hold && e.hold.k === 'ore') e.hold = null;
@@ -250,6 +263,8 @@ const Life = (function () {
     return null;
   }
   /* впереди огонь (пламя, горящее или раскалённое) — в 2–4 клетках по ходу, на высоте тела */
+  /* костёр на пути к цели (цель за ним): прыгает через огонь, а не разворачивается */
+  function passCamp(e, c) { if (e.goal == null || e.phase !== 'go' || sgn(e.goal - e.x) !== sgn(c.x - e.x) || Math.abs(e.goal - c.x) < 4) return false; e.dir = sgn(c.x - e.x) || e.dir; e.idle = 0; if (Math.abs(c.x - e.x) < 4.5 && !e.air) e.jump = true; return true; }
   function fireAhead(e) {
     const A = S.A, W = S.W, y0 = Math.round(e.y), d = e.dir < 0 ? -1 : 1;
     for (let k = 2; k <= 6; k++) { const x = Math.floor(e.x) + d * k; if (x < 1 || x >= W - 1) continue; for (let y = y0 - 5; y <= y0; y++) { if (y < 1) continue; const i = y * W + x; if (A.type[i] === E.FIRE || A.burn[i] !== 0 || A.Tm[i] > 150) return true; } }
@@ -542,14 +557,12 @@ const Life = (function () {
       const nx = x + d; if (nx < 3 || nx >= W - 3) break;
       let ny = null; for (let up = 0; up <= 5; up++) if (freeB(nx, y - up)) { ny = y - up; break; }   /* ступень до 3, выше — перепрыгивают (прыжок ~5 клеток, sim.js) */
       if (ny == null) break;
-      let g = 0; while (g < 14 && ny < S.H - 3 && !ladTop(nx, ny) && !roofCell((ny + 1) * W + nx) && KIND[S.A.type[(ny + 1) * W + nx]] !== K.LIQUID) { ny++; g++; }
+      let g = 0; while (g < 14 && ny < S.H - 3 && !roofCell((ny + 1) * W + nx) && KIND[S.A.type[(ny + 1) * W + nx]] !== K.LIQUID) { ny++; g++; }
       if (g > 12) break;
       x = nx; y = ny; if (sky == null && skyAbove(x, y)) sky = x + .5;
     }
     return { n: k, sky, y };
   }
-  /* верх готовой лестницы: через её узкий ход проходят поверху, как по мостику (sim.js держит так же) */
-  const ladTop = (x, y) => { if (typeof Works === 'undefined') return false; for (const l of Works.ladders) if (l.x === x && l.exitY === y) return true; return false; };
   const walkY = (e, d) => { const w = walk(e, d, 40); return w.y; };   /* на какой высоте упёрся, идя в сторону d */
   /* в яме: под открытым небом, но стены выше роста ступени с обеих сторон — шагов десять, и всё */
   const pitted = (e) => !e.swim && !e.room && !e.z && !inWater(e) && !(HAS() && Houses.where(e)) && walk(e, -1, 12).n + walk(e, 1, 12).n < 12;   /* у стены с открытой другой стороной — не яма */
@@ -569,31 +582,27 @@ const Life = (function () {
     for (let k = 1; k < 90; k++) { const x = cx + pref * k; if (x < 4 || x >= S.W - 4 || (HAS() && Houses.list.some((b) => x >= b.x0 - 3 && x <= b.x0 + b.w + 3))) break; let t = 2; while (t < S.H - 1 && !roofCell(t * S.W + x) && KIND[S.A.type[t * S.W + x]] !== K.LIQUID) t++; if (KIND[S.A.type[t * S.W + x]] === K.LIQUID) continue; if ((fy - k) - (t - 1) <= 0) return pref; }
     return digDir(e, pref); }
   /* шаг лаза: колонна впереди выкапывается на рост человека с запасом и на клетку выше пола; сыпучее над ходом и впереди — подпирают досками */
-  /* сбоку от лестницы не яма: оттуда можно уйти шагов на двенадцать хоть в одну сторону (через верх лестницы — тоже) */
-  function outOK(e, x, y, cx) { const ox = e.x, oy = e.y, ol = e.ladder; e.x = x + .5; e.y = y; Works.ladders.push({ x: cx, exitY: y, tmp: 1 }); const ok = !pitted(e); Works.ladders.pop(); e.x = ox; e.y = oy; e.ladder = ol; return ok; }
+  /* где поставить верхнюю дверь лифта: на поверхности (над ней только небо) выше ног хотя бы на 6 клеток, в 30 колонках
+     в сторону дома или в другую; не в воде, не у домов и не у края, и чтобы оттуда можно было уйти (не дно соседней ямы) */
+  function liftSpot(e, pref) {
+    const hx = homeX(e); if (hx != null) return liftSpotAt(e, Math.floor(hx), 1, Math.round(e.y));   /* наверху — только у дома: вошёл внизу, вышел у себя (нет места у дома — двери нет) */
+    return liftSpotAt(e, Math.floor(e.x), pref, Math.round(e.y));   /* без дома и деревни — прямо над собой */
+  }
+  function liftSpotAt(e, cx, pref, fy) {
+    const W = S.W, ox = e.x, oy = e.y;
+    for (let k = 0; k <= 30; k++) for (const d of k ? [pref, -pref] : [1]) {
+      const x = cx + d * k; if (x < 6 || x > W - 7 || (HAS() && Houses.list.some((b) => x >= b.x0 - 2 && x <= b.x0 + b.w + 2))) continue;
+      let t = 2; while (t < S.H - 2 && !roofCell(t * W + x)) t++; const y = t - 1;
+      if (y > fy - 6 || y < 14 || !freeB(x, y) || KIND[S.A.type[y * W + x]] === K.LIQUID) continue;
+      e.x = x + .5; e.y = y; const ok = !pitted(e); e.x = ox; e.y = oy; if (ok) return { x, y };
+    }
+    return null;
+  }
   function digOutStep(e) {
     const W = S.W, A = S.A, fy = Math.round(e.y), cx = Math.floor(e.x);
     const tx = e.dg.tx;
     if (tx != null ? !underground(e) && (Math.abs(tx - e.x) <= 10 || reach(e, tx)) : skyAbove(cx, fy) && !pitted(e)) return 'done';
     if (++e.dg.n > 160) { e.dg.why = 1; return 'fail'; }
-    if (e.dg.lad) {   /* лестница: держится за неё, выкапывает над головой, поднимается на клетку, перекладины растут */
-      if (e.dg.lid == null && !roofCell((fy + 1) * W + cx)) { e.dg.why = 13; return 'fail'; }   /* под ногами пусто (падает) — лестницу в воздухе не ставят */
-      if (e.dg.lid == null) { const l = Works.newLadder(cx, fy, e.soc); e.dg.lid = l.id; e.ladder = l.id; e.x = cx + .5; }
-      const l = Works.ladderById(e.dg.lid); if (!l) { e.ladder = null; e.dg.why = 9; return 'fail'; }
-      for (let u = 0; u <= 2; u++) for (const d of [e.dg.d, -e.dg.d]) { const x = cx + d, y = fy - u; if (fy <= l.y1 - 3 && x > 2 && x < W - 2 && freeB(x, y) && roofCell((y + 1) * W + x) && skyAbove(x, y) && outOK(e, x, y, cx)) {   /* поднялся, сбоку земля на уровне ног (или на ступеньку-две выше) под открытым небом — сходит */
-        for (let k = 1; k <= u; k++) { const j = (fy - 11 - k) * W + cx; if (A.type[j] !== E.AIR && soft(A.type[j])) S.put(j, E.AIR); }   /* докопать над головой, чтобы влезть на ступеньку */
-        l.exitY = y; l.exitD = d; l.top = Math.min(l.top, y); Works.touch(); e.ladder = null; e.x = x + .5; e.y = y; e.txt = 'Выбрал' + (e.fem ? 'ась' : 'ся') + ' наверх'; return 'done'; } }
-      { /* лестница — только вдоль настоящей стены: камень, земля, песок, металл… Не граница мира (WALL у края — до неба)
-           и не доски (столбы досок из старых сохранений тоже уходят в небо) */
-        const wall = (x) => { if (x <= 1 || x >= W - 2) return false; for (let y = fy - 10; y <= fy - 2; y += 2) { const j = y * W + x, q = A.type[j]; if (q !== E.WALL && q !== E.WOOD && roofCell(j)) return true; } return false; };
-        e.dg.air = wall(cx - 1) || wall(cx + 1) || !skyAbove(cx, fy) ? 0 : (e.dg.air || 0) + 1; if (e.dg.air > 3) { e.dg.why = 11; return 'fail'; } }   /* опасно только под открытым небом без стены: под потолком пещеры лестница упрётся в грунт и прокопает его */
-      if (l.y1 - fy > 80) { e.dg.why = 12; return 'fail'; }   /* выше 80 клеток не строят */
-      const i = (fy - 12) * W + cx, t = A.type[i];
-      if (fy - 14 < 2 || KIND[t] === K.LIQUID || KIND[A.type[(fy - 13) * W + cx]] === K.LIQUID) { e.dg.why = 3; return 'fail'; }
-      if (HAS() && Houses.list.some((b) => cx >= b.x0 - 1 && cx <= b.x0 + b.w)) { e.dg.why = 10; return 'fail'; }   /* над головой дом — не подкапывает */
-      if (t !== E.AIR && KIND[t] !== K.GAS) { if (!(soft(t) || t === E.METAL || t === E.WOOD)) { e.dg.why = 4; return 'fail'; } if (t === E.STONE && rf() < .35) gain(e, 'stone', 1); S.put(i, E.AIR); }
-      e.y = fy - 1; e.x = cx + .5; l.top = Math.min(l.top, fy - 1); Works.touch(); e.txt = 'Строит лестницу наверх'; e.idle = 1; return 'ok';
-    }
     if (e.dg.flat) {   /* дорогу перегородил завал (обломки дерева, ветки, земля) — разобрать перед собой на рост человека и шагнуть */
       const col = cx + e.dg.d; if (col < 4 || col >= W - 4 || (HAS() && Houses.list.some((b) => col >= b.x0 - 1 && col <= b.x0 + b.w + 1))) { e.dg.why = 6; return 'fail'; }
       let wood = 0;
@@ -638,6 +647,8 @@ const Life = (function () {
     else { start(e, 'unmine', 'Разбирает вход старой шахты', 1500, Works.gateX(m) + .5); e.bq = -1; }
     e.mid = m.id; e.dur = 70;
   }
+  const WORKS = new Set(['chop', 'quarry', 'shaft', 'house', 'repair', 'build', 'garden', 'fish', 'dockfish', 'hunt', 'game', 'forage', 'water', 'dockwork', 'dock', 'razb', 'unmine', 'rod', 'job', 'trade', 'planttree']);
+  const LEISURE = new Set(['wander', 'rest', 'explore', 'readwalk', 'chat', 'rps', 'flower', 'bench', 'visit', 'exercise', 'swim', 'stars', 'dance', 'drink', 'read', 'together']);
   const STARVE_SKIP = new Set(['chop', 'quarry', 'shaft', 'house', 'repair', 'build', 'dockwork', 'dock', 'rod', 'arm', 'razb', 'unmine', 'explore', 'wander', 'rest', 'chat', 'together', 'rps']);
   const FOOD_TASKS = new Set(['hunt', 'game', 'fish', 'dockfish', 'forage', 'garden']);
   const JITTER_OK = new Set(['tag', 'play', 'rps', 'fight', 'beast', 'flee', 'dance', 'trick', 'hunt']);   /* здесь развороты — часть дела */
@@ -649,36 +660,18 @@ const Life = (function () {
     const l = walk(e, -1, 40).n, rr2 = walk(e, 1, 40).n, d = l === rr2 ? (rf() < .5 ? -1 : 1) : l > rr2 ? -1 : 1;
     start(e, 'wander', 'Ищет, чем заняться', 240); e.wdir = d; e.dir = d; e.wgo = e.x + d * Math.max(4, Math.min(30, d < 0 ? l : rr2)); e.t2 = 240; emote(e, 'ask', 60);
   }
-  /* стройка лестницы кончилась удачно, но не через «сошёл вбок» (дошёл до дома, вышел под небо) — запомнить выход, чтобы лестницей
-     пользовались другие; низкую (меньше 3 клеток) — убрать */
-  function finishLadder(e) {
-    const l = e.dg && e.dg.lid != null && typeof Works !== 'undefined' && Works.ladderById(e.dg.lid); if (!l || l.exitY != null) return;
-    const fy = Math.round(e.y); if (fy > l.y1 - 3) { Works.removeLadder(l.id); return; }
-    let d = e.dir || 1; for (const q of [d, -d]) if (roofCell((fy + 1) * S.W + l.x + q)) { d = q; break; }
-    l.exitY = Math.min(fy, l.top); l.exitD = d; Works.touch();
-  }
-  /* подъём по лестнице: 0,3 клетки за кадр; наверху сходит на землю в сторону выхода */
-  function climbStep(e) {
-    const l = typeof Works !== 'undefined' && Works.ladderById(e.ladder);
-    if (!l || e.sleep || e.fight) { e.ladder = null; return; }
-    e.x = l.x + .5; e.idle = 1; e.goal = null; e.act = 'dig'; e.at = 3; e.txt = 'Лезет по лестнице'; e.tt = Math.max(e.tt, 30);
-    if (e.ladDown) {   /* слезает вниз (стройка сорвалась): внизу лестницу без выхода убирают */
-      e.txt = 'Слезает по лестнице'; e.cAcc = (e.cAcc || 0) + .3; if (e.cAcc >= 1) { e.cAcc -= 1; e.y = Math.min(l.y1, Math.round(e.y) + 1); }   /* целыми клетками: физика округляет высоту */
-      if (e.y >= l.y1 - .01) { e.ladder = null; e.ladDown = false; e.tt = 0; if (l.exitY == null) Works.removeLadder(l.id); }
-      return;
-    }
-    const stop = l.exitY != null ? l.exitY : l.top;
-    { const hy = Math.round(e.y) - 12, j = hy * S.W + l.x, t = S.A.type[j];   /* в ход насыпало или завалило: мягкое — разгребает, твёрдое — слезает */
-      if (hy > 1 && t !== E.AIR && roofCell(j)) { if (soft(t) || t === E.WOOD) { if (rf() < .25) S.put(j, E.AIR); return; } e.ladDown = true; return; } }
-    e.cAcc = (e.cAcc || 0) + .3; if (e.cAcc >= 1) { e.cAcc -= 1; e.y = Math.max(stop, Math.round(e.y) - 1); }   /* 0,3 клетки за кадр — переставляем целыми клетками (sim.js округляет высоту) */
-    if (e.y <= stop + .01) { const d = l.exitD || 1; e.ladder = null; e.x = l.x + .5 + d; e.y = stop; e.tt = 0; e.dir = d; }
+  /* пройти через дверь-лифт наверх: выходит из верхней двери (проявляется, как у дверей домов). Наверху завалило — дверь бросают */
+  function liftThrough(e, l) {
+    if (!freeAt(l.x2, l.y2) || KIND[S.A.type[l.y2 * S.W + l.x2]] === K.LIQUID) { Works.removeLift(l.id); e.tt = 0; e.dgFail = S.frame; emote(e, 'ask', 60); return false; }
+    Works.useLift(l); e.x = l.x2 + .5; e.y = l.y2; e.vy = 0; e.fy = 0; e.fallTop = null; e.doorT = 16; e.goal = null; e.nav = null; e.tt = 0; e.idle = 1; e.txt = 'Вышел' + (e.fem ? 'а' : '') + ' наверх через дверь';
+    return true;
   }
   /* ---------- охота на зверей и хищники (fauna.js) ---------- */
-  /* дичь в пределах 110 клеток, за которой ещё никто не охотится */
+  /* дичь где угодно на карте (звери-гости выходят с краёв, далеко от деревни), за которой ещё никто не охотится */
   function gamePrey(e) {
     if (typeof Fauna === 'undefined') return null;
     const taken = new Set(); for (const o of S.ents) if (o !== e && o.task === 'hunt' && o.prey != null) taken.add(o.prey);
-    return Fauna.prey(e.x, e.y, 110, taken);
+    return Fauna.prey(e.x, e.y, S.W, taken);
   }
   /* выследить, подкрасться (вдвое медленнее, зверь замечает вдвое ближе), в 12–22 клетках остановиться и стрелять из лука
      с упреждением; не видно цели — подойти ближе; пять промахов или зверь ушёл далеко — бросить. Попал — подойти,
@@ -701,7 +694,7 @@ const Life = (function () {
       return;
     }
     const dx = a.x - e.x, d = Math.abs(dx);
-    if (d > 130 || Math.abs(a.y - e.y) > 30) { e.tt = 0; e.aimAt = null; emote(e, 'down', 50); return; }   /* ушёл далеко */
+    if ((d > 130 && a.flee > 0) || Math.abs(a.y - e.y) > 45 || (a.leaveF && S.frame > a.leaveF && (a.x < 8 || a.x > S.W - 9))) { e.tt = 0; e.aimAt = null; emote(e, 'down', 50); return; }   /* спугнутый удрал далеко или зверь уходит за край */
     if (d > 22 || (e.phase === 'go' && d > 13)) {
       e.phase = 'go'; e.goal = a.x - sgn(dx) * 11; e.spdk *= a.flee > 0 ? 1.2 : .5; e.aimAt = null; if (e.tt < 300) e.tt = 300;
       e.txt = (a.flee > 0 ? 'Гонится за добычей: ' : 'Подкрадывается: ') + nm; return;
@@ -1042,37 +1035,49 @@ const Life = (function () {
     for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const i = (f.y + dy) * S.W + f.x + dx; if (S.A.type[i] === E.LEAF && S.A.aux[i] >= 9 && S.A.aux[i] <= 17) { S.put(i, E.AIR); got = true; } }
     e.hold = { k: 'flower', c: f.c - 9 }; e.holdT = null; e.txt = 'Нюхает цветок'; if (got) emote(e, 'heart', 50);
   }
-  function start(e, id, txt, tt, goal) { if (e.carry != null) dropCarry(e); if (e.kidId != null) dropKid(e); e.sitT = 0; e.restSit = false; e.greet = null; e.greetWait = false; e.rps = null; e.hugT = 0; e.hugWith = null; e.kiss = false; e.dockSit = false; e.aimAt = null; e.prey = null; e.bst = null; e.job = null; if (id !== 'toladder' && id !== 'digout') { e.ladder = null; e.ladDown = false; } e.hurry = false; e.badGraves = null; if (e.grave != null) { const b = byId(e.bt); if (b && b.dragBy === e.id) b.dragBy = null; e.grave = null; } e.fin = null; e.nav = null; e.dur = 0; e.bc = null; e.done = false; e.task = id; e.txt = txt; e.tt = tt; e.goal = goal == null ? null : goal; e.phase = goal == null ? 'do' : 'go'; e.sleep = 0; e.idle = 0; }
+  function start(e, id, txt, tt, goal) { if (e.carry != null) dropCarry(e); if (e.kidId != null) dropKid(e); e.sitT = 0; e.restSit = false; e.greet = null; e.greetWait = false; e.rps = null; e.hugT = 0; e.hugWith = null; e.kiss = false; e.dockSit = false; e.aimAt = null; e.prey = null; e.bst = null; e.job = null; e.hurry = false; e.badGraves = null; if (e.grave != null) { const b = byId(e.bt); if (b && b.dragBy === e.id) b.dragBy = null; e.grave = null; } e.fin = null; e.nav = null; e.dur = 0; e.bc = null; e.done = false; e.task = id; e.txt = txt; e.tt = tt; e.goal = goal == null ? null : goal; e.phase = goal == null ? 'do' : 'go'; e.sleep = 0; e.idle = 0; }
   function pick(e) {
     const tod = S.tod === undefined ? .4 : S.tod, night = tod > .85 || tod < .2, dusk = tod > .7 && tod <= .85, kid = e.age < 14, elder = e.age >= 62;
     const hx = Math.floor(e.x);
+    if (e.fireWait != null && S.frame - e.fireWait < 360) { start(e, 'rest', 'Ждёт, пока прогорит огонь', 200 + rr(120)); return; }   /* путь к цели перекрыл огонь */
+    if (e.noWay && S.frame - e.noWay.f < 30 && Math.abs(e.noWay.x - e.x) < 3 && !night) { start(e, 'gawk', 'Не пройти — думает, как быть', 300 + rr(120)); e.phase = 'do'; return; }   /* только что не смог дойти — не хватается тут же за то же самое (иначе дёргается на месте) */
     /* под землёй, в яме или в провале, откуда пешком до дома не дойти — сначала выбраться (иначе мечется у стены и «тупит») */
     if (!(e.dgFail != null && S.frame - e.dgFail < 900) && e.age >= 6 && roofCell((Math.round(e.y) + 1) * S.W + Math.floor(e.x)) && !e.swim && !e.room && !e.z && !inWater(e) && e.heldBy == null) {
       const hh = HAS() && Town.homeOf(e), sc0 = HAS() && Town.byId(e.soc), tx0 = hh ? hh.b.x0 + hh.b.w / 2 : sc0 ? Town.center(sc0) : null, tx = tx0 != null && isFinite(tx0) ? tx0 : null, ug = underground(e);
       if (ug || pitted(e) || (tx != null && Math.abs(tx - e.x) > 10 && !(HAS() && Houses.where(e)) && !reach(e, tx))) {
         let pref = tx != null ? (sgn(tx - e.x) || 1) : (rf() < .5 ? -1 : 1);
-        if (e.task !== 'exit' && ug) for (const d of [pref, -pref]) { const w = walk(e, d, 90); if (w.sky != null) { start(e, 'exit', 'Выбирается наверх', 1500, w.sky); e.dur = 2; return; } }
-        const flat = !ug && !pitted(e) && tx != null && Math.abs(walkY(e, pref) - e.y) < 3;   /* не яма и не провал — просто завал на пути */
-        if (!flat && typeof Works !== 'undefined') {   /* готовая лестница, до низа которой можно дойти пешком — к ней и наверх */
-          const fy0 = Math.round(e.y); let best = null, bd = 90;
-          for (const l of Works.ladders) { if (l.exitY == null || Math.abs(l.y1 - fy0) > 4) continue; const d = Math.abs(l.x + .5 - e.x); if (d < bd && (d < 2 || walk(e, sgn(l.x + .5 - e.x), Math.ceil(d)).n >= Math.floor(d) - 1)) { bd = d; best = l; } }
-          if (best) { start(e, 'toladder', 'Идёт к лестнице наверх', 900, best.x + .5); e.dur = 2; e.ladUse = best.id; return; }
+        const fy0 = Math.round(e.y);
+        if (typeof Works !== 'undefined') {   /* готовая дверь, до которой можно дойти пешком, — к ней и наверх */
+          let best = null, bd = 90;
+          for (const l of Works.lifts) { if (l.b < 1 || Math.abs(l.y - fy0) > 8) continue; const d = Math.abs(l.x + .5 - e.x); if (d < bd && (d < 2 || walk(e, sgn(l.x + .5 - e.x), Math.ceil(d)).n >= Math.floor(d) - 1)) { bd = d; best = l; } }
+          if (best) { start(e, 'tolift', 'Идёт к двери наверх', 900, best.x + .5); e.dur = 2; e.liftUse = best.id; return; }
         }
+        if (e.task !== 'exit' && ug) for (const d of [pref, -pref]) { const w = walk(e, d, 90); if (w.sky != null) { start(e, 'exit', 'Выбирается наверх', 1500, w.sky); e.dur = 2; return; } }
+        const homeY = tx != null ? (() => { const x = Math.floor(tx); let t = 2; while (t < S.H - 2 && !roofCell(t * S.W + x)) t++; return t - 1; })() : null, low = homeY != null && fy0 - homeY >= 8;   /* заметно ниже земли у дома — это яма или провал */
+        const flat = !ug && !low && !pitted(e) && tx != null && Math.abs(walkY(e, pref) - e.y) < 3;   /* не яма и не провал — просто завал на пути */
         if (flat) { start(e, 'digout', 'Расчищает дорогу', 4000); e.dg = { d: pref, flip: false, shore: null, tx, n: 0, flat }; emote(e, 'alert', 80); return; }
-        /* лестница: под землёй — прямо здесь; в яме или провале — сначала к стене в сторону дома, там вверх */
-        let wn = ug ? 0 : walk(e, pref, 90).n, gx = ug ? e.x : e.x + pref * wn;
-        if (!ug && (gx < 5 || gx > S.W - 6)) { const p2 = -pref, w2 = walk(e, p2, 90).n, g2 = e.x + p2 * w2; if (g2 >= 5 && g2 <= S.W - 6) { pref = p2; wn = w2; gx = g2; } }   /* у края карты стены нет — к другой стороне ямы */
-        start(e, 'digout', 'Строит лестницу наверх', 4000, Math.abs(gx - e.x) > 1 ? gx : null); e.dur = 4000; e.dg = { d: pref, lad: true, flip: false, shore: null, tx, n: 0 }; emote(e, 'alert', 80); return;
+        /* застрял по-настоящему — только если и через 10 с он там же: свежая яма в рыхлой земле оползает, и выйти можно пешком.
+           Первый раз — стоит, ищет глазами, как выбраться */
+        const ta = e.trapAt, again = ta && S.frame - ta.f >= 600 && S.frame - ta.f < 4000 && Math.abs(ta.x - e.x) < 8 && Math.abs(ta.y - e.y) < 6;
+        if (!again) { if (!ta || S.frame - ta.f >= 4000 || Math.abs(ta.x - e.x) >= 8 || Math.abs(ta.y - e.y) >= 6) e.trapAt = { f: S.frame, x: e.x, y: e.y }; start(e, 'gawk', 'Ищет, как выбраться', 240 + rr(180)); e.phase = 'do'; return; }
+        /* дверь — последнее средство: внизу — здесь; наверху — у дома, и выше хотя бы на 10 клеток (с холма вниз двери не ставят — спускаются);
+           у деревни не больше 4 дверей; там, где дверь недавно сломалась или не достроилась, новую не ставят */
+        if (S.ents.some((o) => o !== e && o.task === 'mklift' && Math.abs(o.x - e.x) < 24 && Math.abs(o.y - e.y) < 10)) { start(e, 'gawk', 'Ждёт, пока соседи поставят дверь', 300 + rr(120)); e.phase = 'do'; e.trapAt = { f: S.frame - 600, x: e.x, y: e.y }; return; }   /* рядом уже ставят — подождать и пройти через неё */
+        const sp = typeof Works !== 'undefined' && !(HAS() && Houses.where(e)) && Works.lifts.filter((l) => l.soc === e.soc).length < 4 && !Works.scarNear(e.x, fy0) && liftSpot(e, pref);
+        if (sp && fy0 - sp.y >= 10) {   /* под землёй — здесь (вокруг порода); в яме — у её стены, а не посреди открытого места */
+          let gx = null; if (!ug) { const wn = walk(e, pref, 90).n, g1 = e.x + pref * wn; gx = g1 >= 5 && g1 <= S.W - 6 ? g1 : e.x - pref * walk(e, -pref, 90).n; if (Math.abs(gx - e.x) < 1.5) gx = null; }
+          start(e, 'mklift', 'Ставит дверь наверх', 1400, gx); e.liftUse = null; e.lsp = sp; e.dur = 900; e.liftWhy = ug ? 'ug' : pitted(e) ? 'pit' : 'reach'; e.trapAt = null; emote(e, 'alert', 80); return; }
+        e.trapAt = null;
+        start(e, 'digout', ug ? 'Прокапывает лаз наверх' : 'Прокапывает подъём из провала', 4000); e.dg = { d: tx != null ? digDirHome(e, pref) : digDir(e, pref), flip: false, shore: null, tx, n: 0 }; emote(e, 'alert', 80); return;
       }
     }
     if (loadN(e) > 0 && !inWater(e)) {   /* с добычей — сначала домой, сложить в сундук */
       if (e.task === 'haul' && e.tt > 0) return;   /* уже несёт — не перезапускать (иначе каждый кадр новый путь — мечется на месте) */
-      const hh = HAS() && Town.homeOf(e), sc = HAS() && Town.byId(e.soc), tx = sc && Town.center(sc);
+      const sc = HAS() && Town.byId(e.soc), tx = sc && Town.center(sc), ch = sc && typeof Works !== 'undefined' ? Works.chestFor(sc.id, tx) : null;
       if (!e.hold || e.holdT == null || e.holdT <= 0) { e.hold = { k: 'ore' }; e.holdT = null; }
       e.haulTry = (e.haulTry || 0) + 1;
-      if (e.haulTry > 2 || (!hh && tx == null)) { depositLoad(e); e.haulTry = 0; }   /* дважды не дошёл (застрял) — складывает, где стоит, а не мечется */
-      else if (hh) { goRoom(e, { b: hh.b, r: hh.r, ri: e.home.r }, 'haul', 'Несёт добычу домой в сундук', 2400, 40); return; }   /* в свою комнату через дверь, как спать */
-      else { start(e, 'haul', 'Несёт добычу в общий сундук', 2400, tx); e.dur = 40; return; }
+      if (e.haulTry > 2 || !ch) { depositLoad(e); e.haulTry = 0; }   /* дважды не дошёл (застрял) или сундука нет — складывает, где стоит, а не мечется */
+      else { start(e, 'haul', 'Несёт добычу в общий сундук', 2400, ch.x + .5 + (e.x < ch.x ? -5.5 : 5.5)); e.dur = 100; return; }   /* встаёт сбоку от сундука (он шириной 8 клеток) */
     }
     if (inWater(e) && !night) { const sx = shoreOf(e); if (sx != null) { start(e, 'shore', 'Плывёт к берегу', 1400, sx); e.dur = 2; return; } }   /* оказался в воде без дела (не купается) — сначала на берег */
     if (night && tod > .86 && tod < .93 && !kid && rf() < .08) { start(e, 'stars', 'Смотрит на звёзды', 300 + rr(200)); return; }
@@ -1089,7 +1094,7 @@ const Life = (function () {
       if (r < .85) { start(e, 'play', 'Играет', 160 + rr(200)); return; }
       start(e, 'rest', 'Отдыхает', 120 + rr(120)); return;
     }
-    const mate = byId(e.mate), opts = [['wander', 3], ['rest', elder ? 3 : 1.2]];
+    const mate = byId(e.mate), opts = [['wander', 1.2], ['rest', elder ? 3 : 1.2]];
     /* без общества — идёт искать своих: к ближайшей деревне (её жителю), а если деревень нет — к другому одиночке */
     if (HAS() && e.soc == null && e.age >= 16 && !e.barb) {
       let t = null, td = 400; for (const o of S.ents) { if (o === e || !alive(o) || o.z || o.soc == null) continue; const so = Town.byId(o.soc); if (!so || so.barb) continue; const d = Math.abs(o.x - e.x); if (d < td) { td = d; t = o; } }
@@ -1112,7 +1117,7 @@ const Life = (function () {
       const c = campNear(e), hh = hearth(e); if (hh) opts.push(['hearth', 6, hh]); if (c) { opts.push(['camp', 5]); opts.push(['dance', 2.5]); } else if (!elder && firePlace(e) != null) opts.push(['fire', hh ? 1 : 4]);
     } else {
       if (!elder) { const tr = nearTree(e); if (tr) { const sc = HAS() && Town.byId(e.soc), need = sc && ((sc.want && sc.wood < sc.want.wood) || sc.wood < 20); opts.push(['chop', 2.4 + (need ? 3 : 0), tr]); } }
-      const wt = nearWater(e); if (wt) opts.push(['fish', e.form === 'pirate' ? 4 : 1, wt]);
+      const wt = nearWater(e, 60, 3); if (wt) opts.push(['fish', e.form === 'pirate' ? 4 : 1, wt]);
       if (typeof Works !== 'undefined') { const ds = Works.fishSpot(e); if (ds) opts.push(['dockfish', e.prof === 'fisher' || e.prof === 'pirate' ? 6 : 1.8, ds]); }
       if (typeof Works !== 'undefined' && HAS() && e.prof === 'pirate' && !elder) {
         const sc = Town.byId(e.soc), mine = Works.docks.find((o) => o.soc === e.soc);
@@ -1130,14 +1135,19 @@ const Life = (function () {
     if (HAS() && typeof Combat !== 'undefined' && e.age >= 16 && !e.weapon && !elder) { const sc = Town.byId(e.soc); if (sc && sc.wood >= 3) { const dg = Combat.danger(e); if (dg || rf() < .12) opts.push(['arm', dg ? 8 : .6]); } }
     if (HAS() && e.age >= 16) {
       const sc = Town.byId(e.soc), nm = sc ? Town.members(sc).length : 1;
-      { const db = Houses.list.find((b) => b.soc === e.soc && Houses.damaged(b)); if (db && !elder) opts.push(['repair', e.prof === 'builder' ? 12 : 3, db]); }
+      { let db = null, bd = 1e9; for (const b of Houses.list) if (b.soc === e.soc && Houses.damaged(b)) { const d = Math.abs(b.x0 + b.w / 2 - e.x); if (d < bd) { bd = d; db = b; } } if (db && !elder) opts.push(['repair', e.prof === 'builder' ? 12 : 3, db]); }   /* ближайший повреждённый дом, а не первый по списку (иначе бегает через всю деревню) */
       if (!dusk) {
         opts.push(['explore', .6 + (e.cha || 0) * .8]);
-        if (sc && sc.water < nm * 3) { const w3 = nearWater(e); if (w3) opts.push(['water', sc.water < nm ? 5 : 2.5, w3]); }
+        if (sc && sc.water < nm * 3) { const w3 = nearWater(e, 4, 1, sc.water < nm * 1.5 ? S.W : 80); if (w3) opts.push(['water', sc.water < nm ? 14 : sc.water < nm * 2 ? 6 : 2.5, w3]); }
         if (typeof Works !== 'undefined' && !elder) { const gj = Works.gardenJob(e); if (gj) opts.push(['garden', (e.prof === 'farmer' ? 7 : 0) + (sc && sc.food < nm * 3 ? (sc.food < nm ? 4 : 2) : .5), gj]); }
         if (typeof Works !== 'undefined' && !elder && e.age >= 16 && ((e.seed | 0) % 3 === 0 || e.prof === 'farmer') && !dusk) { const bd = Works.birdNear(e.x, 90); if (bd && !S.ents.some((o) => o.task === 'hunt' && o.bird === bd.id) && (bd.vx > 0 ? bd.x < e.x + 30 : bd.x > e.x - 30)) opts.push(['hunt', sc && sc.food < nm * 3 ? 9 : 5, bd]); }   /* птица ещё не пролетела мимо */
-        if (REAL() && !elder && e.age >= 16 && !opts.some((o) => o[0] === 'game')) { const pr = gamePrey(e); if (pr) opts.push(['game', (sc && sc.food < nm * 3 ? 4 : 1.2) * (typeof Era !== 'undefined' && Era.on && Era.idx === 0 ? 1.6 : 1), pr]); }   /* дичь: в каменном веке — главная еда */
-        if (e.prof === 'mason' && !elder && (!HAS() || Town.deepOK(Town.byId(e.soc)))) opts.push(['shaft', ores().some((o) => Math.abs(o.x - e.x) < 170) && !Works.mines.some((m) => m.soc === e.soc && m.ore && !m.done) ? 7 : nearStone(e) ? 1.2 : 4]);   /* есть залежь — шахтёр идёт к ней охотно */
+        if (REAL() && !elder && e.age >= 16 && !opts.some((o) => o[0] === 'game')) { const pr = gamePrey(e); if (pr) opts.push(['game', (sc && sc.food < nm * 3 ? 10 : 6) * (typeof Era !== 'undefined' && Era.on && Era.idx === 0 ? 1.5 : 1), pr]); }   /* зверь на карте — редкость: охотник находится почти сразу (в каменном веке — главная еда) */
+        const myM = typeof Works !== 'undefined' ? Works.mines.filter((m) => m.soc === e.soc) : [], openM = myM.find((m) => !m.done && !m.dry), stoneRich = sc && (sc.stone || 0) >= 25;
+        if (stoneRich) for (const m of myM) if (!m.done && !S.ents.some((o) => alive(o) && o.sh && o.sh.mine === m.id && (o.task === 'shaft' || o.task === 'climb'))) m.done = true;   /* камня вдоволь — простаивающую шахту бросают (её разберут на брёвна) */
+        if (openM || myM.length < 2) {   /* новую шахту — только если своих меньше двух (иначе копают свою недокопанную) */
+          if (e.prof === 'mason' && !elder && (!HAS() || Town.deepOK(Town.byId(e.soc)))) opts.push(['shaft', ores().some((o) => Math.abs(o.x - e.x) < 170) && !Works.mines.some((m) => m.soc === e.soc && m.ore && !m.done) ? 7 : nearStone(e) ? 1.2 : 4]);   /* есть залежь — шахтёр идёт к ней охотно */
+          if (stoneRich) { const o = opts[opts.length - 1]; if (o && o[0] === 'shaft') o[1] *= .15; }
+        }
         /* громоотвод за деревней: когда у общества есть дом и уже бывали грозы (иногда и просто так) */
         if (typeof Works !== 'undefined' && sc && !elder && nm >= 2 && rf() < .25 && !Works.rods.some((r) => r.soc === sc.id) && (sc.stone >= 3 || sc.bank >= 6) && Houses.list.some((b) => b.soc === sc.id && b.done)) { const rs = Works.rodSite(sc.id, Town.center(sc) || e.x); if (rs) opts.push(['rod', S.stats.lightning ? 6 : .8, rs]); }
       }
@@ -1145,7 +1155,8 @@ const Life = (function () {
       if (st && !elder) opts.push(['house', pr === 'builder' ? 10 : 2.2, st]);
       if (!elder && !dusk) {   /* новая эпоха: старый дом без жильцов разбирают по кускам, брошенную шахту — на балки */
         const ob = Houses.list.find((b) => b.soc === e.soc && b.razb && b.done && !b.ruin); if (ob) opts.push(['razb', pr === 'builder' ? 10 : 3, ob]);
-        if (typeof Works !== 'undefined' && (pr === 'mason' || pr === 'builder' || (e.seed | 0) % 3 === 1)) { const dm = Works.mines.find((m) => (m.soc === e.soc || !Town.byId(m.soc)) && m.done && Math.abs(m.x0 - e.x) < 220 && !S.ents.some((o) => o !== e && alive(o) && ((o.task === 'unmine' && o.mid === m.id) || (o.sh && o.sh.mine === m.id && (o.task === 'shaft' || o.task === 'climb'))))); if (dm) opts.push(['unmine', pr === 'mason' ? 6 : 2.5, dm]); }
+        if (typeof Works !== 'undefined') { const dm = Works.mines.find((m) => (m.soc === e.soc || !Town.byId(m.soc)) && m.done && Math.abs(m.x0 - e.x) < 260 && !S.ents.some((o) => o !== e && alive(o) && ((o.task === 'unmine' && o.mid === m.id) || (o.sh && o.sh.mine === m.id && (o.task === 'shaft' || o.task === 'climb'))))); const sc2 = Town.byId(e.soc);
+          if (dm) opts.push(['unmine', (pr === 'mason' || pr === 'builder' ? 6 : 3) * (sc2 && (sc2.stone || 0) >= 25 ? 2.5 : 1) * (sc2 && (sc2.wood || 0) < 10 ? 2 : 1), dm]); }   /* брошенную шахту разбирает любой взрослый — брёвна крепи в сундук; камня много или дров мало — охотнее */
       }
       if (typeof Flight !== 'undefined') Flight.opts(e, opts, dusk, elder);   /* летательный аппарат: стройка, ремонт, обломки */
       if (!dusk) {
@@ -1159,7 +1170,7 @@ const Life = (function () {
     /* время года и погода меняют привычки: зимой — костры, летом — купание, весной — посадки, в дождь — под крышу */
     { const sea = (typeof Sky !== 'undefined' && Sky.Y) ? Sky.Y.season : 1, wet = S.weather > 0;
       if (sea === 3 && !dusk) { const c = campNear(e), hh = hearth(e); if (hh) opts.push(['hearth', 4, hh]); if (c) opts.push(['camp', 3.5]); else if (!elder && firePlace(e) != null) opts.push(['fire', hh ? .6 : 2.2]); }
-      if (sea === 1 && !dusk && !wet) { const w2 = nearWater(e); if (w2) opts.push(['swim', 3.2, w2]); }
+      if (sea === 1 && !dusk && !wet) { const w2 = nearWater(e, 60, 3); if (w2) opts.push(['swim', 3.2, w2]); }
       if (wet) { const hh = HAS() && Town.homeOf(e); if (hh) opts.push(['shelterH', 6, hh]); else { const hm = homeNear(e); if (hm) opts.push(['shelter', 6, hm]); } }
       for (const o of opts) { if (o[0] === 'chop' && sea === 2) o[1] *= 2.4; if (o[0] === 'fish' && sea === 3) o[1] *= .25; if (o[0] === 'chop' && e.prof === 'lumber') o[1] *= 3.5; if (o[0] === 'fish' && e.prof === 'fisher') o[1] *= 3.5; } }
     if (REAL()) {   /* реализм: сначала выжить. Голоден и есть еда — ест; еды нет — все добывают; замёрз — к теплу */
@@ -1172,7 +1183,7 @@ const Life = (function () {
           for (const o of opts) if (['hunt', 'game', 'fish', 'dockfish', 'garden', 'forage'].includes(o[0])) o[1] *= k;
           if (!kid && !elder && !opts.some((o) => o[0] === 'hunt') && typeof Works !== 'undefined') { const bd = Works.birdNear(e.x, 90); if (bd && !S.ents.some((o) => o.task === 'hunt' && o.bird === bd.id)) opts.push(['hunt', 4 * k, bd]); }   /* голод: охотится каждый взрослый */
           const fg = nearForage(e); if (fg && !opts.some((o) => o[0] === 'forage')) opts.push(['forage', 2 * k, fg]);
-          if (!opts.some((o) => o[0] === 'fish')) { const wt = nearWater(e); if (wt) opts.push(['fish', 1.5 * k, wt]); }
+          if (!opts.some((o) => o[0] === 'fish')) { const wt = nearWater(e, 60, 3); if (wt) opts.push(['fish', 1.5 * k, wt]); }
           /* голод уже ранит: работа подождёт; добыть еду рядом нечем — идёт искать её подальше (не рубит дрова до смерти) */
           if (h > 1.2) {
             for (const o of opts) if (STARVE_SKIP.has(o[0])) o[1] *= .1;
@@ -1189,11 +1200,21 @@ const Life = (function () {
     if (typeof Era !== 'undefined' && Era.on) for (let k = opts.length - 1; k >= 0; k--) if (!Era.ok(opts[k][0])) opts.splice(k, 1);   /* кампания: чего ещё не придумали в эту эпоху */
     if (!opts.length) opts.push(['wander', 1]);
     if (e.preg) for (const o of opts) if (['chop', 'quarry', 'shaft', 'house', 'repair', 'dockwork', 'dock', 'arm', 'explore', 'build', 'rod', 'game'].includes(o[0])) o[1] *= .15;
+    /* рабочая смена: начатое дело держится 45–90 с (то же дело — в 6 раз охотнее, прогулки и посиделки — в 5 раз реже),
+       а не «рубит — гуляет — болтает — рыбачит» каждые 10 с. Нужды (еда, холод, сон, помощь) стоят выше и смену прерывают */
+    { const sc1 = HAS() && e.soc != null && Town.byId(e.soc), nm1 = sc1 ? Town.members(sc1).length : 1, dry = sc1 && (sc1.water || 0) < nm1 * 1.5, hungry = sc1 && (sc1.food || 0) < nm1 * 1.5;
+      if (dry || hungry) {   /* в деревне кончаются вода или еда — смену бросают, сначала нужды */
+        if (e.shift && !(dry && e.shift.k === 'water') && !(hungry && FOOD_TASKS.has(e.shift.k))) e.shift = null;
+        for (const o of opts) { if (dry && o[0] === 'water') o[1] *= 2.5; if (hungry && FOOD_TASKS.has(o[0])) o[1] *= 2; }
+      }
+      if (e.shift && S.frame < e.shift.until && !dusk) for (const o of opts) { if (o[0] === e.shift.k) o[1] *= 6; else if (LEISURE.has(o[0])) o[1] *= .2; } }
+    if (e.noWay && S.frame - e.noWay.f < 3600) for (const o of opts) if (o[0] === e.noWay.k) o[1] *= .08;   /* минуту назад не смог дойти до этого дела — пока за него не берётся (не ходит кругами) */
     if (typeof Persona !== 'undefined') Persona.weigh(e, opts);   /* характер: трудяга, лентяй, любопытный, заботливый… */
     let tot = 0; for (const o of opts) tot += o[1]; let r = rf() * tot, ch = opts[0];
     for (const o of opts) { r -= o[1]; if (r <= 0) { ch = o; break; } }
+    if (WORKS.has(ch[0]) && !(e.shift && e.shift.k === ch[0] && S.frame < e.shift.until)) e.shift = { k: ch[0], until: S.frame + 2700 + rr(2700) };
     switch (ch[0]) {
-      case 'wander': { start(e, 'wander', elder ? 'Гуляет с тростью' : 'Гуляет', 400 + rr(500)); let l = 0, r = 0; for (const o of S.ents) if (o !== e && alive(o) && Math.abs(o.x - e.x) < 50) { if (o.x < e.x) l++; else r++; } e.wdir = rf() < .3 ? (rf() < .5 ? -1 : 1) : l === r ? (rf() < .5 ? -1 : 1) : l > r ? 1 : -1; e.wgo = e.x + e.wdir * (elder ? 18 + rr(25) : 30 + rr(60)); e.dir = e.wdir; e.t2 = 60 + rr(120); break; }   /* гуляет — уходит в одну сторону (чаще туда, где меньше народу), а не топчется взад-вперёд */
+      case 'wander': { start(e, 'wander', elder ? 'Гуляет с тростью' : 'Гуляет', 400 + rr(500)); let l = 0, r = 0; for (const o of S.ents) if (o !== e && alive(o) && Math.abs(o.x - e.x) < 50) { if (o.x < e.x) l++; else r++; } e.wdir = rf() < .3 ? (rf() < .5 ? -1 : 1) : l === r ? (rf() < .5 ? -1 : 1) : l > r ? 1 : -1; { const hx = homeX(e); if (hx != null && Math.abs(hx - e.x) > 50) e.wdir = sgn(hx - e.x); }   /* далеко от дома — гуляет в его сторону */ e.wgo = e.x + e.wdir * (elder ? 18 + rr(25) : 30 + rr(60)); e.dir = e.wdir; e.t2 = 60 + rr(120); break; }   /* гуляет — уходит в одну сторону (чаще туда, где меньше народу), а не топчется взад-вперёд */
       case 'seek': { const t = ch[2]; start(e, 'seek', t.soc != null ? 'Идёт к людям «' + ((Town.byId(t.soc) || {}).name || '') + '»' : 'Ищет, к кому прибиться', 1200, t.x + (e.x < t.x ? -6 : 6)); break; }
       case 'readwalk': start(e, 'readwalk', 'Гуляет и читает книгу', 350 + rr(450)); e.rdSit = rf() < .35; if (e.rdSit) e.txt = 'Сел' + (e.fem ? 'а' : '') + ' почитать книгу'; e.t2 = 0; e.page = 0; e.fin = () => { e.smart = (e.smart || 0) + .15; }; e.phase = 'do'; break;
       case 'rest': start(e, 'rest', 'Отдыхает', 150 + rr(200)); e.restSit = rf() < .6; if (e.restSit) e.txt = 'Сидит на земле, отдыхает'; break;
@@ -1251,13 +1272,13 @@ const Life = (function () {
       }
       case 'rod': { const rs = ch[2]; start(e, 'rod', 'Идёт ставить громоотвод', 1500, rs.x + (e.x < rs.x ? -1.5 : 1.5)); e.dur = 260;
         e.fin = () => { const sc = Town.byId(e.soc); if (!sc || Works.rods.some((r) => r.soc === sc.id)) return; if (Works.buildRod(sc.id, rs.x)) { if (sc.stone >= 3) sc.stone -= 3; else sc.bank = Math.max(0, sc.bank - 6); Town.note(e.name + (e.fem ? ' поставила' : ' поставил') + ' громоотвод за деревней', sc); emote(e, 'spark', 100); } }; break; }
-      case 'water': { const w = ch[2]; start(e, 'water', 'Идёт за водой', 900, w.x); e.dur = 140; e.fin = () => { if (REAL()) { let n = 0; const W2 = S.W; for (let dx = -3; dx <= 3 && n < 2; dx++) for (let y = Math.round(e.y) - 4; y <= Math.round(e.y) + 6 && n < 2; y++) { const i = y * W2 + Math.floor(e.x) + dx; if (S.A.type[i] === E.WATER) { S.put(i, E.AIR); n++; } } if (!n) { emote(e, 'down', 50); return; } } gain(e, 'water', 5); emote(e, 'note', 60); }; break; }   /* реализм: воду черпают из водоёма */
+      case 'water': { const w = ch[2]; start(e, 'water', 'Идёт за водой', 900, w.x); e.dur = 140; e.fin = () => { let n = 3; if (REAL()) { n = 0; const W2 = S.W; for (let dx = -7; dx <= 7 && n < 3; dx++) for (let y = Math.round(e.y) - 6; y <= Math.round(e.y) + 14 && n < 3; y++) { const i = y * W2 + Math.floor(e.x) + dx; if (S.A.type[i] === E.WATER) { S.put(i, E.AIR); n++; } } if (!n) { emote(e, 'down', 50); e.noWay = { f: S.frame, x: e.x, k: 'water' }; return; } } gain(e, 'water', REAL() ? n * 3 : 9); emote(e, 'note', 60); }; break; }   /* реализм: воду черпают из водоёма */
       case 'forage': { const l = ch[2]; start(e, 'forage', 'Собирает съедобные травы', 900, l.x + (e.x < l.x ? -1 : 1)); e.dur = 220;
         e.fin = () => { if (!REAL()) { gain(e, 'food', 4); emote(e, 'meat', 70); return; }   /* реализм: срывает настоящие растения рядом — еда по числу сорванного */
           const A = S.A, W2 = S.W; let n = 0; for (let dx = -4; dx <= 4 && n < 8; dx++) for (let y = l.y - 4; y <= l.y + 2 && n < 8; y++) { const i = y * W2 + l.x + dx; if (A.type[i] === E.LEAF && A.aux[i] >= 6 && A.aux[i] <= 17) { S.put(i, E.AIR); n++; } }
           if (n) { gain(e, 'food', Math.ceil(n / 3)); emote(e, 'meat', 70); } else emote(e, 'down', 50); }; break; }
       case 'shaft': {
-        const mine = typeof Works !== 'undefined' ? Works.mineNear(e.soc, e.x) : null;
+        let mine = null; if (typeof Works !== 'undefined') { let bd = 1e9; for (const m of Works.mines) if (m.soc === e.soc && !m.done && !m.dry && m.steps.length && m.steps.length < 70) { const d = Math.abs(m.x0 - e.x); if (d < bd) { bd = d; mine = m; } } }   /* своя недокопанная — где бы ни была, а не новая рядом */
         if (mine && !mine.done && mine.steps.length && mine.steps.length < 70) { const end = mine.steps[mine.steps.length - 1]; start(e, 'shaft', 'Спускается в шахту', 1600, end[0] + .5); e.dur = 3000; e.sh = { x0: mine.x0, dir: mine.dir, steps: 0, max: 8 + rr(16), mine: mine.id, per: mine.per || 6, ore: mine.ore, tx: mine.tx, ty: mine.ty }; }
         else {
           /* место под шахту — только у подножия склона: склон поднимается на 6+ за 6 клеток и на 16+ за 12, ход идёт в холм, не под домами */
@@ -1275,7 +1296,7 @@ const Life = (function () {
       case 'dockwork': { const o = ch[2]; start(e, 'dockwork', 'Строит причал', 900, o.x0 + .5); e.dur = 700; e.did = o.id; break; }
       case 'dockfish': { const ds = ch[2]; start(e, 'fish', 'Идёт рыбачить на причал', 1200, ds.x); e.dur = 480; e.wx = ds.wx; e.dockSit = !!ds.edge; break; }
       case 'exercise': start(e, 'exercise', 'Делает зарядку', 200 + rr(80)); break;
-      case 'eat': { const hh = HAS() && Town.homeOf(e), hr = hearth(e); if (hr) goRoom(e, hr, 'eat', 'Обедает', 900, 260); else if (hh) goRoom(e, { b: hh.b, r: hh.r, ri: e.home.r }, 'eat', 'Ест дома', 900, 260); else { start(e, 'eat', 'Перекусывает', 240); e.dur = 240; } e.food = mealKind(e, !!(hr || hh)); e.fin = () => { if (!eatNow(e)) { emote(e, 'down', 70); e.txt = 'Нечего есть'; } }; break; }
+      case 'eat': { const far = e.noWay && e.noWay.k === 'eat' && S.frame - e.noWay.f < 3600, hh = !far && HAS() && Town.homeOf(e), hr = !far && hearth(e); if (hr) goRoom(e, hr, 'eat', 'Обедает', 900, 260); else if (hh) goRoom(e, { b: hh.b, r: hh.r, ri: e.home.r }, 'eat', 'Ест дома', 900, 260); else { start(e, 'eat', 'Перекусывает', 240); e.dur = 240; } e.food = mealKind(e, !!(hr || hh)); e.fin = () => { if (!eatNow(e)) { emote(e, 'down', 70); e.txt = 'Нечего есть'; } }; break; }
       case 'visit': { const o = ch[2], hh = Town.homeOf(o); goRoom(e, { b: hh.b, r: hh.r, ri: o.home.r }, 'visit', 'В гостях у ' + o.name, 1200, 300 + rr(200)); e.fin = () => { e.rel[o.id] = (e.rel[o.id] || 0) + .7; o.rel[e.id] = (o.rel[e.id] || 0) + .4; emote(e, 'heart', 70); }; break; }
       case 'dance': { const c = campNear(e); start(e, 'dance', 'Танцует у костра', 600, campSeat(e, c)); e.dspot = e.goal; e.dur = 260 + rr(160); e.fin = () => { for (const o of S.ents) if (o !== e && alive(o) && o.task === 'dance' && Math.abs(o.x - e.x) < 20) e.rel[o.id] = (e.rel[o.id] || 0) + .4; }; break; }
       case 'stars': start(e, 'stars', 'Смотрит на звёзды', 300 + rr(200)); break;
@@ -1339,7 +1360,7 @@ const Life = (function () {
       if (e.blockF != null && S.frame - e.blockF < 3 && sgn(e.goal - e.x) === e.blockD) { e.blockF = null; e.gx = e.x; e.gy = e.y; e.gt = 400; if (e.task === 'sleep' && e.room) e.homeBad = S.frame; }   /* путь к цели закрыт постройкой — сразу как «не дойти» */
       if (e.gx == null || Math.abs(e.x - e.gx) > 2 || Math.abs(e.y - e.gy) > 2) { e.gx = e.x; e.gy = e.y; e.gt = 0; }
       else if (++e.gt % 80 === 0 && e.gt < 400 && !e.air) e.jump = true;   /* упёрся — пробует перепрыгнуть */
-      else if (e.gt > 400) { e.gx = null; e.goal = null; e.nav = null; emote(e, 'ask', 70); if (e.task === 'bury' && e.grave != null) { rerouteGrave(e); return; } if (e.task === 'heal') { e.cantReach = e.healT; e.hurry = false; } if (e.task === 'sleep') { if (e.sleepAt != null) { (e.badSleep = (e.badSleep || []).filter((b) => S.frame - b.f < 38000)).push({ x: e.sleepAt, f: S.frame }); e.sleepAt = null; } e.phase = 'do'; e.sleep = 1; e.txt = 'Спит где пришлось'; } else e.tt = 0; return; }   /* до ночлега не дойти — запомнил и в другие ночи туда не идёт */
+      else if (e.gt > 400) { e.gx = null; e.goal = null; e.nav = null; emote(e, 'ask', 70); e.noWay = { f: S.frame, x: e.x, k: e.task }; e.shift = null; if (e.task === 'bury' && e.grave != null) { rerouteGrave(e); return; } if (e.task === 'heal') { e.cantReach = e.healT; e.hurry = false; } if (e.task === 'sleep') { if (e.sleepAt != null) { (e.badSleep = (e.badSleep || []).filter((b) => S.frame - b.f < 38000)).push({ x: e.sleepAt, f: S.frame }); e.sleepAt = null; } e.phase = 'do'; e.sleep = 1; e.txt = 'Спит где пришлось'; } else e.tt = 0; return; }   /* до ночлега не дойти — запомнил и в другие ночи туда не идёт */
     } else e.gx = null;
     if (e.task === 'shore' && e.phase === 'go' && e.goal != null && !e.swim && !inWater(e) && Math.abs(e.goal - e.x) < 6) e.goal = e.x;   /* уже на суше у берега — дальше не протискивается */
     if (e.goal != null && e.phase === 'go' && navStep(e)) return;
@@ -1349,15 +1370,15 @@ const Life = (function () {
     }
     switch (e.task) {
       case 'wander': if (e.wdir == null) { e.wdir = e.dir || 1; e.wgo = e.x + e.wdir * 40; }
-        if (--e.t2 <= 0) { e.t2 = 60 + rr(170); e.idle = rf() < .22 ? 1 : 0; e.dir = rf() < .08 ? -e.wdir : e.wdir; }   /* иногда постоит, оглянется — и дальше в ту же сторону */
-        if (e.wgo != null && sgn(e.wgo - e.x) !== e.wdir) { e.wdir = -e.wdir; e.wgo = e.x + e.wdir * (25 + rr(50)); e.idle = 1; e.dir = e.wdir; e.t2 = 50 + rr(70); }   /* дошёл куда хотел — постоял и обратно */
-        if ((e.cliffF != null && S.frame - e.cliffF < 2) || (e.blockF != null && S.frame - e.blockF < 2)) { e.cliffF = e.blockF = null; e.wdir = e.dir; e.wgo = e.x + e.wdir * (25 + rr(50)); e.t2 = 60 + rr(100); }   /* обрыв или постройка — поворачивает всерьёз, а не тычется в край */
-        if (e.x < 8 && e.dir < 0 || e.x > S.W - 9 && e.dir > 0 || (e.bump | 0) > 40) { e.dir = e.wdir = -e.dir; e.wgo = e.x + e.wdir * (25 + rr(50)); e.bump = 0; e.t2 = 80 + rr(80); }   /* у края мира или упёрся — поворачивает */ if (!e.trick && !e.preg && e.age >= 5 && e.age < 45 && rf() < .002) trick(e); break;
+        if (--e.t2 <= 0) { e.t2 = 90 + rr(170); e.idle = rf() < .25 ? 1 : 0; e.dir = e.wdir; }   /* иногда постоит — и дальше в ту же сторону, без разворотов на ходу */
+        if (e.wgo != null && sgn(e.wgo - e.x) !== e.wdir) { e.wgo = null; e.idle = 1; e.t2 = 9999; e.tt = Math.min(e.tt, 150 + rr(150)); e.txt = 'Остановил' + (e.fem ? 'ась' : 'ся') + ', смотрит вокруг'; }   /* дошёл куда хотел — стоит, смотрит, потом новое дело (а не обратно) */
+        if ((e.cliffF != null && S.frame - e.cliffF < 2) || (e.blockF != null && S.frame - e.blockF < 2) || e.x < 8 && e.dir < 0 || e.x > S.W - 9 && e.dir > 0 || (e.bump | 0) > 40) {   /* обрыв, постройка, край мира — останавливается и потом берёт другое дело, а не ходит маятником между двумя преградами */
+          e.cliffF = e.blockF = null; e.bump = 0; e.wgo = null; e.idle = 1; e.t2 = 9999; e.tt = Math.min(e.tt, 60 + rr(90)); e.txt = 'Дальше не пройти — стоит, думает'; } if (!e.trick && !e.preg && e.age >= 5 && e.age < 45 && rf() < .002) trick(e); break;
       case 'readwalk': if (e.page > 0) e.page--; if (e.rdSit) { e.idle = 1; if (rf() < .006) e.page = 18; break; }
         if (--e.t2 <= 0) { e.t2 = 80 + rr(160); e.idle = rf() < .35 ? 1 : 0; if (!e.idle && rf() < .4) e.dir = -e.dir; if (e.idle) e.page = 18; }
         e.spdk *= .5; break;   /* бредёт медленно, иногда останавливается и перелистывает */
       case 'rest': e.idle = 1; break;
-      case 'play': if (--e.t2 <= 0) { e.t2 = 30 + rr(80); e.dir = rf() < .5 ? -1 : 1; e.idle = 0; if (rf() < .25) e.jump = true; if (rf() < .25) emote(e, 'note', 70); } if (!e.trick && e.age >= 4 && rf() < .005) trick(e); break;
+      case 'play': if (--e.t2 <= 0) { e.t2 = 70 + rr(130); e.dir = rf() < .35 ? -e.dir : e.dir; e.idle = rf() < .25 ? 1 : 0; if (rf() < .25) e.jump = true; if (rf() < .25) emote(e, 'note', 70); } if (!e.trick && e.age >= 4 && rf() < .005) trick(e); break;
       case 'follow': { const p = byId(e.par); if (!alive(p)) { e.tt = 0; break; } const d = p.x - e.x; if (Math.abs(d) > 4) { face(e, d); e.idle = 0; } else e.idle = 1; break; }
       case 'together': { const p = byId(e.mate); if (!alive(p)) { e.tt = 0; break; }
         if (e.hugT > 0) { e.idle = 1; e.dir = sgn(p.x - e.x) || e.dir; break; }   /* обнимаются — стоят на месте лицом друг к другу */
@@ -1438,7 +1459,14 @@ const Life = (function () {
         if (e.tt === 1) { const got = Works.bedDo(e.job); if (got) { e.hold = { k: 'veg', c: got }; e.holdT = 500; if (HAS()) { gain(e, 'food', 5); Town.earn(e, e.prof === 'farmer' ? 2 : 1); } emote(e, 'meat', 80); } }
       } break;
       case 'flee': e.idle = 0; break;
-      case 'toladder': if (e.phase === 'do') { const l = typeof Works !== 'undefined' && Works.ladderById(e.ladUse); if (l && Math.abs(l.x + .5 - e.x) < 2.5) { e.ladder = l.id; e.x = l.x + .5; e.tt = 2000; e.txt = 'Лезет по лестнице'; } else e.tt = 0; } break;   /* убегает от зверя (направление задано в beastThink) */
+      case 'tolift': if (e.phase === 'do') { const l = Works.liftById(e.liftUse); if (l && l.b >= 1 && Math.abs(l.x + .5 - e.x) < 2) liftThrough(e, l); else e.tt = 0; } break;
+      case 'mklift': if (e.phase === 'do') {   /* ставит дверь: стучит, дверь проступает; готова — проходит первым */
+        if (e.liftUse == null) { if (!e.lsp || Math.round(e.y) - 6 < e.lsp.y) { e.tt = 0; break; } e.liftUse = Works.newLift(Math.floor(e.x), Math.round(e.y), e.lsp.x, e.lsp.y, e.soc).id; }   /* пришёл к стене — ставит */
+        const l = Works.liftById(e.liftUse); if (!l) { Works.scar(e.x, Math.round(e.y)); e.dgFail = S.frame; e.tt = 0; break; }   /* дверь сломалась на стройке — это место пока обходят */
+        e.idle = 1; e.act = 'dig'; e.at = 3; e.x = l.x + .5; l.b = Math.min(1, l.b + 1 / 360); if (S.frame % 20 === 0) Works.touch();
+        if (l.b >= 1 && liftThrough(e, l)) { emote(e, 'spark', 80); plog(e, (e.fem ? 'Поставила' : 'Поставил') + ' дверь из подземелья к дому');
+          const sc = HAS() && Town.byId(e.soc); if (sc && !sc.lifted) { sc.lifted = 1; Town.note('Первая дверь из подземелья у «' + sc.name + '»: вошёл внизу — вышел у дома. Поставил' + (e.fem ? 'а' : '') + ': ' + e.name, sc, true); } }
+      } break;   /* убегает от зверя (направление задано в beastThink) */
       case 'beast': beastFight(e); break;
       case 'hunt': {
         if (e.prey != null) { gameHunt(e); break; }   /* охота на зверя (fauna.js) */
@@ -1521,9 +1549,13 @@ const Life = (function () {
       } break;
       case 'digout': if (e.phase === 'do') {
         e.idle = 1; e.act = 'dig'; e.at = 3; if (e.dg) e.dir = e.dg.d;
-        if (e.tt % 16 === 0 && e.dg) { const q = digOutStep(e); if (q === 'done') { finishLadder(e); e.tt = 1; e.dg = null; e.ladder = null; emote(e, 'spark', 80); } else if (q === 'fail') { e.tt = 1; e.dgWhy = e.dg.why; { const l = e.dg.lid != null && typeof Works !== 'undefined' && Works.ladderById(e.dg.lid); if (l && l.exitY == null) { if (e.y < l.y1 - .5) { e.ladder = l.id; e.ladDown = true; e.task = 'toladder'; e.phase = 'do'; e.tt = 2000; } else { Works.removeLadder(l.id); e.ladder = null; } } else e.ladder = null; } e.dg = null; e.dgFail = S.frame;   /* сорвалось на высоте — слезает вниз по своей лестнице */   /* недостроенная лестница без выхода — убирают */ emote(e, 'ask', 80); } }
+        if (e.tt % 16 === 0 && e.dg) { const q = digOutStep(e); if (q === 'done') { e.tt = 1; e.dg = null; emote(e, 'spark', 80); } else if (q === 'fail') { e.tt = 1; e.dgWhy = e.dg.why; e.dg = null; e.dgFail = S.frame; emote(e, 'ask', 80); } }
       } break;
-      case 'haul': if (e.phase === 'do') { e.idle = 1; e.act = 'dig'; e.at = 2; if (e.tt === 1 || e.tt === 2) { depositLoad(e); e.tt = 1; } } break;   /* у дома: складывает в сундук */
+      case 'haul': if (e.phase === 'do') {   /* у сундука: открывает крышку, наклоняется, кладёт ношу, крышка закрывается */
+        e.idle = 1; const ch = typeof Works !== 'undefined' && Works.chests.find((c) => c.soc === e.soc);
+        if (ch) { e.dir = sgn(ch.x + .5 - e.x) || e.dir; if (e.load && !(ch.open > 0 && ch.side === sgn(e.x - ch.x - .5))) Works.openChest(ch, sgn(e.x - ch.x - .5) || 1); else if (e.load && ch.open < 30) ch.open = 30; }
+        if (e.load) { e.act = 'seed'; e.at = 2; e.txt = ch ? 'Открыл' + (e.fem ? 'а' : '') + ' сундук — складывает' : 'Складывает добычу'; if (e.tt <= 30) { depositLoad(e); e.txt = 'Закрывает сундук'; } }
+      } break;   /* у дома: складывает в сундук */
       case 'quarry': if (e.phase === 'do') {
         e.idle = 1; face(e, e.tx - e.x); e.act = 'dig'; e.at = 3;
         if (e.tt === 1) { const A = S.A; let n = 0; for (let dx = -1; dx <= 1; dx++) for (let y = e.ty; y <= e.ty + 2; y++) { const i = y * W + e.tx + dx; if (A.type[i] === E.STONE && n < 5) { S.put(i, E.AIR); n++; } } if (n) { gain(e, 'stone', REAL() ? n : n + 2); if (HAS()) Town.earn(e, 2); emote(e, 'money', 70); } }   /* в реализме — ровно сколько выбили */
@@ -1535,7 +1567,7 @@ const Life = (function () {
         if (e.tt % 40 === 0) { const sc = Town.byId(e.soc); if (sc && (sc.wood > 0 || sc.bank >= 2)) { if (Houses.repair(b, e.prof === 'builder' ? 2 : 1)) { if (sc.wood > 0) sc.wood--; else sc.bank -= 2; } } else { e.txt = 'Нет дерева на ремонт'; e.tt = Math.min(e.tt, 2); } }
       } break;
       case 'water': case 'forage': if (e.phase === 'do') { e.idle = 1; e.act = e.task === 'water' ? 'fish' : 'dig'; e.at = 3; } break;
-      case 'explore': case 'gawk': if (e.phase === 'do') { e.idle = rf() < .97 ? 1 : 0; if (rf() < .01) e.dir = -e.dir; if (rf() < .006) emote(e, e.task === 'gawk' ? 'ask' : 'spark', 70); } break;
+      case 'explore': case 'gawk': if (e.phase === 'do') { e.idle = 1; if (rf() < .005) e.dir = -e.dir; if (rf() < .006) emote(e, e.task === 'gawk' ? 'ask' : 'spark', 70); } break;
       case 'shaft': if (e.phase === 'do') {
         e.idle = 1; e.act = 'dig'; e.at = 3; e.dir = e.sh.dir;
         if (e.tt % 18 === 0) { const ok = e.sh.steps < e.sh.max && shaftStep(e); if (!ok) { if (e.load) e.hold = { k: 'ore' }; if (e.sh.why != null && e.sh.why !== 'full' && e.sh.mine) { const mm = Works.mines.find((q) => q.id === e.sh.mine); if (mm) mm.done = true; } const x0 = e.sh.x0; start(e, 'climb', 'Выбирается из шахты', 1200, x0); e.dur = 2; emote(e, 'note', 80); } }
@@ -1633,11 +1665,12 @@ const Life = (function () {
       }
     }
     if (e.sleep) return;
+    { const c = S.camps.find((q) => Math.abs(q.x - e.x) < 9 && Math.abs(q.y - e.y) < 6); if (c && passCamp(e, c)) return; }   /* идёт мимо костра к цели — прыгает через него */
     const near = hotCol(cx - 1, fy) ? -1 : hotCol(cx + 1, fy) ? 1 : 0;
     if (near) { e.dir = -near; e.idle = 0; e.fear = Math.max(e.fear || 0, 4); return; }
     if (e.idle) return;
     if (hotCol(cx + e.dir * 2, fy) || hotCol(cx + e.dir * 3, fy)) {
-      if (e.goal != null && sgn(e.goal - e.x) === e.dir && Math.abs(e.goal - e.x) > 3) { e.tt = Math.min(e.tt, 30); e.goal = null; e.nav = null; }   /* цель за огнём — передумал */
+      if (e.goal != null && sgn(e.goal - e.x) === e.dir && Math.abs(e.goal - e.x) > 3) { e.tt = Math.min(e.tt, 30); e.goal = null; e.nav = null; e.fireWait = S.frame; }   /* цель за огнём — передумал, ждёт, пока прогорит */
       if (e.task === 'camp') e.idle = 1; else e.dir = -e.dir;
     }
   }
@@ -1682,7 +1715,6 @@ const Life = (function () {
     }
     if (typeof Combat !== 'undefined' && Combat.think(e, S)) { if (e.doorT > 0) e.doorT--; return; }   /* бой важнее любых дел */
     if (beastThink(e)) return;   /* медведь или лев рядом: отбиваться или бежать */
-    if (e.ladder != null && e.task !== 'digout') { climbStep(e); return; }   /* лезет по лестнице */
     /* пара: рождение ребёнка */
     /* беременность: живот растёт ~40 с, потом рождается ребёнок рядом с мамой */
     if (e.preg) {
@@ -1702,11 +1734,14 @@ const Life = (function () {
     if ((S.frame + e.id) % 10 === 0 && !(e.fear > 0) && !e.sleep && e.carriedBy == null && e.heldBy == null) { const fx = fireNear(e); if (fx != null) { e.fear = 70; e.dir = e.x >= fx ? 1 : -1; e.tt = Math.min(e.tt, 1); e.sitT = 0; if (rf() < .5) emote(e, 'alert', 60); e.txt = 'Убегает от огня'; } }
     run(e);
     if (e.task !== 'fire' && !e.room && !e.air && e.carriedBy == null && e.heldBy == null && !e.sleep) for (const c of S.camps) {   /* к горящему костру ближе 5,5 клетки не подходят — отходят */
-      if (Math.abs(e.x - c.x) < 6.5 && Math.abs(e.y - c.y) < 6) { e.dir = sgn(e.x - c.x) || 1; e.idle = 0; if (e.goal != null && Math.abs(e.goal - c.x) < 6.5) { e.goal = null; e.nav = null; e.tt = Math.min(e.tt, 1); } break; }
+      if (Math.abs(e.x - c.x) < 6.5 && Math.abs(e.y - c.y) < 6) { if (passCamp(e, c)) break; e.dir = sgn(e.x - c.x) || 1; e.idle = 0; if (e.goal != null && Math.abs(e.goal - c.x) < 6.5) { e.goal = null; e.nav = null; e.tt = Math.min(e.tt, 1); } break; }
     }
     if (!e.idle && !e.air && !e.swim && !(e.burn > 0) && !(e.fear > 0) && fireAhead(e)) {   /* огонь впереди: в пламя не идёт */
-      if (e.goal != null && e.phase === 'go') { e.tt = 0; e.goal = null; e.nav = null; emote(e, 'alert', 50); } else e.dir = -e.dir;
-      e.idle = 1;
+      const c = S.camps.find((q) => Math.abs(q.x - e.x) < 9 && Math.abs(q.y - e.y) < 6);
+      if (!(c && passCamp(e, c))) {   /* костёр по пути — перепрыгивает; настоящий пожар — ждёт, пока прогорит (не перевыбирает дело каждый кадр) */
+        if (e.goal != null && e.phase === 'go') { e.tt = 0; e.goal = null; e.nav = null; e.fireWait = S.frame; emote(e, 'alert', 50); } else e.dir = -e.dir;
+        e.idle = 1;
+      }
     }
     if (e.trick) { if (++e.trick.t >= e.trick.n || e.fight || e.sleep) e.trick = null; else if (e.trick.k !== 'flip') e.idle = 0; }
     avoidFire(e);
@@ -1745,7 +1780,7 @@ const Life = (function () {
     if (typeof Works !== 'undefined') Works.step(S);
     if (typeof Flight !== 'undefined') Flight.step(S);
     if (typeof Fauna !== 'undefined') Fauna.step(S);   /* животные */
-    if (S.frame % 600 === 123 && typeof Works !== 'undefined' && Works.ladders.length) for (const l of Works.ladders.slice()) if ((l.exitY == null || !roofCell((l.y1 + 1) * S.W + l.x)) && !S.ents.some((o) => (o.dg && o.dg.lid === l.id) || o.ladder === l.id)) Works.removeLadder(l.id);   /* брошенная недостроенная или висящая в воздухе (низ ни на чём не стоит) */
+    if (S.frame % 600 === 123 && typeof Works !== 'undefined' && Works.lifts.length) for (const l of Works.lifts.slice()) if (l.b < 1 && !S.ents.some((o) => o.task === 'mklift' && o.liftUse === l.id)) Works.removeLift(l.id);   /* брошенная недостроенная дверь */
     if (typeof Drama !== 'undefined') Drama.step(S);
     if (typeof Persona !== 'undefined') Persona.step(S);   /* характер, детство, свидания, серенады, тоска */   /* сцены: сход, поединок, дань, соперники, месть */
     if (S.frame % 120 === 11) for (const c of S.camps) { const cx = Math.floor(c.x); for (let dy = -3; dy <= 0; dy++) for (let dx = -11; dx <= 11; dx++) { if (Math.abs(dx) < 2) continue; const j = (c.y + dy) * S.W + cx + dx; if (GRASS.has(S.A.type[j])) S.put(j, E.AIR); } }   /* у костра траву вытоптали */

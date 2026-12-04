@@ -444,6 +444,14 @@ input[type=range]::-moz-range-track{background:linear-gradient(90deg,#a83540,var
 /* плашка слежки над сценой */
 .follow{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:13;display:flex;align-items:center;gap:8px;padding:5px 12px 5px 6px;border-radius:20px;font-weight:800;color:var(--text);background:linear-gradient(var(--pl1),var(--pl2));box-shadow:0 0 0 2px var(--au1),0 0 0 4px var(--ink),0 6px 10px rgba(0,0,0,.4)}
 .follow em{font-style:normal;color:var(--muted);margin-left:4px}
+/* метка на жителе: кнопка в карточке и плашка у края экрана, когда он за краем */
+.pbtn.mark{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
+.pbtn.mark .mk{width:8px;height:8px;background:#ffd23c;transform:rotate(45deg);box-shadow:0 0 0 2px rgba(20,16,28,.9)}
+.pbtn.mark.on{background:linear-gradient(#ffd23c,#d9a524);color:#2a1a10}
+.pbtn.mark.on .mk{background:#fff6c8}
+.markedge{position:absolute;z-index:12;transform:translate(-50%,-50%);display:flex;align-items:center;gap:6px;padding:4px 10px 4px 5px;border-radius:18px;font-weight:800;color:var(--text);background:linear-gradient(var(--pl1),var(--pl2));box-shadow:0 0 0 2px #ffd23c,0 0 0 4px var(--ink),0 5px 10px rgba(0,0,0,.4);pointer-events:auto}
+.markedge .rf{width:22px;height:22px}
+.markedge .ar{display:block;width:0;height:0;border-top:6px solid transparent;border-bottom:6px solid transparent;border-left:9px solid #ffd23c;margin-left:2px}
 /* ручка шторки */
 .pgrip{position:absolute;left:50%;top:6px;width:46px;height:5px;margin-left:-23px;border-radius:3px;background:var(--line2);opacity:.8}
 
@@ -465,7 +473,7 @@ input[type=range]::-moz-range-track{background:linear-gradient(90deg,#a83540,var
   .ptab span{font-size:13px}
   .pframe .pbig{width:64px;height:64px}
   .pname{font-size:18px}
-  .pnav .pbtn.gold{margin-left:0}
+  .pnav .pbtn.gold,.pnav .pbtn.mark{margin-left:0}
 }
 
 /* режим «Рука»: кнопки приближения сбоку сцены */
@@ -990,3 +998,6 @@ html.mui #modal .phead>span{padding:0 6px!important;max-width:calc(100% - 46px)}
 @keyframes tkin{0%{opacity:0;transform:translate(-50%,8px)}8%{opacity:1;transform:translate(-50%,0)}84%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-5px)}}
 /* ползунок чуть выше — строка летописи под ним */
 .panbar{bottom:calc(30px + env(safe-area-inset-bottom))!important}
+
+/* сколько игровых лет прошло — правый верхний угол */
+.playclock{position:absolute;right:10px;top:calc(var(--hudh,74px) + 8px);z-index:7;padding:3px 9px;border-radius:9px;font-size:12px;font-weight:800;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:#f4ead8;background:rgba(36,20,40,.72);box-shadow:0 0 0 1px rgba(232,192,104,.45);pointer-events:auto;user-select:none}

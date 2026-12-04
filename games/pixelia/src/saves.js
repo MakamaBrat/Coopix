@@ -36,7 +36,7 @@ const SaveKit = (function () {
     for (const p of all) { if (p.id == null) continue; const o = {}; for (const k in p) { if (k.charCodeAt(0) === 95 || PDROP.has(k)) continue; const y = plain(p[k], foreign, [p]); if (y !== undefined) o[k] = y; } people.push(o); }
     const live = S.ents.filter((e) => !e.dying && !e.z && e.name).length;
     return {
-      v: V, mode: mode(), W: S.W, H: S.H, frame: S.frame, real: !!S.realism, weather: S.weather | 0, wind: S.wind | 0, day: Sky.day, time: Sky.time,
+      v: V, mode: mode(), W: S.W, H: S.H, frame: S.frame, frame0: S.frame0 | 0, real: !!S.realism, weather: S.weather | 0, wind: S.wind | 0, day: Sky.day, time: Sky.time,
       sim: S.pack(), ents: S.ents.filter((e) => e.id != null && !e.barbDead).map((e) => e.id), people, life: { nextId: L.nextId },
       camps: plain(S.camps, null, []), homes: plain(S.homes, null, []), graves: plain(S.graves, null, []),
       town: plain(Town.exportState(), foreignT, []), houses: plain(Houses.exportState(), null, []), works: plain(Works.exportState(), null, []),
@@ -50,7 +50,7 @@ const SaveKit = (function () {
     Flight.clear(); Town.clear(); Houses.clear(); Works.clear(); if (typeof Era !== 'undefined') Era.stop();
     S.unpack(d.sim, S.W, S.H);   /* клетки; заодно очищает людей, костры, могилы */
     const kx = S.W / (d.W || S.W), ky = S.H / (d.H || S.H), sx = (v) => v * kx, sy = (v) => Math.round(v * ky);
-    S.frame = d.frame | 0; S.realism = !!d.real; S.weather = d.weather | 0; S.wind = d.wind | 0;
+    S.frame = d.frame | 0; S.frame0 = d.frame0 != null ? d.frame0 | 0 : (typeof Era !== 'undefined' && d.era && d.era.t0 != null ? d.era.t0 | 0 : 0); S.realism = !!d.real; S.weather = d.weather | 0; S.wind = d.wind | 0;
     if (typeof Sky !== 'undefined' && Sky.set) Sky.set({ day: d.day | 0, time: +d.time || .3 });
     const people = d.people || [], byId = new Map();
     for (const p of people) {

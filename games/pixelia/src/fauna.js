@@ -22,15 +22,15 @@ const Fauna = (function () {
     fox: { n: 'Лиса', va: 'лису', h: 'Быстрая и осторожная.', mv: 'walk', sp: .32, sc: 1, fd: 16, meat: 3 },
     frog: { n: 'Лягушка', va: 'лягушку', h: 'Прыгает и плавает.', mv: 'hop', sp: .5, sc: 1, swim: true, fd: 8, meat: 1 },
     bird: { n: 'Птичка', va: 'птичку', h: 'Летает, садится на землю и деревья, клюёт.', mv: 'fly', sp: .55, sc: 1, face: -1, peck: true, fd: 12, meat: 1 },
-    panda: { n: 'Панда', va: 'панду', h: 'Неспешная, много сидит.', mv: 'walk', sp: .11, sc: 2, lazy: true },
+    panda: { n: 'Панда', va: 'панду', h: 'Неспешная, много сидит.', mv: 'walk', sp: .11, sc: 2, lazy: true , meat: 6 },
     turtle: { n: 'Черепаха', va: 'черепаху', h: 'Медленная, хорошо плавает.', mv: 'walk', sp: .05, sc: 1, face: -1, swim: true, fd: 6, hide: true, meat: 4 },
     rabbit: { n: 'Кролик', va: 'кролика', h: 'Прыгает, пугливый.', mv: 'hop', sp: .6, sc: 1, shy: true, fd: 22, meat: 3 },
     pigeon: { n: 'Голубь', va: 'голубя', h: 'Летает стайкой с другими, клюёт.', mv: 'fly', sp: .45, sc: 1, peck: true, fd: 10, meat: 2 },
     chick: { n: 'Цыплёнок', va: 'цыплёнка', h: 'Семенит и клюёт.', mv: 'walk', sp: .16, sc: 1, face: -1, peck: true, fd: 6, meat: 2 },
     lion: { n: 'Лев', va: 'льва', h: 'Царь зверей: гуляет и подолгу лежит.', mv: 'walk', sp: .24, sc: 2, lazy: true, meat: 10, beast: { hp: 100, bite: 20, n: 'лев' } },
     bear: { n: 'Медведь', va: 'медведя', h: 'Большой и сильный, плавает.', mv: 'walk', sp: .16, sc: 2, swim: true, meat: 12, beast: { hp: 120, bite: 24, n: 'медведь' } },
-    penguin: { n: 'Пингвин', va: 'пингвина', h: 'Ходит вразвалку и отлично плавает.', mv: 'walk', sp: .09, sc: 1, swim: true, waddle: true, fd: 5 },
-    elephant: { n: 'Слон', va: 'слона', h: 'Огромный и спокойный.', mv: 'walk', sp: .12, sc: 2, hp: 150 },
+    penguin: { n: 'Пингвин', va: 'пингвина', h: 'Ходит вразвалку и отлично плавает.', mv: 'walk', sp: .09, sc: 1, swim: true, waddle: true, fd: 5 , meat: 3 },
+    elephant: { n: 'Слон', va: 'слона', h: 'Огромный и спокойный.', mv: 'walk', sp: .12, sc: 2, hp: 150 , meat: 20 },
     owl: { n: 'Сова', va: 'сову', h: 'Днём спит, ночью летает.', mv: 'fly', sp: .4, sc: 1, night: true, fd: 10 }
   };
   const MAX = 150, MAX_DEAD = 60, DAY = 14400;   /* DAY — кадров в игровых сутках (примерно) */
@@ -84,6 +84,23 @@ const Fauna = (function () {
   function shrink(g, f) { const h = g.length, w = g[0].length, H2 = Math.max(4, Math.round(h * f)), W2 = Math.max(4, Math.round(w * f)), o = [];
     for (let j = 0; j < H2; j++) { const row = []; for (let i = 0; i < W2; i++) { const p = g[Math.min(h - 1, Math.floor((j + .5) / f))][Math.min(w - 1, Math.floor((i + .5) / f))]; row.push(p && p.slice()); } o.push(row); }
     return o; }
+  /* раскрытые крылья по бокам (летит): ph -1 — взмах вверх, 0 — в стороны, 1 — вниз. Цвет — бок самой птицы, кончики темнее.
+     Рисунок шире на размах и выше на подъём крыла; тело — внизу по центру (выравнивание по низу, как у остальных кадров) */
+  function wings(g, ph) {
+    const h = g.length, w = g[0].length, L = Math.max(4, Math.round(w * .7)), U = Math.ceil(L * .9) + 2, s = Math.floor(h * .3);
+    const side = (j) => { for (let i = 0; i < w; i++) if (g[j][i]) return g[j][i]; return [120, 90, 60]; };
+    const c0 = side(Math.min(h - 1, s + 2)), dk = (p, k) => p.map((v) => Math.max(0, Math.min(255, Math.round(v * k))));
+    const o = []; for (let j = 0; j < h + U; j++) o.push(new Array(w + 2 * L).fill(null));
+    for (let k = 1; k <= L; k++) {   /* крыло: у плеча толщиной 4, к кончику 1; верхний край светлее, снизу — тёмная бахрома перьев */
+      const f = (k - 1) / Math.max(1, L - 1), th = Math.max(1, Math.round(4 - 3 * f)), dy = ph < 0 ? -Math.round(k * .7) : ph > 0 ? Math.round(k * .6) : Math.round(f * f * 1.5);
+      const y0 = U + s + dy;
+      for (let t = 0; t < th; t++) { const yy = y0 + t; if (yy < 0 || yy >= h + U) continue;
+        const col = t === 0 ? dk(c0, 1.12) : t === th - 1 && th > 1 ? dk(c0, k % 2 ? .62 : .78) : k > L - 2 ? dk(c0, .8) : c0;
+        o[yy][L - k] = col.slice(); o[yy][L + w - 1 + k] = col.slice(); }
+    }
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (g[j][i]) o[j + U][i + L] = g[j][i].slice();   /* тело поверх корней крыльев */
+    return o;
+  }
   function frames(k, g0) {
     const K = KINDS[k], h = g0.length, H = h + 2, fr = h >= 8 ? 2 : 1, E = eyes(g0), mid = Math.floor(h * .45);
     const P = (g) => toCanvas(pad(g, H)), f = {};
@@ -92,7 +109,8 @@ const Fauna = (function () {
     if (K.waddle) f.walk = [P(sway(g0, mid, 1)), f.idle, P(sway(g0, mid, -1)), f.idle];
     else { const b = stretch(g0, mid); f.walk = [P(paw(g0, -1, fr)), P(b), P(paw(g0, 1, fr)), P(b)]; }
     f.crouch = f.sit; f.air = P(noFeet(stretch(g0, mid)));
-    f.fly = [P(noFeet(stretch(g0, Math.floor(h * .35)))), P(noFeet(g0)), P(noFeet(squash(g0, Math.floor(h * .35)))), P(noFeet(g0))];
+    f.fly = K.mv === 'fly' ? [-1, 0, 1, 0].map((ph) => toCanvas(wings(noFeet(g0), ph)))   /* птицы — машут крыльями */
+      : [P(noFeet(stretch(g0, Math.floor(h * .35)))), P(noFeet(g0)), P(noFeet(squash(g0, Math.floor(h * .35)))), P(noFeet(g0))];
     f.peck = P(squash(squash(g0, mid), Math.max(1, mid - 2)));
     f.dead = toCanvas(pad(deadOf(g0), Math.max(H, g0[0].length + 1)));
     f.w = g0[0].length; f.H = H; f.h = h;
@@ -307,7 +325,7 @@ const Fauna = (function () {
   function prey(x, y, R, taken) {
     let best = null, bd = R;
     for (const a of list) { const K = KINDS[a.k]; if (a.dead || a.baby || !K.meat || K.beast || a.st === 'fly' || a.sub > 0 || (taken && taken.has(a.id))) continue;
-      const d = Math.abs(a.x - x); if (d < bd && Math.abs(a.y - y) < 25) { bd = d; best = a; } }
+      const d = Math.abs(a.x - x); if (d < bd && Math.abs(a.y - y) < 40) { bd = d; best = a; } }
     return best;
   }
   /* рана: стрела, удар. Убит — запоминаем, кто убил (by — id человека); хищник отвечает обидчику, слабый убегает */

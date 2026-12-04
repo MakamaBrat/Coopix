@@ -8,10 +8,51 @@
 const Works = (function () {
   const mines = [], docks = [], rods = [];
   /* лестницы из пещер и ям: x — колонна, y1 — низ (ноги внизу), top — до куда поднята, exitY/exitD — где и куда сходят наверху */
-  const ladders = [];
-  function newLadder(x, y1, soc) { const l = { id: nextId++, x, y1, top: y1, exitY: null, exitD: 1, soc }; ladders.push(l); ver++; return l; }
-  const ladderById = (id) => ladders.find((l) => l.id === id) || null;
-  function removeLadder(id) { const k = ladders.findIndex((l) => l.id === id); if (k >= 0) { ladders.splice(k, 1); ver++; } }
+  /* двери-лифты из пещер, ям и шахт: пара дверей «в задней стене» мира, как между этажами домов. Внизу — x, y (где ноги),
+     наверху — x2, y2. b — готовность нижней двери (0..1, пока строят), open — сколько кадров ещё открыты */
+  const lifts = [];
+  function newLift(x, y, x2, y2, soc) { if (lifts.length >= 16) lifts.shift(); const l = { id: nextId++, x, y, x2, y2, soc, b: 0, open: 0 }; lifts.push(l); ver++; return l; }   /* больше 16 — самая старая разбирается */
+  const liftById = (id) => lifts.find((l) => l.id === id) || null;
+  function removeLift(id) { const k = lifts.findIndex((l) => l.id === id); if (k >= 0) { lifts.splice(k, 1); ver++; } }
+  function useLift(l) { l.open = 26; ver++; }
+  /* дверь ломается: земля под ней ушла (взрыв, обвал, подкоп), её засыпало, залило водой или лавой, она горит. Раз в полсекунды */
+  function liftBroken(x, y) {
+    const W = S.W, A = S.A; if (x < 1 || x >= W - 1 || y < 13 || y >= S.H - 2) return 'край';
+    if (!solid((y + 1) * W + x)) return 'земля ушла из-под неё';
+    let fill = 0; for (let k = 0; k < 12; k++) { const i = (y - k) * W + x, t = A.type[i]; if (t === E.FIRE || A.burn[i] !== 0 || t === E.LAVA) return 'сгорела'; if (KIND[t] === K.LIQUID && k < 6) return 'её залило'; if (solid(i)) fill++; }
+    return fill >= 6 ? 'её завалило' : null;
+  }
+  /* где двери ломались: 2 минуты там новые не ставят (не в сохранении) */
+  const scars = [];
+  function scar(x, y) { scars.push({ x, y, f: S.frame }); if (scars.length > 30) scars.shift(); }
+  const scarNear = (x, y) => scars.some((c) => S.frame - c.f < 7200 && Math.abs(c.x - x) < 14 && Math.abs(c.y - y) < 14);
+  function breakLift(l, why) {
+    scar(l.x, l.y); removeLift(l.id); const W = S.W;
+    for (const [x, y] of [[l.x, l.y], [l.x2, l.y2]]) { const i = y * W + x; if (x > 0 && x < W - 1 && S.A.type[i] === E.AIR && solid((y + 1) * W + x)) S.put(i, why === 'сгорела' ? E.ASH : E.WOOD); }   /* обломки двери */
+    if (typeof Town !== 'undefined' && Town.note && l.b >= 1) Town.note('Дверь из подземелья сломана: ' + why, Town.byId ? Town.byId(l.soc) : null);
+  }
+  /* общий сундук деревни: стоит на ровной земле у середины деревни (не у стен домов). open — сколько кадров ещё открыт */
+  const chests = [];
+  const grnd = (i) => solid(i) && S.A.type[i] !== E.LEAF && !(S.A.type[i] === E.WOOD && S.A.aux[i] !== 0);   /* грунт, а не листва и не ствол дерева */
+  const chestOK = (x, y) => x > 3 && x < S.W - 4 && grnd((y + 1) * S.W + x) && !solid(y * S.W + x) && KIND[S.A.type[y * S.W + x]] !== K.LIQUID;
+  function chestSpot(cx, loose) {
+    const W = S.W, hs = typeof Houses !== 'undefined' ? Houses.list : [];
+    const open = (x, y) => { for (let dx = -4; dx <= 4; dx++) for (let dy = 0; dy <= 6; dy++) if (S.A.type[(y - dy) * W + x + dx] !== E.AIR) return false; return true; };   /* перед сундуком ни куста, ни травы — его видно */
+    for (let k = 0; k <= 50; k++) for (const d of k ? [1, -1] : [1]) {
+      const x = Math.round(cx) + d * k; if (x < 6 || x > W - 7 || hs.some((b) => x >= b.x0 - 3 && x <= b.x0 + b.w + 2)) continue;
+      let g = 3; while (g < S.H - 2 && !grnd(g * W + x)) g++; const y = g - 1;
+      if (y < 4 || !grnd(g * W + x - 1) || !grnd(g * W + x + 1) || solid(y * W + x - 1) || solid(y * W + x + 1) || KIND[S.A.type[y * W + x]] === K.LIQUID || (!loose && !open(x, y))) continue;
+      return { x, y };
+    }
+    return loose ? null : chestSpot(cx, true);
+  }
+  function chestFor(soc, cx) {
+    let c = chests.find((o) => o.soc === soc); if (c && chestOK(c.x, c.y)) return c;
+    const sp = cx != null && isFinite(cx) ? chestSpot(cx) : null; if (!sp) return c && chestOK(c.x, c.y) ? c : null;
+    if (c) { c.x = sp.x; c.y = sp.y; } else { c = { soc, x: sp.x, y: sp.y, open: 0 }; chests.push(c); }
+    ver++; return c;
+  }
+  function openChest(c, side) { if (!(c.open > 0) || c.side !== side) ver++; c.open = 70; c.side = side; }
   let S = null, nextId = 1, ver = 0;
   const img = (k) => (typeof Houses !== 'undefined' && Houses.img) ? Houses.img(k) : null;
   /* ---------- шахты ---------- */
@@ -42,6 +83,26 @@ const Works = (function () {
         if (m.brk[q] || (q % 5 !== 2 && q % 7 !== 5)) return;
         if (solid(y * W + x) || solid((y + 1) * W + x)) return;
         m.brk[q] = 1; ver++; dropWood(x, y - (q % 5 === 2 ? 2 : 10), (Math.random() - .5) * .4, 0);
+      });
+    }
+  }
+  /* вода в шахте: стоит у рамы входа или льётся через неё (накопительно) — вход рушится, шахта пропадает, доски всплывают;
+     к балке или фонарю хода (3+ клетки) — их срывает. Раз в полсекунды */
+  function minesFlood() {
+    const W = S.W, wetN = (x0, x1, y0, y1) => { let n = 0; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { if (x < 1 || x >= W - 1 || y < 1 || y >= S.H - 1) continue; if (KIND[S.A.type[y * W + x]] === K.LIQUID) n++; } return n; };
+    for (let k = mines.length - 1; k >= 0; k--) {
+      const m = mines[k], gx = gateX(m);
+      m.wet = (m.wet || 0) * .7 + wetN(gx - 3, gx + 3, m.g - 12, m.g - 1);   /* вода стоит у входа или течёт в шахту через него — копится */
+      if (m.wet >= 10) {
+        for (let n = 0; n < 7; n++) dropWood(gx - 3 + n, m.g - 2 - ((n * 5) % 9), (Math.random() - .5) * .8, -Math.random() * .4);
+        m.steps.forEach(([x, y], q) => { if ((q % 5 === 2 || q % 7 === 5) && !(m.brk && m.brk[q])) dropWood(x, y - 2, (Math.random() - .5) * .4, -.2); });
+        mines.splice(k, 1); ver++; if (typeof Town !== 'undefined' && Town.note) Town.note('Шахту затопило: крепь обрушилась', Town.byId(m.soc)); continue;
+      }
+      if (!m.brk) m.brk = {};
+      m.steps.forEach(([x, y], q) => {
+        if (m.brk[q] || (q % 5 !== 2 && q % 7 !== 5)) return;
+        if (wetN(x - 1, x + 1, y - 12, y) < 3) return;
+        m.brk[q] = 1; ver++; dropWood(x, y - (q % 5 === 2 ? 2 : 10), (Math.random() - .5) * .4, -.2);
       });
     }
   }
@@ -232,9 +293,11 @@ const Works = (function () {
   function rodFor(x) { S = S || Sim; let best = null, bd = ROD_R; for (const r of rods) { const d = Math.abs(r.x - x); if (d < bd && S.A.type[(r.g - ROD_H) * S.W + r.x] === E.METAL) { bd = d; best = r; } } return best; }
   /* причал жив, пока настил в основном цел */
   function step(sim) {
-    S = sim; for (const r of rods) if (r.hit > 0) r.hit--;
+    S = sim; for (const r of rods) if (r.hit > 0) r.hit--; for (const l of lifts) if (l.open > 0 && --l.open === 0) ver++; for (const c of chests) if (c.open > 0 && --c.open === 0) ver++;
+    if (S.frame % 30 === 7) for (let k = lifts.length - 1; k >= 0; k--) { const l = lifts[k]; if (l.b < 1) continue; const w = liftBroken(l.x, l.y) || liftBroken(l.x2, l.y2); if (w) breakLift(l, w); }   /* недостроенную (на ней работают) не проверяем */
     /* громоотвод держится, пока под ним земля и шест цел: иначе всё, что выше разрыва, падает и заваливается вбок */
     if (S.frame % 6 === 3) { gravesFire(); minesFire(); }
+    if (S.frame % 30 === 19) minesFlood();
     if (S.frame % 6 === 0) for (let k = rods.length - 1; k >= 0; k--) {
       const r = rods[k], W = S.W; let gn = 0; for (let dx = -1; dx <= 1; dx++) for (let dy = 0; dy <= 1; dy++) if (solid((r.g + dy) * W + r.x + dx)) gn++;
       const grounded = solid(r.g * W + r.x) && gn >= 3;   /* как у домов: держится только на настоящей почве, а не на одной клетке в воздухе */
@@ -416,19 +479,31 @@ const Works = (function () {
     for (const o of docks) { if (!o.done) continue; const k = (Math.random() * 4) | 0, x = deckX(o, o.len - 2 - k), d = Math.abs(x - e.x); if (d < bd) { bd = d; best = { x: x + .5, wx: deckX(o, o.len + 2), dock: o, edge: k === 0 }; } }
     return best;
   }
-  function clear() { ladders.length = 0; mines.length = 0; docks.length = 0; rods.length = 0; gardens.length = 0; birds.length = 0; arrows.length = 0; ver++; }
+  function clear() { chests.length = 0; lifts.length = 0; mines.length = 0; docks.length = 0; rods.length = 0; gardens.length = 0; birds.length = 0; arrows.length = 0; ver++; }
   /* ---------- рисование ---------- */
   const draw1 = (c, k, x, y, flip) => { const im = img(k); if (!im || !im.complete || !im.width) return null; if (flip) { c.save(); c.translate(Math.round(x) + im.width, Math.round(y)); c.scale(-1, 1); c.drawImage(im, 0, 0); c.restore(); } else c.drawImage(im, Math.round(x), Math.round(y)); return im; };
   /* за миром (слой домов): балки и фонари в шахте, сваи причала, рама входа, ворот, вагонетка */
   function drawBg(c, T) {
     drawGraves(c);
-    /* лестницы: две жерди и перекладины через клетку */
-    for (const l of ladders) {
-      const x = l.x * 2, yt = (l.top - 11) * 2, yb = (l.y1 + 1) * 2; if (yb - yt < 4) continue;
-      c.fillStyle = '#4a2e18'; c.fillRect(x - 1, yt, 1, yb - yt); c.fillRect(x + 2, yt, 1, yb - yt);
-      c.fillStyle = '#8a5a32'; for (let y = yb - 3; y >= yt; y -= 4) c.fillRect(x - 1, y, 4, 1);
-      c.fillStyle = '#b07a48'; for (let y = yb - 3; y >= yt; y -= 4) c.fillRect(x, y, 2, 1);
-    }
+    /* общий сундук: открыт — тёмное нутро и поднятая крышка */
+    { const im = img('chest'); if (im && im.complete && im.width) for (const ch of chests) { const dx = Math.round(ch.x * 2 + 1 - im.width / 2), dy = (ch.y + 1) * 2 - im.height; c.drawImage(im, dx, dy);
+      if (ch.open > 0) {   /* открыт (вид спереди): над ящиком — откинутая крышка изнанкой к нам на всю ширину (чуть сужается — перспектива),
+           между ними — тёмное нутро, в нём запасы: камень, дерево, еда */
+        const w = im.width;
+        c.fillStyle = '#1c0f08'; c.fillRect(dx + 1, dy - 1, w - 2, 3);
+        const G = ['#8a8a92', '#8a5a30', '#d86a3a', '#a2a0a8', '#e8b040', '#6e4424']; for (let k = 0; k < w - 4; k += 2) { c.fillStyle = G[(k * 7 + ch.x) % G.length]; c.fillRect(dx + 2 + k, dy, 2, 1); }
+        c.fillStyle = '#2a1608'; c.fillRect(dx, dy - 8, w, 7);   /* кромка крышки */
+        c.fillStyle = '#6a4024'; c.fillRect(dx + 1, dy - 7, w - 2, 5); c.fillStyle = '#7e4e2c'; c.fillRect(dx + 2, dy - 6, w - 4, 3);   /* изнанка крышки */
+        c.fillStyle = '#9a9aa4'; c.fillRect(dx + 3, dy - 7, 1, 5); c.fillRect(dx + w - 4, dy - 7, 1, 5);   /* железные полосы */
+        c.fillStyle = '#e0b848'; c.fillRect(dx + (w >> 1) - 1, dy - 3, 2, 2);   /* замок */
+      } } }
+    /* двери-лифты: та же дверь, что между этажами домов; недостроенная проступает, открытая — тёмный проём */
+    { const ek = typeof Era !== 'undefined' && Era.on ? Era.idx : 2, k = ek <= 1 ? 'door_stone' : ek >= 3 ? 'm_door' : 'door';   /* по эпохе: каменная арка, деревянная, городская */
+      for (const l of lifts) for (const [x, y, a] of [[l.x, l.y, l.b], [l.x2, l.y2, l.b >= 1 ? 1 : 0]]) {
+        if (a <= 0) continue; const op = l.open > 0 && a >= 1 && k !== 'm_door', di = img(op ? k + '_open' : k) || img(k); if (!di || !di.complete || !di.width) continue;
+        const dx = Math.round(x * 2 + 1 - di.width / 2), dy = (y + 1) * 2 - di.height;
+        c.globalAlpha = a < 1 ? .25 + .5 * a : 1; c.drawImage(di, dx, dy); c.globalAlpha = 1;
+        if (l.open > 0 && !op) { c.fillStyle = '#1c1620'; c.fillRect(dx + 3, dy + 3, di.width - 6, di.height - 4); } } }
     for (const m of mines) {
       m.steps.forEach(([x, y], k) => {
         if (m.brk && m.brk[k]) return;
@@ -521,7 +596,7 @@ const Works = (function () {
   }
   /* свет фонарей в шахтах ночью */
   function lights(fn, night) { for (const r of rods) if (r.hit > 0) fn(r.x, r.g - ROD_H, 1.6 * r.hit / 30, 1.5 * r.hit / 30, 1 * r.hit / 30); if (night < .05) return; for (const m of mines) m.steps.forEach(([x, y], k) => { if (k % 7 === 5) fn(x, y - 10, .8 * night, .6 * night, .3 * night); }); for (const m of mines) fn(m.x0 + m.dir * 3, m.g - 10, .6 * night, .45 * night, .2 * night); }
-  function exportState() { return { mines, docks, rods, gardens, ladders, nextId, birdId }; }
-  function importState(d) { for (const [L, k] of [[mines, 'mines'], [docks, 'docks'], [rods, 'rods'], [gardens, 'gardens'], [ladders, 'ladders']]) { L.length = 0; for (const o of d[k] || []) L.push(o); } birds.length = 0; arrows.length = 0; nextId = d.nextId || 1; birdId = d.birdId || 1; ver++; graveSig = ''; }
-  return { ladders, newLadder, ladderById, removeLadder, touch: () => { ver++; }, beamsLeft, takeBeam, removeMine, gateX, aim, exportState, importState, gardens, gardenJob, bedOf, bedDo, CROP_RU, birds, birdNear, birdById, takeBird, shoot, mines, docks, rods, benches, benchNear, rodSite, buildRod, rodFor, mineNear, newMine, addStep, findShore, newDock, buildDock, fishSpot, shootAt, step, clear, drawBg, drawFg, lights, get ver() { return ver; } };
+  function exportState() { return { mines, docks, rods, gardens, lifts, chests, nextId, birdId }; }
+  function importState(d) { for (const [L, k] of [[mines, 'mines'], [docks, 'docks'], [rods, 'rods'], [gardens, 'gardens'], [lifts, 'lifts'], [chests, 'chests']]) { L.length = 0; for (const o of d[k] || []) L.push(o); } birds.length = 0; arrows.length = 0; nextId = d.nextId || 1; birdId = d.birdId || 1; ver++; graveSig = ''; }
+  return { scar, scarNear, blastLifts: (cx, cy, R) => { for (const l of lifts.slice()) for (const [x, y] of [[l.x, l.y], [l.x2, l.y2]]) if (Math.hypot(x - cx, y - 6 - cy) < R + 4) { breakLift(l, 'взрыв'); break; } }, chests, chestFor, openChest, lifts, newLift, liftById, removeLift, useLift, touch: () => { ver++; }, beamsLeft, takeBeam, removeMine, gateX, aim, exportState, importState, gardens, gardenJob, bedOf, bedDo, CROP_RU, birds, birdNear, birdById, takeBird, shoot, mines, docks, rods, benches, benchNear, rodSite, buildRod, rodFor, mineNear, newMine, addStep, findShore, newDock, buildDock, fishSpot, shootAt, step, clear, drawBg, drawFg, lights, get ver() { return ver; } };
 })();

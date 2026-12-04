@@ -26,7 +26,7 @@ row = {
     "description": "Пиксельная песочница с живыми жителями: они строят дома, заводят семьи, объединяются в общества, воюют и мирятся.\n"
                    "Прохождение «От пещеры до города»: десять человек каменного века за четыре поколения доходят до Нового времени и строят летательные аппараты.\n"
                    "Сохранения на сервере: по три слота для прохождения и для свободной игры.",
-    "changes": "Лестницы больше не висят в воздухе: падающие с неба жители не строят их в полёте, старые висящие убираются", "version": "2.0.12", "author_name": "Coopix",
+    "changes": "В правом верхнем углу — сколько игровых лет прошло с начала игры", "version": "2.0.19", "author_name": "Coopix",
     "item": "handheld", "cover": "img:" + hashlib.sha256(cover.encode()).hexdigest()[:12], "cover_img": cover,
     "shot_img": jpg("shot.jpg"), "access": ACCESS, "sort": 9,
     "play_kind": "auto", "file_html": rd("Pixelia.html"),
@@ -41,3 +41,5 @@ if st not in (200, 201, 204):
     sys.exit(f"ОШИБКА {st}: {out[:400].decode('utf-8','replace')}")
 st, out = req("GET", f"{url}/rest/v1/games?id=eq.pixelia&select=title,price,dl_off,access,has_play,has_file,has_shot", key)
 print("ГОТОВО:", out.decode())
+# файл игры ещё и статикой на CDN Vercel (public/games, см. static_games.py): у игроков появится после коммита и деплоя
+import static_games; static_games.main(["pixelia"])

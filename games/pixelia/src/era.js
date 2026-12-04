@@ -162,7 +162,7 @@ const Era = (function () {
     if (st.idx >= 3) return;
     let rate = .055 * ad + .015 * kids;
     if (typeof Houses !== 'undefined') for (const b of Houses.list) { if (!b.done || b.ruin) continue; rate += .35; for (const r of b.rooms) if (r.role === 'library') rate += .8; else if (r.role !== 'home') rate += .25; }
-    st.know += rate;
+    st.know += rate; st.rate = rate;
     const L = LIST[st.idx];
     if (st.know >= L.need && g >= GEN_NEED[st.idx]) advance();
   }
@@ -184,12 +184,27 @@ const Era = (function () {
     const L = LIST[st.idx];
     return { know: Math.min(1, st.know / L.need), knowN: Math.floor(st.know), needN: L.need, gen: st.gen, genNeed: GEN_NEED[st.idx], next: LIST[st.idx + 1] };
   }
+  /* сколько лет ждать (для окна кампании): возраст и годы идут одинаково (год = 30 с). Поколение — старший ребёнок нужного
+     поколения дорастёт до 16; таких нет — сначала кто-то из прошлого поколения дорастёт до 18 и у него родится ребёнок (~1 год), потом тот вырастет.
+     Знания — при нынешнем темпе (st.rate в секунду, год — 30 таких секунд) */
+  function eta() {
+    if (st.idx >= 3 || !S) return null;
+    const need = GEN_NEED[st.idx], live = S.ents.filter(human), L = LIST[st.idx];
+    let genY = 0, kid = null, par = null;
+    if (st.gen < need) {
+      for (const e of live) if (genOf(e) >= need && (!kid || e.age > kid.age)) kid = e;
+      if (kid) genY = Math.max(0, 16 - kid.age);
+      else { for (const e of live) if (genOf(e) >= need - 1 && (!par || e.age > par.age)) par = e; genY = (par ? Math.max(0, 18 - par.age) : 18) + 1 + 16; }
+    }
+    const knowY = st.know >= L.need ? 0 : st.rate > 0 ? (L.need - st.know) / st.rate / 30 : null;
+    return { genY: Math.ceil(genY), knowY: knowY == null ? null : Math.ceil(knowY), kid: kid && { name: kid.name, age: Math.floor(kid.age) }, waitKid: st.gen < need && !kid, need };
+  }
   function born(kid, mom, dad) { kid.gen = Math.max(genOf(mom), genOf(dad)) + 1; if (st.on) { st.born++; add(6); } }
   return {
     exportState: () => JSON.parse(JSON.stringify(st)),   /* глубокая копия: отмена не должна делить с миром отметки целей */
     importState: (d) => { Object.assign(st, d || {}); if (!st.done) st.done = {}; if (!st.c) st.c = {}; if (st.calmD0 == null) st.calmD0 = typeof Sky !== 'undefined' ? Sky.day : 0; S = Sim; },   /* старые сохранения — без целей */
     goals, goalsDone, ev, died,
-    LIST, start, stop, tick, tier, ok, civicOK, swords, guns, add, goal, born, summary, years, genOf, cb,
+    LIST, start, stop, tick, tier, ok, civicOK, swords, guns, add, goal, eta, born, summary, years, genOf, cb,
     get on() { return st.on; }, get idx() { return st.idx; }, get over() { return st.over; }, get won() { return st.won; }, get gen() { return st.gen; }
   };
 })();

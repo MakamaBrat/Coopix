@@ -2,7 +2,6 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script src="assets/config.js"></script>
 <script>/* «Игра отдельно»: бот помечен в админке → сразу (до разбора маркета) один запрос /hub?r=launch отдаёт файл игры, предметы и рекорды,
    сервер тут же засчитывает заход и запуск. Маркет останавливается (window.stop), его стили и разметка убираются, на экране только игра.
    initData берём прямо из адреса (#tgWebAppData), не дожидаясь telegram-web-app.js. Не Telegram / маркет-бот → маркет грузится как обычно. */
@@ -15,7 +14,7 @@ var GC={db:null,open:function(){return GC.db||(GC.db=new Promise(function(res){t
  put:function(k,h,html){GC.open().then(function(d){try{d&&h&&d.transaction("f","readwrite").objectStore("f").put({h:h,html:html},k)}catch(e){}})}};
 window.__GC=GC;
 var API="",init="",sp="",skip=0;
-try{API=String((window.APP_CONFIG||{}).SUB_API||"").replace(/\/+$/,"")}catch(e){}
+try{API=String(window.APP_CONFIG?window.APP_CONFIG.SUB_API||"":"/api").replace(/\/+$/,"")}catch(e){} /* config.js подключается после лаунчера, чтобы не ждать его: в Telegram сервер всегда /api */
 try{var hp=new URLSearchParams(location.hash.slice(1));init=hp.get("tgWebAppData")||"";sp=new URLSearchParams(location.search).get("tgWebAppStartParam")||hp.get("tgWebAppStartParam")||""}catch(e){}
 if(!init){try{var ss=JSON.parse(sessionStorage.getItem("__telegram__initParams")||"null");if(ss){init=ss.tgWebAppData||"";sp=sp||ss.tgWebAppStartParam||""}}catch(e){}}
 if(init&&!sp){try{sp=new URLSearchParams(init).get("start_param")||""}catch(e){}}
@@ -25,8 +24,13 @@ try{if(sessionStorage.getItem("am.nosolo")){sessionStorage.removeItem("am.nosolo
 if(skip||!API||!init||/^map_/.test(sp)){window.__SOLO=Promise.resolve(null);pre();return}
 if(!/^[A-Za-z0-9_-]{1,64}$/.test(sp))sp="_";
 var ac=window.AbortController?new AbortController():null,tm=setTimeout(function(){ac&&ac.abort()},/R$/.test(sp)?15000:3000),STOP=0;
-var CK="solo:"+sp;
-window.__SOLO=GC.get(CK).then(function(c){return fetch(API+"/hub?r=launch&g="+encodeURIComponent(sp)+(c?"&h="+c.h:""),{headers:{"X-Tg-Init":init},signal:ac?ac.signal:undefined}).then(function(r){clearTimeout(tm);return r.ok?r.json():null}).then(function(j){if(j&&j.solo){if(j.same&&c)j.html=c.html;else if(j.html)GC.put(CK,j.h,j.html)}return j})})
+var CK="solo:"+sp,GID=null,EARLY=null;try{GID=localStorage.getItem("am.solo.g."+sp)}catch(e){}
+function tgReady(){return new Promise(function(res){var t0=Date.now();(function wt(){if(window.Telegram&&Telegram.WebApp)return res(Telegram.WebApp);if(Date.now()-t0>3000)return res(null);setTimeout(wt,40)})()})}
+if(GID&&/^[A-Za-z0-9_-]{1,40}$/.test(GID)&&!Object.keys(loc(GID)).length)EARLY=tgReady().then(function(w){return new Promise(function(cb){loadSave(GID,w,cb)})});
+/* файл игры: свои бесплатные игры — статичный файл на CDN по ссылке (j.url, кэш браузера), остальные — внутри ответа; на устройстве всё хранится по хэшу */
+window.__SOLO=GC.get(CK).then(function(c){return fetch(API+"/hub?r=launch&s=1&g="+encodeURIComponent(sp)+(c?"&h="+c.h:""),{headers:{"X-Tg-Init":init},signal:ac?ac.signal:undefined}).then(function(r){clearTimeout(tm);return r.ok?r.json():null}).then(function(j){if(!j||!j.solo)return j;
+    if(j.url){if(c&&c.h===j.h){j.html=c.html;return j}return fetch(j.url).then(function(r){return r.ok?r.text():""}).then(function(t){if(t){j.html=t;GC.put(CK,j.h,t)}return j})}
+    if(j.same&&c)j.html=c.html;else if(j.html)GC.put(CK,j.h,j.html);return j})})
   .then(function(j){if(!j||!j.solo||!j.html)return null;run(j);return j})
   .catch(function(){return null});
 window.__SOLO.then(function(j){if(!j)pre()});
@@ -45,7 +49,7 @@ function tg(cb){var t0=Date.now(),done=0;
     try{screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}cb(w)}
   if(STOP&&!window.Telegram){var s=document.createElement("script");s.src="https://telegram.org/js/telegram-web-app.js";s.onload=go;s.onerror=go;document.head.appendChild(s)}
   (function wt(){if(window.Telegram&&Telegram.WebApp)return go();if(Date.now()-t0>3000)return go();setTimeout(wt,50)})()}
-var K=function(id){return"am.gs."+id};
+function K(id){return"am.gs."+id}
 function loc(id){try{var o=JSON.parse(localStorage.getItem(K(id))||"{}");return o&&typeof o==="object"?o:{}}catch(e){return{}}}
 function loadSave(id,w,cb){var l=loc(id),done=0,fin=function(v){if(done)return;done=1;cb(v&&typeof v==="object"?v:{})};if(Object.keys(l).length)return fin(l);
   var cs=w&&w.CloudStorage;if(!cs||!cs.getItem)return fin({});setTimeout(function(){fin({})},1500);
@@ -56,7 +60,8 @@ function put(id,data,w){var o=loc(id);for(var k in data){if(data[k]===null)delet
     var ks=Object.keys(o).filter(function(k){return o[k].length<=3000}).sort(function(a,b){return o[a].length-o[b].length}),pick={},n=2;
     for(var i=0;i<ks.length;i++){n+=ks[i].length+o[ks[i]].length+8;if(n>3900)break;pick[ks[i]]=o[ks[i]]}cs.setItem("gs_"+id,JSON.stringify(pick),function(){})}catch(e){}},2500)}
 function start(j,w){var gid=j.id,MB=/^[A-Za-z0-9_]{3,64}$/.test(j.bot||"")?j.bot:"coopixbot";
-  loadSave(gid,w,function(saved){
+  try{localStorage.setItem("am.solo.g."+sp,gid)}catch(e){}
+  (EARLY&&gid===GID?function(cb){EARLY.then(cb)}:function(cb){loadSave(gid,w,cb)})(function(saved){
     var lang="",top=0,bot=0,st=j.stats||{},esc=function(o){return JSON.stringify(o).replace(/</g,"\\u003c")};
     try{lang=String((w&&w.initDataUnsafe&&w.initDataUnsafe.user&&w.initDataUnsafe.user.language_code)||navigator.language||"").replace(/[^\w-]/g,"").slice(0,12)}catch(e){}
     try{var a=(w&&w.safeAreaInset)||{},c=(w&&w.contentSafeAreaInset)||{};top=Math.max(0,Math.round((+a.top||0)+(+c.top||0)));bot=Math.max(0,Math.round((+a.bottom||0)+(+c.bottom||0)))}catch(e){}
@@ -116,6 +121,7 @@ function start(j,w){var gid=j.id,MB=/^[A-Za-z0-9_]{3,64}$/.test(j.bot||"")?j.bot
       b.addEventListener("click",function(){send({coopix:"menu"});hide();setTimeout(function(){try{f.focus()}catch(e){}},50)});
       requestAnimationFrame(function(){requestAnimationFrame(function(){b.classList.add("on")})});setTimeout(hide,2000)}})}
 })();</script>
+<script src="assets/config.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a0618">
 <script>try{var _t=localStorage.getItem("coopix.th");if(_t)document.documentElement.style.setProperty("--th",_t)}catch(e){}
@@ -3316,7 +3322,7 @@ async function playDirect(id,quiet){
   if(!(m.file&&SUB_API)){openPage(id,{auto:true,page:true});return false}
   if(DIRECT||window.__gm)return false;DIRECT=true;if(!quiet)sfx.tap();
   countPlay(id);toast("Загружаем игру…",true);
-  try{const j=await hub("gamefile",{q:{id}});if(PG)closePage();gameMode(j.text,m.title,id,await loadGameSave(id),await loadGameItems(id));return true}
+  try{const t=await gameText(id);if(PG)closePage();gameMode(t,m.title,id,await loadGameSave(id),await loadGameItems(id));return true}
   catch(e){toast("Не удалось загрузить игру");return false}finally{DIRECT=false}}
 /* свой плейабл (загружен в админке): маленький HTML прямо в «телевизоре», в изолированном iframe без доступа к маркету */
 const PLAYC={};
@@ -3345,7 +3351,7 @@ $("#dlbtn").addEventListener("click",()=>{if(!PG)return;if(isLocked(PG.m)){sfx.t
     hub("sendgame",{method:"POST",q:{id:d.id},body:{}}).then(()=>{sfx.play();toast("Игра у вас в личке от бота 📩")})
       .catch(e=>{if(e.code==="open_bot"){toast("Сначала откройте бота и нажмите «Старт», потом снова «Скачать»")}
         else toast(e.code==="too_fast"?"Подождите несколько секунд и попробуйте снова":e.code==="dl_off"?"Скачивание этой игры сейчас выключено":"Не удалось отправить, попробуйте ещё раз")});return}
-  if((!u)&&d&&d.file&&SUB_API){const me=PG;hub("gamefile",{q:{id:d.id}}).then(j=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([j.text],{type:"text/html"}));
+  if((!u)&&d&&d.file&&SUB_API){const me=PG;gameText(d.id).then(t=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/html"}));
       a.download=(d.title||"game").replace(/[^\wа-яё -]+/gi,"").trim().replace(/\s+/g,"-")+".html";document.body.appendChild(a);a.click();a.remove();sfx.play();toast("Файл игры скачан")}).catch(()=>toast("Не удалось скачать"));return}
   if(!/^(https?:\/\/|\.?\/?[\w-])/i.test(u)||!u){toast("Файл для скачивания пока не добавлен");return}
   const a=document.createElement("a");a.href=u;a.download="";a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();a.remove();sfx.play();toast("Загрузка началась")});
@@ -3562,9 +3568,14 @@ function gameMode(html,title,gid,saved,items){window.__gm=1;
   try{if(TGW&&TGW.BackButton){TGW.BackButton.show();TGW.BackButton.onClick(out)}}catch(e){}
   try{history.pushState({gm:1},"")}catch(e){}addEventListener("popstate",out);
   setTimeout(()=>{try{f.focus()}catch(e){}},50)}
+/* файл игры: из кэша на устройстве (IndexedDB, по хэшу), статичным файлом с CDN (свои бесплатные игры, j.url) или с сервера внутри ответа */
+async function gameText(id){const ck="g:"+id,c=await window.__GC.get(ck),j=await hub("gamefile",{q:Object.assign({id,s:1},c?{h:c.h}:{})});
+  if(j.same&&c)return c.html;
+  if(j.url){if(c&&c.h===j.h)return c.html;const r=await fetch(j.url);if(!r.ok)throw new Error("static_"+r.status);const t=await r.text();window.__GC.put(ck,j.h,t);return t}
+  if(j.h)window.__GC.put(ck,j.h,j.text);return j.text}
 async function playFile(){const me=PG;if(!me)return;if(isLocked(me.m)){buyGame(me.m.id);return}countPlay();toast("Загружаем игру…",true);
-  try{const ck="g:"+me.m.id,c=await window.__GC.get(ck),j=await hub("gamefile",{q:Object.assign({id:me.m.id},c?{h:c.h}:{})});if(PG!==me)return;
-    if(j.same&&c)j.text=c.html;else if(j.h)window.__GC.put(ck,j.h,j.text);gameMode(j.text,me.m.title,me.m.id,await loadGameSave(me.m.id),await loadGameItems(me.m.id))}catch(e){toast("Не удалось загрузить игру")}}
+  try{const t=await gameText(me.m.id);if(PG!==me)return;
+    gameMode(t,me.m.title,me.m.id,await loadGameSave(me.m.id),await loadGameItems(me.m.id))}catch(e){toast("Не удалось загрузить игру")}}
 const STATS={};            /* id игры -> { plays, playPlayers, downloads, dlPlayers, reviews, rated, rating } */
 const REV={};              /* id игры -> { items:[…], ok, err }: отзывы встроенной игры с сервера */
 const AUTH={};             /* pid -> { n, c, hp, p, f }: имя, цвет, фото авторов (фото подгружается лениво) */

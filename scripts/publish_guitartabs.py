@@ -23,8 +23,8 @@ cover = jpg("cover.jpg")
 row = {
     "id": "guitartabs", "title": "Guitar Tabs", "tags": ["Music", "Education"],
     "description": "Табы и аккорды со звуком: плеер с подсветкой нот, темп, транспонирование, библиотека аккордов и свои песни.\nPremium открывает закрытые песни, свои песни без лимита и повтор A–B.",
-    "changes": "Рука на грифе ожила: пальцы встают на нужные струны и лады под каждую ноту и аккорд, свободные пальцы поджаты. Плюс подсказки смены позиции руки в табах.",
-    "version": "1.2", "author_name": "Coopix",
+    "changes": "Рука на грифе ставится правильно во всех песнях: верная позиция в аккордах G, D, Am и других, кисть подстраивается под пальцы, мини-баррэ там, где так играют.",
+    "version": "1.4", "author_name": "Coopix",
     "item": "cd", "cover": "img:" + hashlib.sha256(cover.encode()).hexdigest()[:12], "cover_img": cover,
     "shot_img": jpg("shot.jpg"), "access": ACCESS, "sort": 8,
     "play_kind": "music", "file_html": rd("GuitarTabs.html"),
@@ -38,3 +38,5 @@ if st not in (200, 201, 204):
     sys.exit(f"ОШИБКА {st}: {out[:400].decode('utf-8','replace')}")
 st, out = req("GET", f"{url}/rest/v1/games?id=eq.guitartabs&select=title,price,dl_off,access,has_play,has_file,has_shot", key)
 print("ГОТОВО:", out.decode())
+# файл игры ещё и статикой на CDN Vercel (public/games, см. static_games.py): у игроков появится после коммита и деплоя
+import static_games; static_games.main(["guitartabs"])

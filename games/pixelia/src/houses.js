@@ -170,9 +170,15 @@ const Houses = (function () {
       if (t === E.LEAF || t === E.SPROUT || t === E.SEED || t === E.CONE || t === E.FSEED || (t === E.WOOD && A.aux[i] !== 0)) S.put(i, E.AIR);
     }
   }
-  /* стоит ли дом на земле: под фундаментом (на 2–7 клеток ниже пола) должна быть толща хотя бы под третью ширины.
+  /* стоит ли дом на земле: колонка держит, если сразу под фундаментом грунт и в нём хотя бы 3 клетки из 5 (тонкая корка над пустотой
+     не держит). Держащих колонок — не меньше 60% ширины, и есть и у левого края, и у правого (не на одном столбике посередине или с краю).
      Земля ссыпалась — дом рушится вместе с ней: деревянный — кусками, как развалины; шалаш — падает деревянной глыбой; фундамент тоже падает */
-  function grounded(b) { let cols = 0, ok = 0; for (let x = b.x0 + 1; x < b.x0 + b.w - 1; x += 2) { cols++; for (let y = b.g + 2; y <= b.g + 7; y++) if (solidCell(x, y)) { ok++; break; } } return ok >= cols * .35; }
+  function grounded(b) {
+    let cols = 0, ok = 0, L = false, R = false; const q = Math.max(2, b.w / 4);
+    for (let x = b.x0 + 1; x < b.x0 + b.w - 1; x += 2) { cols++; if (!solidCell(x, b.g + 2)) continue; let n = 0; for (let y = b.g + 2; y <= b.g + 6; y++) if (solidCell(x, y)) n++;
+      if (n >= 3) { ok++; if (x < b.x0 + q + 1) L = true; if (x > b.x0 + b.w - q - 2) R = true; } }
+    return ok >= cols * .6 && L && R;
+  }
   function sink(b, onCollapse) {
     for (let x = b.x0 - 1; x <= b.x0 + b.w; x++) for (let y = b.g - 1; y <= b.g + 2; y++) { const i = y * S.W + x, t = S.A.type[i]; if (x > 1 && x < S.W - 2 && t !== E.AIR && t !== E.WALL && (KIND[t] === K.SOLID || KIND[t] === K.POWDER)) S.launch(i, (Math.random() - .5) * .3, 0); }
     if (b.kind === 'hut') {   /* шалаш: каркас из жердей падает одной глыбой */
@@ -789,5 +795,5 @@ const Houses = (function () {
   }
   function exportState() { return { nextId, list: list.map((b) => { const o = Object.assign({}, b); delete o.cache; delete o.ch; delete o.chDirty; if (b.ch) o.chSave = { alive: Array.from(b.ch.alive), char: Array.from(b.ch.char), nx: b.ch.nx, ny: b.ch.ny }; return o; }) }; }
   function importState(d) { list.length = 0; debris.length = 0; for (const b of d.list || []) { b.cache = null; b.ch = null; b.chDirty = false; b.ver = (b.ver | 0) + 1; list.push(b); } nextId = d.nextId || 1; bgDirty = true; }
-  return { exportState, importState, dismantle, takeApart, bannerIcon, blocks, zone, init, img: (k) => img[k], list, byId, create, build, remove, step, clear, blast, debris, rescale, findSite, floorOf, where, standY, floorRow, doorX, roomX, useDoor, drawBg, drawFg, lights, lightFor, nameOf, floorOK, damaged, repair, ROLES, RW, FH, get ready() { return ready; }, set sim(v) { S = v; } };
+  return { slabAt: (x, y) => list.some((b) => !b.ruin && isSlab(b, x, y)), exportState, importState, dismantle, takeApart, bannerIcon, blocks, zone, init, img: (k) => img[k], list, byId, create, build, remove, step, clear, blast, debris, rescale, findSite, floorOf, where, standY, floorRow, doorX, roomX, useDoor, drawBg, drawFg, lights, lightFor, nameOf, floorOK, damaged, repair, ROLES, RW, FH, get ready() { return ready; }, set sim(v) { S = v; } };
 })();

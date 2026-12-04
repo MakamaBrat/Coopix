@@ -74,6 +74,7 @@ def main():
             print(f"{gid}: ГОТОВО, в базе новая версия ({len(html)} символов)")
         else:
             print(f"{gid}: НЕ СОВПАЛО после записи (в базе {len(got) if got else 'нет строки'}, нужно {len(html)})"); ok_all = False
+    import static_games; static_games.main(ids)  # статика на CDN Vercel (public/games): у игроков после коммита и деплоя
     sys.exit(0 if ok_all else 1)
 
 

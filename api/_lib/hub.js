@@ -7,6 +7,7 @@ import { cleanMapCode, mapWire, MAP_ID, MAPS_PER_GAME, MAP_PUTS_PER_MIN } from "
 import { mergeGameStats, statsWire, STATS_PUTS_PER_MIN } from "./stats.js";
 import { SLOT_RULES, SLOT_DATA_MAX, SLOT_PUTS_PER_MIN, parseSlot, slotMeta, slotsWire } from "./slots.js";
 import { randomBytes, createHash } from "node:crypto";
+import STATIC from "./static_games.js";
 
 /**
  * Данные сообщества: отзывы и рейтинг, профили с постом, счётчики игр, журнал действий и график активности.
@@ -44,6 +45,14 @@ const clip = (v, n) => String(v ?? "").trim().slice(0, n);
 const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(+v) ? Math.trunc(+v) : lo));
 const lvOf = (xp) => Math.min(10, Math.floor(Math.sqrt(xp / 50)) + 1);
 const ts = (v) => (v ? Date.parse(v) : null);
+
+/* Файл своей бесплатной игры лежит статикой на CDN Vercel (public/games, scripts/static_games.py): маркету отдаём ссылку, а не файл из базы.
+   Только игры проекта (без автора-игрока) и бесплатные; если игру после выкладки меняли в базе (updated_at новее), берём файл из базы. */
+function staticOf(g) {
+  const s = g && STATIC[g.id];
+  if (!s || +g.price > 0 || g.author_id != null) return null;
+  return Date.parse(g.updated_at) > s.at + 1 ? null : { url: "/games/" + s.f, h: s.h };
+}
 
 function parseBody(body) {
   if (typeof body === "string") { try { body = JSON.parse(body); } catch { return null; } }
@@ -236,7 +245,10 @@ export function createHub({ store, botToken, notify = () => {}, adminIds = [], t
         const g = GAME_ID.test(id) ? await store.getGame(id) : null;
         if (!g || !g.has_file || !isVisible(g, staff)) return json(404, { error: "not_found" });
         if (await locked(g, uid, staff, isMain)) return json(402, { error: "not_owned", price: +g.price });
-        // клиент кэширует файл игры и присылает хэш (h): не изменился — файл не отправляем
+        // клиент кэширует файл игры и присылает хэш (h): не изменился — файл не отправляем.
+        // s=1 — клиент умеет брать статичный файл: для своих бесплатных игр отдаём ссылку на CDN, базу не трогаем
+        const sf = q.s === "1" ? staticOf(g) : null;
+        if (sf) return json(200, q.h && String(q.h) === sf.h ? { same: true, h: sf.h } : sf);
         const text = (await store.gameHtml(id))?.file_html ?? "", h = createHash("sha1").update(text).digest("hex").slice(0, 16);
         if (q.h && String(q.h) === h) return json(200, { same: true, h });
         return json(200, { text, h });
@@ -280,7 +292,8 @@ export function createHub({ store, botToken, notify = () => {}, adminIds = [], t
         const raw = String(q.g ?? "");
         if (!/^[A-Za-z0-9_-]{1,64}$/.test(raw)) return json(200, { solo: false });
         const ids = (await store.getSetting("solo"))?.value?.ids ?? [];
-        const allowed = via !== "market" && Array.isArray(ids) && ids.includes(via); // бот отмечен в админке «запускать отдельно»
+        // бот отмечен в админке «запускать отдельно»; имена ботов в Telegram без учёта регистра (noomicbot = Noomicbot)
+        const allowed = via !== "market" && Array.isArray(ids) && ids.some((x) => String(x).toLowerCase() === String(via).toLowerCase());
         const maybeLink = /r$/i.test(raw) && raw.length > 1;                         // R на конце — может быть игра «только по ссылке»
         if (!allowed && !maybeLink) return json(200, { solo: false });              // обычное открытие маркета: без лишнего запроса каталога
         const all = await store.listGames();
@@ -291,17 +304,20 @@ export function createHub({ store, botToken, notify = () => {}, adminIds = [], t
         if (!allowed && !linkOnly) return json(200, { solo: false });
         const g = linkOnly ? rg : find(slug(raw)) || rg || all.find((x) => x.id === botGame);
         if (!g || !g.has_file || !isVisible(g, staff) || (await locked(g, uid, staff, isMain))) return json(200, { solo: false });
-        // одним запросом: файл игры, купленные предметы, рекорды игрока и бот маркета; заход и запуск записываем сразу здесь
+        // одним запросом: файл игры, купленные предметы, рекорды игрока и бот маркета; заход и запуск записываем параллельно с ними
+        const tracked = track(uid, { body: { events: [{ type: "visit" }, { type: "play", game: g.id }] } }).catch(() => null); // запуск важнее счётчика
+        const sf = q.s === "1" ? staticOf(g) : null; // своя бесплатная игра: клиент возьмёт файл с CDN по ссылке
         const [html, items, st, bot] = await Promise.all([
-          store.gameHtml(g.id).then((x) => x?.file_html ?? ""),
+          sf ? "" : store.gameHtml(g.id).then((x) => x?.file_html ?? ""),
           store.ownedItems(uid, g.id).catch(() => []),
           store.getGameStats(uid, g.id).catch(() => null),
           (async () => { if (!botUser && tgApi) { try { botUser = (await tgApi("getMe", {}))?.username || ""; } catch { /* без ссылки */ } } return botUser; })(),
         ]);
-        if (!html) return json(200, { solo: false });
-        try { await track(uid, { body: { events: [{ type: "visit" }, { type: "play", game: g.id }] } }); } catch { /* запуск важнее счётчика */ }
-        const h = createHash("sha1").update(html).digest("hex").slice(0, 16), same = !!q.h && String(q.h) === h;
-        return json(200, { solo: true, id: g.id, title: g.title, h, ...(same ? { same: true } : { html }), items, stats: statsWire(st), bot: bot || "" });
+        await tracked;
+        if (!sf && !html) return json(200, { solo: false });
+        const h = sf ? sf.h : createHash("sha1").update(html).digest("hex").slice(0, 16), same = !!q.h && String(q.h) === h;
+        const file = sf ? { url: sf.url } : same ? { same: true } : { html };
+        return json(200, { solo: true, id: g.id, title: g.title, h, ...file, items, stats: statsWire(st), bot: bot || "" });
       }
       // файл из игры (например, повтор Noomic Bot): окно игры скачивать не умеет, поэтому бот присылает файл в личку
       if (r === "savefile") {

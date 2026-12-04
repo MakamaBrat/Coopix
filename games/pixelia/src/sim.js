@@ -123,6 +123,7 @@ const Sim = (function () {
     if (typeof Houses !== 'undefined') Houses.blast(cx, cy, R, power);
     if (typeof Flight !== 'undefined') Flight.blast(cx, cy, R, power);   /* корабли, гости, находки */
     if (typeof Fauna !== 'undefined') Fauna.blast(cx, cy, R, power);
+    if (typeof Works !== 'undefined' && Works.blastLifts) Works.blastLifts(cx, cy, R);
     sfx('boom', Math.min(1, power * R / 8));
     /* воронка в сыпучем: радиус чуть больше огненного шара (бомба R7 ×1,1 — ~8,7 клетки); в середине грунт выбивает весь,
        к краю всё реже — рваный край. Выбитое: большей частью распыляется (облако пыли), четверть вылетает комьями */
@@ -716,12 +717,24 @@ const Sim = (function () {
       case CLONE: {
         const tpl = life[i];
         if (tpl === 0) { for (let k = 0; k < 4; k++) { const tn = type[i + NB4[k]]; if (CLONABLE[tn]) { life[i] = tn; break; } } return false; }
+        const kd = KIND[tpl];
+        if (kd === K.LIQUID || kd === K.POWDER) {   /* жидкость и сыпучее — струёй вниз (водопадик), низ занят — вбок, совсем изредка вверх */
+          const sd = rnd() < .5 ? -1 : 1;
+          for (const n of [i + W, i + sd, i - sd]) if (type[n] === AIR) { if (rnd() < .75) put(n, tpl); return false; }
+          if (rnd() < .15 && type[i - W] === AIR) put(i - W, tpl);
+          return false;
+        }
+        if (kd === K.GAS) { for (const n of [i - W, i + (rnd() < .5 ? -1 : 1), i + W]) if (type[n] === AIR) { if (rnd() < .6) put(n, tpl); return false; } return false; }   /* газ и огонь — вверх */
         for (let a = 0; a < 2; a++) { const n = i + NB4[rn(4)]; if (type[n] === AIR && rnd() < .5) { put(n, tpl); break; } }
         return false;
       }
       case VOID: {
         const n = i + NB4[rn(4)], tn = type[n];
         if (tn !== AIR && tn !== WALL && tn !== SKY && tn !== CLONE && tn !== VOID && rnd() < .6) put(n, AIR);
+        /* затягивает: жидкость и сыпучее в 2–4 клетках сползают к стоку на клетку (видно, как воронка тянет) */
+        if (rnd() < .6) { const dx = rn(9) - 4, dy = rn(9) - 4, sx = x + dx, sy = y + dy;
+          if ((dx || dy) && sx > 0 && sx < W - 1 && sy > 0 && sy < H - 1) { const j = sy * W + sx, tj = type[j];
+            if (KIND[tj] === K.LIQUID || KIND[tj] === K.POWDER) { const k = (sy - Math.sign(dy)) * W + sx - Math.sign(dx); if (type[k] === AIR) swap(j, k); } } }
         return false;
       }
       case FLY: {
@@ -809,10 +822,20 @@ const Sim = (function () {
   function stepBolts() { for (let k = S.bolts.length - 1; k >= 0; k--) if (--S.bolts[k].ttl <= 0) S.bolts.splice(k, 1); }
 
   /* ---------- один шаг ---------- */
+  /* доска перекрытия дома на пути (на высоте роста) — это не обломок */
+  function slabIn(c1, c2, fy) { if (typeof Houses === 'undefined' || !Houses.slabAt) return false; for (const col of [c1, c2]) for (let k = 0; k < HB; k++) if (type[(fy - k) * W + col] === WOOD && Houses.slabAt(col, fy - k)) return true; return false; }
   function cellUpd(i, x, y) {
     let t = type[i];
     if (burn[i] !== 0) { burnStep(i, x, y, t); t = type[i]; if (t === AIR || stamp[i] === fr) return; }
-    if ((t === STONE || t === METAL) && Tm[i] < 900) return;   /* оптимизация: камень и металл реагируют только на жар (плавление > 1400°) */
+    if ((t === STONE || t === METAL) && Tm[i] < 900) {   /* оптимизация: камень и металл реагируют только на жар (плавление > 1400°) */
+      /* вода размывает камень: раз в ~32 кадра клетка проверяет соседей; вода с двух сторон или снизу (угол, выступ, глыба в воде) —
+         понемногу крошится в песок, иногда растворяется совсем. Дно озера (вода только сверху) не размывается */
+      if (t === STONE && ((i + fr) & 31) === 0 && !fl[i]) {
+        let wet = 0; for (let k = 0; k < 4; k++) { const q = type[i + NB4[k]]; if (q === WATER || q === BRINE) wet++; }
+        if ((wet >= 2 || (wet && (type[i + W] === WATER || type[i + W] === BRINE))) && rnd() < .35) { if (rnd() < .75) conv(i, SAND); else put(i, AIR); }
+      }
+      return;
+    }
     const rp = RXP[t];
     if (rp !== 0 && (rp >= 1 || rnd() < rp) && !(t === EARTH && type[i - 1] !== WATER && type[i + 1] !== WATER && type[i - W] !== WATER && type[i + W] !== WATER)) { if (react(i, x, y, t)) return; t = type[i]; }   /* земля реагирует только с водой рядом */
     const k = KIND[t];
@@ -1223,7 +1246,7 @@ const Sim = (function () {
         const i = y * W + x, cur = type[i];
         if (t === AIR) { if (cur !== SKY) put(i, AIR); continue; }   /* ластик стирает и гранит (граница мира под кисть не попадает: x, y от 1 до края−1) */
         if (dens < 1 && rnd() > dens) continue;
-        if (cur === AIR || (KIND[cur] === K.GAS && KIND[t] !== K.GAS) || (replace && cur !== WALL && cur !== SKY)) put(i, t);
+        if (cur === AIR || (KIND[cur] === K.GAS && KIND[t] !== K.GAS) || ((t === VOID || t === CLONE) && KIND[cur] === K.LIQUID) || (replace && cur !== WALL && cur !== SKY)) put(i, t);   /* сток и источник ставятся и прямо в воду */
       }
     }
   }
@@ -1503,8 +1526,6 @@ const Sim = (function () {
         }
       }
       let ground = blockedC(cx, fy + 1);
-      if (!ground && e.ladder == null && typeof Works !== 'undefined') for (const l of Works.ladders) if (l.x === cx && l.exitY === fy) { ground = true; break; }   /* поверх хода готовой лестницы — как по мостику, не проваливается */
-      if (e.ladder != null && !e.dying) { ground = true; e.vy = 0; e.fy = 0; e.fallTop = null; }   /* держится за лестницу (Life двигает вверх-вниз) */
       const wasSwim = e.swim;
       if (e.jump) { e.jump = false; if (ground && inLiq < 6) { e.vy = -1.45 * (ab.jump || 1); ground = false; } }
       if (e.pop) { e.vy = e.pop; e.pop = 0; ground = false; }
@@ -1632,7 +1653,11 @@ const Sim = (function () {
             }
             if (plants && !soft && !hard) { stepped = true; e.act = 'dig'; e.at = 8; }   /* проламывает листву */
             else if ((soft && (e.goal != null || e.bump > 3)) || (hard && (e.goal != null || e.bump > 8) && !(e.age < 14))) {   /* к цели мешает стенка — прокапывает (камень прорубает медленно), постройки не трогает */
-              let built = false; for (const col of [ncx, lead]) for (let k = 0; k < HB; k++) { const t = type[(fy - k) * W + col]; if ((t === WOOD && aux[(fy - k) * W + col] === 0) || t === WALL || t === METAL || t === GLASS || t === SKY || t === BATT || t === LAMP || t === CLONE || t === VOID) built = true; }
+              let built = false, planks = 0, other = false; for (const col of [ncx, lead]) for (let k = 0; k < HB; k++) { const j = (fy - k) * W + col, t = type[j]; if (t === WOOD && aux[j] === 0) { built = true; planks++; } else if (t === WALL || t === METAL || t === GLASS || t === SKY || t === BATT || t === LAMP || t === CLONE || t === VOID) { built = true; other = true; } }
+              /* невысокая кучка досок, а не часть дома, шахты, причала — завал из обломков: разбирают, а не разворачиваются (иначе вечно упираются) */
+              if (built && !other && planks <= 8 && !slabIn(ncx, lead, fy) && !(typeof Works !== 'undefined' && (Works.mines.some((m) => Math.abs(m.x0 - ncx) < 80 && m.steps.some(([sx, sy]) => Math.abs(sx - ncx) <= 3 && Math.abs(sy - fy) <= 16)) || Works.docks.some((o) => Math.abs(o.y - fy) <= 3 && Math.abs(ncx - o.x0) <= o.len + 2)))) {
+                built = false; for (const col of [ncx, lead]) for (let k = 0; k < HB; k++) { const j = (fy - k) * W + col; if (type[j] === WOOD && aux[j] === 0 && rnd() < .08) put(j, AIR); }
+              }
               if (!built && S.camps.some((c) => Math.abs(c.x - ncx - .5) < 4 && Math.abs(c.y - fy) < 4)) built = true;   /* камни вокруг костра — тоже постройка */
               const busy = !built && ents.some((o) => o !== e && o.act === 'dig' && o.at > 0 && !o.dying && Math.abs(o.x - e.x) < 3 && Math.abs(o.y - e.y) < 5);   /* рядом уже копают */
               if (!built && !busy) for (const col of [ncx, lead]) for (let k = 0; k < HB; k++) { const j = (fy - k) * W + col, t = type[j]; if ((t === EARTH || t === SAND || t === MUD || t === SNOW || t === ASH || t === SALT) && rnd() < .12) put(j, AIR); else if ((t === STONE || t === ICE) && rnd() < .035) put(j, AIR); else if (t === WOOD && aux[j] !== 0 && rnd() < .05) put(j, AIR); }   /* ствол дерева на пути — прорубает */

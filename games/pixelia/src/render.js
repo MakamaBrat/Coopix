@@ -212,6 +212,7 @@ const Render = (function () {
     const A = S.A, type = A.type, Tm = A.Tm, life = A.life, aux = A.aux, vv = A.vv, burn = A.burn;
     const W = R.W, H = R.H, lens = R.lens, wave = tick >> 2;
     light.fill(0);
+    const SRC = R._src || (R._src = []), DRN = R._drn || (R._drn = []); SRC.length = 0; DRN.length = 0;   /* источники и стоки этого кадра — для анимации после прохода по клеткам */
     const relief = R.relief; if (relief && (terrN !== W * H || tick % 6 === 0)) terrain(type);   /* оптимизация: тени рельефа раз в 6 кадров (3 прохода по всему миру) */
     const lw3 = lw * 3;
     const flash = S.bolts.length ? Math.max.apply(null, S.bolts.map(b => b.ttl)) / 8 : 0;
@@ -290,11 +291,11 @@ const Render = (function () {
             break;
           }
           case CLONE: {
-            const tp = life[i]; c = mix(c, 230, 170, 255, ((wave + x + y) & 7) < 2 ? .4 : 0);
+            const tp = life[i]; if (tp !== 0 && SRC.length < 400 && (type[i + W] === tp || type[i + W] === AIR)) SRC.push(i); c = mix(c, 230, 170, 255, ((wave + x + y) & 7) < 2 ? .4 : 0);
             if (tp !== 0 && ((x + y) & 1) === 0) { const tc = PAL[tp * 256 + 128]; c = px(tc & 255, (tc >> 8) & 255, (tc >> 16) & 255, 255); }
             er = .15; eg = .05; eb = .3; break;
           }
-          case VOID: c = ((x + y + wave) & 7) === 0 ? px(110, 40, 170, 255) : c; er = .08; eb = .2; break;
+          case VOID: c = ((x + y + wave) & 7) === 0 ? px(110, 40, 170, 255) : c; er = .08; eb = .2; if (DRN.length < 500 && (KIND[type[i - W]] === K.LIQUID ? (type[i - 1] !== VOID || x % 7 === 0) : ((x + y + (tick >> 3)) % 3) === 0) && (type[i - 1] !== VOID || type[i + 1] !== VOID || type[i - W] !== VOID || type[i + W] !== VOID)) DRN.push(i); break;
           case FLY: { const ph = life[i]; const k = ph < 32 ? ph / 32 : (63 - ph) / 32; c = px(clamp(150 + 80 * k), 255, clamp(80 + 40 * k), 255); er = .9 * (.4 + k); eg = 1 * (.4 + k); eb = .3; break; }
           case SPARK: c = px(220, 250, 255, 255); er = 1; eg = 1.1; eb = 1.3; break;
         }
@@ -378,6 +379,38 @@ const Render = (function () {
     if (typeof Arms !== 'undefined') for (const o of Arms.list) {
       if (o.dead || (o.k !== 'ROCKET' && o.k !== 'GRENADE')) continue; const mx = Math.round(o.x), my = Math.round(o.y); if (mx < 0 || mx >= W || my < 0 || my >= H) continue;
       const li = (my >> 1) * lw3 + (mx >> 1) * 3, k = o.k === 'ROCKET' ? 1.5 : .3; light[li] += 1.6 * k; light[li + 1] += 1.0 * k; light[li + 2] += .3 * k;
+    }
+    /* источник жидкости — водопадик: от источника до места, куда бьёт, — сплошная струя цвета жидкости (капли в полёте идут
+       с промежутками, поэтому струю рисуем поверх воздуха), по ней бегут блики, у краёв — водяная пыль, внизу — брызги и пена */
+    for (const i of SRC) {
+      const x = i % W, tpl = life[i], kd = KIND[tpl]; if (kd !== K.LIQUID && kd !== K.POWDER) continue;
+      const y0 = (i / W) | 0, bc = PAL[tpl * 256 + 128], br = bc & 255, bgc = (bc >> 8) & 255, bb = (bc >> 16) & 255;
+      let y = y0 + 1; while (y < H - 1 && y - y0 < 90) { const j = y * W + x, tj = type[j]; if (tj !== AIR && !(tj === tpl && (type[j - 1] === AIR || type[j + 1] === AIR))) break; y++; }
+      for (let yy = y0 + 1; yy < y; yy++) {
+        const j = yy * W + x, band = ((yy - tick) & 3) === 0, tj = type[j];
+        if (tj === AIR) u32[j] = band ? px(clamp(br + 90), clamp(bgc + 90), clamp(bb + 70), 235) : px(br, bgc, bb, 205);
+        else if (band) u32[j] = mix(u32[j], 235, 248, 255, .4);
+        if (kd === K.LIQUID) for (const sx of [x - 1, x + 1]) if (type[yy * W + sx] === AIR) u32[yy * W + sx] = ((yy * 7 + tick + sx) % 9) === 0 ? px(clamp(br + 110), clamp(bgc + 110), clamp(bb + 90), 150) : px(br, bgc, bb, 70);   /* края струи — полупрозрачные, иногда искрят */
+      }
+      if (y - y0 >= 4 && kd === K.LIQUID) for (let k = 0; k < 6; k++) {
+        const ph = (tick * 2 + k * 13 + x * 7) % 20, sx = x + (k & 1 ? 1 : -1) * (1 + (ph >> 2) + (k >> 2)), sy = y - 1 - ((ph * (20 - ph)) >> 5);
+        if (sx > 0 && sx < W - 1 && sy > 0 && type[sy * W + sx] === AIR) u32[sy * W + sx] = px(225, 242, 255, clamp(235 - ph * 10));
+      }
+    }
+    /* сток: в жидкости — водоворот (над стоком тёмная воронка, по ней крутятся светлые и тёмные завитки), на воздухе — тёмные искры по спирали */
+    for (const i of DRN) {
+      const x = i % W, y = (i / W) | 0, s = (i * 2654435761) >>> 0;
+      if (KIND[type[i - W]] === K.LIQUID) {
+        for (let r = 1; r <= 6; r++) { const yy = y - r; if (yy < 1) break; const hw = Math.min(5, r);
+          for (let dx = -hw; dx <= hw; dx++) { const xx = x + dx; if (xx < 1 || xx >= W - 1) continue; const j = yy * W + xx; if (KIND[type[j]] !== K.LIQUID) continue;
+            const st = (dx + r * 2 + (tick >> 1)) & 7; u32[j] = st === 0 ? mix(u32[j], 230, 245, 255, .35) : st < 3 ? mix(u32[j], 20, 6, 40, .55 - r * .05) : u32[j]; } }
+        continue;
+      }
+      for (let k = 0; k < 3; k++) {
+        const ph = ((tick + ((s >>> (k * 7)) & 63)) % 36) / 36, r = 5 * (1 - ph) + .6, a = ph * 7 + (s & 63) * .1 + k * 2.1;
+        const sx = Math.round(x + Math.cos(a) * r), sy = Math.round(y + Math.sin(a) * r * .8); if (sx < 1 || sx >= W - 1 || sy < 1 || sy >= H - 1) continue;
+        const j = sy * W + sx; if (type[j] === AIR) u32[j] = px(120, 60, 190, clamp(70 + 170 * ph));
+      }
     }
     if (P) lap('глыбы, молнии');
     shade(am); if (P) lap('затенение');

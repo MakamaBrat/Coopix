@@ -83,7 +83,7 @@
   const field = $('#field'), stage = $('#stage'), ring = $('#ring'), fx = $('#fx'), fxc = fx.getContext('2d');
   let W = 0, H = 0, cs = 4;
   /* Размер мира не зависит от устройства: всегда ~42 000 клеток, меняется только форма (под экран). Клетка = целое число физических пикселей, поэтому без размытия и одинаково на телефоне и ПК. */
-  const CELLS = 42000, GROW = 1.2, WIDER = 1.1;   /* WIDER: мир на 10% шире экрана — края за экраном, видна середина, к краям — «Рукой» */   /* GROW: мир крупнее на 20% по ширине и высоте — клетка дробная (pixelated) */
+  const CELLS = 42000, GROW = 1.2, WIDER = 1.21;   /* WIDER: мир на 21% шире экрана (дважды по 10%) — края за экраном, видна середина, к краям — «Рукой» */   /* GROW: мир крупнее на 20% по ширине и высоте — клетка дробная (pixelated) */
   function gridFor() {
     /* поле всегда закрывает сцену целиком (без пустых полос): клетка — прежний целый размер, делённый на GROW (дробная),
        клеток примерно CELLS (не больше 1,6×), край обрезается меньше чем на клетку.
@@ -205,7 +205,7 @@
     if (typeof Arms !== 'undefined') Arms.list.length = 0;
     if (typeof Town !== 'undefined') Town.clear();
     if (typeof Flight !== 'undefined') Flight.clear();
-    Sim.generate(kind, { plain: G.camp && prog.day === 1 && !prog.finished });
+    Sim.generate(kind, { plain: G.camp && prog.day === 1 && !prog.finished }); Sim.frame0 = Sim.frame;   /* часы игры — с нуля */
     if (typeof Fauna !== 'undefined') { if (G.camp) Fauna.clear(); else Fauna.populate(kind); }   /* новый мир — свои звери (у Мудреца мир пустой) */
     Sim.stats.blasts = Sim.stats.lightning = Sim.stats.meteors = 0;
     G.weather = Sim.weather = 0; Sim.wind = G.wind = 0; undoStack.length = 0;
@@ -501,7 +501,7 @@
     prev.disabled = k <= 0; next.disabled = k < 0 || k >= ord.length - 1;
     prev.onclick = () => { if (k > 0) goPerson(ord[k - 1]); }; next.onclick = () => { if (k >= 0 && k < ord.length - 1) goPerson(ord[k + 1]); };
     nav.append(prev, h('span', 'pcnt', k >= 0 ? (k + 1) + ' / ' + ord.length : ''), next);
-    if (e && !e.dying) { const fb = h('button', 'pbtn gold' + (followId === e.id ? ' on' : '')); fb.appendChild(icon('search')); fb.appendChild(document.createTextNode(followId === e.id ? 'Слежу' : 'Следить')); fb.onclick = () => { setFollow(followId === e.id ? null : e.id); Snd.sfx('tap'); openPanel('people', true); }; nav.appendChild(fb); }
+    if (e && !e.dying) { const mb = h('button', 'pbtn mark' + (markId === e.id ? ' on' : '')); mb.appendChild(h('i', 'mk')); mb.appendChild(document.createTextNode(markId === e.id ? 'Снять метку' : 'Метка')); mb.title = markId === e.id ? 'Убрать значок над этим жителем' : 'Значок над жителем, чтобы всегда видеть, где он'; mb.onclick = () => { setMark(markId === e.id ? null : e.id); Snd.sfx('tap'); openPanel('people', true); }; nav.appendChild(mb); }
     box.appendChild(nav);
     if (!e) { box.appendChild(h('div', 'pempty', 'Этого человечка больше нет.')); return; }
     const s = Town.byId(e.soc), top = h('div', 'phero');
@@ -812,6 +812,21 @@
     if (e) { People.setSel(e.id); followChip.innerHTML = ''; followChip.appendChild(face(e, 'rf')); followChip.appendChild(h('span', '', 'Слежу: ' + e.name)); followChip.appendChild(h('em', '', '✕')); followChip.style.display = 'flex'; }
     else { followChip.style.display = 'none'; }
   }
+  /* метка на жителе (кнопка в его карточке): над ним всегда золотой ромб (people.js); ушёл за край экрана — у края плашка
+     с лицом, именем и стрелкой к нему, по нажатию — его карточка. Метка одна: новая снимает прошлую */
+  let markId = null, markName = ''; const markEdge = h('button', 'markedge'); markEdge.style.display = 'none'; stage.appendChild(markEdge);
+  markEdge.onclick = () => { if (markId != null) goPerson(markId); };
+  function setMark(id) { markId = id; const o = id != null ? Life.byId(id) : null; markName = o ? o.name : ''; People.setMark(id); markEdge.style.display = 'none'; markEdge.dataset.k = ''; }
+  function markStep() {
+    if (markId == null) return;
+    const e = Life.byId(markId); if (!e || e.dying || e.name !== markName) { setMark(null); return; }   /* умер или новый мир (номера жителей начались заново) */
+    const st = stage.getBoundingClientRect(), fr = field.getBoundingClientRect(), sx = fr.left + (e.x / W) * fr.width, sy = fr.top + ((e.y - 8) / H) * fr.height;
+    if (sx > st.left + 4 && sx < st.right - 4 && sy > st.top + 4 && sy < st.bottom - 4) { if (markEdge.style.display !== 'none') markEdge.style.display = 'none'; return; }
+    if (markEdge.dataset.k !== String(e.id)) { markEdge.dataset.k = String(e.id); markEdge.innerHTML = ''; markEdge.appendChild(face(e, 'rf')); markEdge.appendChild(h('span', '', e.name)); markEdge.appendChild(h('i', 'ar')); }
+    const x = Math.max(70, Math.min(st.width - 70, sx - st.left)), y = Math.max(60, Math.min(st.height - 40, sy - st.top));
+    markEdge.style.left = x + 'px'; markEdge.style.top = y + 'px'; markEdge.style.display = 'flex';
+    markEdge.lastChild.style.transform = 'rotate(' + Math.atan2(sy - st.top - y, sx - st.left - x).toFixed(2) + 'rad)';
+  }
   /* камера плавно держит выбранного в середине видимой части сцены (над открытой панелью) */
   function followStep() {
     if (followFl) {   /* камера за летательным аппаратом: держит его в середине, пока он в воздухе или на старте */
@@ -971,7 +986,13 @@
       const bar = (t, v, ok) => { const r = h('div', 'erabar' + (ok ? ' ok' : '')); r.appendChild(h('span', '', t)); const q = h('i'); const f = h('em'); f.style.width = Math.round(v * 100) + '%'; q.appendChild(f); r.appendChild(q); body.appendChild(r); };
       bar('Знания: ' + g.knowN + ' из ' + g.needN, g.know, g.know >= 1);
       bar('Поколение: нужны взрослые ' + g.genNeed + '-го, сейчас старшее взрослое — ' + g.gen + '-е', Math.min(1, g.gen / g.genNeed), g.gen >= g.genNeed);
-      body.appendChild(h('div', 'hint', 'Знания копят взрослые, дома, рождения и находки в шахтах. Новое поколение вырастает примерно за 8 минут игры (быстрее на ускорении).'));
+      { const t = Era.eta(), yr = (n) => n + ' ' + (n % 10 === 1 && n % 100 !== 11 ? 'год' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'года' : 'лет');
+        if (t) {   /* сколько ждать: поколение и знания, и когда примерно следующий этап */
+          const gl = t.genY <= 0 ? 'Нужное поколение уже выросло.' : t.kid ? 'До смены поколения — около ' + yr(t.genY) + ': старшему из ' + t.need + '-го поколения (' + t.kid.name + ') сейчас ' + yr(t.kid.age) + ', взрослым станет в 16.' : 'Детей ' + t.need + '-го поколения ещё нет: сначала у взрослых ' + (t.need - 1) + '-го должен родиться ребёнок и вырасти — около ' + yr(t.genY) + '.';
+          const kl = t.knowY == null ? 'Знания сейчас не копятся.' : t.knowY <= 0 ? 'Знаний уже хватает.' : 'Знаний при нынешнем темпе хватит примерно через ' + yr(t.knowY) + '.';
+          body.appendChild(h('div', 'hint', gl + ' ' + kl + (t.knowY != null ? ' <b>Следующий этап — примерно через ' + yr(Math.max(t.genY, t.knowY, 0)) + '</b> (год — 30 секунд игры, на ускорении быстрее).' : '')));
+        } }
+      body.appendChild(h('div', 'hint', 'Знания копят взрослые, дома, рождения и находки в шахтах. Цели ускоряют путь.'));
       goalsBox(body);
       const ul = h('ul', 'eralist'); for (const t of g.next.open) ul.appendChild(h('li', '', t)); body.appendChild(h('div', 'lbl', 'Откроется')); body.appendChild(ul);
     } else { body.appendChild(h('div', 'hint', 'Род дошёл до Нового времени. Прохождение завершено — мир живёт дальше.')); goalsBox(body); flyRow(body, true); }
@@ -982,6 +1003,13 @@
   }
   const eraChip = h('button', 'erachip pb'); eraChip.title = 'Прохождение: эпоха и что нужно до следующей'; eraChip.onclick = () => { Snd.sfx('tap'); openPanel('era'); };
   $('#app').appendChild(eraChip);
+  /* в правом верхнем углу: сколько игровых лет прошло с начала этой игры (год — как у возраста жителей: 1800 шагов мира, 30 с) */
+  const clockChip = h('div', 'playclock'); clockChip.title = 'Сколько игровых лет прошло с начала игры'; $('#app').appendChild(clockChip); let clockS = -1;
+  function clockUpdate() {
+    const on = title.classList.contains('hide'); clockChip.style.display = on ? '' : 'none'; if (!on) return;
+    const y = Math.max(0, Math.floor((Sim.frame - (Sim.frame0 || 0)) / 1800)); if (y === clockS) return; clockS = y;
+    clockChip.textContent = y + ' ' + (y % 10 === 1 && y % 100 !== 11 ? 'год' : y % 10 >= 2 && y % 10 <= 4 && (y % 100 < 10 || y % 100 >= 20) ? 'года' : 'лет');
+  }
   function eraChipUpdate() {
     const on = typeof Era !== 'undefined' && Era.on && title.classList.contains('hide'); eraChip.style.display = on ? '' : 'none'; if (!on) return;
     const L = Era.LIST[Era.idx], g = Era.goal(), p = g ? Math.min(g.know, g.gen / g.genNeed) : 1;
@@ -1467,7 +1495,7 @@
   Sim.sfx = (n, v) => Snd.sfx(n, v);
   function loop(now) {
     requestAnimationFrame(loop);
-    const dt = Math.min(100, now - last); last = now;
+    const raw = now - last, dt = Math.min(100, raw); last = now; clockUpdate();
     /* ровный шаг: время кадра сглаживается (иначе на ×5 за кадр выходит то 4, то 6 шагов — рывки); шаги мира — пока укладываются в 12 мс,
        небо идёт ровно столько, сколько прошёл мир (на слабом устройстве ускорение мягко проседает, но не дёргается) */
     dtS += (dt - dtS) * .12; const stepMs = 1000 / 60; let n = 0;
@@ -1475,7 +1503,7 @@
       while (acc >= stepMs && n < maxN && (n === 0 || performance.now() - t0 < 12)) { Sim.step(); acc -= stepMs; n++; }
       if (acc > stepMs * 2) acc = stepMs * .5; Sky.advance(n * stepMs); autoWeather(dt); }
     if (ptr.down && !G.paused || (ptr.down && G.paused)) { ptr.held++; if (G.mode === 'brush' || isTool(G.sel)) { if (G.sel !== 't:WIND' && !(isTool(G.sel) && G.sel.slice(2) === 'METEOR' && ptr.held % 40)) stamp(ptr.x, ptr.y, false); } }
-    followStep();
+    followStep(); if (frameN % 3 === 0) markStep();
     Render.draw(Sim);
     const sh = Sim.shake; { const t = sh > .3 ? 'translate(' + ((Math.random() - .5) * sh * cs * .5).toFixed(1) + 'px,' + ((Math.random() - .5) * sh * cs * .5).toFixed(1) + 'px)' : ''; if (t !== shakeT) { shakeT = t; applyView(); } }
     $('#flash').style.opacity = Math.max(Sim.bolts.length ? Math.max.apply(null, Sim.bolts.map((b) => b.ttl)) / 8 * .22 : 0, typeof Arms !== 'undefined' ? Math.min(.95, Arms.flash / 40 * 1.1) : 0).toFixed(2);

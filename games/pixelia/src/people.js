@@ -1344,7 +1344,7 @@ const People = (function () {
     angry: { c: [255, 84, 60], g: ['x.x.x', '.xxx.', 'xxxxx', '.xxx.', 'x.x.x'] }, broken: { c: [190, 130, 235], g: ['.x.x.', 'xxxxx', 'xxxxx', '.xxx.', '..x..'] },
     shake: { c: [255, 200, 90], g: ['.x.x.', 'xxxxx', 'xxxxx', '.xxx.', '..x..'] }, ghost: { c: [236, 242, 255], g: ['.xxx.', 'xxxxx', 'xxxxx', 'xxxxx', 'x.x.x'] }
   };
-  let selId = null, socMark = false;
+  let selId = null, socMark = false, markId = null;
   /* пузыри эмоций из присланного листа: ключ эмоции -> картинка */
   const BUB = { heart: ['emote', 'heart'], cry: ['emote', 'broken'], broken: ['emote', 'broken'], alert: ['emote', 'alert'], talk: ['emote', 'dots'], note: ['emote', 'note'], shake: ['emote', 'shake'], zzz: ['badge', 'zzz'], fire: ['badge', 'fire'],
     money: ['emote', 'money'], spark: ['emote', 'spark'], up: ['emote', 'up'], ask: ['emote', 'ask'], gift: ['emote', 'gift'], meat: ['emote', 'meat'], coffee: ['emote', 'coffee'], down: ['emote', 'down'] }, bubCache = {};
@@ -1468,6 +1468,12 @@ const People = (function () {
         const k = relFn(selE, e), g = k === 'mate' || k === 'crush' ? 'heart' : k === 'fam' ? 'rl_fam' : k === 'friend' ? 'rl_friend' : k === 'foe' ? 'angry' : null;
         if (g && EMO[g]) { const o = EMO[g], bob = Math.round(Math.sin(T / 11 + e.seed) * 1); glyph(g, Math.round(cx) - (o.g[0].length >> 1), Math.round(top) - o.g.length - 1 + bob, k === 'crush' ? .7 : 1); }
       }
+      if (markId !== null && e.id === markId) {   /* метка игрока: золотой ромб над головой (выше стрелки выбора), чуть покачивается */
+        const x = Math.round(cx), y = Math.round(top) - 19 + Math.round(Math.sin(T / 9) * 1.5);
+        lctx.fillStyle = 'rgba(20,16,28,.9)'; lctx.fillRect(x, y - 4, 1, 1); lctx.fillRect(x, y + 4, 1, 1); for (let i = -3; i <= 3; i++) { const w = 3 - Math.abs(i); lctx.fillRect(x - w - 1, y + i, 2 * w + 3, 1); }
+        lctx.fillStyle = '#ffd23c'; for (let i = -3; i <= 3; i++) { const w = 3 - Math.abs(i); lctx.fillRect(x - w, y + i, 2 * w + 1, 1); }
+        lctx.fillStyle = '#fff6c8'; lctx.fillRect(x - 1, y - 1, 1, 1); lctx.fillRect(x, y - 2, 1, 1);
+      }
       if (selId !== null && e.id === selId) {   /* стрелка над выбранным */
         const y = top - 10 + Math.round(Math.sin(T / 6) * 1.5); lctx.fillStyle = 'rgba(20,16,28,.9)'; lctx.fillRect(cx - 4, y - 1, 9, 3); lctx.fillRect(cx - 3, y + 2, 7, 2); lctx.fillRect(cx - 2, y + 4, 5, 2); lctx.fillRect(cx - 1, y + 6, 3, 1);
         lctx.fillStyle = '#ffd23c'; lctx.fillRect(cx - 3, y, 7, 1); lctx.fillRect(cx - 2, y + 1, 5, 2); lctx.fillRect(cx - 1, y + 3, 3, 1); lctx.fillRect(cx, y + 4, 1, 1);
@@ -1506,6 +1512,6 @@ const People = (function () {
     u = c.toDataURL(); if (faceCache.size > 400) faceCache.clear(); faceCache.set(key, u); return u;
   }
   let relFn = null;   /* кто кому кто (ui.js): над людьми — значок отношения к выбранному */
-  const api = { setRelFn(f) { relFn = f; }, init, draw, icon, iconFor: iconOf, look, wear, festival, randomForm, FORMS, compose, sprite, animate, NEUTRAL, T: 0, setSel(id) { selId = id; }, setSocMark(v) { socMark = !!v; }, get canvas() { return lay; } };
+  const api = { setRelFn(f) { relFn = f; }, init, draw, icon, iconFor: iconOf, look, wear, festival, randomForm, FORMS, compose, sprite, animate, NEUTRAL, T: 0, setSel(id) { selId = id; }, setMark(id) { markId = id; }, setSocMark(v) { socMark = !!v; }, get canvas() { return lay; } };
   return api;
 })();

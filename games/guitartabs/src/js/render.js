@@ -161,9 +161,16 @@
   function fretboard(notes, opts) {
     const hand = opts.hand, capo = opts.capo || 0;
     notes = notes || [];
+    /* позиция для рисования: из подсказки (позиция участка песни), но если ноты в неё не помещаются
+     * (аккорд выше по грифу посреди участка) — по самим нотам, иначе пальцы не достанут */
+    let hpos = hand ? hand.pos : 0;
+    if (hand) {
+      const fr = notes.filter((n) => n.f > 0).map((n) => n.f);
+      if (fr.length && (Math.min(...fr) < hpos || Math.max(...fr) > hpos + 4)) hpos = GT.music.posOfNotes(notes);
+    }
     let F0 = 0, F1 = 15;
     if (hand) {
-      let a = hand.pos + capo, b = a + 3;
+      let a = hpos + capo, b = a + 3;
       notes.forEach((n) => n.f > 0 && (b = Math.max(b, n.f + capo)));
       if (opts.next) {
         a = Math.min(a, opts.next[0]);
@@ -189,7 +196,7 @@
     const nm = (n, f) => GT.th.NICE[(opts.tun[6 - n] + f) % 12];
     let s = '<svg class="fb' + (hand ? " fb-h" : "") + '" viewBox="0 0 ' + W + " " + H.toFixed(1) + '" preserveAspectRatio="xMidYMid meet">';
     /* какой палец что жмёт: [{n, f, ss, barre}] */
-    const press = hand ? GT.music.fingering(notes.filter((n) => n.f + capo <= F1), hand.pos) : null;
+    const press = hand ? GT.music.fingering(notes.filter((n) => n.f + capo <= F1), hpos) : null;
     s += '<rect x="' + XL.toFixed(1) + '" y="' + (y0 - 6) + '" width="' + (XR - XL).toFixed(1) + '" height="' + (gy * 5 + 12) + '" rx="4" class="fb-wood"/>';
     /* opts.next = [a, b] — лады, куда рука пойдёт дальше (уже со сдвигом на каподастр) */
     if (opts.next) {
@@ -213,7 +220,7 @@
       s += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="8.5" class="fb-dot"/><text x="' + cx.toFixed(1) + '" y="' + (cy + 3.6).toFixed(1) + '" class="fb-lab">' + esc(lab) + "</text>";
     });
     if (press) {
-      const pos = hand.pos + capo;
+      const pos = hpos + capo;
       /* где палец жмёт ноту: у ладовой пластины; несколько пальцев на одном ладу — рядом, младший дальше от пластины
        * (как средний и безымянный в A7 или Am), иначе они налезают друг на друга */
       const noteX = (x) => {
@@ -232,7 +239,7 @@
         const barreImg = press.some((x) => x.barre && x.ss.length >= 4);
         const tgt = [0, 1, 2, 3].map((i) => atFret(GT.clamp(pos + i, F0 + 1, F1)));
         const mx = (px) => (opts.lefty ? HD.w - px : px) * k;
-        const hx = tgt.reduce((a, b) => a + b, 0) / 4 - HD.tips.reduce((a, t) => a + mx(t[0]), 0) / 4;
+        let hx = tgt.reduce((a, b) => a + b, 0) / 4 - HD.tips.reduce((a, t) => a + mx(t[0]), 0) / 4;
         const hy = y0 - 6 - HD.neck[0] * k, By = hy + HD.top * k;
         const at = (P) => [hx + (opts.lefty ? HD.w - P.x - P.w : P.x) * k, hy + P.y * k];
         const tipY = (P) => hy + P.tip[1] * k;
@@ -244,18 +251,35 @@
         const free = HD.fingers[barreImg ? "bfree" : "free"];
         let fs = "";
         nail = [];
-        for (let j = 0; j < 4; j++) {
+        /* что рисуем каждым пальцем и куда он должен попасть (у баррэ — только лад, высота как в кадре) */
+        const plan = [0, 1, 2, 3].map((j) => {
           const mine = press.filter((x) => x.n === j + 1);
           let P, T1 = null;
-          if (barreImg && j === 0) P = HD.fingers.barre[0];
-          else if (mine.length) {
+          if (barreImg && j === 0) {
+            P = HD.fingers.barre[0];
+            T1 = [noteX(mine[0]), null];
+          } else if (mine.length) {
             const t = Math.max(...mine.map((x) => Math.max(...x.ss)));
             T1 = [noteX(mine[0]), SY(t) + 2];
             P = pick(j, T1[1]);
           } else P = free && free[j] ? free[j] : pick(j, SY(1));
+          return { j, mine, P, T1 };
+        });
+        /* рука целиком сдвигается под работающие пальцы (не больше чем на полторы ширины лада): у гитариста кисть
+         * встаёт так, чтобы пальцам было удобно, а не стоит жёстко «палец на лад» — иначе пальцы гнутся вбок */
+        const work = plan.filter((q) => q.T1);
+        if (work.length) {
+          const d = work.reduce((a, q) => a + (q.T1[0] - (hx + mx(q.P.tip[0]))), 0) / work.length;
+          const fp = GT.clamp(pos, F0 + 1, F1), fwid = Math.abs(X(fp - 1) - X(fp));
+          hx += GT.clamp(d, -1.5 * fwid, 1.5 * fwid);
+        }
+        for (const { j, mine, P, T1: t1 } of plan) {
           const T0 = [hx + mx(P.tip[0]), tipY(P)];
+          let T1 = t1 ? [t1[0], t1[1] == null ? T0[1] : t1[1]] : null;
           if (!T1) T1 = (barreImg && j === 0) || (free && free[j]) ? T0 : [T0[0], T0[1] - 8];   /* свободный — как в кадре или чуть над грифом */
-          const d0 = T0[1] - By, sy = GT.clamp((T1[1] - By) / d0, 0.7, 1.35), kx = GT.clamp((T1[0] - T0[0]) / d0, -0.45, 0.45);
+          const d0 = T0[1] - By, sy = GT.clamp((T1[1] - By) / d0, 0.7, 1.35), kx = GT.clamp((T1[0] - T0[0]) / d0, -0.75, 0.75);
+          /* проверка руки по всем песням (в консоли: GT.handAudit = [] и прогнать ноты) */
+          if (GT.handAudit) GT.handAudit.push({ j, frame: P.id, sy: (T1[1] - By) / d0, kx: (T1[0] - T0[0]) / d0, x: T1[0], on: mine.length > 0, W });
           const [px, py] = at(P);
           fs += '<g transform="matrix(1 0 ' + kx.toFixed(4) + " " + sy.toFixed(4) + " " + (-kx * By).toFixed(2) + " " + (By - sy * By).toFixed(2) + ')">' +
             sprite("gth-f-" + P.id, P, px, py, k, k, opts.lefty) + "</g>";

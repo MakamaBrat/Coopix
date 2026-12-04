@@ -421,8 +421,10 @@
       const ss = by[f].sort((a, b) => b - a), k = ss.length, room = 4 - (frets.length - gi - 1);
       const base = Math.max(1, Math.min(4, f - pos + 1));
       const start = Math.max(next, Math.min(base, room - k + 1));
-      /* несколько струн на ладу указательного, а дальше ещё ноты — указательный кладут баррэ (как в F) */
-      if (k > 1 && (start + k - 1 > room || (base === 1 && next === 1 && gi < frets.length - 1))) {
+      /* одним пальцем (баррэ): не хватает пальцев; несколько струн на ладу указательного, а дальше ещё ноты (как в F);
+       * самый нижний лад — подряд идущие струны: три и больше, или две на ладу указательного (гитарист кладёт один палец) */
+      const row = ss[0] - ss[k - 1] === k - 1;
+      if (k > 1 && (start + k - 1 > room || (base === 1 && next === 1 && gi < frets.length - 1) || (gi === 0 && row && (k >= 3 || base === 1)))) {
         const n = Math.min(4, Math.max(next, Math.min(base, room)));
         out.push({ n, f, ss, barre: true });
         next = n + 1;
@@ -433,11 +435,11 @@
     });
     return out;
   }
-  /* позиция по самой аппликатуре (для аккордов): всё до 4 лада — 1, иначе указательный на нижнем ладу */
+  /* позиция руки по самой аппликатуре (аккорд или нота таба): указательный — на самом нижнем прижатом ладу
+   * (в D, G указательный на 2-м ладу, иначе остальные пальцы тянулись бы назад) */
   function posOfNotes(notes) {
     const fr = notes.filter((x) => x.f > 0).map((x) => x.f);
-    if (!fr.length) return 1;
-    return Math.max(...fr) <= SPAN + 1 ? 1 : Math.min(...fr);
+    return fr.length ? Math.min(...fr) : 1;
   }
 
   GT.music = { parseBar, parseAscii, isTabLine, toAscii, convertOverLyrics, parseSheet, sheetChords, buildTab, buildChords, handPositions, fingering, posOfNotes, DUR };

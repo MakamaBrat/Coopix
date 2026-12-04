@@ -22,7 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, "games", "guitartabs", "art")
 OUT = os.path.join(ROOT, "games", "guitartabs", "src", "js", "hand.js")
 SCALE = 0.7   # гриф на снимке ≈300 px → ≈210 px: на телефоне с плотностью 3x гриф занимает ≈200 точек
-QUALITY = 74
+QUALITY = 66
 
 
 def runs(v):

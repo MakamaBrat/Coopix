@@ -92,3 +92,5 @@ if __name__ == "__main__":
         sys.exit(f"ОШИБКА {st}: {res[:400].decode('utf-8','replace')}")
     st, res = req("GET", f"{url}/rest/v1/games?id=eq.party4&select=title,price,dl_off,access,has_play,has_file,has_shot", key)
     print("ГОТОВО:", res.decode())
+    # файл игры ещё и статикой на CDN Vercel (public/games, см. static_games.py): у игроков появится после коммита и деплоя
+    import static_games; static_games.main(["party4"])
