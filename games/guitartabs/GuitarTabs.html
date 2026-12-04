@@ -22,7 +22,6 @@
   --green: #7bd88f;
   --top: 0px;
   --bot: 0px;
-  --tabh: 64px;
   --ease: cubic-bezier(0.22, 0.8, 0.24, 1);
   --r-xl: 24px;
   --r-lg: 20px;
@@ -52,20 +51,21 @@ h1, h2, h3, h4 { letter-spacing: -0.2px; }
 .dim { color: var(--tx2); }
 .c { text-align: center; }
 
-/* ---------- нижние вкладки ---------- */
-#tabs { display: flex; flex-shrink: 0; height: calc(var(--tabh) + var(--bot)); padding-bottom: var(--bot); background: rgba(13, 14, 18, 0.86); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); border-top: 1px solid var(--line); }
-.tbb { flex: 1; min-width: 0; background: none; border: 0; color: var(--tx2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11.5px; padding: 0 2px; }
-.tbb span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.tbb .ic { width: 24px; height: 24px; position: relative; z-index: 1; }
-.tbb { position: relative; transition: color 0.2s; }
-.tbb::before { content: ""; position: absolute; top: 7px; left: 50%; width: 54px; height: 30px; margin-left: -27px; border-radius: 15px; background: var(--accbg); transform: scaleX(0.3); opacity: 0; transition: transform 0.32s var(--spring), opacity 0.2s; }
-.tbb.on { color: var(--acc); }
-.tbb.on::before { transform: none; opacity: 1; }
-.tbb.on .ic { animation: tabpop 0.42s var(--spring); }
-@keyframes tabpop { 0% { transform: scale(0.8); } 60% { transform: scale(1.12); } 100% { transform: none; } }
-.tbb:active .ic { transform: scale(0.9); }
-.tbb.live .ic { animation: pulse 1.3s ease-in-out infinite; color: var(--acc); }
-@keyframes pulse { 50% { transform: scale(1.12); } }
+/* ---------- полоса «Сейчас играет» (вместо нижних вкладок): видна, пока песня загружена и мы не в плеере ---------- */
+#tabs { display: none; flex-shrink: 0; align-items: center; gap: 8px; padding: 8px 12px calc(8px + var(--bot)); background: rgba(16, 17, 22, 0.92); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); border-top: 1px solid var(--line); }
+.has-np #tabs { display: flex; animation: np-in 0.32s var(--ease); }
+.has-np #toast { bottom: calc(var(--bot) + 84px); }
+@keyframes np-in { from { transform: translateY(100%); opacity: 0; } }
+.np { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 0; color: var(--tx); text-align: left; min-height: 48px; }
+.np-cv { width: 44px; height: 44px; flex-shrink: 0; border-radius: 10px; overflow: hidden; }
+.np-tx { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.np-tx b { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-tx span { font-size: 13px; color: var(--tx2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.np-pp { width: 48px; height: 48px; flex-shrink: 0; border-radius: 50%; border: 0; display: flex; align-items: center; justify-content: center; background: var(--acc); color: #1b1305; }
+.np-pp .ic { width: 22px; height: 22px; }
+.np-pp.on { animation: np-pulse 1.6s ease-in-out infinite; }
+@keyframes np-pulse { 50% { box-shadow: 0 0 0 6px rgba(255, 159, 10, 0.18); } }
+.np:active, .np-pp:active { transform: scale(0.97); }
 
 /* ---------- шапка ---------- */
 .hdr { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 10px 14px 8px; min-height: 58px; }
@@ -95,7 +95,7 @@ svg.uic { filter: drop-shadow(0 0 5px rgba(255, 150, 30, 0.35)); }
 .buy-p .uic { width: 20px; height: 20px; fill: url(#gt-amber); filter: drop-shadow(0 0 6px rgba(255, 160, 30, 0.55)); }
 .buy-p b { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
 /* активная вкладка и отмеченное избранное — тем же янтарным градиентом */
-.tbb.on .ic, .ibtn.star.on .ic { stroke: url(#gt-amber); }
+.ibtn.star.on .ic { stroke: url(#gt-amber); }
 .ibtn.star.on .ic { fill: url(#gt-amber); }
 .sec-h h2 { display: flex; align-items: center; gap: 8px; }
 .sec-h h2 .uic { width: 22px; height: 22px; }
@@ -557,7 +557,7 @@ button.set-row.tg { padding: 12px 18px; }
 .help code { background: #26272e; padding: 1px 5px; border-radius: 5px; color: var(--acc); font-size: 13px; }
 .ed-btns { display: flex; gap: 10px; }
 
-#toast { position: fixed; left: 50%; bottom: calc(var(--tabh) + var(--bot) + 18px); transform: translate(-50%, 20px); background: #2a2b33; color: var(--tx); padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 60; max-width: 88vw; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+#toast { position: fixed; left: 50%; bottom: calc(var(--bot) + 18px); transform: translate(-50%, 20px); background: #2a2b33; color: var(--tx); padding: 10px 16px; border-radius: 12px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 60; max-width: 88vw; text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
 #toast { transition: opacity 0.2s, transform 0.35s var(--spring); }
 #toast.in { opacity: 1; transform: translate(-50%, 0); }
 
@@ -574,7 +574,6 @@ button.set-row.tg { padding: 12px 18px; }
   .pl.mini #plD { display: none; }
   .sbtn { width: 62px; height: 62px; font-size: 11px; }
   .sheet-v { padding-right: 64px; }
-  .tbb { font-size: 10.5px; }
   .bb { padding: 8px; gap: 6px; }
   .rbtn { width: 34px; height: 34px; }
   .bb-v b { font-size: 17px; }
@@ -590,14 +589,12 @@ button.set-row.tg { padding: 12px 18px; }
    Вкладки — вертикальная панель слева; плеер в две колонки: слева шапка, управление, обложка и темп, справа — табы/текст */
 .pl-art { display: none; }
 @media (orientation: landscape) and (min-width: 620px) {
-  #app { max-width: none; flex-direction: row; }
-  #tabs { order: -1; flex-direction: column; justify-content: center; gap: 4px; width: calc(84px + var(--sl, 0px)); height: 100%; padding: calc(var(--top) + 8px) 0 calc(var(--bot) + 8px) var(--sl, 0px); border-top: 0; border-right: 1px solid var(--line); }
-  .tbb { flex: 0 0 62px; width: 100%; }
-  .tbb::before { top: 4px; }
+  #app { max-width: none; }
+  #tabs { padding-left: calc(20px + var(--sl, 0px)); padding-right: 20px; }
+  .np { max-width: 520px; }
   #view { flex: 1; min-width: 0; }
   .view > .pad, .view > .hdr + .pad { max-width: 1080px; margin: 0 auto; width: 100%; }
   .view > .hdr { padding-left: 20px; padding-right: 20px; }
-  #toast { bottom: calc(var(--bot) + 18px); left: calc(50% + 42px); }
 
   /* библиотека и списки: строки в две-три колонки */
   .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
@@ -611,12 +608,13 @@ button.set-row.tg { padding: 12px 18px; }
   .empty { padding: 28px 20px; }
 
   /* плеер */
-  .pl { display: grid; grid-template-columns: minmax(300px, 36%) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "hdr vt" "ctl mid" "art mid" "bb fr"; }
+  .pl { display: grid; grid-template-columns: minmax(300px, 36%) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "hdr vt" "ctl mid" "art mid" "bb mid"; }
   .pl > .hdr { grid-area: hdr; min-height: 50px; padding-top: 6px; padding-bottom: 4px; }
   .pl > .ctl { grid-area: ctl; margin: 0 12px; }
   .pl > .vtabs { grid-area: vt; margin: 6px 14px 0; align-self: end; }
   .pl > .pl-mid { grid-area: mid; border-left: 1px solid var(--line); }
-  .pl > .fretp { grid-area: fr; }
+  .pl > .fretp { grid-area: art; align-self: center; border-top: 0; background: none; padding: 4px 12px; min-height: 0; overflow: hidden; }
+  .pl.fret-on > .pl-art { display: none; }   /* рука встаёт на место обложки в левой колонке, табам справа — вся высота */
   .pl > .bbar { grid-area: bb; flex-direction: column; gap: 6px; padding: 6px 12px 10px; }
   .pl > .bbar .bb { flex: none; }
   .pl > .bbar .bb.cp { justify-content: space-between; }
@@ -634,9 +632,8 @@ button.set-row.tg { padding: 12px 18px; }
 }
 /* телефон боком: мало высоты — всё компактнее */
 @media (orientation: landscape) and (min-width: 620px) and (max-height: 520px) {
-  .tbb { flex-basis: 54px; font-size: 10.5px; gap: 2px; }
-  .tbb .ic { width: 22px; height: 22px; }
-  .tbb::before { width: 46px; height: 26px; margin-left: -23px; top: 3px; }
+  #tabs { padding-top: 5px; padding-bottom: calc(5px + var(--bot)); }
+  .np-cv { width: 36px; height: 36px; }
   .view > .hdr { min-height: 46px; padding-top: 4px; padding-bottom: 4px; }
   .hero { height: 170px; }
   .hero h1 { font-size: 30px; margin-bottom: 6px; }
@@ -726,7 +723,7 @@ button.set-row.tg { padding: 12px 18px; }
 .pl .side { bottom: 8px; }
 @media (orientation: landscape) and (min-width: 620px) {
   /* левая колонка: шапка, обложка, темп, плеер — тоже снизу */
-  .pl { grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "hdr vt" "art mid" "bb mid" "ctl fr"; }
+  .pl { grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "hdr vt" "art mid" "bb mid" "ctl mid"; }
   .pl > .ctl { margin: 0 12px 10px; align-self: end; }
   .pl.mini > .ctl { align-self: end; }
 }
@@ -3478,11 +3475,16 @@ window.GT.HAND = {"w": 683, "h": 672, "neck": [385.0, 595.7], "strings": [396.3,
   };
   GT.FREE_MINE = 3;
 
-  /* ---------- навигация ---------- */
-  const TABS = ["library", "favorites", "player", "mysongs", "premium"];
+  /* ---------- навигация ----------
+   * Нижней панели вкладок нет (просьба владельца 04.12: пустые «Избранное» и «Плеер», лишний «Premium»).
+   * Главный экран — библиотека; плеер, Premium и «Мои песни» — отдельные стеки, куда переходят из библиотеки,
+   * а «назад» с их первого экрана возвращает туда, откуда пришли. Избранное — раздел главной и экран в стеке библиотеки.
+   * Пока песня загружена, внизу висит полоса «Сейчас играет» (обложка, название, пуск) — по ней возвращаются в плеер. */
+  const TABS = ["library", "player", "mysongs", "premium"];
   const nav = (GT.nav = {
     tab: "library",
-    stacks: { library: [{ s: "home" }], favorites: [{ s: "favorites" }], player: [{ s: "player" }], mysongs: [{ s: "mysongs" }], premium: [{ s: "premium" }] },
+    back: {},   /* вкладка → откуда в неё пришли */
+    stacks: { library: [{ s: "home" }], player: [{ s: "player" }], mysongs: [{ s: "mysongs" }], premium: [{ s: "premium" }] },
   });
   GT.screens = {};
   GT.acts = {};
@@ -3533,40 +3535,54 @@ window.GT.HAND = {"w": 683, "h": 672, "neck": [385.0, 595.7], "strings": [396.3,
       render();
       return true;
     }
-    if (nav.tab === "mysongs") {
-      GT.tab(nav.fromMy && nav.fromMy !== "mysongs" ? nav.fromMy : "library");
-      return true;
-    }
-    if (nav.tab === "player" && nav.from && nav.from !== "player") {
-      GT.tab(nav.from);
+    if (nav.tab !== "library") {
+      const to = nav.back[nav.tab];
+      switchTab(to && to !== nav.tab ? to : "library", true);
       return true;
     }
     return false;
   };
-  GT.tab = (name, reset) => {
-    if (!TABS.includes(name)) return;
+  /* viaBack — возврат «назад»: не перезаписываем, откуда пришли, иначе две вкладки отсылали бы друг к другу */
+  function switchTab(name, viaBack) {
     saveScroll();
-    if (name === nav.tab && nav.stacks[name].length > 1 && reset !== false) nav.stacks[name].length = 1, (nav.stacks[name][0].scroll = 0);
-    if (name === "player" && nav.tab !== "player") nav.from = nav.tab;
-    if (name === "mysongs" && nav.tab !== "mysongs") nav.fromMy = nav.tab;   /* вкладки на панели нет — помним, куда вернуться */
-    motion = name === nav.tab ? "" : "tab";
+    if (name !== nav.tab && !viaBack) nav.back[name] = nav.tab;
+    if (name === "player" && nav.tab !== "player" && !viaBack) nav.from = nav.tab;
+    motion = name === nav.tab ? "" : viaBack ? "pop" : "tab";
     nav.tab = name;
     render();
+  }
+  GT.tab = (name, reset) => {
+    if (name === "favorites") {   /* старые ссылки на вкладку «Избранное» — теперь экран в библиотеке */
+      if (nav.tab !== "library") switchTab("library");
+      if (top().s !== "favorites") GT.go("favorites");
+      return;
+    }
+    if (!TABS.includes(name)) return;
+    if (name === nav.tab && nav.stacks[name].length > 1 && reset !== false) nav.stacks[name].length = 1, (nav.stacks[name][0].scroll = 0);
+    switchTab(name);
   };
 
+  /* полоса «Сейчас играет» на месте прежних вкладок: видна, пока песня загружена и мы не в плеере */
   function renderTabs() {
-    const items = [
-      ["library", "lib", t("Библиотека", "Library")],
-      ["favorites", "heart", t("Избранное", "Favorites")],
-      ["player", "guitar", t("Плеер", "Player")],
-      ["premium", "crown", "Premium"],
-    ];
-    $("#tabs").innerHTML = items
-      .map(([id, icon, label]) => '<button class="tbb' + (nav.tab === id ? " on" : "") + (id === "player" && GT.engine.playing ? " live" : "") + '" data-act="tab" data-tab="' + id + '">' + ic(icon) + "<span>" + esc(label) + "</span></button>")
-      .join("");
+    const bar = $("#tabs"), P = GT.pl, s = P && P.song;
+    const show = !!s && nav.tab !== "player";
+    document.body.classList.toggle("has-np", show);
+    if (!show) {
+      bar.innerHTML = "";
+      return;
+    }
+    const playing = !!GT.engine.playing;
+    bar.innerHTML =
+      '<button class="np" data-act="tab" data-tab="player" aria-label="' + t("Открыть плеер", "Open player") + '"><span class="np-cv cover">' + GT.art.cover(s) + "</span>" +
+      '<span class="np-tx"><b>' + esc(GT.title(s)) + "</b><span>" + esc(GT.artist(s)) + "</span></span></button>" +
+      '<button class="np-pp' + (playing ? " on" : "") + '" data-act="np-play" aria-label="' + (playing ? t("Пауза", "Pause") : t("Играть", "Play")) + '">' + ic(playing ? "pause" : "play") + "</button>";
   }
   GT.renderTabs = renderTabs;
   GT.on("engine", renderTabs);
+  GT.acts["np-play"] = () => {
+    GT.acts["pl-play"] && GT.acts["pl-play"]();
+    renderTabs();
+  };
 
   /* ---------- общие куски разметки ---------- */
   GT.hdr = (o) =>
@@ -3669,7 +3685,7 @@ window.GT.HAND = {"w": 683, "h": 672, "neck": [385.0, 595.7], "strings": [396.3,
       if (on) { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
     });
     GT.toast(on ? t("Добавлено в избранное", "Added to favorites") : t("Убрано из избранного", "Removed from favorites"), 1400);
-    if (top().s === "favorites") GT.refresh();
+    if (top().s === "favorites" || top().s === "home") GT.refresh();   /* на главной есть раздел «Избранное» */
   };
   GT.acts.open = (el) => GT.openSong(el.dataset.id);
 
@@ -3726,6 +3742,12 @@ window.GT.HAND = {"w": 683, "h": 672, "neck": [385.0, 595.7], "strings": [396.3,
       h += '<div class="sec-h"><h2>' + GT.art.ui("play") + t("Продолжить", "Continue") + "</h2></div><div class=\"hscroll recent\">" +
         rec.map((s) => '<button class="rc" data-act="open" data-id="' + esc(s.id) + '"><div class="cover">' + GT.art.cover(s) + '</div><div class="rc-t">' + esc(GT.title(s)) + "</div></button>").join("") + "</div>";
     }
+    /* избранное — раздел главной (отдельной вкладки нет); пока пусто, раздела нет совсем */
+    const fav = S.fav.map(GT.getSong).filter(Boolean);
+    if (fav.length) {
+      h += '<div class="sec-h"><h2>' + GT.art.ui("heart", ic("heart")) + t("Избранное", "Favorites") + "</h2>" + (fav.length > 3 ? '<button class="link" data-act="favs">' + t("Все", "See all") + " · " + fav.length + "</button>" : "") + "</div>";
+      h += '<div class="list">' + fav.slice(0, 3).map((s) => GT.songRow(s)).join("") + "</div>";
+    }
     h += '<div class="sec-h"><h2>' + GT.art.ui("bars") + t("Популярное", "Popular") + '</h2><button class="link" data-act="see-all">' + t("Все", "See all") + "</button></div>";
     h += '<div class="list">' + pop.map((s) => GT.songRow(s)).join("") + "</div>";
     h += '<div class="sec-h"><h2>' + GT.art.ui("playlist") + t("Подборки", "Collections") + '</h2></div><div class="hscroll cols">';
@@ -3750,6 +3772,10 @@ window.GT.HAND = {"w": 683, "h": 672, "neck": [385.0, 595.7], "strings": [396.3,
     },
   };
   GT.acts["see-all"] = () => GT.go("list", { kind: "all" });
+  GT.acts.favs = () => {
+    GT.closeSheet(true);
+    GT.tab("favorites");
+  };
   GT.acts.col = (el) => GT.go("list", { kind: "col", col: el.dataset.col });
   GT.acts.chordlib = () => GT.go("chordlib", {});
 
@@ -3785,7 +3811,7 @@ window.GT.HAND = {"w": 683, "h": 672, "neck": [385.0, 595.7], "strings": [396.3,
     html() {
       const songs = S.fav.map(GT.getSong).filter(Boolean);
       return (
-        GT.hdr({ title: t("Избранное", "Favorites"), sub: songs.length ? GT.songsN(songs.length) : "" }) +
+        GT.hdr({ left: GT.backBtn(), title: t("Избранное", "Favorites"), sub: songs.length ? GT.songsN(songs.length) : "" }) +
         '<div class="pad">' +
         (songs.length
           ? '<div class="list">' + songs.map((s) => GT.songRow(s, { kind: true })).join("") + "</div>"
@@ -3891,12 +3917,18 @@ window.GT.HAND = {"w": 683, "h": 672, "neck": [385.0, 595.7], "strings": [396.3,
       '<div class="sh-pad"><h3 class="sh-t">Guitar Tabs</h3>' +
       '<div class="set-row"><span>' + ic("globe") + t("Язык", "Language") + '</span><div class="seg">' + opt("auto", t("Авто", "Auto")) + opt("ru", "RU") + opt("en", "EN") + "</div></div></div>" +
       '<div class="menu">' +
+      '<button data-act="prem-m">' + GT.art.gi("crown", "", ic("crown")) + (GT.isPremium() ? "Premium · " + t("активен", "active") : t("Guitar Tabs Premium", "Guitar Tabs Premium")) + "</button>" +
+      (S.fav.length ? '<button data-act="favs">' + GT.art.gi("heart", "", ic("heart")) + t("Избранное", "Favorites") + " · " + S.fav.length + "</button>" : "") +
       '<button data-act="tab" data-tab="mysongs">' + GT.art.gi("note", "", ic("mysongs")) + t("Мои песни", "My Songs") + "</button>" +
       '<button data-act="chordlib-m">' + GT.art.gi("clef", "", ic("fret")) + t("Библиотека аккордов", "Chords Library") + "</button>" +
       (GT.store.market ? '<button data-act="market">' + GT.art.gi("disc", "", ic("store")) + t("Другие игры и приложения", "More games & apps") + "</button>" : "") +
       '<button data-act="about">' + GT.art.gi("radio", "", ic("info")) + t("О приложении", "About") + "</button>" +
       '<button data-act="sheet-close" class="dim">' + t("Закрыть", "Close") + "</button></div>"
     );
+  };
+  GT.acts["prem-m"] = () => {
+    GT.closeSheet(true);
+    GT.tab("premium");
   };
   GT.acts["chordlib-m"] = () => {
     GT.closeSheet();
@@ -3948,7 +3980,7 @@ window.GT.HAND = {"w": 683, "h": 672, "neck": [385.0, 595.7], "strings": [396.3,
       const local = !GT.store.market;
       const testOn = local && GT.store.get("test_premium", false);
       return (
-        GT.hdr({ title: "Premium" }) +
+        GT.hdr({ left: GT.backBtn(), title: "Premium" }) +
         '<div class="pad"><div class="ptop' + (GT.art.isHQ("prem") ? " hq" : "") + '">' + GT.art.photo("prem", "ptop-ph") +
         '<div class="ptop-tx">' + crown() + '<div class="ptop-k">Guitar Tabs</div><h2 class="ptop-t">Premium</h2><p>' +
         t("Одна покупка — навсегда. Привязана к вашему аккаунту Telegram в Coopix Market.", "One purchase, forever. Linked to your Telegram account in Coopix Market.") + "</p></div></div>" +
@@ -4276,7 +4308,7 @@ window.GT.HAND = {"w": 683, "h": 672, "neck": [385.0, 595.7], "strings": [396.3,
     }
     const s = P.song, ch = isCh();
     const fav = GT.isFav(s.id);
-    let h = '<div class="pl ' + (ch ? "pl-ch v-" + P.view : "pl-tab") + (S.set.mini ? " mini" : "") + '" id="plRoot">';
+    let h = '<div class="pl ' + (ch ? "pl-ch v-" + P.view : "pl-tab") + (S.set.mini ? " mini" : "") + (P.fret ? " fret-on" : "") + '" id="plRoot">';
     const bgUrl = GT.art.coverUrl(s);
     if (bgUrl) h += '<div class="pl-bg" style="background-image:url(' + bgUrl + ')"></div>';
     if (bgUrl) h += '<div class="pl-art' + (GT.art.coverHQ(s) ? " hq" : "") + '"><img class="ph" src="' + bgUrl + '" alt="" draggable="false"></div>';   /* большая обложка — только в горизонтальном виде (левая колонка) */   /* атмосфера песни: размытая обложка за шапкой */
@@ -4653,6 +4685,8 @@ window.GT.HAND = {"w": 683, "h": 672, "neck": [385.0, 595.7], "strings": [396.3,
     P.fret = !P.fret;
     el.classList.toggle("on", P.fret);
     $("#plFret").classList.toggle("on", P.fret);
+    const root = $("#plRoot");
+    if (root) root.classList.toggle("fret-on", P.fret);
     if (P.fret) paintFret(P.cur >= 0 ? P.tl.events[P.cur] : P.tl.events[0]);
   };
 

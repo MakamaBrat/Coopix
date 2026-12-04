@@ -585,6 +585,7 @@ const Life = (function () {
   /* где поставить верхнюю дверь лифта: на поверхности (над ней только небо) выше ног хотя бы на 6 клеток, в 30 колонках
      в сторону дома или в другую; не в воде, не у домов и не у края, и чтобы оттуда можно было уйти (не дно соседней ямы) */
   function liftSpot(e, pref) {
+    { const hh = HAS() && Town.homeOf(e), b = hh && hh.b; if (b && b.done && !b.ruin && !b.razb) { const x = b.kind === 'hut' ? Math.round(b.x0 + b.w / 2) : Houses.doorX(b), y = Houses.standY(b, 0); if (freeAt(x, y)) return { x, y, house: b.id }; } }   /* дома: шалаш — из его входа посередине; дом — из двери у левой стены первой комнаты (там же, где дверь между этажами) */
     const hx = homeX(e); if (hx != null) return liftSpotAt(e, Math.floor(hx), 1, Math.round(e.y));   /* наверху — только у дома: вошёл внизу, вышел у себя (нет места у дома — двери нет) */
     return liftSpotAt(e, Math.floor(e.x), pref, Math.round(e.y));   /* без дома и деревни — прямо над собой */
   }
@@ -1461,7 +1462,7 @@ const Life = (function () {
       case 'flee': e.idle = 0; break;
       case 'tolift': if (e.phase === 'do') { const l = Works.liftById(e.liftUse); if (l && l.b >= 1 && Math.abs(l.x + .5 - e.x) < 2) liftThrough(e, l); else e.tt = 0; } break;
       case 'mklift': if (e.phase === 'do') {   /* ставит дверь: стучит, дверь проступает; готова — проходит первым */
-        if (e.liftUse == null) { if (!e.lsp || Math.round(e.y) - 6 < e.lsp.y) { e.tt = 0; break; } e.liftUse = Works.newLift(Math.floor(e.x), Math.round(e.y), e.lsp.x, e.lsp.y, e.soc).id; }   /* пришёл к стене — ставит */
+        if (e.liftUse == null) { if (!e.lsp || Math.round(e.y) - 6 < e.lsp.y) { e.tt = 0; break; } { const nl = Works.newLift(Math.floor(e.x), Math.round(e.y), e.lsp.x, e.lsp.y, e.soc); if (e.lsp.house != null) nl.house = e.lsp.house; e.liftUse = nl.id; } }   /* пришёл к стене — ставит */
         const l = Works.liftById(e.liftUse); if (!l) { Works.scar(e.x, Math.round(e.y)); e.dgFail = S.frame; e.tt = 0; break; }   /* дверь сломалась на стройке — это место пока обходят */
         e.idle = 1; e.act = 'dig'; e.at = 3; e.x = l.x + .5; l.b = Math.min(1, l.b + 1 / 360); if (S.frame % 20 === 0) Works.touch();
         if (l.b >= 1 && liftThrough(e, l)) { emote(e, 'spark', 80); plog(e, (e.fem ? 'Поставила' : 'Поставил') + ' дверь из подземелья к дому');

@@ -65,7 +65,7 @@ const Houses = (function () {
     for (let d = 0; d <= (maxD || 120); d += 3) for (const sg of [1, -1]) {
       if (!d && sg < 0) continue;
       const x0 = Math.round(x - w / 2 + sg * d); if (x0 < 4 || x0 + w > W - 4) continue;
-      if (list.some((b) => x0 < b.x0 + b.w + 5 && x0 + w + 5 > b.x0)) continue;
+      if (list.some((b) => x0 < b.x0 + b.w + 2 && x0 + w + 2 > b.x0)) continue;   /* дома — плотнее, как улица (раньше зазор 5: со временем деревне некуда было строить) */
       if (typeof Flight !== 'undefined' && Flight.blocks(x0, x0 + w)) continue;   /* на площадке летательных аппаратов не строят */
       if (S.camps && S.camps.some((c) => c.x > x0 - 12 && c.x < x0 + w + 12)) continue;
       if (typeof Works !== 'undefined' && Works.gardens && Works.gardens.some((g) => g.beds.some((q) => q.x > x0 - 5 && q.x < x0 + w + 5) || (g.wx != null && g.wx > x0 - 8 && g.wx < x0 + w + 8))) continue;   /* огород и поленницу не застраивают */   /* у горящего костра дом не строят: загорится */

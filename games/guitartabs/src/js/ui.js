@@ -73,11 +73,16 @@
   };
   GT.FREE_MINE = 3;
 
-  /* ---------- навигация ---------- */
-  const TABS = ["library", "favorites", "player", "mysongs", "premium"];
+  /* ---------- навигация ----------
+   * Нижней панели вкладок нет (просьба владельца 04.12: пустые «Избранное» и «Плеер», лишний «Premium»).
+   * Главный экран — библиотека; плеер, Premium и «Мои песни» — отдельные стеки, куда переходят из библиотеки,
+   * а «назад» с их первого экрана возвращает туда, откуда пришли. Избранное — раздел главной и экран в стеке библиотеки.
+   * Пока песня загружена, внизу висит полоса «Сейчас играет» (обложка, название, пуск) — по ней возвращаются в плеер. */
+  const TABS = ["library", "player", "mysongs", "premium"];
   const nav = (GT.nav = {
     tab: "library",
-    stacks: { library: [{ s: "home" }], favorites: [{ s: "favorites" }], player: [{ s: "player" }], mysongs: [{ s: "mysongs" }], premium: [{ s: "premium" }] },
+    back: {},   /* вкладка → откуда в неё пришли */
+    stacks: { library: [{ s: "home" }], player: [{ s: "player" }], mysongs: [{ s: "mysongs" }], premium: [{ s: "premium" }] },
   });
   GT.screens = {};
   GT.acts = {};
@@ -128,40 +133,54 @@
       render();
       return true;
     }
-    if (nav.tab === "mysongs") {
-      GT.tab(nav.fromMy && nav.fromMy !== "mysongs" ? nav.fromMy : "library");
-      return true;
-    }
-    if (nav.tab === "player" && nav.from && nav.from !== "player") {
-      GT.tab(nav.from);
+    if (nav.tab !== "library") {
+      const to = nav.back[nav.tab];
+      switchTab(to && to !== nav.tab ? to : "library", true);
       return true;
     }
     return false;
   };
-  GT.tab = (name, reset) => {
-    if (!TABS.includes(name)) return;
+  /* viaBack — возврат «назад»: не перезаписываем, откуда пришли, иначе две вкладки отсылали бы друг к другу */
+  function switchTab(name, viaBack) {
     saveScroll();
-    if (name === nav.tab && nav.stacks[name].length > 1 && reset !== false) nav.stacks[name].length = 1, (nav.stacks[name][0].scroll = 0);
-    if (name === "player" && nav.tab !== "player") nav.from = nav.tab;
-    if (name === "mysongs" && nav.tab !== "mysongs") nav.fromMy = nav.tab;   /* вкладки на панели нет — помним, куда вернуться */
-    motion = name === nav.tab ? "" : "tab";
+    if (name !== nav.tab && !viaBack) nav.back[name] = nav.tab;
+    if (name === "player" && nav.tab !== "player" && !viaBack) nav.from = nav.tab;
+    motion = name === nav.tab ? "" : viaBack ? "pop" : "tab";
     nav.tab = name;
     render();
+  }
+  GT.tab = (name, reset) => {
+    if (name === "favorites") {   /* старые ссылки на вкладку «Избранное» — теперь экран в библиотеке */
+      if (nav.tab !== "library") switchTab("library");
+      if (top().s !== "favorites") GT.go("favorites");
+      return;
+    }
+    if (!TABS.includes(name)) return;
+    if (name === nav.tab && nav.stacks[name].length > 1 && reset !== false) nav.stacks[name].length = 1, (nav.stacks[name][0].scroll = 0);
+    switchTab(name);
   };
 
+  /* полоса «Сейчас играет» на месте прежних вкладок: видна, пока песня загружена и мы не в плеере */
   function renderTabs() {
-    const items = [
-      ["library", "lib", t("Библиотека", "Library")],
-      ["favorites", "heart", t("Избранное", "Favorites")],
-      ["player", "guitar", t("Плеер", "Player")],
-      ["premium", "crown", "Premium"],
-    ];
-    $("#tabs").innerHTML = items
-      .map(([id, icon, label]) => '<button class="tbb' + (nav.tab === id ? " on" : "") + (id === "player" && GT.engine.playing ? " live" : "") + '" data-act="tab" data-tab="' + id + '">' + ic(icon) + "<span>" + esc(label) + "</span></button>")
-      .join("");
+    const bar = $("#tabs"), P = GT.pl, s = P && P.song;
+    const show = !!s && nav.tab !== "player";
+    document.body.classList.toggle("has-np", show);
+    if (!show) {
+      bar.innerHTML = "";
+      return;
+    }
+    const playing = !!GT.engine.playing;
+    bar.innerHTML =
+      '<button class="np" data-act="tab" data-tab="player" aria-label="' + t("Открыть плеер", "Open player") + '"><span class="np-cv cover">' + GT.art.cover(s) + "</span>" +
+      '<span class="np-tx"><b>' + esc(GT.title(s)) + "</b><span>" + esc(GT.artist(s)) + "</span></span></button>" +
+      '<button class="np-pp' + (playing ? " on" : "") + '" data-act="np-play" aria-label="' + (playing ? t("Пауза", "Pause") : t("Играть", "Play")) + '">' + ic(playing ? "pause" : "play") + "</button>";
   }
   GT.renderTabs = renderTabs;
   GT.on("engine", renderTabs);
+  GT.acts["np-play"] = () => {
+    GT.acts["pl-play"] && GT.acts["pl-play"]();
+    renderTabs();
+  };
 
   /* ---------- общие куски разметки ---------- */
   GT.hdr = (o) =>
@@ -264,7 +283,7 @@
       if (on) { b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop"); }
     });
     GT.toast(on ? t("Добавлено в избранное", "Added to favorites") : t("Убрано из избранного", "Removed from favorites"), 1400);
-    if (top().s === "favorites") GT.refresh();
+    if (top().s === "favorites" || top().s === "home") GT.refresh();   /* на главной есть раздел «Избранное» */
   };
   GT.acts.open = (el) => GT.openSong(el.dataset.id);
 

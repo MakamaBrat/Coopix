@@ -209,6 +209,8 @@ const Works = (function () {
           if (deepAt < 0 && dep >= 4) deepAt = k; len = k;
         }
         if (deepAt < 0 || len < deepAt + 6) continue;
+        { const q = [wy * W + nx], seen = new Set(q); while (q.length && seen.size < 260) { const i = q.pop(); for (const j of [i - 1, i + 1, i - W, i + W]) if (!seen.has(j) && water(j)) { seen.add(j); q.push(j); } } if (seen.size < 250) continue; }   /* озеро или море, а не пруд */
+        { let fl = 0; for (let k = 1; k <= 4; k++) { const gx = top(cx - dir * k); if (gx >= 0 && Math.abs(gx - g) <= 3) fl++; } if (fl < 3) continue; }   /* с ровного берега — сойти на настил */
         if (docks.some((o) => Math.abs(o.x0 - cx) < 30)) continue;
         if (typeof Houses !== 'undefined' && Houses.list.some((b) => cx >= b.x0 - 3 && cx <= b.x0 + b.w + 3)) continue;
         const L = Math.min(len - 2, Math.max(11, deepAt + 6 + ((Math.random() * 4) | 0)), 28), sc = Math.abs(cx - x) + L * 2;
@@ -294,7 +296,7 @@ const Works = (function () {
   /* причал жив, пока настил в основном цел */
   function step(sim) {
     S = sim; for (const r of rods) if (r.hit > 0) r.hit--; for (const l of lifts) if (l.open > 0 && --l.open === 0) ver++; for (const c of chests) if (c.open > 0 && --c.open === 0) ver++;
-    if (S.frame % 30 === 7) for (let k = lifts.length - 1; k >= 0; k--) { const l = lifts[k]; if (l.b < 1) continue; const w = liftBroken(l.x, l.y) || liftBroken(l.x2, l.y2); if (w) breakLift(l, w); }   /* недостроенную (на ней работают) не проверяем */
+    if (S.frame % 30 === 7) for (let k = lifts.length - 1; k >= 0; k--) { const l = lifts[k]; if (l.b < 1) continue; const hb = l.house != null && typeof Houses !== 'undefined' ? Houses.byId(l.house) : null; const w = liftBroken(l.x, l.y) || (l.house != null && (!hb || hb.ruin || hb.razb) ? 'дом, куда она вела, разрушен' : liftBroken(l.x2, l.y2)); if (w) breakLift(l, w); }   /* недостроенную (на ней работают) не проверяем */
     /* громоотвод держится, пока под ним земля и шест цел: иначе всё, что выше разрыва, падает и заваливается вбок */
     if (S.frame % 6 === 3) { gravesFire(); minesFire(); }
     if (S.frame % 30 === 19) minesFlood();
@@ -499,11 +501,23 @@ const Works = (function () {
       } } }
     /* двери-лифты: та же дверь, что между этажами домов; недостроенная проступает, открытая — тёмный проём */
     { const ek = typeof Era !== 'undefined' && Era.on ? Era.idx : 2, k = ek <= 1 ? 'door_stone' : ek >= 3 ? 'm_door' : 'door';   /* по эпохе: каменная арка, деревянная, городская */
-      for (const l of lifts) for (const [x, y, a] of [[l.x, l.y, l.b], [l.x2, l.y2, l.b >= 1 ? 1 : 0]]) {
-        if (a <= 0) continue; const op = l.open > 0 && a >= 1 && k !== 'm_door', di = img(op ? k + '_open' : k) || img(k); if (!di || !di.complete || !di.width) continue;
-        const dx = Math.round(x * 2 + 1 - di.width / 2), dy = (y + 1) * 2 - di.height;
-        c.globalAlpha = a < 1 ? .25 + .5 * a : 1; c.drawImage(di, dx, dy); c.globalAlpha = 1;
-        if (l.open > 0 && !op) { c.fillStyle = '#1c1620'; c.fillRect(dx + 3, dy + 3, di.width - 6, di.height - 4); } } }
+      const wi = img(ek <= 1 ? 'wall_stone' : ek >= 3 ? 'wall_plaster' : 'wall_wood'), pat = wi && wi.complete && wi.width ? c.createPattern(wi, 'repeat') : null, A = S.A, W = S.W;
+      const door = (key, dx, dy, sc, a, open) => { const op = open && key !== 'm_door', di = img(op ? key + '_open' : key) || img(key); if (!di || !di.complete || !di.width) return;
+        const dw = Math.round(di.width * sc), dh = Math.round(di.height * sc), X = Math.round(dx - dw / 2), Y = Math.round(dy - dh); c.globalAlpha = a; c.drawImage(di, X, Y, dw, dh); c.globalAlpha = 1;
+        if (open && !op) { c.fillStyle = '#1c1620'; c.fillRect(X + 2, Y + 2, dw - 4, dh - 3); } };
+      for (const l of lifts) {
+        const a = l.b < 1 ? .3 + .5 * l.b : 1;
+        /* внизу: задняя стена только там, где сама пещера (по клеткам воздуха вокруг двери), у породы темнее — как помещение, но по форме пещеры */
+        if (pat) { c.globalAlpha = a; for (let yy = l.y - 13; yy <= l.y; yy++) for (let xx = l.x - 7; xx <= l.x + 7; xx++) { if (xx < 1 || xx >= W - 1 || yy < 1) continue; const t = A.type[yy * W + xx]; if (t !== E.AIR && KIND[t] !== K.GAS) continue;
+            const edge = solid(yy * W + xx - 1) || solid(yy * W + xx + 1) || solid((yy - 1) * W + xx) || Math.abs(xx - l.x) === 7 || yy === l.y - 13;
+            c.fillStyle = pat; c.fillRect(xx * 2, yy * 2, 2, 2); c.fillStyle = edge ? 'rgba(16,8,6,.55)' : 'rgba(20,10,8,.25)'; c.fillRect(xx * 2, yy * 2, 2, 2); } c.globalAlpha = 1; }
+        door(k, l.x * 2 + 1, (l.y + 1) * 2, .8, a, l.open > 0);
+        if (l.b < 1) continue;
+        /* наверху: в доме — та же дверь, что между этажами (у многоэтажного она уже есть); в шалаше — его собственный вход; без дома — дверь на земле */
+        const hb = l.house != null && typeof Houses !== 'undefined' ? Houses.byId(l.house) : null;
+        if (hb) { if (hb.kind === 'hut' || hb.nf > 1) continue; door(hb.kind === 'modern' ? 'm_door' : hb.style === 'stone' ? 'door_stone' : 'door', hb.x0 * 2 + 5 + 8, (Houses.floorRow(hb, 0)) * 2, 1, 1, l.open > 0); continue; }
+        door(k, l.x2 * 2 + 1, (l.y2 + 1) * 2, .8, 1, l.open > 0);
+      } }
     for (const m of mines) {
       m.steps.forEach(([x, y], k) => {
         if (m.brk && m.brk[k]) return;
@@ -526,7 +540,7 @@ const Works = (function () {
     }
   }
   /* перед людьми не нужно, но настил и перила — поверх клеток (слой людей до человечков) */
-  function drawFg(c, T, amb) {
+  function drawFg(c, T, amb, lightAt) {
     const br = amb ? (amb[0] + amb[1] + amb[2]) / 3 : 1; if (br < .97) c.filter = 'brightness(' + br.toFixed(2) + ')';
     /* огороды: грядки по стадиям; поленница общества у огорода (растёт с запасом дров) */
     for (const g of gardens) {
@@ -578,6 +592,7 @@ const Works = (function () {
     }
     for (const o of docks) {
       const deck = img('dock_deck');
+      { const mx = deckX(o, Math.floor(o.len / 2)), L = lightAt ? lightAt(mx, o.y - 2) : amb, v = L ? Math.max(.25, Math.min(1.1, (L[0] + L[1] + L[2]) / 3)) : 1; c.filter = v < .97 || v > 1.03 ? 'brightness(' + v.toFixed(2) + ')' : 'none'; }   /* свет на месте причала: в тени и ночью темнеет вместе с миром, у огня светлее */
       for (let q = 0; q < o.placed; q++) {
         const x = deckX(o, q), i = o.y * S.W + x; if (S.A.type[i] !== E.WOOD) continue;
         if (deck && deck.width) c.drawImage(deck, (x * 2) % (deck.width - 4), 0, 2, Math.min(6, deck.height), x * 2, o.y * 2 - 1, 2, Math.min(6, deck.height));
@@ -592,6 +607,7 @@ const Works = (function () {
       draw1(c, 'barrels', deckX(o, 1) * 2 - (o.dir > 0 ? 0 : 34), o.y * 2 - 18);
       const by = img('buoy'); if (by && by.width) draw1(c, 'buoy', endX + o.dir * 14 - 5, (o.y + 2) * 2 - by.height + 4 + Math.round(Math.sin(T / 20 + o.id) * 1.5));
     }
+    { const br2 = amb ? (amb[0] + amb[1] + amb[2]) / 3 : 1; c.filter = br2 < .97 ? 'brightness(' + br2.toFixed(2) + ')' : 'none'; }
     c.filter = 'none';
   }
   /* свет фонарей в шахтах ночью */

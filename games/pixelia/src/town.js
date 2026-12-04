@@ -264,6 +264,7 @@ const Town = (function () {
     /* широкий дом не встал (холмы, вода) — строят узкий, повыше: по комнате на этаж */
     if (!site && nr === 2) { nr = 1; roles.length = Math.min(roles.length, 3); nf = roles.length; site = Houses.findSite(sx, Houses.RW + 2, (nf * Houses.FH + 4), 160); }
     if (!site && roles.length > 1) { roles.length = 1; nf = 1; site = Houses.findSite(sx, Houses.RW + 2, (Houses.FH + 4), 180); }
+    if (!site) { site = Houses.findSite(sx, Houses.RW + 2, (Houses.FH + 4), S.W); if (site) { roles.length = 1; nf = 1; nr = 1; } }   /* рядом места нет — где угодно на карте (дом в одну комнату) */
     if (!site) {   /* места под новый дом нет — сперва разбирают старый (жильцы пока ночуют где придётся), на его месте и построят */
       const ob = Houses.list.find((b) => b.soc === s.id && b.retire && !b.razb); if (ob) { ob.razb = true; note('Места под новый дом нет — «' + s.name + '» сначала разбирает ' + ob.name.toLowerCase(), s); }
       return;

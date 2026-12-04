@@ -1380,7 +1380,7 @@ const People = (function () {
     const day = amb[0] > .985 && amb[1] > .985 && amb[2] > .985, sea = (typeof Sky !== 'undefined' && Sky.Y) ? Sky.Y.season : -1, night = (typeof Sky !== 'undefined' && Sky.Y) ? Sky.Y.night || 0 : 0;
     /* передний план домов (перекрытия, столбы, крыша, дым) — перед людьми он не нужен, поэтому рисуется первым */
     if (typeof Houses !== 'undefined') Houses.drawFg(lctx, amb, ambKey, T, night);
-    if (typeof Works !== 'undefined') Works.drawFg(lctx, T, amb);
+    if (typeof Works !== 'undefined') Works.drawFg(lctx, T, amb, lightAt);
     if (typeof Arms !== 'undefined') Arms.draw(lctx, T);
     if (typeof Flight !== 'undefined') Flight.draw(lctx, T, amb, ambKey, night);   /* площадки, корабли, гости, тарелка (за людьми) */
     if (typeof Fauna !== 'undefined') Fauna.draw(lctx, T, amb);   /* животные — за людьми */

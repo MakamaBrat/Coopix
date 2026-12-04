@@ -148,7 +148,7 @@
     }
     const s = P.song, ch = isCh();
     const fav = GT.isFav(s.id);
-    let h = '<div class="pl ' + (ch ? "pl-ch v-" + P.view : "pl-tab") + (S.set.mini ? " mini" : "") + '" id="plRoot">';
+    let h = '<div class="pl ' + (ch ? "pl-ch v-" + P.view : "pl-tab") + (S.set.mini ? " mini" : "") + (P.fret ? " fret-on" : "") + '" id="plRoot">';
     const bgUrl = GT.art.coverUrl(s);
     if (bgUrl) h += '<div class="pl-bg" style="background-image:url(' + bgUrl + ')"></div>';
     if (bgUrl) h += '<div class="pl-art' + (GT.art.coverHQ(s) ? " hq" : "") + '"><img class="ph" src="' + bgUrl + '" alt="" draggable="false"></div>';   /* большая обложка — только в горизонтальном виде (левая колонка) */   /* атмосфера песни: размытая обложка за шапкой */
@@ -525,6 +525,8 @@
     P.fret = !P.fret;
     el.classList.toggle("on", P.fret);
     $("#plFret").classList.toggle("on", P.fret);
+    const root = $("#plRoot");
+    if (root) root.classList.toggle("fret-on", P.fret);
     if (P.fret) paintFret(P.cur >= 0 ? P.tl.events[P.cur] : P.tl.events[0]);
   };
 

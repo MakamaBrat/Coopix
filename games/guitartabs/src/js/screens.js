@@ -37,6 +37,12 @@
       h += '<div class="sec-h"><h2>' + GT.art.ui("play") + t("Продолжить", "Continue") + "</h2></div><div class=\"hscroll recent\">" +
         rec.map((s) => '<button class="rc" data-act="open" data-id="' + esc(s.id) + '"><div class="cover">' + GT.art.cover(s) + '</div><div class="rc-t">' + esc(GT.title(s)) + "</div></button>").join("") + "</div>";
     }
+    /* избранное — раздел главной (отдельной вкладки нет); пока пусто, раздела нет совсем */
+    const fav = S.fav.map(GT.getSong).filter(Boolean);
+    if (fav.length) {
+      h += '<div class="sec-h"><h2>' + GT.art.ui("heart", ic("heart")) + t("Избранное", "Favorites") + "</h2>" + (fav.length > 3 ? '<button class="link" data-act="favs">' + t("Все", "See all") + " · " + fav.length + "</button>" : "") + "</div>";
+      h += '<div class="list">' + fav.slice(0, 3).map((s) => GT.songRow(s)).join("") + "</div>";
+    }
     h += '<div class="sec-h"><h2>' + GT.art.ui("bars") + t("Популярное", "Popular") + '</h2><button class="link" data-act="see-all">' + t("Все", "See all") + "</button></div>";
     h += '<div class="list">' + pop.map((s) => GT.songRow(s)).join("") + "</div>";
     h += '<div class="sec-h"><h2>' + GT.art.ui("playlist") + t("Подборки", "Collections") + '</h2></div><div class="hscroll cols">';
@@ -61,6 +67,10 @@
     },
   };
   GT.acts["see-all"] = () => GT.go("list", { kind: "all" });
+  GT.acts.favs = () => {
+    GT.closeSheet(true);
+    GT.tab("favorites");
+  };
   GT.acts.col = (el) => GT.go("list", { kind: "col", col: el.dataset.col });
   GT.acts.chordlib = () => GT.go("chordlib", {});
 
@@ -96,7 +106,7 @@
     html() {
       const songs = S.fav.map(GT.getSong).filter(Boolean);
       return (
-        GT.hdr({ title: t("Избранное", "Favorites"), sub: songs.length ? GT.songsN(songs.length) : "" }) +
+        GT.hdr({ left: GT.backBtn(), title: t("Избранное", "Favorites"), sub: songs.length ? GT.songsN(songs.length) : "" }) +
         '<div class="pad">' +
         (songs.length
           ? '<div class="list">' + songs.map((s) => GT.songRow(s, { kind: true })).join("") + "</div>"
@@ -202,12 +212,18 @@
       '<div class="sh-pad"><h3 class="sh-t">Guitar Tabs</h3>' +
       '<div class="set-row"><span>' + ic("globe") + t("Язык", "Language") + '</span><div class="seg">' + opt("auto", t("Авто", "Auto")) + opt("ru", "RU") + opt("en", "EN") + "</div></div></div>" +
       '<div class="menu">' +
+      '<button data-act="prem-m">' + GT.art.gi("crown", "", ic("crown")) + (GT.isPremium() ? "Premium · " + t("активен", "active") : t("Guitar Tabs Premium", "Guitar Tabs Premium")) + "</button>" +
+      (S.fav.length ? '<button data-act="favs">' + GT.art.gi("heart", "", ic("heart")) + t("Избранное", "Favorites") + " · " + S.fav.length + "</button>" : "") +
       '<button data-act="tab" data-tab="mysongs">' + GT.art.gi("note", "", ic("mysongs")) + t("Мои песни", "My Songs") + "</button>" +
       '<button data-act="chordlib-m">' + GT.art.gi("clef", "", ic("fret")) + t("Библиотека аккордов", "Chords Library") + "</button>" +
       (GT.store.market ? '<button data-act="market">' + GT.art.gi("disc", "", ic("store")) + t("Другие игры и приложения", "More games & apps") + "</button>" : "") +
       '<button data-act="about">' + GT.art.gi("radio", "", ic("info")) + t("О приложении", "About") + "</button>" +
       '<button data-act="sheet-close" class="dim">' + t("Закрыть", "Close") + "</button></div>"
     );
+  };
+  GT.acts["prem-m"] = () => {
+    GT.closeSheet(true);
+    GT.tab("premium");
   };
   GT.acts["chordlib-m"] = () => {
     GT.closeSheet();
@@ -259,7 +275,7 @@
       const local = !GT.store.market;
       const testOn = local && GT.store.get("test_premium", false);
       return (
-        GT.hdr({ title: "Premium" }) +
+        GT.hdr({ left: GT.backBtn(), title: "Premium" }) +
         '<div class="pad"><div class="ptop' + (GT.art.isHQ("prem") ? " hq" : "") + '">' + GT.art.photo("prem", "ptop-ph") +
         '<div class="ptop-tx">' + crown() + '<div class="ptop-k">Guitar Tabs</div><h2 class="ptop-t">Premium</h2><p>' +
         t("Одна покупка — навсегда. Привязана к вашему аккаунту Telegram в Coopix Market.", "One purchase, forever. Linked to your Telegram account in Coopix Market.") + "</p></div></div>" +
