@@ -233,10 +233,21 @@
     active.clear();
     for (const k in voices) delete voices[k];
   }
-  /* прогрев кэша для набора нот (чтобы первое воспроизведение не подтормаживало) */
+  /* прогрев кэша для набора нот (чтобы первое воспроизведение не подтормаживало). Ноты считаются порциями
+   * не дольше ~6 мс между кадрами, в порядке появления в песне: раньше весь набор считался разом и на «пуск»
+   * интерфейс замирал на 70–80 мс. Нота, до которой очередь не дошла, всё равно посчитается при первом звуке. */
+  let warmQ = [], warmT = 0;
   function warm(midis) {
     if (!ctx) return;
-    midis.forEach((m) => buf(m));
+    const t = tone;
+    warmQ = midis.filter((m) => !cache.has(t + ":" + m));
+    clearTimeout(warmT);
+    const step = () => {
+      const t0 = performance.now();
+      while (warmQ.length && performance.now() - t0 < 6) buf(warmQ.shift());
+      if (warmQ.length) warmT = setTimeout(step, 0);
+    };
+    warmT = setTimeout(step, 0);
   }
 
   GT.audio = {

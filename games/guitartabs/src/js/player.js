@@ -6,7 +6,8 @@
 
   const P = (GT.pl = {
     song: null, tl: null, sheet: null, secs: null, view: "chords", capo: 0, transpose: 0, tuning: "standard", speed: 1,
-    loopMode: "off", ab: [null, null], cur: -1, curCi: -1, curSec: -1, fret: false, variants: {}, userAt: 0, progAt: 0, raf: 0, counted: false, lastPlaying: null,
+    loopMode: "off", ab: [null, null], cur: -1, curCi: -1, curSec: -1,
+    fret: !!(window.matchMedia && matchMedia("(min-width: 1100px) and (min-height: 640px)").matches),   /* на широком экране рука видна сразу — места хватает */ variants: {}, userAt: 0, progAt: 0, raf: 0, counted: false, lastPlaying: null,
   });
 
   const SPEED = () => (GT.isPremium() ? [0.25, 2] : [0.5, 1.5]);
@@ -107,6 +108,34 @@
     if (s.type === "chords") P.tl = M.buildChords(P.sheet, { barBeats: barBeats(s), pattern: s.strum || defStrum(s), shift: P.transpose - P.capo, tun: tunN(), pick: (n) => P.variants[n] || 0 });
     else P.tl = M.buildTab(P.secs, barBeats(s));
     P.hand = M.handPositions(P.tl);
+    /* такт каждой ноты — чтобы рука держала аккорд такта целиком (см. heldNotes) */
+    P.bars = [];
+    P.barOf = new Int32Array(P.tl.events.length).fill(-1);
+    P.tl.sections.forEach((S2) => S2.bars.forEach((B) => {
+      B.ev.forEach((ix) => (P.barOf[ix] = P.bars.length));
+      P.bars.push(B.ev);
+    }));
+  }
+  /* Что рука держит на ноте i таба: при переборе гитарист ставит весь аккорд такта сразу и держит его, даже если
+   * струна сейчас не звучит. Берём ноты такта (в пределах той же позиции руки): уже сыгранные — последняя нота
+   * на каждой струне (открытая струна снимает палец), ещё не сыгранные — если на этой струне до них ничего не было.
+   * → { notes, active: Set("струна/лад" того, что звучит сейчас) } */
+  function heldNotes(i) {
+    const e = P.tl.events[i], active = new Set(e.notes.map((n) => n.s + "/" + n.f));
+    const bar = P.bars && P.barOf[i] >= 0 ? P.bars[P.barOf[i]] : null;
+    if (!bar) return { notes: e.notes, active };
+    /* до первой прижатой ноты песни позиции ещё нет (−1) — это та же первая позиция */
+    const segOf = (ix) => (P.hand ? Math.max(0, P.hand.of[ix]) : 0), seg = segOf(i), byS = {};
+    bar.forEach((ix) => {
+      if (segOf(ix) !== seg && ix !== i) return;
+      P.tl.events[ix].notes.forEach((n) => {
+        if (ix <= i) byS[n.s] = n;
+        else if (!byS[n.s]) byS[n.s] = n;
+      });
+    });
+    /* открытые и заглушённые струны показываем, только если они звучат сейчас */
+    const notes = Object.values(byS).filter((n) => n.f > 0 || active.has(n.s + "/" + n.f));
+    return { notes, active };
   }
   const handOn = () => S.set.hand !== false && P.hand && P.hand.segs.length;
   const tabOpts = (o) => Object.assign(o, { stems: S.set.stems, hand: handOn() ? P.hand : null });
@@ -148,7 +177,7 @@
     }
     const s = P.song, ch = isCh();
     const fav = GT.isFav(s.id);
-    let h = '<div class="pl ' + (ch ? "pl-ch v-" + P.view : "pl-tab") + (S.set.mini ? " mini" : "") + (P.fret ? " fret-on" : "") + '" id="plRoot">';
+    let h = '<div class="pl ' + (ch ? "pl-ch v-" + P.view : "pl-tab") + (S.set.mini || P.autoMini ? " mini" : "") + (P.fret ? " fret-on" : "") + '" id="plRoot">';
     const bgUrl = GT.art.coverUrl(s);
     if (bgUrl) h += '<div class="pl-bg" style="background-image:url(' + bgUrl + ')"></div>';
     if (bgUrl) h += '<div class="pl-art' + (GT.art.coverHQ(s) ? " hq" : "") + '"><img class="ph" src="' + bgUrl + '" alt="" draggable="false"></div>';   /* большая обложка — только в горизонтальном виде (левая колонка) */   /* атмосфера песни: размытая обложка за шапкой */
@@ -205,7 +234,9 @@
   function bodyHtml() {
     const body = $("#plBody");
     const w = Math.max(240, body.clientWidth - 32);
-    const sc = S.set.font;
+    /* на широкой колонке (компьютер) табы и текст крупнее: телефонный размер там читается мелко */
+    const wide = body.clientWidth >= 760;
+    const sc = S.set.font * (wide ? 1.25 : 1);
     const s = P.song;
     if (isCh() && P.view !== "tabs") {
       if (P.view === "lyrics") return '<div class="sheet-v lyr" style="--fs:' + sc + '">' + GT.draw.sheet(P.sheet, shapeOf, { lyricsOnly: true }) + "</div>";
@@ -218,7 +249,7 @@
       const strip = '<div class="cstrip">' + chords.map((c) => {
         const vs = GT.chords.voicings(c, tun);
         const v = vs[Math.min(vs.length - 1, P.variants[c] || 0)];
-        return '<button class="cs" data-act="pl-chord" data-ch="' + esc(c) + '"><b>' + esc(c) + "</b>" + (v ? GT.chords.diagram(v, { w: 58, lefty: S.set.lefty }) : '<span class="dim">?</span>') + "</button>";
+        return '<button class="cs" data-act="pl-chord" data-ch="' + esc(c) + '"><b>' + esc(c) + "</b>" + (v ? GT.chords.diagram(v, { w: wide ? 72 : 58, lefty: S.set.lefty }) : '<span class="dim">?</span>') + "</button>";
       }).join("") + "</div>";
       const capoNote = P.capo ? '<div class="note-capo">' + ic("capo") + t("Каподастр на " + P.capo + " ладу — аккорды показаны относительно него", "Capo on fret " + P.capo + " — chord shapes are relative to it") + "</div>" : "";
       return strip + capoNote + '<div class="sheet-v" style="--fs:' + sc + '">' + GT.draw.sheet(P.sheet, shapeOf) + "</div>";
@@ -354,7 +385,12 @@
     const el = $("#plFret");
     if (!el) return;
     if (i == null) i = e ? P.tl.events.indexOf(e) : -1;
-    let notes = e ? e.notes : [], label = "";
+    let notes = e ? e.notes : [], label = "", active = null;
+    if (e && !isCh() && S.set.hand !== false) {
+      const h = heldNotes(i);
+      notes = h.notes;
+      active = h.active;
+    }
     if (isCh() && e) {
       const cr = P.tl.crefs[e.ci];
       const vs = GT.chords.voicings(cr.shape, tunN());
@@ -367,7 +403,7 @@
     /* рука на грифе: в табах — позиция из разметки песни, у аккордов — по самой аппликатуре */
     const pos = h ? h.pos : S.set.hand !== false && isCh() && notes.length ? M.posOfNotes(notes) : 0;
     el.innerHTML = (label ? '<div class="fretp-l">' + esc(label) + "</div>" : "") + (h ? h.html : "") +
-      GT.draw.fretboard(notes, { tun: tunN(), capo: P.capo, lefty: S.set.lefty, names: S.set.names, hand: pos ? { pos } : null, next: h && h.next });
+      GT.draw.fretboard(notes, { tun: tunN(), capo: P.capo, lefty: S.set.lefty, names: S.set.names, hand: pos ? { pos } : null, next: h && h.next, active });
   }
   function loopBar() {
     const el = $("#plLoop");
@@ -527,6 +563,14 @@
     $("#plFret").classList.toggle("on", P.fret);
     const root = $("#plRoot");
     if (root) root.classList.toggle("fret-on", P.fret);
+    /* телефон вертикально: с рукой пульт сам сворачивается в одну строку (иначе табам остаётся треть экрана),
+     * без руки — разворачивается обратно; настройку «свёрнутый плеер» (S.set.mini) это не меняет */
+    const narrow = !(window.matchMedia && matchMedia("(orientation: landscape) and (min-width: 620px)").matches);
+    if (root && narrow) {
+      if (P.fret && !S.set.mini && !P.autoMini) P.autoMini = true;
+      else if (!P.fret && P.autoMini) P.autoMini = false;
+      root.classList.toggle("mini", !!(S.set.mini || P.autoMini));
+    }
     if (P.fret) paintFret(P.cur >= 0 ? P.tl.events[P.cur] : P.tl.events[0]);
   };
 
@@ -538,7 +582,9 @@
       return '<button class="opt' + (P.tuning === k ? " on" : "") + '" data-act="pl-set-tun" data-k="' + k + '"><span><b>' + esc(GT.lang === "en" ? tu.en : tu.ru) + "</b><small>" + th.tuningLabel(k) + "</small></span>" + (P.tuning === k ? ic("check") : "") + "</button>";
     }).join("");
     GT.sheet(
-      '<div class="sh-pad"><h3 class="sh-t">' + t("Строй", "Tuning") + '</h3><p class="sh-p dim">' + t("Эталонные звуки открытых струн — для настройки на слух:", "Reference pitches of open strings — tune by ear:") + "</p>" +
+      '<div class="sh-pad"><h3 class="sh-t">' + t("Строй", "Tuning") + "</h3>" +
+      '<button class="btn primary tu-open" data-act="tuner">' + ic("tune") + t("Настроить гитару тюнером", "Tune with the tuner") + "</button>" +
+      '<p class="sh-p dim">' + t("Или по слуху — эталонные звуки открытых струн:", "Or by ear — reference pitches of open strings:") + "</p>" +
       '<div class="refs">' + tun.map((m, i) => '<button class="refb" data-act="pl-ref" data-m="' + m + '" data-s="' + (6 - i) + '"><b>' + th.NICE[m % 12] + "</b><small>" + (6 - i) + "</small></button>").join("") + "</div></div>" +
       '<div class="opts">' + rows + "</div>"
     );
@@ -838,11 +884,14 @@
   A["pl-settings"] = () => GT.openSettings();
   /* мини-плеер: одна строка (пуск, полоса, темп), остальное место — табам; запоминается для всех песен */
   A["pl-mini"] = () => {
-    S.set.mini = !S.set.mini;
-    GT.saveSet();
+    if (P.autoMini) P.autoMini = false;   /* свернулся сам из-за руки — просто разворачиваем, настройку не трогаем */
+    else {
+      S.set.mini = !S.set.mini;
+      GT.saveSet();
+    }
     const r = $("#plRoot");
     if (!r) return;
-    r.classList.toggle("mini", !!S.set.mini);
+    r.classList.toggle("mini", !!(S.set.mini || P.autoMini));
     /* карточка плеера «перестраивается» с короткой анимацией (класс снимается, чтобы сработать и в следующий раз) */
     const c = r.querySelector(".ctl");
     if (c) {

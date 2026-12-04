@@ -30,7 +30,7 @@
       if (!r.length) return '<div class="empty sm">' + ic("search") + "<p>" + t("Ничего не нашлось. Попробуйте другое название или добавьте свою песню во вкладке «Мои песни».", "Nothing found. Try another name or add your own song in My Songs.") + "</p></div>";
       return '<div class="sec-h"><h2>' + t("Результаты", "Results") + '</h2><span class="dim">' + r.length + "</span></div><div class=\"list\">" + r.map((x) => GT.songRow(x.s, { kind: true })).join("") + "</div>";
     }
-    const pop = GT.allSongs().filter((s) => s.builtin).sort((a, b) => GT.popularity(b) - GT.popularity(a)).slice(0, 4);
+    const pop = GT.allSongs().filter((s) => s.builtin).sort((a, b) => GT.popularity(b) - GT.popularity(a)).slice(0, 6);   /* на телефоне видно 4 (CSS .list.pop) */
     let h = "";
     const rec = S.recent.map(GT.getSong).filter(Boolean);
     if (rec.length) {
@@ -44,13 +44,17 @@
       h += '<div class="list">' + fav.slice(0, 3).map((s) => GT.songRow(s)).join("") + "</div>";
     }
     h += '<div class="sec-h"><h2>' + GT.art.ui("bars") + t("Популярное", "Popular") + '</h2><button class="link" data-act="see-all">' + t("Все", "See all") + "</button></div>";
-    h += '<div class="list">' + pop.map((s) => GT.songRow(s)).join("") + "</div>";
+    h += '<div class="list pop">' + pop.map((s) => GT.songRow(s)).join("") + "</div>";
     h += '<div class="sec-h"><h2>' + GT.art.ui("playlist") + t("Подборки", "Collections") + '</h2></div><div class="hscroll cols">';
-    h += C.COLLECTIONS.map((c) => {
+    h += C.COLLECTIONS.filter((c) => colSongs(c).length).map((c) => {   /* пустые подборки (каталог сейчас урезан) не показываем */
       const n = colSongs(c).length;
       return '<button class="col" data-act="col" data-col="' + c.id + '">' + GT.art.collection(c.art, c.color) + '<div class="col-tx"><div class="col-t">' + esc(colTitle(c)) + '</div><div class="col-n" style="color:' + c.color + '">' + GT.songsN(n) + "</div></div></button>";
     }).join("");
     h += "</div>";
+    /* все песни — только на широком экране (CSS .home-all): там главная иначе кончается пустотой */
+    const all = GT.allSongs().filter((s) => s.builtin).sort((a, b) => GT.title(a).localeCompare(GT.title(b)));
+    h += '<div class="sec-h home-all"><h2>' + GT.art.ui("guitar") + t("Все песни", "All songs") + '</h2><span class="dim">' + all.length + "</span></div>";
+    h += '<div class="list home-all">' + all.map((s) => GT.songRow(s, { kind: true })).join("") + "</div>";
     return h;
   }
 
@@ -215,6 +219,7 @@
       '<button data-act="prem-m">' + GT.art.gi("crown", "", ic("crown")) + (GT.isPremium() ? "Premium · " + t("активен", "active") : t("Guitar Tabs Premium", "Guitar Tabs Premium")) + "</button>" +
       (S.fav.length ? '<button data-act="favs">' + GT.art.gi("heart", "", ic("heart")) + t("Избранное", "Favorites") + " · " + S.fav.length + "</button>" : "") +
       '<button data-act="tab" data-tab="mysongs">' + GT.art.gi("note", "", ic("mysongs")) + t("Мои песни", "My Songs") + "</button>" +
+      '<button data-act="tuner">' + GT.art.gi("wave", "", ic("tune")) + t("Тюнер", "Tuner") + "</button>" +
       '<button data-act="chordlib-m">' + GT.art.gi("clef", "", ic("fret")) + t("Библиотека аккордов", "Chords Library") + "</button>" +
       (GT.store.market ? '<button data-act="market">' + GT.art.gi("disc", "", ic("store")) + t("Другие игры и приложения", "More games & apps") + "</button>" : "") +
       '<button data-act="onb-open">' + GT.art.gi("guitar", "", ic("guitar")) + t("Как пользоваться", "How it works") + "</button>" +

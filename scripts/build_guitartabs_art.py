@@ -36,7 +36,7 @@ NEED = {}
 COVERS = {
     "mountain-king": "b_drums", "korobeiniki": "a_cassette", "rising-sun": "a_neon", "greensleeves": "b_notes", "ode-to-joy": "a_statue",
     "fur-elise": "a_synth", "minuet-g": "a_notes", "blues-e": "a_electric", "waltz-am": "a_vinyl", "love-song": "b_records",
-    "golden-brown": "b_guitar", "amazing-grace": "b_phones", "oh-susanna": "a_guitar", "scarborough-fair": "a_phones",
+    "golden-brown": "b_guitar", "where-is-my-mind": "a_neon@0.25", "amazing-grace": "b_phones", "oh-susanna": "a_guitar", "scarborough-fair": "a_phones",
     "red-river-valley": "b_guitarist", "auld-lang-syne": "b_concert", "silent-night": "b_wave", "danny-boy": "a_concert",
     "drunken-sailor": "a_drums", "ochi-chornye": "b_vinyl", "oi-to-ne-vecher": "b_mic", "chorny-voron": "a_neon@0", "vecherny-zvon": "a_sunset",
 }

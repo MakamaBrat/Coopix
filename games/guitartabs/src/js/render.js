@@ -277,7 +277,7 @@
           const T0 = [hx + mx(P.tip[0]), tipY(P)];
           let T1 = t1 ? [t1[0], t1[1] == null ? T0[1] : t1[1]] : null;
           if (!T1) T1 = (barreImg && j === 0) || (free && free[j]) ? T0 : [T0[0], T0[1] - 8];   /* свободный — как в кадре или чуть над грифом */
-          const d0 = T0[1] - By, sy = GT.clamp((T1[1] - By) / d0, 0.7, 1.35), kx = GT.clamp((T1[0] - T0[0]) / d0, -0.75, 0.75);
+          const d0 = T0[1] - By, sy = GT.clamp((T1[1] - By) / d0, 0.7, 1.35), kx = GT.clamp((T1[0] - T0[0]) / d0, -0.95, 0.95);
           /* проверка руки по всем песням (в консоли: GT.handAudit = [] и прогнать ноты) */
           if (GT.handAudit) GT.handAudit.push({ j, frame: P.id, sy: (T1[1] - By) / d0, kx: (T1[0] - T0[0]) / d0, x: T1[0], on: mine.length > 0, W });
           const [px, py] = at(P);
@@ -308,7 +308,9 @@
           return;
         }
         x.ss.forEach((st) => {
-          s += '<circle cx="' + cx.toFixed(1) + '" cy="' + SY(st).toFixed(1) + '" r="9.5" class="fb-mk"/><text x="' + cx.toFixed(1) + '" y="' + (SY(st) + 4.5).toFixed(1) + '" class="fb-tn on">' + x.n + "</text>";
+          /* прижато, но струна сейчас не звучит (палец держит аккорд при переборе) — метка тусклая */
+          const held = opts.active && !opts.active.has(st + "/" + x.f);
+          s += '<circle cx="' + cx.toFixed(1) + '" cy="' + SY(st).toFixed(1) + '" r="9.5" class="fb-mk' + (held ? " held" : "") + '"/><text x="' + cx.toFixed(1) + '" y="' + (SY(st) + 4.5).toFixed(1) + '" class="fb-tn on">' + x.n + "</text>";
         });
       });
       if (opts.names) press.forEach((x) => x.ss.forEach((st) => (s += '<text x="' + (noteX(x) + 12).toFixed(1) + '" y="' + (SY(st) - 6).toFixed(1) + '" class="fb-nn">' + esc(nm(st, x.f + capo)) + "</text>")));

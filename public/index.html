@@ -71,7 +71,7 @@ function start(j,w){var gid=j.id,MB=/^[A-Za-z0-9_]{3,64}$/.test(j.bot||"")?j.bot
     try{var a=(w&&w.safeAreaInset)||{},c=(w&&w.contentSafeAreaInset)||{};top=Math.max(0,Math.round((+a.top||0)+(+c.top||0)));bot=Math.max(0,Math.round((+a.bottom||0)+(+c.bottom||0)))}catch(e){}
     var inj="<script>window.__CPX_LANG="+JSON.stringify(lang)+";window.__CPX_SAVE="+esc(saved||{})+";window.__CPX_ITEMS="+esc(j.items||[])+
       ";window.__CPX_STATS="+esc({regrabs:+st.regrabs||0,best:+st.best||0})+";window.__CPX_TOP="+top+";window.__CPX_BOT="+bot+";<\/script>";
-    var f=document.createElement("iframe");f.setAttribute("sandbox","allow-scripts allow-pointer-lock");f.setAttribute("allow","fullscreen; autoplay; gamepad");f.title=j.title||"Игра";
+    var f=document.createElement("iframe");f.setAttribute("sandbox","allow-scripts allow-pointer-lock");f.setAttribute("allow","fullscreen; autoplay; gamepad"+(gid==="guitartabs"?"; microphone":""));f.title=j.title||"Игра";
     f.setAttribute("style","position:fixed;left:0;top:0;width:100%;height:100%;border:0;display:block;background:#000;z-index:100000");
     f.srcdoc=/<head[^>]*>/i.test(j.html)?j.html.replace(/<head[^>]*>/i,function(m){return m+inj}):inj+j.html;
     (document.body||document.documentElement).appendChild(f);setTimeout(function(){try{f.focus()}catch(e){}},50);
@@ -3555,7 +3555,7 @@ function gameMode(html,title,gid,saved,items){window.__gm=1;
   try{screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}
   const TGW=window.Telegram&&Telegram.WebApp;try{TGW&&TGW.unlockOrientation&&TGW.unlockOrientation()}catch(e){}
   const o=document.createElement("div");o.className="gmv";const f=document.createElement("iframe");
-  f.setAttribute("sandbox","allow-scripts allow-pointer-lock");f.setAttribute("allow","fullscreen; autoplay; gamepad");f.title=title||"Игра";f.srcdoc=gid?withSave(html,saved,items):html;o.append(f);
+  f.setAttribute("sandbox","allow-scripts allow-pointer-lock");f.setAttribute("allow","fullscreen; autoplay; gamepad"+(gid==="guitartabs"?"; microphone":""));f.title=title||"Игра";f.srcdoc=gid?withSave(html,saved,items):html;o.append(f);
   /* игра в изолированном окне сама ссылки открыть не может: «Ещё игры» в ней шлёт сюда сообщение {coopix:"market"}, магазин открывает своего бота */
   addEventListener("message",e=>{if(e.source!==f.contentWindow||!e.data)return;
     if(e.data.coopix==="save"&&gid&&e.data.data&&typeof e.data.data==="object"){gsPut(gid,e.data.data);return}
