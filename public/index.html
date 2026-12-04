@@ -23,6 +23,9 @@ if(!sp){try{var pth=decodeURIComponent(location.pathname).replace(/^\/+|\/+$/g,"
 try{if(sessionStorage.getItem("am.nosolo")){sessionStorage.removeItem("am.nosolo");skip=1}}catch(e){}
 if(skip||!API||!init||/^map_/.test(sp)){window.__SOLO=Promise.resolve(null);pre();return}
 if(!/^[A-Za-z0-9_-]{1,64}$/.test(sp))sp="_";
+/* пока сервер решает, игра это или маркет, экран просто чёрный: цветной экран загрузки маркета (фон, звёзды, «загрузка…») не мелькает.
+   Маркет — чёрный слой снимается и дальше всё как обычно; игра — run() и так всё чистит */
+var BK=document.createElement("style");BK.textContent="html,body{background:#000!important}body>*{visibility:hidden!important}";document.head.appendChild(BK);
 var ac=window.AbortController?new AbortController():null,tm=setTimeout(function(){ac&&ac.abort()},/R$/.test(sp)?15000:3000),STOP=0;
 var CK="solo:"+sp,GID=null,EARLY=null;try{GID=localStorage.getItem("am.solo.g."+sp)}catch(e){}
 function tgReady(){return new Promise(function(res){var t0=Date.now();(function wt(){if(window.Telegram&&Telegram.WebApp)return res(Telegram.WebApp);if(Date.now()-t0>3000)return res(null);setTimeout(wt,40)})()})}
@@ -33,7 +36,7 @@ window.__SOLO=GC.get(CK).then(function(c){return fetch(API+"/hub?r=launch&s=1&g=
     if(j.same&&c)j.html=c.html;else if(j.html)GC.put(CK,j.h,j.html);return j})})
   .then(function(j){if(!j||!j.solo||!j.html)return null;run(j);return j})
   .catch(function(){return null});
-window.__SOLO.then(function(j){if(!j)pre()});
+window.__SOLO.then(function(j){if(!j){pre();try{BK.remove()}catch(e){}}});
 function fail(){try{sessionStorage.setItem("am.nosolo","1")}catch(e){}location.reload()}
 function run(j){window.__gm=1;var de=document.documentElement;
   if(document.readyState==="loading"){STOP=1;try{window.stop()}catch(e){}}
@@ -46,6 +49,7 @@ function run(j){window.__gm=1;var de=document.documentElement;
 function tg(cb){var t0=Date.now(),done=0;
   function go(){if(done)return;done=1;var w=(window.Telegram&&Telegram.WebApp)||null;
     try{if(w){if(window.tgInit)tgInit();else{w.ready();w.expand()}w.BackButton&&w.BackButton.hide();w.unlockOrientation&&w.unlockOrientation()}}catch(e){}
+    try{w&&w.setHeaderColor&&w.setHeaderColor("#000000");w&&w.setBackgroundColor&&w.setBackgroundColor("#000000");w&&w.setBottomBarColor&&w.setBottomBarColor("#000000")}catch(e){} /* шапка и фон Telegram у игры тоже чёрные */
     try{screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock()}catch(e){}cb(w)}
   if(STOP&&!window.Telegram){var s=document.createElement("script");s.src="https://telegram.org/js/telegram-web-app.js";s.onload=go;s.onerror=go;document.head.appendChild(s)}
   (function wt(){if(window.Telegram&&Telegram.WebApp)return go();if(Date.now()-t0>3000)return go();setTimeout(wt,50)})()}

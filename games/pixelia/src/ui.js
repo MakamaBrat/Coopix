@@ -827,6 +827,18 @@
     markEdge.style.left = x + 'px'; markEdge.style.top = y + 'px'; markEdge.style.display = 'flex';
     markEdge.lastChild.style.transform = 'rotate(' + Math.atan2(sy - st.top - y, sx - st.left - x).toFixed(2) + 'rad)';
   }
+  /* жители за краем экрана (мир шире экрана): у края — «‹ 3» / «2 ›», нажатие сдвигает камеру к ним */
+  const offL = h('button', 'offedge l'), offR = h('button', 'offedge r'); offL.style.display = offR.style.display = 'none'; stage.append(offL, offR);
+  const panToX = (wx) => { const px = (wx / W - .5) * W * cs; view.x = -px * view.z; applyView(); };
+  let offLX = null, offRX = null; offL.onclick = () => { if (offLX != null) { if (followId != null) setFollow(null); panToX(offLX); Snd.sfx('tap'); } }; offR.onclick = () => { if (offRX != null) { if (followId != null) setFollow(null); panToX(offRX); Snd.sfx('tap'); } };
+  function offStep() {
+    const on = title.classList.contains('hide'); if (!on) { offL.style.display = offR.style.display = 'none'; return; }
+    const st = stage.getBoundingClientRect(), fr = field.getBoundingClientRect(); let nl = 0, nr = 0, sl = 0, sr = 0;
+    for (const e of Sim.ents) { if (!e.name || e.z || e.dying || e.dead) continue; const sx = fr.left + (e.x / W) * fr.width; if (sx < st.left) { nl++; sl += e.x; } else if (sx > st.right) { nr++; sr += e.x; } }
+    offLX = nl ? sl / nl : null; offRX = nr ? sr / nr : null;
+    offL.style.display = nl ? '' : 'none'; offR.style.display = nr ? '' : 'none';
+    if (nl) { offL.textContent = '‹ ' + nl; offL.title = 'За краем экрана слева: ' + nl + ' — показать'; } if (nr) { offR.textContent = nr + ' ›'; offR.title = 'За краем экрана справа: ' + nr + ' — показать'; }
+  }
   /* камера плавно держит выбранного в середине видимой части сцены (над открытой панелью) */
   function followStep() {
     if (followFl) {   /* камера за летательным аппаратом: держит его в середине, пока он в воздухе или на старте */
@@ -1503,7 +1515,7 @@
       while (acc >= stepMs && n < maxN && (n === 0 || performance.now() - t0 < 12)) { Sim.step(); acc -= stepMs; n++; }
       if (acc > stepMs * 2) acc = stepMs * .5; Sky.advance(n * stepMs); autoWeather(dt); }
     if (ptr.down && !G.paused || (ptr.down && G.paused)) { ptr.held++; if (G.mode === 'brush' || isTool(G.sel)) { if (G.sel !== 't:WIND' && !(isTool(G.sel) && G.sel.slice(2) === 'METEOR' && ptr.held % 40)) stamp(ptr.x, ptr.y, false); } }
-    followStep(); if (frameN % 3 === 0) markStep();
+    followStep(); if (frameN % 3 === 0) markStep(); if (frameN % 20 === 7) offStep();
     Render.draw(Sim);
     const sh = Sim.shake; { const t = sh > .3 ? 'translate(' + ((Math.random() - .5) * sh * cs * .5).toFixed(1) + 'px,' + ((Math.random() - .5) * sh * cs * .5).toFixed(1) + 'px)' : ''; if (t !== shakeT) { shakeT = t; applyView(); } }
     $('#flash').style.opacity = Math.max(Sim.bolts.length ? Math.max.apply(null, Sim.bolts.map((b) => b.ttl)) / 8 * .22 : 0, typeof Arms !== 'undefined' ? Math.min(.95, Arms.flash / 40 * 1.1) : 0).toFixed(2);

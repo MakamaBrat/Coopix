@@ -143,10 +143,10 @@ const Works = (function () {
   let graveSig = '';
   function gravesStep() {
     const W = S.W, G = S.graves || []; let sig = '';
-    /* время: могила ветшает и примерно за год (4 сезона) после последнего погребения исчезает — крест кренится и темнеет,
+    /* время: могила ветшает и примерно за полгода (2 сезона) после последнего погребения исчезает — крест кренится и темнеет,
        потом остаётся обломок и плоский холмик, затем ничего */
     const now = typeof Sky !== 'undefined' ? Sky.day + Sky.time : 0, year = typeof Sky !== 'undefined' && Sky.Y ? 4 * (Sky.Y.slen || 3) : 12;
-    for (let k = G.length - 1; k >= 0; k--) { const g = G[k]; if (g.d == null) g.d = now; const a = (now - g.d) / year; g.st = a < .5 ? 0 : a < .8 ? 1 : 2; if (a >= 1) G.splice(k, 1); }
+    for (let k = G.length - 1; k >= 0; k--) { const g = G[k]; if (g.d == null) g.d = now; const a = (now - g.d) / (year / 2);   /* за полгода */ g.st = a < .5 ? 0 : a < .8 ? 1 : 2; if (a >= 1) G.splice(k, 1); }
     for (const g of G) {
       const x = Math.max(1, Math.min(W - 2, g.x | 0));
       if (!solid((g.y + 1) * W + x)) { let y = g.y + 1; while (y < S.H - 2 && !solid((y + 1) * W + x)) { const t = S.A.type[(y + 1) * W + x]; if (KIND[t] === K.LIQUID) break; y++; } g.y = Math.min(S.H - 3, y); }

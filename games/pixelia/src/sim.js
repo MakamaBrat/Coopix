@@ -1566,6 +1566,7 @@ const Sim = (function () {
         if (e.dead) {
           const i = Math.round(e.y) * W + Math.floor(e.x);
           if (e.barbDead && S.frame - (e.deadAt || 0) > 1500) { if (type[i - W] === AIR) put(i - W, SMOKE); ents.splice(n, 1); continue; }   /* тело варвара не хоронят: секунд через 25 исчезает само */
+          if (e.deadAt == null) e.deadAt = S.frame; if (S.frame - e.deadAt > 14400) { ents.splice(n, 1); continue; }   /* не похоронили за игровой день — тело исчезает (истлело) */
           if (hot) { if (type[i] === AIR) put(i, ASH); if (type[i - 1] === AIR) put(i - 1, ASH); ents.splice(n, 1); sfx('hiss', .3); continue; }
           /* тело в огне: загоревшись, горит само (даже если пламя рядом погасло) и за 1–2 с сгорает в пепел; в воде гаснет */
           if (e.dying === 'burn' && !e.bburnOn && e.bburn == null) e.bburnOn = 1;   /* сгоревший заживо догорает */

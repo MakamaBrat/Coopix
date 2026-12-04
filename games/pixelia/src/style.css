@@ -1001,3 +1001,5 @@ html.mui #modal .phead>span{padding:0 6px!important;max-width:calc(100% - 46px)}
 
 /* сколько игровых лет прошло — правый верхний угол */
 .playclock{position:absolute;right:10px;top:calc(var(--hudh,74px) + 8px);z-index:7;padding:3px 9px;border-radius:9px;font-size:12px;font-weight:800;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:#f4ead8;background:rgba(36,20,40,.72);box-shadow:0 0 0 1px rgba(232,192,104,.45);pointer-events:auto;user-select:none}
+.offedge{position:absolute;top:50%;z-index:9;transform:translateY(-50%);padding:6px 9px;border-radius:10px;font-weight:800;font-size:13px;color:#f4ead8;background:rgba(36,20,40,.78);box-shadow:0 0 0 1px rgba(232,192,104,.5);cursor:pointer}
+.offedge.l{left:6px}.offedge.r{right:6px}

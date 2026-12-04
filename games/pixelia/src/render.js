@@ -324,6 +324,7 @@ const Render = (function () {
         if (er + eg + eb > .01) { const li = lrow + (x >> 1) * 3; light[li] += er; light[li + 1] += eg; light[li + 2] += eb; }
       }
     }
+    for (let y = 0, j = 0; y < H; y++, j += W) { u32[j] = u32[j + 1]; u32[j + W - 1] = u32[j + W - 2]; }   /* края мира (граница) — как соседний столбец, а не прозрачная полоса пустоты */
     if (P) lap('клетки');
     /* человечки и зомби: спрайт 10x23 на слое с двойным разрешением (people.js); здесь только свет от горящих */
     for (const e of S.ents) if (e.ab && e.ab.light) {
