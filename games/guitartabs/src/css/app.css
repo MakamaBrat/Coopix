@@ -774,3 +774,40 @@ button.set-row.tg { padding: 12px 18px; }
 .chlib.my { margin-top: 10px; }
 .chlib + .chlib { margin-top: 10px; }
 .chlib-gi.gi { width: 64px; height: 64px; border-radius: 18px; }
+
+
+/* ================= подсказки первого запуска =================
+   телефон — во весь экран; широкий экран — карточка 3:4 посередине на размытом фоне */
+.onb { position: fixed; inset: 0; z-index: 80; display: flex; align-items: center; justify-content: center; background: rgba(6, 7, 10, 0.72); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); opacity: 0; transition: opacity 0.3s var(--ease); }
+.onb.in { opacity: 1; }
+.onb-box { position: relative; width: 100%; height: 100%; display: flex; flex-direction: column; background: #070708; overflow: hidden; transform: translateY(18px) scale(0.98); transition: transform 0.4s var(--ease); }
+.onb.in .onb-box { transform: none; }
+.onb-track { flex: 1; min-height: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; }
+.onb-track::-webkit-scrollbar { display: none; }
+.onb-card { position: relative; flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; }
+.onb-ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 100%; pointer-events: none; user-select: none; }
+.onb-card::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7, 7, 8, 0.55) 0%, rgba(7, 7, 8, 0) 45%, rgba(7, 7, 8, 0) 75%, rgba(7, 7, 8, 0.85) 100%); pointer-events: none; }
+.onb-tx { position: relative; z-index: 1; padding: calc(var(--top) + 64px) 28px 0; max-width: 460px; }
+.onb-k { display: inline-block; font-size: 13px; font-weight: 600; letter-spacing: 1.4px; color: var(--acc); margin-bottom: 12px; }
+.onb-tx h2 { margin: 0 0 12px; font-size: 30px; line-height: 1.1; font-weight: 800; letter-spacing: -0.6px; }
+.onb-tx p { margin: 0; font-size: 16px; line-height: 1.5; color: #d6d6dc; }
+.onb-skip { position: absolute; z-index: 2; top: calc(var(--top) + 12px); right: 12px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: rgba(255, 255, 255, 0.08); color: var(--tx2); font-size: 14px; }
+.onb-foot { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px calc(20px + var(--bot)); }
+.onb-dots { display: flex; gap: 8px; }
+.onb-dots i { width: 8px; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.25); transition: width 0.3s var(--ease), background 0.3s; }
+.onb-dots i.on { width: 24px; background: var(--acc); }
+.onb-next { min-width: 140px; min-height: 52px; font-size: 16px; }
+@media (min-width: 620px) and (min-height: 600px) {
+  .onb-box { width: min(460px, 92vw); height: min(780px, 92vh); border-radius: 28px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+  .onb-tx { padding-top: 64px; }
+  .onb-skip { top: 14px; }
+  .onb-foot { padding-bottom: 22px; }
+}
+@media (orientation: landscape) and (max-height: 599px) {
+  .onb-tx { padding-top: 22px; max-width: 52%; }
+  .onb-tx h2 { font-size: 24px; }
+  .onb-tx p { font-size: 14px; }
+  .onb-ph { object-position: 50% 60%; }
+  .onb-card::after { background: linear-gradient(90deg, rgba(7, 7, 8, 0.9) 0%, rgba(7, 7, 8, 0.5) 45%, rgba(7, 7, 8, 0) 70%); }
+}
+

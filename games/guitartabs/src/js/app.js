@@ -9,6 +9,7 @@
   };
   GT.applyLang();
   GT.render();
+  if (!GT.store.get("onb", 0)) setTimeout(GT.onboarding, 250);   /* подсказки — только при первом запуске */
   /* звук на iOS/Telegram разрешается только после касания */
   const unlock = () => {
     GT.audio.init();

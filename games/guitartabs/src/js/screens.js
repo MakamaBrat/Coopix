@@ -217,6 +217,7 @@
       '<button data-act="tab" data-tab="mysongs">' + GT.art.gi("note", "", ic("mysongs")) + t("Мои песни", "My Songs") + "</button>" +
       '<button data-act="chordlib-m">' + GT.art.gi("clef", "", ic("fret")) + t("Библиотека аккордов", "Chords Library") + "</button>" +
       (GT.store.market ? '<button data-act="market">' + GT.art.gi("disc", "", ic("store")) + t("Другие игры и приложения", "More games & apps") + "</button>" : "") +
+      '<button data-act="onb-open">' + GT.art.gi("guitar", "", ic("guitar")) + t("Как пользоваться", "How it works") + "</button>" +
       '<button data-act="about">' + GT.art.gi("radio", "", ic("info")) + t("О приложении", "About") + "</button>" +
       '<button data-act="sheet-close" class="dim">' + t("Закрыть", "Close") + "</button></div>"
     );
@@ -241,6 +242,66 @@
     GT.closeSheet(true);
     GT.refresh();
   };
+  /* ================= Подсказки первого запуска =================
+   * Три карточки с картинками (GT.IMG "o:1"…"o:3", art/onb1–3.png): как читать таб, рука и смена позиции, медленно и по кругу.
+   * Листаются пальцем (scroll-snap) или «Далее»; показываются один раз (ключ onb), потом — из меню «Как пользоваться». */
+  const ONB = () => [
+    [t("Таб — это гриф", "A tab is the fretboard"), t("Шесть линий — шесть струн, тонкая сверху. Цифра — лад, который нужно прижать, 0 — открытая струна. Нажмите на ноту — услышите её.", "Six lines are six strings, the thin one on top. A number is the fret to press, 0 is an open string. Tap a note to hear it.")],
+    [t("Рука подскажет, где играть", "The hand shows where to play"), t("Кнопка «Гриф» в плеере показывает руку: какой палец на какую струну. Метка «5 лад» в табе — пора сдвинуть руку.", "The Fretboard button in the player shows a hand: which finger goes where. A “fret 5” mark in the tab means it’s time to shift.")],
+    [t("Медленно — значит быстро", "Slow is fast"), t("Снизьте темп до 50–70% и зациклите трудную часть. Ускоряйтесь, когда пойдёт чисто.", "Drop the speed to 50–70% and loop the hard part. Speed up once it’s clean.")],
+  ];
+  let onbEl = null;
+  GT.onboarding = () => {
+    if (onbEl) return;
+    const cards = ONB();
+    const d = document.createElement("div");
+    d.className = "onb";
+    d.setAttribute("role", "dialog");
+    d.innerHTML = '<div class="onb-box"><button class="onb-skip" data-act="onb-close">' + t("Пропустить", "Skip") + '</button><div class="onb-track">' +
+      cards.map(([h, p], i) => '<section class="onb-card">' + (GT.IMG["o:" + (i + 1)] ? '<img class="onb-ph" src="' + GT.IMG["o:" + (i + 1)] + '" alt="" draggable="false">' : "") +
+        '<div class="onb-tx"><span class="onb-k">' + (i + 1) + " / " + cards.length + "</span><h2>" + esc(h) + "</h2><p>" + esc(p) + "</p></div></section>").join("") +
+      '</div><div class="onb-foot"><div class="onb-dots">' + cards.map((_, i) => "<i" + (i ? "" : ' class="on"') + "></i>").join("") +
+      '</div><button class="btn primary onb-next" data-act="onb-next">' + t("Далее", "Next") + "</button></div></div>";
+    document.body.appendChild(d);
+    onbEl = d;
+    const track = d.querySelector(".onb-track");
+    const idx = () => Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+    track.addEventListener("scroll", () => {
+      const i = idx();
+      d.querySelectorAll(".onb-dots i").forEach((x, k) => x.classList.toggle("on", k === i));
+      d.querySelector(".onb-next").textContent = i >= cards.length - 1 ? t("Начать", "Let’s play") : t("Далее", "Next");
+    }, { passive: true });
+    d._key = (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();   /* иначе общий обработчик ещё и вернул бы экран назад */
+        GT.acts["onb-close"]();
+      }
+      if (e.key === "ArrowRight") GT.acts["onb-next"]();
+      if (e.key === "ArrowLeft") track.scrollTo({ left: (idx() - 1) * track.clientWidth, behavior: "smooth" });
+    };
+    document.addEventListener("keydown", d._key, true);
+    requestAnimationFrame(() => d.classList.add("in"));
+  };
+  GT.acts["onb-next"] = () => {
+    if (!onbEl) return;
+    const track = onbEl.querySelector(".onb-track"), i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+    if (i >= track.children.length - 1) return GT.acts["onb-close"]();
+    track.scrollTo({ left: (i + 1) * track.clientWidth, behavior: "smooth" });
+  };
+  GT.acts["onb-close"] = () => {
+    if (!onbEl) return;
+    const d = onbEl;
+    onbEl = null;
+    GT.store.set("onb", 1);
+    document.removeEventListener("keydown", d._key, true);
+    d.classList.remove("in");
+    setTimeout(() => d.remove(), 300);
+  };
+  GT.acts["onb-open"] = () => {
+    GT.closeSheet(true);
+    GT.onboarding();
+  };
+
   GT.acts.about = () =>
     GT.sheet(
       '<div class="sh-pad"><h3 class="sh-t">' + GT.art.gi("guitar", "about-ic") + 'Guitar Tabs</h3><p class="sh-p">' +

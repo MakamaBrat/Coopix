@@ -111,6 +111,15 @@ for name, x0, x1 in GLOSSY:
     t = SHEETS[1].crop((round(cx - side / 2), round(cy - side / 2), round(cx + side / 2), round(cy + side / 2)))
     img["g:" + name] = uri(ImageEnhance.Contrast(t).enhance(1.05), 82)
 
+# подсказки первого запуска (art/onb1–3.png, ChatGPT по нашему описанию, 04.12): 1 — рука прижимает струны (как читать таб),
+# 2 — рука скользит по грифу (смена позиции), 3 — гитара, метроном, наушники (медленно и по кругу). Сверху у картинок
+# тёмное место под текст. 600×800 и сжатие посильнее: тёмные картинки так почти не теряют, а файл приложения у предела 1,5 МБ
+for i in (1, 2, 3):
+    p = os.path.join(ART, "onb%d.png" % i)
+    if os.path.exists(p):
+        im = Image.open(p).convert("RGB")
+        img["o:%d" % i] = uri(im.resize((600, round(im.height * 600 / im.width)), Image.LANCZOS), 55)
+
 # значки интерфейса — векторные, из art/ui_icons.svg (атлас владельца, 29.11): сетка 24×24, обводка 1.65,
 # заливка/обводка «url(#amber)» — фирменный янтарный градиент. В приложении: GT.UIC[имя] = внутренности <svg viewBox="0 0 24 24">
 UI = ["play", "pause", "next", "repeat", "shuffle", "heart", "star", "bookmark", "download", "cloud", "bars", "playlist", "disc", "guitar", "piano", "drums", "mic"]
