@@ -32,7 +32,7 @@ function tgReady(){return new Promise(function(res){var t0=Date.now();(function 
 if(GID&&/^[A-Za-z0-9_-]{1,40}$/.test(GID)&&!Object.keys(loc(GID)).length)EARLY=tgReady().then(function(w){return new Promise(function(cb){loadSave(GID,w,cb)})});
 /* файл игры: свои бесплатные игры — статичный файл на CDN по ссылке (j.url, кэш браузера), остальные — внутри ответа; на устройстве всё хранится по хэшу */
 window.__SOLO=GC.get(CK).then(function(c){return fetch(API+"/hub?r=launch&s=1&g="+encodeURIComponent(sp)+(c?"&h="+c.h:""),{headers:{"X-Tg-Init":init},signal:ac?ac.signal:undefined}).then(function(r){clearTimeout(tm);return r.ok?r.json():null}).then(function(j){if(!j||!j.solo)return j;
-    if(j.url){if(c&&c.h===j.h){j.html=c.html;return j}return fetch(j.url).then(function(r){return r.ok?r.text():""}).then(function(t){if(t){j.html=t;GC.put(CK,j.h,t)}return j})}
+    if(j.url){if(c&&c.h===j.h){j.html=c.html;return j}var get=function(o){return fetch(j.url,o).then(function(r){return r.ok?r.text():""})};return get().catch(function(){return""}).then(function(t){return t||get({cache:"reload"})}).then(function(t){if(t){j.html=t;GC.put(CK,j.h,t)}return j})}
     if(j.same&&c)j.html=c.html;else if(j.html)GC.put(CK,j.h,j.html);return j})})
   .then(function(j){if(!j||!j.solo||!j.html)return null;run(j);return j})
   .catch(function(){return null});
@@ -3329,7 +3329,7 @@ async function playDirect(id,quiet){
   if(DIRECT||window.__gm)return false;DIRECT=true;if(!quiet)sfx.tap();
   countPlay(id);toast("Загружаем игру…",true);
   try{const t=await gameText(id);if(PG)closePage();gameMode(t,m.title,id,await loadGameSave(id),await loadGameItems(id));return true}
-  catch(e){toast("Не удалось загрузить игру");return false}finally{DIRECT=false}}
+  catch(e){toast("Не удалось загрузить игру ("+String(e&&e.message||e).slice(0,40)+")");return false}finally{DIRECT=false}}
 /* свой плейабл (загружен в админке): маленький HTML прямо в «телевизоре», в изолированном iframe без доступа к маркету */
 const PLAYC={};
 async function playEmbed(){const me=PG;if(!me)return;stopGame();
@@ -3579,11 +3579,11 @@ function gameMode(html,title,gid,saved,items){window.__gm=1;
 /* файл игры: из кэша на устройстве (IndexedDB, по хэшу), статичным файлом с CDN (свои бесплатные игры, j.url) или с сервера внутри ответа */
 async function gameText(id){const ck="g:"+id,c=await window.__GC.get(ck),j=await hub("gamefile",{q:Object.assign({id,s:1},c?{h:c.h}:{})});
   if(j.same&&c)return c.html;
-  if(j.url){if(c&&c.h===j.h)return c.html;const r=await fetch(j.url);if(!r.ok)throw new Error("static_"+r.status);const t=await r.text();window.__GC.put(ck,j.h,t);return t}
+  if(j.url){if(c&&c.h===j.h)return c.html;let r=await fetch(j.url).catch(()=>null);if(!r||!r.ok)r=await fetch(j.url,{cache:"reload"});if(!r.ok)throw new Error("static_"+r.status);const t=await r.text();window.__GC.put(ck,j.h,t);return t}
   if(j.h)window.__GC.put(ck,j.h,j.text);return j.text}
 async function playFile(){const me=PG;if(!me)return;if(isLocked(me.m)){buyGame(me.m.id);return}countPlay();toast("Загружаем игру…",true);
   try{const t=await gameText(me.m.id);if(PG!==me)return;
-    gameMode(t,me.m.title,me.m.id,await loadGameSave(me.m.id),await loadGameItems(me.m.id))}catch(e){toast("Не удалось загрузить игру")}}
+    gameMode(t,me.m.title,me.m.id,await loadGameSave(me.m.id),await loadGameItems(me.m.id))}catch(e){toast("Не удалось загрузить игру ("+String(e&&e.message||e).slice(0,40)+")")}}
 const STATS={};            /* id игры -> { plays, playPlayers, downloads, dlPlayers, reviews, rated, rating } */
 const REV={};              /* id игры -> { items:[…], ok, err }: отзывы встроенной игры с сервера */
 const AUTH={};             /* pid -> { n, c, hp, p, f }: имя, цвет, фото авторов (фото подгружается лениво) */
