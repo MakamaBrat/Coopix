@@ -112,7 +112,7 @@ const Persona = (function () {
       note('Признание: ' + e.name + ' и ' + p.name + ' теперь вместе', e);
     } else {
       e.rel[p.id] = (e.rel[p.id] || 0) - .8; p.crush = null; emote(p, 'shake', 120);
-      heartbreak(e, 'отказ: ' + p.name); note('Признание без ответа: ' + e.name + ' — отказ от ' + p.name, e);
+      heartbreak(e, 'отказ: ' + p.name); note('Признание без ответа: ' + e.name + ' — отказ от ' + Life.nm(p, 'r'), e);
     }
     return yes;
   }
@@ -172,13 +172,13 @@ const Persona = (function () {
       const why = e.depr ? 'в тоске и не хочет работать' : 'лентяй и не хочет работать', lim = has(m, 'faithful') ? 5 : has(m, 'kind') ? 4 : 3;
       if (m.nag < lim) {
         Life.start(m, 'quarrel', 'Ругает за безделье: ' + e.name, 220); Life.start(e, 'quarrel', ga(e, 'Оправдывается', 'Оправдывается') + ': ' + m.name, 220); m.qw = e.id; e.qw = m.id;
-        emote(m, 'angry', 140); emote(e, 'drop', 140); plog(m, 'Ругал' + ga(m, '', 'а') + ' ' + e.name + ' за безделье'); plog(e, 'Пара недовольна: ' + why);
+        emote(m, 'angry', 140); emote(e, 'drop', 140); plog(m, 'Ругал' + ga(m, '', 'а') + ' ' + Life.nm(e, 'v') + ' за безделье'); plog(e, 'Пара недовольна: ' + why);
         if (m.nag === lim - 1) note(m.name + ' на пределе: ' + e.name + ' ' + why, m);
       } else {
         const wed = m.mst === 2; e.mate = m.mate = null; e.mst = m.mst = 0; e.engaged = m.engaged = false; m.nag = 0; e.idleN = 0; e.qw = m.qw = null;
         emote(m, 'shake', 160); heartbreak(e, ga(m, 'ушёл', 'ушла') + ' ' + m.name);
         Life.start(m, 'wander', ga(m, 'Ушёл', 'Ушла') + ' от пары', 400);
-        plog(m, ga(m, 'Ушёл', 'Ушла') + ': ' + e.name + ' ' + why); plog(e, 'Бросил' + ga(m, '', 'а') + ' ' + m.name + ': ' + why);
+        plog(m, ga(m, 'Ушёл', 'Ушла') + ': ' + e.name + ' ' + why); plog(e, 'Бросил' + ga(m, '', 'а') + ' ' + Life.nm(m, 'v') + ': ' + why);
         note('Расставание: ' + m.name + ga(m, ' бросил ', ' бросила ') + (wed ? ga(e, 'мужа', 'жену') : ga(e, 'парня', 'девушку')) + ' — ' + e.name + ' ' + why, m, true);
       }
     }

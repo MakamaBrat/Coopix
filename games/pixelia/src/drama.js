@@ -36,7 +36,7 @@ const Drama = (function () {
     s.dramaF = S.frame; list.push(sc);
     take(sc, A, duel ? 'Вышел на поединок' : 'Идёт на сход', sc.x0 - (duel ? 3 : 5)); take(sc, B, duel ? 'Принял вызов' : 'Идёт на сход', sc.x0 + (duel ? 3 : 5));
     for (const e of Town.members(s)) if (e !== A && e !== B && e.age >= 12 && free(e) && Math.abs(e.x - sc.x0) < 160) { const side = rf() < .5 ? -1 : 1; take(sc, e, duel ? 'Бежит смотреть поединок' : 'Идёт на сход', sc.x0 + side * (8 + rf() * 9)); }
-    if (why === 'challenge') note(duel ? 'Поединок за власть в «' + s.name + '»: ' + A.name + ga(A, ' вызвал ', ' вызвала ') + 'главу ' + B.name : 'Сход в «' + s.name + '»: ' + A.name + ga(A, ' бросил ', ' бросила ') + 'вызов главе ' + B.name, s);
+    if (why === 'challenge') note(duel ? 'Поединок за власть в «' + s.name + '»: ' + A.name + ga(A, ' вызвал ', ' вызвала ') + 'главу ' + Life.nm(B, 'v') : 'Сход в «' + s.name + '»: ' + A.name + ga(A, ' бросил ', ' бросила ') + 'вызов главе ' + Life.nm(B, 'd'), s);
     else note('Не стало главы «' + s.name + '» — сход выбирает нового: ' + A.name + ' или ' + B.name, s);
     return sc;
   }
@@ -79,7 +79,7 @@ const Drama = (function () {
     emote(win, 'stars', 160); emote(lose, 'drop', 160);
     for (const id of sc.ppl) { const e = P(id); if (e && e !== win && e !== lose) emote(e, sc.votes[e.id] && ((sc.votes[e.id] === 'A') === (win.id === sc.A)) ? 'heart' : 'note', 80); }
     lose.rel[win.id] = (lose.rel[win.id] || 0) - 2; win.rel[lose.id] = (win.rel[lose.id] || 0) - .5;
-    const head = sc.k === 'duel' ? 'Поединок в «' + s.name + '»: победа за ' + win.name + ', ' + lose.name + ga(lose, ' повержен', ' повержена') : 'Сход в «' + s.name + '» (' + count + '): ';
+    const head = sc.k === 'duel' ? 'Поединок в «' + s.name + '»: победа за ' + Life.nm(win, 't') + ', ' + lose.name + ga(lose, ' повержен', ' повержена') : 'Сход в «' + s.name + '» (' + count + '): ';
     if (sc.k === 'duel') note(head + '. ' + win.name + (was === win.id ? ga(win, ' остаётся главой', ' остаётся главой') : ga(win, ' — новый глава', ' — новый глава')), s);
     else note(head + (was === win.id ? 'глава ' + win.name + ga(win, ' остался', ' осталась') : 'новый глава — ' + win.name), s);
     /* проигравший претендент с теми, кто был за него, иногда уходит основать своё общество */
@@ -186,7 +186,7 @@ const Drama = (function () {
     if (sc.ph === 'go') { if (av.task !== 'scene') return finish(sc); av.goal = k.x + (av.x < k.x ? -3 : 3); av.phase = 'go'; av.tt = Math.max(av.tt, 30);
       if (Math.abs(av.x - k.x) < 4.5 || sc.t > 1500) { if (sc.t > 1500) return finish(sc); sc.ph = 'face'; sc.t = 0; emote(av, 'angry', 90); emote(k, 'alert', 90); } return; }
     if (sc.ph === 'face') { hold(av, 'Месть: ' + k.name, k.x);
-      if (sc.t > 100) { const sv = av.soc != null ? Town.byId(av.soc) : null; note('Месть: ' + av.name + ' против ' + k.name + ' — за гибель родного человека' + (av.foeFor ? ' (' + av.foeFor + ')' : '') + (sc.lethal ? '. Бой насмерть' : ''), sv);
+      if (sc.t > 100) { const sv = av.soc != null ? Town.byId(av.soc) : null; note('Месть: ' + av.name + ' против ' + Life.nm(k, 'r') + ' — за гибель родного человека' + (av.foeFor ? ' (' + av.foeFor + ')' : '') + (sc.lethal ? '. Бой насмерть' : ''), sv);
         if (typeof Combat !== 'undefined') { Combat.start(av, k, sc.lethal); Combat.start(k, av, sc.lethal); av.fight.t = k.id; k.fight.t = av.id; } finish(sc); } }
   }
 

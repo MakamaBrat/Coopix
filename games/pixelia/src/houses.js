@@ -460,9 +460,11 @@ const Houses = (function () {
   /* повреждён ли дом (выбиты или сгорели куски, но ещё не развалины) */
   const damaged = (b) => !!(b && b.done && !b.ruin && b.ch && b.ch.left < b.ch.total);
   /* для вывески: заметно повреждён — пробит этаж или выбито больше десятой части */
+  /* есть ли что чинить на самом деле: выбитый кусок, засыпанный землёй, не починить — к такому дому не ходят */
+  const fixable = (b) => damaged(b) && repair(b, 1, true) > 0;
   const hurt = (b) => damaged(b) && (b.ch.left < b.ch.total * .9 || Array.from({ length: b.nf || 1 }, (_, f) => f).some((f) => !floorOK(b, f)));
   /* ремонт: возвращает n кусков, примыкающих к целым и не занятых чужими клетками; перекрытия в них кладутся заново */
-  function repair(b, n) {
+  function repair(b, n, dry) {
     const C = b.ch; if (!C) return 0; let done = 0;
     for (let k = 0; k < C.has.length && done < n; k++) {
       if (!C.has[k] || C.alive[k]) continue;
@@ -471,10 +473,11 @@ const Houses = (function () {
       const { x0, y0 } = chunkCells(b, k);
       let blocked = false; for (let y = y0; y < y0 + 4 && !blocked; y++) for (let x = x0; x < x0 + 4; x++) { const t = S.A.type[y * S.W + x]; if (t !== E.AIR && !isSlab(b, x, y) && (KIND[t] === K.SOLID || KIND[t] === K.POWDER) && t !== E.ASH) { blocked = true; break; } }
       if (blocked) continue;
+      if (dry) { done++; continue; }
       for (let y = y0; y < y0 + 4; y++) for (let x = x0; x < x0 + 4; x++) { const q = y * S.W + x; if (isSlab(b, x, y) && S.A.type[q] !== E.WOOD) { S.put(q, E.WOOD); S.A.aux[q] = 0; } else if (S.A.type[q] === E.ASH) S.put(q, E.AIR); }
       C.alive[k] = 1; C.char[k] = 0; C.heat[k] = 0; C.left++; done++;
     }
-    if (done) { b.ver++; bgDirty = true; }
+    if (done && !dry) { b.ver++; bgDirty = true; }
     return done;
   }
   function clear() { list.length = 0; debris.length = 0; bgDirty = true; }
@@ -816,5 +819,5 @@ const Houses = (function () {
   }
   function exportState() { return { nextId, list: list.map((b) => { const o = Object.assign({}, b); delete o.cache; delete o.ch; delete o.chDirty; if (b.ch) o.chSave = { alive: Array.from(b.ch.alive), char: Array.from(b.ch.char), nx: b.ch.nx, ny: b.ch.ny }; return o; }) }; }
   function importState(d) { list.length = 0; debris.length = 0; for (const b of d.list || []) { b.cache = null; b.ch = null; b.chDirty = false; b.ver = (b.ver | 0) + 1; list.push(b); } nextId = d.nextId || 1; bgDirty = true; }
-  return { slabAt: (x, y) => list.some((b) => !b.ruin && isSlab(b, x, y)), exportState, importState, dismantle, takeApart, bannerIcon, blocks, zone, init, img: (k) => img[k], list, byId, create, build, remove, step, clear, blast, debris, rescale, findSite, floorOf, hurt, cellarOK, where, standY, floorRow, doorX, roomX, useDoor, drawBg, drawFg, lights, lightFor, nameOf, floorOK, damaged, repair, ROLES, RW, FH, get ready() { return ready; }, set sim(v) { S = v; } };
+  return { fixable, slabAt: (x, y) => list.some((b) => !b.ruin && isSlab(b, x, y)), exportState, importState, dismantle, takeApart, bannerIcon, blocks, zone, init, img: (k) => img[k], list, byId, create, build, remove, step, clear, blast, debris, rescale, findSite, floorOf, hurt, cellarOK, where, standY, floorRow, doorX, roomX, useDoor, drawBg, drawFg, lights, lightFor, nameOf, floorOK, damaged, repair, ROLES, RW, FH, get ready() { return ready; }, set sim(v) { S = v; } };
 })();

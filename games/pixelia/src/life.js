@@ -6,6 +6,21 @@
 const Life = (function () {
   const MN = ['Иван', 'Пётр', 'Алёша', 'Миша', 'Саша', 'Дима', 'Гена', 'Лёва', 'Костя', 'Тимур', 'Фёдор', 'Борис', 'Макс', 'Рома', 'Егор', 'Стёпа', 'Вова', 'Коля', 'Артём', 'Денис', 'Глеб', 'Илья', 'Кирилл', 'Матвей', 'Никита', 'Олег', 'Паша', 'Савва', 'Тихон', 'Ярослав', 'Арсений', 'Богдан', 'Вадим', 'Гоша', 'Данила', 'Ефим', 'Захар', 'Игнат', 'Лука', 'Марк', 'Назар', 'Остап', 'Платон', 'Родион', 'Семён', 'Тарас', 'Устин', 'Филипп', 'Харитон', 'Эмиль', 'Юра', 'Яша', 'Антон', 'Веня', 'Гриша', 'Добрыня', 'Елисей', 'Женя', 'Кузьма', 'Мирон'];
   const FN = ['Маша', 'Аня', 'Катя', 'Лена', 'Оля', 'Даша', 'Соня', 'Вера', 'Нина', 'Юля', 'Ира', 'Зоя', 'Рита', 'Лиза', 'Надя', 'Мила', 'Алиса', 'Таня', 'Варя', 'Галя', 'Дуня', 'Ева', 'Злата', 'Инна', 'Кира', 'Лада', 'Майя', 'Ника', 'Полина', 'Рая', 'Света', 'Тоня', 'Ульяна', 'Фрося', 'Христина', 'Эля', 'Яна', 'Агата', 'Божена', 'Василиса', 'Глаша', 'Дарина', 'Есения', 'Жанна', 'Ксюша', 'Люба', 'Марфа', 'Настя', 'Олеся', 'Поля', 'Роза', 'Стеша', 'Тая', 'Уля', 'Фая', 'Юна', 'Ася', 'Вика', 'Лера', 'Мирра'];
+  /* склонение имени: r — кого (от Олега), d — кому (к Еве), v — кого (ждёт Еву), t — кем (с Тимуром), p — о ком (женат на Еве). Незнакомое (с пробелом, латиница, на о/е/и/у) — как есть */
+  const NM_ST = { 'Пётр': 'Петр' };
+  function nm(e, c) {
+    const n = e && e.name; if (!n || !/^[А-ЯЁ][а-яё]+$/.test(n)) return n || '';
+    const l = n.slice(-1), st = n.slice(0, -1), p = st.slice(-1);
+    if (n.endsWith('ия')) return st + { r: 'и', d: 'и', v: 'ю', t: 'ей', p: 'и' }[c];
+    if (l === 'я') return st + { r: 'и', d: 'е', v: 'ю', t: st.endsWith('ь') ? 'ёй' : 'ей', p: 'е' }[c];
+    if (l === 'а') return st + { r: 'гкхжшчщ'.includes(p) ? 'и' : 'ы', d: 'е', v: 'у', t: 'жшчщц'.includes(p) ? 'ей' : 'ой', p: 'е' }[c];
+    if (e.fem) return n;
+    if (l === 'й' || l === 'ь') return st + { r: 'я', d: 'ю', v: 'я', t: 'ем', p: n.endsWith('ий') ? 'и' : 'е' }[c];
+    if ('оеиуюэы'.includes(l)) return n;
+    const b = NM_ST[n] || n; return b + { r: 'а', d: 'у', v: 'а', t: 'жшчщц'.includes(l) ? 'ем' : 'ом', p: 'е' }[c];
+  }
+  /* «с Тимуром», но «со Стёпой», «со Светой» */
+  const snm = (e) => (/^[СЗШЖЩ][^аеёиоуыэюяй]/.test((e && e.name) || '') ? 'со ' : 'с ') + nm(e, 't');
   const FEMFORM = { dress: 1, tail: 1, granny: 1, belle: 1 };
   const AGE_STEP = 1 / 1800;   /* год жизни = 30 секунд */
   let nextId = 1, S = null;
@@ -19,7 +34,9 @@ const Life = (function () {
   const byId = (id) => { if (id == null) return null; const L = S.ents; for (let i = 0; i < L.length; i++) if (L[i].id === id) return L[i]; return (typeof Flight !== 'undefined' && Flight.crewById(id)) || (typeof World !== 'undefined' ? World.byId(id) : null); };   /* экипаж в полёте — не в мире, но жив: дом и семья за ним */
   const alive = (o) => o && !o.dying && !o.z;
   const CAUSE = { gas: 'отравлен газом', slain: 'убит в бою', burn: 'сгорел', drown: 'утонул', fall: 'разбился при падении', crush: 'раздавлен', blast: 'погиб от взрыва', shock: 'убит током', melt: 'растворился в кислоте', freeze: 'замёрз', hunger: 'умер от голода', old: 'умер от старости' };
-  const emote = (e, k, t) => { e.emo = { k, t: t || 90 }; };
+  /* фоновые значки (болтовня, нотки, сон, искорки, монетки) не дублируются у соседей — иначе над толпой сплошные пузыри; сердце, тревога, слёзы и еда — всегда */
+  const QUIET_EMO = new Set(['talk', 'note', 'zzz', 'spark', 'money']);
+  const emote = (e, k, t) => { if (QUIET_EMO.has(k) && S && S.ents.some((o) => o !== e && o.emo && o.emo.k === k && o.emo.t > 20 && Math.abs(o.x - e.x) < 9 && Math.abs(o.y - e.y) < 8)) return; e.emo = { k, t: t || 90 }; };
   /* причина смерти в женском роде: сгорел → сгорела, разбился → разбилась, убит → убита */
   const femWhy = (e, w) => !e.fem ? w : w.replace(/погиб(?=\s|$)/g, 'погибла').replace(/ился(?=\s|$)/g, 'илась').replace(/(ел|ул|ер|ёрз)(?=\s|$)/g, (m) => m === 'ёрз' ? 'ёрзла' : m === 'ер' ? 'ерла' : m + 'а').replace(/(ен|ит)(?=\s|$)/g, '$1а');
 
@@ -49,7 +66,7 @@ const Life = (function () {
     const lines = [a + ' ' + yearsWord(a) + ' · ' + stageOf(e.age) + (e.fem ? ', она' : ', он')];
     lines.push('Занятие: ' + (e.dying ? 'умирает' : e.z ? 'Зомби: ищет живых' : st || '—'));
     if (typeof Town !== 'undefined' && e.prof) lines.push((Town.PROF[e.prof] || Town.PROF.none).n + ' · ' + (e.money | 0) + ' мон.');
-    if (mate) lines.push((e.mst === 2 ? (e.fem ? 'Замужем за ' : 'Женат на ') : 'Встречается с ') + mate.name);
+    if (mate) lines.push((e.mst === 2 ? (e.fem ? 'Замужем за ' + nm(mate, 't') : 'Женат на ' + nm(mate, 'p')) : 'Встречается ' + snm(mate)));
     { const ps = parentsOf(e); if (ps.length) lines.push('Родители: ' + ps.map((p) => p.name + (p.dying ? ' †' : '')).join(', ')); }
     let fr = 0; for (const k in e.rel) if (e.rel[k] >= 2) fr++; if (fr) lines.push('Друзей: ' + fr);
     return lines;
@@ -367,7 +384,7 @@ const Life = (function () {
     for (const o of S.ents) if (o !== e && alive(o) && !o.sick && !o.immune && !o.z && o.name && Math.abs(o.x - e.x) < 5 && Math.abs(o.y - e.y) < 6 && rf() < .04) infect(o);
   }
   function startHeal(e, v) { const h = byId(v.healBy); if (h && h !== e && h.task === 'heal' && h.healT === v.id) { h.tt = 0; h.act = null; h.txt = 'Уступил врачу'; }
-    start(e, 'heal', 'Бежит на помощь к ' + v.name, 800, v.x + (e.x < v.x ? -2.5 : 2.5)); e.dur = 240; e.healT = v.id; v.healBy = e.id; e.hurry = true; emote(e, 'alert', 60); }
+    start(e, 'heal', 'Бежит на помощь к ' + nm(v, 'd'), 800, v.x + (e.x < v.x ? -2.5 : 2.5)); e.dur = 240; e.healT = v.id; v.healBy = e.id; e.hurry = true; emote(e, 'alert', 60); }
   function revive(o, by) {
     o.dying = null; o.dead = false; o.dt = 0; o.deadAt = null; o.why = null; o.burn = 0; o.drown = 0; o.hp = 30; o.revived = true; o.task = null; o.tt = 0; o.fight = null;
     o.ko = 120; o.stun = Math.max(o.stun || 0, 120); o.claim = null; o.healBy = null; o.txt = 'Приходит в себя';
@@ -431,7 +448,7 @@ const Life = (function () {
     if (g == null) { const here = Math.round(e.x + side * 2); const gg = graveGround(here, Math.round(e.y)); if (gg >= 0 && !(typeof Houses !== 'undefined' && Houses.list.some((h) => here > h.x0 - 4 && here < h.x0 + h.w + 4))) g = here; }
     if (g == null) { b.dragBy = null; e.grave = null; e.badGraves = null; e.tt = 0; e.txt = 'Не смог' + (e.fem ? 'ла' : '') + ' донести тело'; return; }
     e.grave = g; e.goal = Math.abs(g - e.x) < 3 ? null : g + (g > e.x ? -2.5 : 2.5); e.phase = e.goal == null ? 'do' : 'go'; e.gt = 0; e.gx = null; e.tt = Math.max(e.tt, e.goal == null ? e.dur || 160 : 1200);
-    e.txt = 'Несёт ' + b.name + ' к другому месту';
+    e.txt = 'Несёт ' + nm(b, 'v') + ' к другому месту';
   }
   /* могила: холмик земли и деревянный крест; тело убирается */
   function bury(e, c, gx0) {
@@ -445,7 +462,7 @@ const Life = (function () {
     if (gr) { gr.n = (gr.n || 1) + 1; gr.names = (gr.names || [gr.name]).concat(c.name); gy = gr.y; } else { gr = { x: gx, y: gy, name: c.name, names: [c.name], n: 1 }; S.graves.push(gr); }
     gr.v = (gr.v || 0) + 1; if (typeof Sky !== 'undefined') gr.d = Sky.day + Sky.time;   /* день последнего погребения: от него могила ветшает (Works.gravesStep) */   /* сама могила — фоновый рисунок (Works.drawBg): ходить и строить не мешает */
     if (S.sfx) S.sfx('pop', .6);
-    emote(e, 'cry', 160); e.txt = 'Похоронил ' + c.name;
+    emote(e, 'cry', 160); e.txt = 'Похоронил ' + nm(c, 'v');
     for (const o of S.ents) if (o !== e && alive(o) && Math.abs(o.x - gx) < 20) { emote(o, 'cry', 120); if (o.fear > 0) o.fear = 0; }
   }
   /* депрессия: потери близких копятся (e.lossN, со временем забываются — полураспад ~6 лет); три-четыре смерти родных подряд —
@@ -475,7 +492,7 @@ const Life = (function () {
       const d = Math.abs(o.x - e.x) + Math.abs(o.y - e.y) * .5; if (d > 70) continue;
       const kin = o.mate === e.id || o.par === e.id || e.par === o.id || (o.rel[e.id] || 0) >= 2;
       if (o.mate === e.id) { o.mate = null; o.mst = 0; }
-      if (kin) { start(o, 'mourn', 'Горюет по ' + e.name, 380 + rr(220), e.x + (o.x < e.x ? -3 : 3)); o.mourn = e.id; o.sleep = 0; emote(o, 'cry', 220); }
+      if (kin) { start(o, 'mourn', 'Горюет по ' + nm(e, 'd'), 380 + rr(220), e.x + (o.x < e.x ? -3 : 3)); o.mourn = e.id; o.sleep = 0; emote(o, 'cry', 220); }
       else if (!o.sleep) { emote(o, 'alert', 90); o.fear = Math.max(o.fear || 0, 16); }
     }
   }
@@ -498,7 +515,7 @@ const Life = (function () {
     const p = byId(e.mate); if (!alive(p)) return;
     emote(e, 'angry', 130); emote(p, 'angry', 130);
     e.rel[p.id] = (e.rel[p.id] || 0) - 2; p.rel[e.id] = (p.rel[e.id] || 0) - 2;
-    start(e, 'quarrel', 'Ссорится с ' + p.name, 150); start(p, 'quarrel', 'Ссорится с ' + e.name, 150); e.qw = p.id; p.qw = e.id;
+    start(e, 'quarrel', 'Ссорится ' + snm(p), 150); start(p, 'quarrel', 'Ссорится ' + snm(e), 150); e.qw = p.id; p.qw = e.id;
     if ((e.rel[p.id] || 0) < 0) { e.mate = p.mate = null; e.mst = p.mst = 0; e.qw = null; p.qw = null; emote(e, 'broken', 220); emote(p, 'broken', 220); if (typeof Persona !== 'undefined') { Persona.heartbreak(e, 'расставание: ' + p.name); Persona.heartbreak(p, 'расставание: ' + e.name); } }
   }
   function marry(e, p) {
@@ -630,7 +647,7 @@ const Life = (function () {
     for (let tries = 0; tries < 2; tries++) {
       const d = e.dg.d, col = cx + d, powder = (t) => KIND[t] === K.POWDER;
       let dirt = false; for (let y = fy - 14; y <= fy - 1 && !dirt; y++) { const t = A.type[y * W + col]; if (t !== E.AIR && KIND[t] !== K.GAS) dirt = true; }
-      const wall = col < 4 || col >= W - 4 || fy - 17 < 2 || (dirt && HAS() && Houses.list.some((b) => col >= b.x0 - 3 && col <= b.x0 + b.w + 3)) || (dirt && typeof Flight !== 'undefined' && Flight.blocks(col - 2, col + 2));   /* у дома грунт не трогают, по пустому — проходят */
+      const wall = (col < 4 && d < 0) || (col >= W - 4 && d > 0) || col < 1 || col >= W - 1 || fy - 17 < 2 || (dirt && HAS() && Houses.list.some((b) => col >= b.x0 - 3 && col <= b.x0 + b.w + 3)) || (dirt && typeof Flight !== 'undefined' && Flight.blocks(col - 2, col + 2));   /* у дома грунт не трогают, по пустому — проходят */
       if (wall) { e.dg.up = true; return 'ok'; }   /* дом или край — не в обход (уведёт от дома), а вверх по доскам у стены */
       let bad = false;
       if (!bad && KIND[A.type[(fy - 15) * W + col]] === K.LIQUID) bad = true;   /* над ходом вода — туда не копают, затопит */
@@ -964,13 +981,13 @@ const Life = (function () {
     const T0 = HAS() ? Town.byId(m.soc) : null, married = m.mst === 2;
     emote(m, 'broken', 240); emote(who, 'alert', 130); if (how === 'caught') emote(other, 'alert', 130);
     const forgive = married && (m.rel[who.id] || 0) >= 5 && rf() < .35;
-    const head = how === 'caught' ? m.name + ga(m, ' застал ', ' застала ') + who.name + ' с ' + other.name : teller.name + ga(teller, ' рассказал ', ' рассказала ') + m.name + ', что ' + who.name + ' тайно встречается с ' + other.name;
+    const head = how === 'caught' ? m.name + ga(m, ' застал ', ' застала ') + nm(who, 'v') + ' ' + snm(other) : teller.name + ga(teller, ' рассказал ', ' рассказала ') + m.name + ', что ' + who.name + ' тайно встречается ' + snm(other);
     m.rel[who.id] = (m.rel[who.id] || 0) - (forgive ? 3 : 6); m.rel[other.id] = (m.rel[other.id] || 0) - 5; who.rel[m.id] = (who.rel[m.id] || 0) - 1;
     /* сцена: стоят друг против друга и ругаются */
-    start(m, 'quarrel', 'Выясняет отношения с ' + who.name, 200); start(who, 'quarrel', 'Оправдывается перед ' + m.name, 200); m.qw = who.id; who.qw = m.id; who.dir = sgn(m.x - who.x) || 1; m.dir = -who.dir;
+    start(m, 'quarrel', 'Выясняет отношения ' + snm(who), 200); start(who, 'quarrel', 'Оправдывается перед ' + nm(m, 't'), 200); m.qw = who.id; who.qw = m.id; who.dir = sgn(m.x - who.x) || 1; m.dir = -who.dir;
     if (forgive) {
       if (HAS()) Town.note(head + '. ' + m.name + ga(m, ' простил', ' простила') + ', но обида осталась', T0, true);
-      plog(m, ga(m, 'Простил измену: ', 'Простила измену: ') + who.name + ' и ' + other.name); plog(who, ga(who, 'Прощён после измены с ', 'Прощена после измены с ') + other.name);
+      plog(m, ga(m, 'Простил измену: ', 'Простила измену: ') + who.name + ' и ' + other.name); plog(who, ga(who, 'Прощён после измены ', 'Прощена после измены ') + snm(other));
       who.crush = null; who.rel[other.id] = Math.min(who.rel[other.id] || 0, 1); who.affN = 0;
       return;
     }
@@ -978,15 +995,15 @@ const Life = (function () {
     let tog = false;
     if (other.mate == null && alive(other) && rf() < .55) { who.mate = other.id; other.mate = who.id; who.mst = other.mst = 1; tog = true; }
     if (HAS()) Town.note(head + '. Расстались' + (tog ? '; ' + who.name + ' и ' + other.name + ' теперь вместе' : ''), T0, true);
-    plog(m, ga(m, 'Узнал об измене и расстался с ', 'Узнала об измене и рассталась с ') + who.name);
-    plog(who, ga(who, 'Разоблачён, расстался с ', 'Разоблачена, рассталась с ') + m.name + (tog ? '; теперь вместе с ' + other.name : ''));
+    plog(m, ga(m, 'Узнал об измене и расстался ', 'Узнала об измене и рассталась ') + snm(who));
+    plog(who, ga(who, 'Разоблачён, расстался ', 'Разоблачена, рассталась ') + snm(m) + (tog ? '; теперь вместе ' + snm(other) : ''));
     if (how === 'caught' && typeof Combat !== 'undefined' && Combat.start && m.age >= 16 && other.age >= 16 && m.hp > 40 && rf() < .35) { m.qw = null; who.qw = null; Combat.start(m, other, false); Combat.start(other, m, false); }
     else m.sulk = who.id;
   }
   /* свидетель свидания: если это партнёр — сцена сразу; иначе запоминает и пойдёт рассказать */
   function witness(w, who, other) {
     if (who.mate === w.id) { caught(who, other, w, 'caught'); return true; }
-    if (who.mate != null && !w.gossip && w.age >= 12 && rf() < .5) { w.gossip = { who: who.id, other: other.id, to: who.mate, t: S.frame }; emote(w, 'alert', 80); plog(w, ga(w, 'Видел', 'Видела') + ', как ' + who.name + ' тайком встречается с ' + other.name); }
+    if (who.mate != null && !w.gossip && w.age >= 12 && rf() < .5) { w.gossip = { who: who.id, other: other.id, to: who.mate, t: S.frame }; emote(w, 'alert', 80); plog(w, ga(w, 'Видел', 'Видела') + ', как ' + who.name + ' тайком встречается ' + snm(other)); }
     return false;
   }
   /* ---------- пары и переноска ---------- */
@@ -1004,7 +1021,7 @@ const Life = (function () {
   function pairUp(e, o, task, txt, tt) {
     if ((e.noPair && e.noPair.id === o.id && S.frame - e.noPair.f < 3600) || (o.noPair && o.noPair.id === e.id && S.frame - o.noPair.f < 3600)) { start(e, 'rest', 'Отдыхает', 120); return; }   /* недавно не смогли сойтись — не пытаются снова */
     const m = (e.x + o.x) / 2, side = e.x < o.x ? -1 : 1;
-    start(e, task, txt + o.name, 700, m + side * 2.9); start(o, task, txt + e.name, 700, m - side * 2.9); e.dur = tt; o.dur = tt;
+    start(e, task, txt.replace(/с $/, '') + snm(o), 700, m + side * 2.9); start(o, task, txt.replace(/с $/, '') + snm(e), 700, m - side * 2.9); e.dur = tt; o.dur = tt;
   }
   function pairRps(e, o) {
     pairUp(e, o, 'rps', 'Играет в камень-ножницы-бумагу с ', 500);
@@ -1095,9 +1112,9 @@ const Life = (function () {
       /* очень голодный ребёнок (от 8 лет) увидел дичь рядом — пробует добыть сам (мажет чаще взрослых) */
       if (REAL() && e.age >= 8 && hungerOf(e) > 1 && foodFor(e) < .6 && r < .6) { const pr = gamePrey(e); if (pr && Math.abs(pr.x - e.x) < 70) { start(e, 'hunt', 'Голодный — выслеживает: ' + Fauna.KINDS[pr.k].n.toLowerCase(), 1600, pr.x - sgn(pr.x - e.x) * 12); e.prey = pr.id; e.shots = 0; e.t2 = 20; e.pickT = 0; return; } }
       if (HAS() && e.age >= 6 && tod < .65 && r < .3) { const pl = Town.place(e, 'library'); if (pl) { goRoom(e, pl, 'learn', pl.r.role === 'library' ? 'Учится в библиотеке' : 'Учится в школе', 1200, 360 + rr(200)); e.fin = () => { e.smart = (e.smart || 0) + 1; }; return; } }
-      if (par && alive(par) && r < .45) { start(e, 'follow', 'Идёт за ' + par.name, 200 + rr(200)); return; }
+      if (par && alive(par) && r < .45) { start(e, 'follow', 'Идёт за ' + nm(par, 't'), 200 + rr(200)); return; }
       { const k2 = S.ents.find((o) => o !== e && alive(o) && o.age < 14 && o.age >= 4 && Math.abs(o.x - e.x) < 40 && !o.sleep && o.heldBy == null && o.rideOn == null && o.task !== 'held'); if (k2 && e.age >= 4 && r < .14) { pairRps(e, k2); return; } }
-      { const k2 = S.ents.find((o) => o !== e && alive(o) && o.age < 14 && Math.abs(o.x - e.x) < 40 && !o.sleep); if (k2 && r < .65) { start(e, 'tag', 'Играет в догонялки с ' + k2.name, 260 + rr(160)); e.chase = k2.id; if (k2.task !== 'tag') { start(k2, 'tag', 'Убегает от ' + e.name, e.tt); k2.flee = e.id; k2.chase = null; } return; } }
+      { const k2 = S.ents.find((o) => o !== e && alive(o) && o.age < 14 && Math.abs(o.x - e.x) < 40 && !o.sleep); if (k2 && r < .65) { start(e, 'tag', 'Играет в догонялки ' + snm(k2), 260 + rr(160)); e.chase = k2.id; if (k2.task !== 'tag') { start(k2, 'tag', 'Убегает от ' + nm(e, 'r'), e.tt); k2.flee = e.id; k2.chase = null; } return; } }
       if (r < .85) { start(e, 'play', 'Играет', 160 + rr(200)); return; }
       start(e, 'rest', 'Отдыхает', 120 + rr(120)); return;
     }
@@ -1147,7 +1164,7 @@ const Life = (function () {
     if (HAS() && typeof Combat !== 'undefined' && e.age >= 16 && !e.weapon && !elder) { const sc = Town.byId(e.soc); if (sc && sc.wood >= 3) { const dg = Combat.danger(e); if (dg || rf() < .12) opts.push(['arm', dg ? 8 : .6]); } }
     if (HAS() && e.age >= 16) {
       const sc = Town.byId(e.soc), nm = sc ? Town.members(sc).length : 1;
-      { let db = null, bd = 1e9; for (const b of Houses.list) if (b.soc === e.soc && Houses.damaged(b)) { const d = Math.abs(b.x0 + b.w / 2 - e.x); if (d < bd) { bd = d; db = b; } } if (db && !elder) opts.push(['repair', e.prof === 'builder' ? 12 : 3, db]); }   /* ближайший повреждённый дом, а не первый по списку (иначе бегает через всю деревню) */
+      { let db = null, bd = 1e9; for (const b of Houses.list) if (b.soc === e.soc && Houses.fixable(b)) { const d = Math.abs(b.x0 + b.w / 2 - e.x); if (d < bd) { bd = d; db = b; } } if (db && !elder) opts.push(['repair', e.prof === 'builder' ? 12 : 3, db]); }   /* ближайший повреждённый дом, а не первый по списку (иначе бегает через всю деревню) */
       if (!dusk) {
         opts.push(['explore', .6 + (e.cha || 0) * .8]);
         if (sc && sc.water < nm * 3) { const w3 = nearWater(e, 4, 1, sc.water < nm * 1.5 ? S.W : 80); if (w3) opts.push(['water', sc.water < nm ? 14 : sc.water < nm * 2 ? 6 : 2.5, w3]); }
@@ -1232,24 +1249,24 @@ const Life = (function () {
       case 'rest': start(e, 'rest', 'Отдыхает', 150 + rr(200)); e.restSit = rf() < .6; if (e.restSit) e.txt = 'Сидит на земле, отдыхает'; break;
       case 'rps': { const o = ch[2]; if (!alive(o) || o.sleep || o.fight) { start(e, 'rest', 'Отдыхает', 150); break; } pairRps(e, o); break; }
       case 'propose': { const m = mate; if (!alive(m) || m.sleep || m.fight) { start(e, 'wander', 'Гуляет', 200); break; }
-        start(e, 'propose', 'Идёт делать предложение ' + m.name, 900, m.x + (e.x < m.x ? -5 : 5)); e.dur = 230; e.pid = m.id; start(m, 'proposed', 'Ждёт ' + e.name, 1400); m.pid = e.id;
+        start(e, 'propose', 'Идёт делать предложение ' + nm(m, 'd'), 900, m.x + (e.x < m.x ? -5 : 5)); e.dur = 230; e.pid = m.id; start(m, 'proposed', 'Ждёт ' + nm(e, 'v'), 1400); m.pid = e.id;
         e.fin = () => { const q = byId(e.pid); if (!q || !alive(q)) return;
-          if (rf() < .9) { e.engaged = q.engaged = true; e.rel[q.id] = (e.rel[q.id] || 0) + 2; q.rel[e.id] = (q.rel[e.id] || 0) + 2; emote(e, 'heart', 150); emote(q, 'heart', 150); if (HAS()) Town.note(e.name + (e.fem ? ' сделала' : ' сделал') + ' предложение ' + q.name + ' — ' + (q.fem ? 'она согласилась' : 'он согласился') + '!', Town.byId(e.soc), true); }
+          if (rf() < .9) { e.engaged = q.engaged = true; e.rel[q.id] = (e.rel[q.id] || 0) + 2; q.rel[e.id] = (q.rel[e.id] || 0) + 2; emote(e, 'heart', 150); emote(q, 'heart', 150); if (HAS()) Town.note('Помолвка: ' + e.name + ' и ' + q.name + '. ' + (q.fem ? 'Она согласилась' : 'Он согласился') + '!', Town.byId(e.soc), true); }
           else { emote(e, 'broken', 120); emote(q, 'ask', 80); e.rel[q.id] = (e.rel[q.id] || 0) - 1; }
           q.tt = Math.min(q.tt, 40); };
         break; }
-      case 'tell': { const to = ch[2]; start(e, 'tell', 'Идёт рассказать ' + to.name + ' новость', 900, to.x + (e.x < to.x ? -3 : 3)); e.dur = 120; e.tellTo = to.id; break; }
+      case 'tell': { const to = ch[2]; start(e, 'tell', 'Идёт рассказать ' + nm(to, 'd') + ' новость', 900, to.x + (e.x < to.x ? -3 : 3)); e.dur = 120; e.tellTo = to.id; break; }
       case 'affair': { const o = ch[2]; if (!alive(o) || o.sleep || o.fight) { start(e, 'wander', 'Гуляет', 200); break; }
         let m0 = (e.x + o.x) / 2; const mt = byId(e.mate); if (mt && Math.abs(mt.x - m0) < 45) m0 = Math.max(8, Math.min(S.W - 9, m0 + (m0 >= mt.x ? 1 : -1) * 35));   /* подальше от партнёра */
-        const sd = e.x < o.x ? -1 : 1; start(e, 'affair', 'Украдкой идёт к ' + o.name, 900, m0 + sd * 2); start(o, 'affair', 'Украдкой идёт к ' + e.name, 900, m0 - sd * 2);
+        const sd = e.x < o.x ? -1 : 1; start(e, 'affair', 'Украдкой идёт к ' + nm(o, 'd'), 900, m0 + sd * 2); start(o, 'affair', 'Украдкой идёт к ' + nm(e, 'd'), 900, m0 - sd * 2);
         e.dur = o.dur = 260 + rr(160); e.lover = o.id; o.lover = e.id; e.sneak = o.sneak = 70; break; }
       case 'bench': { const bs = ch[2], seats = [bs.x - 3.4, bs.x + 3.4], free = seats.filter((x) => !S.ents.some((o) => o !== e && alive(o) && o.task === 'bench' && Math.abs((o.goal != null ? o.goal : o.x) - x) < 1));
         if (!free.length) { start(e, 'rest', 'Отдыхает', 200); e.restSit = true; break; }
         start(e, 'bench', 'Идёт посидеть на лавочке', 800, free[rr(free.length)]); e.dur = 300 + rr(400); e.bdir = rf() < .5 ? -1 : 1; break; }
       case 'flower': { const f = ch[2]; start(e, 'flower', 'Идёт за цветком', 900, f.x + (e.x < f.x ? -2 : 2)); e.dur = 200; e.fl = f; e.hold = null; break; }
-      case 'carrykid': { const kd = ch[2]; start(e, 'carrykid', 'Идёт к ' + kd.name, 600, kd.x + (e.x < kd.x ? -1.2 : 1.2)); e.dur = 300 + rr(260); e.kidId = kd.id; break; }
+      case 'carrykid': { const kd = ch[2]; start(e, 'carrykid', 'Идёт к ' + nm(kd, 'd'), 600, kd.x + (e.x < kd.x ? -1.2 : 1.2)); e.dur = 300 + rr(260); e.kidId = kd.id; break; }
       case 'chat': { const o = friend; pairUp(e, o, 'chat', 'Болтает с ', 200 + rr(120)); e.chatWith = o.id; o.chatWith = e.id; emote(e, 'talk', 60); if (e.age >= 14 && o.age >= 14 && (e.rel[o.id] || 0) < 2 && e.mate !== o.id) { e.greetWait = true; o.greetWait = true; } break; }
-      case 'together': start(e, 'together', 'Гуляет с ' + mate.name, 260 + rr(200)); e.rel[mate.id] = (e.rel[mate.id] || 0) + .5; break;
+      case 'together': start(e, 'together', 'Гуляет ' + snm(mate), 260 + rr(200)); e.rel[mate.id] = (e.rel[mate.id] || 0) + .5; break;
       case 'wed': {
         const hm = S.homes.reduce((a, b) => (!a || Math.abs(b.x - e.x) < Math.abs(a.x - e.x)) ? b : a, null);
         start(e, 'wed', 'Идёт жениться', 900, hm.x + (e.fem ? -2 : 2)); e.dur = 190;
@@ -1264,7 +1281,7 @@ const Life = (function () {
       case 'swim': { const w = ch[2]; start(e, 'swim', 'Идёт купаться', 700, w.wx); e.dur = 360; break; }
       case 'sow': start(e, 'sow', 'Сажает семена', 420); break;
       case 'shelter': { const hm = ch[2]; start(e, 'shelter', 'Прячется от дождя', 600, hm.x + (rf() < .5 ? -2 : 2)); e.dur = 500; break; }
-      case 'bury': { const b = ch[2]; start(e, 'bury', 'Идёт хоронить ' + b.name, 900, b.x + (e.x < b.x ? -2.5 : 2.5)); e.bt = b.id; e.grave = null; e.dur = 160; b.claim = e.id; break; }
+      case 'bury': { const b = ch[2]; start(e, 'bury', 'Идёт хоронить ' + nm(b, 'v'), 900, b.x + (e.x < b.x ? -2.5 : 2.5)); e.bt = b.id; e.grave = null; e.dur = 160; b.claim = e.id; break; }
       case 'fl': Flight.begin(e, ch[2]); break;
       case 'house': { const b = ch[2]; start(e, 'house', 'Идёт на стройку', 900, b.x0 + 3 + rf() * (b.w - 6)); e.dur = 420 + rr(200); e.bid = b.id; break; }
       case 'razb': { const b = ch[2]; start(e, 'razb', 'Идёт разбирать ' + b.name.toLowerCase(), 900, b.x0 + 2 + rf() * (b.w - 4)); e.dur = 500 + rr(200); e.bid = b.id; break; }
@@ -1272,7 +1289,7 @@ const Life = (function () {
       case 'quarry': { const sn = ch[2]; start(e, 'quarry', 'Идёт добывать камень', 800, sn.x + (e.x < sn.x ? -2 : 2)); e.dur = 180; e.tx = sn.x; e.ty = sn.y; break; }
       case 'trade': {
         const sc = Town.byId(e.soc), m = sc ? Town.members(sc).filter((o) => o !== e) : [], o = m.length ? m[rr(m.length)] : null;
-        start(e, 'trade', o ? 'Торгует с ' + o.name : 'Торгует', 700, o ? o.x + (e.x < o.x ? -3 : 3) : null); e.dur = 200;
+        start(e, 'trade', o ? 'Торгует ' + snm(o) : 'Торгует', 700, o ? o.x + (e.x < o.x ? -3 : 3) : null); e.dur = 200;
         e.fin = () => { Town.earn(e, 5); emote(e, 'money', 90); if (o) e.rel[o.id] = (e.rel[o.id] || 0) + .3; }; break;
       }
       case 'arm': start(e, 'arm', 'Мастерит оружие', 240 + rr(120)); e.fin = () => { const w = Combat.craft(e, Town.byId(e.soc)); if (w) { emote(e, 'spark', 110); Town.note(e.name + ' сделал' + (e.fem ? 'а' : '') + ' себе ' + Combat.WEAP[w].n.toLowerCase(), Town.byId(e.soc)); } }; break;
@@ -1311,10 +1328,10 @@ const Life = (function () {
       case 'exercise': start(e, 'exercise', 'Делает зарядку', 200 + rr(80)); break;
       case 'pet': { const a = ch[2], K = Fauna.KINDS[a.k]; start(e, 'pet', (K.peck ? 'Идёт покормить ' : 'Идёт погладить ') + K.va, 700, a.x - (sgn(a.x - e.x) || 1) * 2.5); e.petA = a.id; e.petDone = 0; e.dur = 160 + rr(140); break; }
       case 'eat': { const far = e.noWay && e.noWay.k === 'eat' && S.frame - e.noWay.f < 3600, hh = !far && HAS() && Town.homeOf(e), hr = !far && hearth(e); if (hr) goRoom(e, hr, 'eat', 'Обедает', 900, 260); else if (hh) goRoom(e, { b: hh.b, r: hh.r, ri: e.home.r }, 'eat', 'Ест дома', 900, 260); else { start(e, 'eat', 'Перекусывает', 240); e.dur = 240; } e.food = mealKind(e, !!(hr || hh)); e.fin = () => { if (!eatNow(e)) { emote(e, 'down', 70); e.txt = 'Нечего есть'; } }; break; }
-      case 'visit': { const o = ch[2], hh = Town.homeOf(o); goRoom(e, { b: hh.b, r: hh.r, ri: o.home.r }, 'visit', 'В гостях у ' + o.name, 1200, 300 + rr(200)); e.fin = () => { e.rel[o.id] = (e.rel[o.id] || 0) + .7; o.rel[e.id] = (o.rel[e.id] || 0) + .4; emote(e, 'heart', 70); }; break; }
+      case 'visit': { const o = ch[2], hh = Town.homeOf(o); goRoom(e, { b: hh.b, r: hh.r, ri: o.home.r }, 'visit', 'В гостях у ' + nm(o, 'r'), 1200, 300 + rr(200)); e.fin = () => { e.rel[o.id] = (e.rel[o.id] || 0) + .7; o.rel[e.id] = (o.rel[e.id] || 0) + .4; emote(e, 'heart', 70); }; break; }
       case 'dance': { const c = campNear(e); start(e, 'dance', 'Танцует у костра', 600, campSeat(e, c)); e.dspot = e.goal; e.dur = 260 + rr(160); e.fin = () => { for (const o of S.ents) if (o !== e && alive(o) && o.task === 'dance' && Math.abs(o.x - e.x) < 20) e.rel[o.id] = (e.rel[o.id] || 0) + .4; }; break; }
       case 'stars': start(e, 'stars', 'Смотрит на звёзды', 300 + rr(200)); break;
-      case 'tag': { const o = ch[2]; start(e, 'tag', 'Играет в догонялки с ' + o.name, 260 + rr(160)); e.chase = o.id; if (o.task !== 'tag') { start(o, 'tag', 'Убегает от ' + e.name, e.tt); o.flee = e.id; } break; }
+      case 'tag': { const o = ch[2]; start(e, 'tag', 'Играет в догонялки ' + snm(o), 260 + rr(160)); e.chase = o.id; if (o.task !== 'tag') { start(o, 'tag', 'Убегает от ' + nm(e, 'r'), e.tt); o.flee = e.id; } break; }
       case 'heal': startHeal(e, ch[2]); break;
       case 'planttree': { const ts = ch[2]; start(e, 'planttree', 'Идёт сажать дерево', 900, ts.x + (e.x < ts.x ? -2.5 : 2.5)); e.dur = 220; e.tspot = ts; e.tkind = rf() < .35 ? E.CONE : E.SEED; break; }
       case 'garden': { const j = ch[2], q = Works.bedOf(j); if (!q) { start(e, 'wander', 'Гуляет', 200); break; }
@@ -1396,8 +1413,8 @@ const Life = (function () {
       case 'follow': { const p = byId(e.par); if (!alive(p)) { e.tt = 0; break; } const d = p.x - e.x; if (Math.abs(d) > 4) { face(e, d); e.idle = 0; } else e.idle = 1; break; }
       case 'together': { const p = byId(e.mate); if (!alive(p)) { e.tt = 0; break; }
         if (e.hugT > 0) { e.idle = 1; e.dir = sgn(p.x - e.x) || e.dir; break; }   /* обнимаются — стоят на месте лицом друг к другу */
-        if (e.carry == null && p.carriedBy == null && p.carry == null && p.task === 'together' && e.age >= 16 && e.age < 60 && !e.preg && !p.preg && Math.abs(p.x - e.x) < 5 && rf() < .0012) { e.carry = p.id; e.carryT = 220 + rr(200); start(p, 'carried', 'На руках у ' + e.name, 9999); p.carriedBy = e.id; emote(p, 'heart', 100); e.txt = 'Несёт ' + p.name + ' на руках'; }
-        if (e.carry != null) { if (--e.carryT <= 0) { dropCarry(e); e.txt = 'Гуляет с ' + p.name; } else if (--e.t2 <= 0) { e.t2 = 60 + rr(60); e.dir = rf() < .5 ? -1 : 1; e.idle = rf() < .3 ? 1 : 0; } break; }
+        if (e.carry == null && p.carriedBy == null && p.carry == null && p.task === 'together' && e.age >= 16 && e.age < 60 && !e.preg && !p.preg && Math.abs(p.x - e.x) < 5 && rf() < .0012) { e.carry = p.id; e.carryT = 220 + rr(200); start(p, 'carried', 'На руках у ' + nm(e, 'r'), 9999); p.carriedBy = e.id; emote(p, 'heart', 100); e.txt = 'Несёт ' + nm(p, 'v') + ' на руках'; }
+        if (e.carry != null) { if (--e.carryT <= 0) { dropCarry(e); e.txt = 'Гуляет ' + snm(p); } else if (--e.t2 <= 0) { e.t2 = 60 + rr(60); e.dir = rf() < .5 ? -1 : 1; e.idle = rf() < .3 ? 1 : 0; } break; }
         const d = p.x - e.x; if (Math.abs(d) > 3.5) { face(e, d); e.idle = 0; } else { e.idle = 1; if (rf() < .002) emote(e, 'heart', 80);
           if (p.task === 'together' && p.idle && !(p.hugT > 0) && e.carry == null && p.carriedBy == null && e.age >= 14 && rf() < .004) {   /* обнять (иногда поцеловать) */
             const kiss = e.age >= 16 && p.age >= 16 && (e.mst >= 1 || rf() < .3) && rf() < .5; e.hugT = p.hugT = 100 + rr(60); e.hugWith = p.id; p.hugWith = e.id; e.kiss = p.kiss = kiss;
@@ -1437,7 +1454,7 @@ const Life = (function () {
         if (e.grave == null) {   /* дошёл до тела: относит его в сторону от домов, к кладбищу */
           const g = graveSpot(b);
           if (g == null) { e.tt = 0; e.txt = 'Не нашёл места для могилы'; emote(e, 'ask', 80); break; }
-          e.grave = g; b.dragBy = e.id; e.goal = g + (g > e.x ? -2.5 : 2.5); e.phase = 'go'; e.gt = 0; e.tt = 1500; e.txt = 'Несёт ' + b.name + ' на кладбище'; break;
+          e.grave = g; b.dragBy = e.id; e.goal = g + (g > e.x ? -2.5 : 2.5); e.phase = 'go'; e.gt = 0; e.tt = 1500; e.txt = 'Несёт ' + nm(b, 'v') + ' на кладбище'; break;
         }
         e.idle = 1; e.dir = sgn(e.grave - e.x) || e.dir; e.act = 'dig'; e.at = 3; b.dragBy = null; b.x += (e.grave + .5 - b.x) * .2; b.y = e.y;
         if (e.tt === 1) bury(e, b, e.grave);
@@ -1456,7 +1473,7 @@ const Life = (function () {
         if (e.tt === 1) {
           const ch = (e.prof === 'doctor' ? .5 : .12) * (v.dying === 'burn' ? .5 : 1) * (v.dying === 'drown' ? 1.2 : 1);
           if (rescuable(v) && rf() < ch) revive(v, e);
-          else { v.revived = true; v.healBy = null; emote(e, 'cry', 160); e.txt = 'Не смог' + (e.fem ? 'ла' : '') + ' спасти ' + v.name; plog(e, (e.fem ? 'Пыталась спасти ' : 'Пытался спасти ') + v.name + ' — не вышло'); }
+          else { v.revived = true; v.healBy = null; emote(e, 'cry', 160); e.txt = 'Не смог' + (e.fem ? 'ла' : '') + ' спасти ' + nm(v, 'v'); plog(e, (e.fem ? 'Пыталась спасти ' : 'Пытался спасти ') + v.name + ' — не вышло'); }
         }
         break; }
       case 'planttree': if (e.phase === 'do') {
@@ -1576,7 +1593,7 @@ const Life = (function () {
       } break;
       case 'arm': if (e.phase === 'do') { e.idle = 1; e.act = 'dig'; e.at = 3; } break;
       case 'repair': if (e.phase === 'do') {
-        const b = Houses.byId(e.bid); if (!b || !Houses.damaged(b)) { e.tt = Math.min(e.tt, 2); break; }
+        const b = Houses.byId(e.bid); if (!b || !Houses.fixable(b)) { e.tt = Math.min(e.tt, 2); break; }
         e.idle = 1; e.act = 'dig'; e.at = 3; if (rf() < .01) e.dir = -e.dir;
         if (e.tt % 40 === 0) { const sc = Town.byId(e.soc); if (sc && (sc.wood > 0 || sc.bank >= 2)) { if (Houses.repair(b, e.prof === 'builder' ? 2 : 1)) { if (sc.wood > 0) sc.wood--; else sc.bank -= 2; } } else { e.txt = 'Нет дерева на ремонт'; e.tt = Math.min(e.tt, 2); } }
       } break;
@@ -1620,7 +1637,7 @@ const Life = (function () {
       case 'tag': {
         const o = byId(e.chase || e.flee); if (!alive(o)) { e.tt = 0; break; }
         const d = o.x - e.x; e.idle = 0; e.spdk = 1.35;
-        if (e.chase) { face(e, d); if (Math.abs(d) < 2.5) { emote(e, 'note', 60); e.flee = e.chase; e.chase = null; o.chase = o.flee; o.flee = null; o.txt = 'Водит!'; e.txt = 'Убегает от ' + o.name; } }
+        if (e.chase) { face(e, d); if (Math.abs(d) < 2.5) { emote(e, 'note', 60); e.flee = e.chase; e.chase = null; o.chase = o.flee; o.flee = null; o.txt = 'Водит!'; e.txt = 'Убегает от ' + nm(o, 'r'); } }
         else { e.dir = -sgn(d) || 1; if (rf() < .02) e.jump = true; }
         break;
       }
@@ -1634,23 +1651,23 @@ const Life = (function () {
         e.txt = 'Играет в камень-ножницы-бумагу'; break; }
         break;
       case 'affair': if (e.phase === 'do') {
-        const o = byId(e.lover); if (!alive(o) || o.lover !== e.id) { e.tt = 0; break; } e.idle = 1; e.txt = 'Тайно встречается с ' + o.name;
+        const o = byId(e.lover); if (!alive(o) || o.lover !== e.id) { e.tt = 0; break; } e.idle = 1; e.txt = 'Тайно встречается ' + snm(o);
         if (e.sneak > 0) { e.sneak--; if ((e.sneak & 31) === 0) e.dir = -e.dir; }   /* сначала оглядываются: нет ли кого */
         else { e.dir = sgn(o.x - e.x) || e.dir; if (o.phase === 'do' && !(o.sneak > 0) && !(e.hugT > 0) && e.id < o.id && Math.abs(o.x - e.x) < 6) { e.hugT = o.hugT = Math.max(60, e.tt - 10); e.hugWith = o.id; o.hugWith = e.id; e.kiss = o.kiss = true; emote(e, 'heart', 90); } }
         if (S.frame % 30 === 0 && e.id < o.id) { let done = false; for (const w of S.ents) { if (done) break; if (w === e || w === o || !alive(w) || w.sleep || w.z || Math.abs(w.x - e.x) > 24 || Math.abs(w.y - e.y) > 8) continue; for (const [who, oth] of [[e, o], [o, e]]) if (who.mate != null && rf() < .35 && witness(w, who, oth)) { done = true; break; } } }
         /* (старая проверка «партнёр рядом» заменена свидетелями) */
         if (e.tt === 1 && e.id < o.id && e.lover === o.id) { e.rel[o.id] = (e.rel[o.id] || 0) + 1; o.rel[e.id] = (o.rel[e.id] || 0) + 1;
           for (const [a, b] of [[e, o], [o, e]]) { a.affN = (a.affN || 0) + 1; const m = byId(a.mate); if (m && alive(m) && a.affN >= 3 && (a.rel[b.id] || 0) > (a.rel[m.id] || 0) + 1) {   /* не поймали — сам уходит к любовнику */
-            split(a, m); emote(m, 'broken', 240); plog(m, ga(a, 'Ушёл ', 'Ушла ') + a.name + ' — к ' + b.name); if (HAS()) Town.note(a.name + ga(a, ' ушёл от ', ' ушла от ') + m.name + ' к ' + b.name, Town.byId(a.soc), true); m.sulk = a.id;
-            if (b.mate == null) { a.mate = b.id; b.mate = a.id; a.mst = b.mst = 1; } a.affN = 0; } } plog(e, 'Тайно встречался с ' + o.name); plog(o, 'Тайно встречалась с ' + e.name); }
+            split(a, m); emote(m, 'broken', 240); plog(m, ga(a, 'Ушёл ', 'Ушла ') + a.name + ' — к ' + nm(b, 'd')); if (HAS()) Town.note(a.name + ga(a, ' ушёл от ', ' ушла от ') + nm(m, 'r') + ' к ' + nm(b, 'd'), Town.byId(a.soc), true); m.sulk = a.id;
+            if (b.mate == null) { a.mate = b.id; b.mate = a.id; a.mst = b.mst = 1; } a.affN = 0; } } plog(e, 'Тайно встречался ' + snm(o)); plog(o, 'Тайно встречалась ' + snm(e)); }
       } break;
-      case 'propose': if (e.phase === 'do') { const p = byId(e.pid); if (!alive(p)) { e.tt = 0; break; } e.idle = 1; e.dir = sgn(p.x - e.x) || e.dir; e.txt = 'Делает предложение ' + p.name; } break;
+      case 'propose': if (e.phase === 'do') { const p = byId(e.pid); if (!alive(p)) { e.tt = 0; break; } e.idle = 1; e.dir = sgn(p.x - e.x) || e.dir; e.txt = 'Делает предложение ' + nm(p, 'd'); } break;
       case 'proposed': { const p = byId(e.pid); if (!alive(p) || p.task !== 'propose') { e.tt = Math.min(e.tt, 2); break; } e.idle = 1; e.dir = sgn(p.x - e.x) || e.dir; if (p.phase === 'do' && rf() < .01) emote(e, 'heart', 60); break; }
-      case 'bench': if (e.phase === 'do') { e.idle = 1; const nb = S.ents.find((o) => o !== e && alive(o) && o.task === 'bench' && o.phase === 'do' && Math.abs(o.x - e.x) < 6); e.dir = nb ? sgn(nb.x - e.x) || e.bdir : e.bdir; e.txt = nb ? 'Сидит на лавочке с ' + nb.name : 'Сидит на лавочке'; if (nb && rf() < .004) { e.rel[nb.id] = (e.rel[nb.id] || 0) + .2; emote(e, 'talk', 50); } } break;
+      case 'bench': if (e.phase === 'do') { e.idle = 1; const nb = S.ents.find((o) => o !== e && alive(o) && o.task === 'bench' && o.phase === 'do' && Math.abs(o.x - e.x) < 6); e.dir = nb ? sgn(nb.x - e.x) || e.bdir : e.bdir; e.txt = nb ? 'Сидит на лавочке ' + snm(nb) : 'Сидит на лавочке'; if (nb && rf() < .004) { e.rel[nb.id] = (e.rel[nb.id] || 0) + .2; emote(e, 'talk', 50); } } break;
       case 'flower': if (e.phase === 'do') {
         e.idle = 1; if (e.fl) e.dir = sgn(e.fl.x - e.x) || e.dir;
         if (!e.hold && e.tt < e.dur - 50) pickFlower(e);
-        if (e.hold && e.tt === 1) { const m = byId(e.mate); if (m && alive(m) && !m.sleep && !m.fight && Math.abs(m.x - e.x) < 80 && e.age >= 16) { start(e, 'giveflower', 'Несёт цветок ' + m.name, 900, m.x + (e.x < m.x ? -4.5 : 4.5)); e.dur = 90; e.gf = m.id; } else e.holdT = 600; }
+        if (e.hold && e.tt === 1) { const m = byId(e.mate); if (m && alive(m) && !m.sleep && !m.fight && Math.abs(m.x - e.x) < 80 && e.age >= 16) { start(e, 'giveflower', 'Несёт цветок ' + nm(m, 'd'), 900, m.x + (e.x < m.x ? -4.5 : 4.5)); e.dur = 90; e.gf = m.id; } else e.holdT = 600; }
       } break;
       case 'giveflower': if (e.phase === 'do') { const m = byId(e.gf); e.idle = 1; if (!m || !alive(m)) { e.tt = 0; break; } e.dir = sgn(m.x - e.x) || e.dir;
         if (e.tt === 40 && e.hold) { m.hold = e.hold; m.holdT = 900; e.hold = null; m.dir = -e.dir; e.rel[m.id] = (e.rel[m.id] || 0) + 1; m.rel[e.id] = (m.rel[e.id] || 0) + 1.5; emote(m, 'heart', 120); emote(e, 'heart', 80); if (HAS() && rf() < .5) Town.note(e.name + (e.fem ? ' подарила ' : ' подарил ') + m.name + ' цветок', Town.byId(e.soc)); } } break;
@@ -1658,7 +1675,7 @@ const Life = (function () {
         const k = byId(e.kidId); if (!k || !alive(k)) { e.tt = 0; break; }
         if (k.heldBy !== e.id && k.rideOn !== e.id) {
           if (k.heldBy != null || k.rideOn != null || k.sleep || k.fight) { e.tt = 0; break; }
-          if (Math.abs(k.x - e.x) < 3) { if (k.age < 4) k.heldBy = e.id; else k.rideOn = e.id; start(k, 'held', (k.age < 4 ? 'На руках у ' : 'Сидит на плечах у ') + e.name, 9999); e.txt = k.age < 4 ? 'Носит ' + k.name + ' на руках' : 'Катает ' + k.name + ' на плечах'; emote(k, 'heart', 80); }
+          if (Math.abs(k.x - e.x) < 3) { if (k.age < 4) k.heldBy = e.id; else k.rideOn = e.id; start(k, 'held', (k.age < 4 ? 'На руках у ' : 'Сидит на плечах у ') + nm(e, 'r'), 9999); e.txt = k.age < 4 ? 'Носит ' + nm(k, 'v') + ' на руках' : 'Катает ' + nm(k, 'v') + ' на плечах'; emote(k, 'heart', 80); }
           else { face(e, k.x - e.x); e.idle = 0; break; }
         }
         if (--e.t2 <= 0) { e.t2 = 50 + rr(90); e.dir = rf() < .5 ? -1 : 1; e.idle = rf() < .4 ? 1 : 0; }
@@ -1795,7 +1812,7 @@ const Life = (function () {
         pairUp(a, b, 'chat', 'Мирится с ', 260); a.greetWait = b.greetWait = true;   /* сошлись — жмут руки */
         a.rel[b.id] = Math.max(1, ra + 4); b.rel[a.id] = Math.max(1, rb + 4); delete ba[b.id]; delete bb[a.id];
         a.hugT = b.hugT = 80; a.hugWith = b.id; b.hugWith = a.id; emote(a, 'heart', 140); emote(b, 'heart', 140);
-        Town.note(a.name + ' и ' + b.name + ' помирились', sc); plog(a, 'Помирил' + (a.fem ? 'ась' : 'ся') + ' с ' + b.name); plog(b, 'Помирил' + (b.fem ? 'ась' : 'ся') + ' с ' + a.name); made++;
+        Town.note(a.name + ' и ' + b.name + ' помирились', sc); plog(a, 'Помирил' + (a.fem ? 'ась' : 'ся') + ' ' + snm(b)); plog(b, 'Помирил' + (b.fem ? 'ась' : 'ся') + ' ' + snm(a)); made++;
       }
     }
   }
@@ -1825,5 +1842,5 @@ const Life = (function () {
   /* сохранение игры (saves.js): все люди, когда-либо жившие (REG), и счётчик номеров */
   function exportState() { return { nextId, reg: [...REG.values()] }; }
   function importState(d, people) { REG.clear(); for (const p of people) REG.set(p.id, p); nextId = Math.max(d && d.nextId || 1, ...people.map((p) => (p.id | 0) + 1), 1); oreF = -1e9; }
-  return { infect, exportState, importState, start, lineage, anyById, family, parentsOf, plog, init, think, step, describe, notice, ageScale, stageOf, byId, emote, onDeath, wake, CAUSE, safeFire: (x, y) => { S = S || Sim; return safeFire(x, y); } };
+  return { nm, snm, infect, exportState, importState, start, lineage, anyById, family, parentsOf, plog, init, think, step, describe, notice, ageScale, stageOf, byId, emote, onDeath, wake, CAUSE, safeFire: (x, y) => { S = S || Sim; return safeFire(x, y); } };
 })();

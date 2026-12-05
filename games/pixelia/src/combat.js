@@ -42,7 +42,7 @@ const Combat = (function () {
   }
   function start(e, t, lethal) {
     e.fight = { t: t.id, lethal, cd: 8 + ((Math.random() * 10) | 0), start: S.frame };
-    e.task = 'fight'; e.txt = t.z ? 'Бьётся с зомби' : (lethal ? 'Сражается с ' : 'Дерётся с ') + t.name;
+    e.task = 'fight'; e.txt = t.z ? 'Бьётся с зомби' : (lethal ? 'Сражается ' : 'Дерётся ') + Life.snm(t);
     e.sleep = 0; e.goal = null; e.nav = null; e.fin = null; e.phase = null; e.chatWith = null;
     Life.emote(e, lethal ? 'alert' : 'down', 70);
   }
@@ -64,14 +64,14 @@ const Combat = (function () {
     if (S.sfx) S.sfx('tap', .35);
     if (t.hp <= 0) {
       S.die(t, 'slain', t.z ? 'упокоен: ' + e.name : fatal ? 'случайно убит в драке: ' + e.name : 'убит в бою: ' + e.name);
-      if (fatal) { e.fight = null; e.task = null; e.tt = 0; e.fear = 120; e.txt = 'В ужасе: не хотел' + (e.fem ? 'а' : '') + ' убивать'; Life.emote(e, 'cry', 200); if (town()) Town.note(e.name + ' случайно убил' + (e.fem ? 'а' : '') + ' ' + t.name + ' в драке', Town.byId(e.soc), true); }
+      if (fatal) { e.fight = null; e.task = null; e.tt = 0; e.fear = 120; e.txt = 'В ужасе: не хотел' + (e.fem ? 'а' : '') + ' убивать'; Life.emote(e, 'cry', 200); if (town()) Town.note(e.name + ' случайно убил' + (e.fem ? 'а' : '') + ' ' + Life.nm(t, 'v') + ' в драке', Town.byId(e.soc), true); }
       e.kills = (e.kills || 0) + 1; if (!fatal) Life.emote(e, t.z ? 'spark' : 'alert', 120);
       if (!t.z && town()) Town.onSlain(e, t);
       return;
     }
     if (!t.z && human(t) && !e.fight.lethal && t.hp > 0 && Math.random() < (e.weapon ? .05 : .09)) {   /* нокдаун: лежачего не бьют — драка на этом кончается */
       t.ko = 90; t.stun = Math.max(t.stun || 0, 90); stop(t, e); t.fear = 0; stop(e, t); e.cheerT = 50; Life.emote(e, 'spark', 90); Life.emote(t, 'down', 120);
-      if (town()) Town.note(e.name + ' отправил' + (e.fem ? 'а' : '') + ' ' + t.name + ' в нокдаун', Town.byId(e.soc));
+      if (town()) Town.note(e.name + ' отправил' + (e.fem ? 'а' : '') + ' ' + Life.nm(t, 'v') + ' в нокдаун', Town.byId(e.soc));
       return;
     }
     if (!t.z && human(t)) {
@@ -170,9 +170,9 @@ const Combat = (function () {
       let tgt = null, td = 1e9;
       for (const o of S.ents) { if (o === e || !human(o) || !adult(o) || o.sleep || o.fight || o.hp < 45) continue; const d = Math.abs(o.x - e.x); if (d < 45 && Math.abs(o.y - e.y) < 10 && d < td) { td = d; tgt = o; } }
       if (tgt) {
-        e.aggT = S.frame + 900; start(e, tgt, false); e.txt = 'Задирается к ' + tgt.name; Life.emote(e, 'shake', 90);
+        e.aggT = S.frame + 900; start(e, tgt, false); e.txt = 'Задирается к ' + Life.nm(tgt, 'd'); Life.emote(e, 'shake', 90);
         if (fighterOK(tgt)) start(tgt, e, false); else { tgt.fear = 80; tgt.dir = e.x > tgt.x ? -1 : 1; tgt.task = null; tgt.txt = 'Убегает от задиры'; }
-        if (town()) { Town.note(e.name + ' затеял' + (e.fem ? 'а' : '') + ' драку с ' + tgt.name, Town.byId(e.soc)); if (e.soc !== tgt.soc) Town.incident(e.soc, tgt.soc, .5); }
+        if (town()) { Town.note(e.name + ' затеял' + (e.fem ? 'а' : '') + ' драку ' + Life.snm(tgt), Town.byId(e.soc)); if (e.soc !== tgt.soc) Town.incident(e.soc, tgt.soc, .5); }
         return true;
       }
     }
