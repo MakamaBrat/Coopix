@@ -296,6 +296,14 @@ const Works = (function () {
   /* причал жив, пока настил в основном цел */
   function step(sim) {
     S = sim; for (const r of rods) if (r.hit > 0) r.hit--; for (const l of lifts) if (l.open > 0 && --l.open === 0) ver++; for (const c of chests) if (c.open > 0 && --c.open === 0) ver++;
+    if (S.frame % 6 === 2) for (let k = chests.length - 1; k >= 0; k--) {   /* сундук стоит на земле: ушла из-под него — падает вниз (по клетке), упёрся в воду или край — переносят к деревне; деревни больше нет — убирают */
+      const c = chests[k], sc = typeof Town !== 'undefined' ? Town.byId(c.soc) : null;
+      if (!sc || !Town.members(sc).length) { chests.splice(k, 1); ver++; continue; }
+      if (chestOK(c.x, c.y)) continue;
+      const W = S.W, below = (c.y + 1) * W + c.x;
+      if (c.y < S.H - 4 && !solid(below) && KIND[S.A.type[below]] !== K.LIQUID) { c.y++; ver++; continue; }
+      const sp = chestSpot(Town.center(sc)); if (sp) { c.x = sp.x; c.y = sp.y; } else chests.splice(k, 1); ver++;
+    }
     if (S.frame % 30 === 7) for (let k = lifts.length - 1; k >= 0; k--) { const l = lifts[k]; if (l.b < 1) continue; const hb = l.house != null && typeof Houses !== 'undefined' ? Houses.byId(l.house) : null; const w = liftBroken(l.x, l.y) || (l.house != null && (!hb || hb.ruin || hb.razb) ? 'дом, куда она вела, разрушен' : liftBroken(l.x2, l.y2)); if (w) breakLift(l, w); }   /* недостроенную (на ней работают) не проверяем */
     /* громоотвод держится, пока под ним земля и шест цел: иначе всё, что выше разрыва, падает и заваливается вбок */
     if (S.frame % 6 === 3) { gravesFire(); minesFire(); }
@@ -591,11 +599,21 @@ const Works = (function () {
       c.fillStyle = '#7a5a2a'; c.fillRect(x - 4, r.g * 2 - 1, 10, 2);
     }
     for (const o of docks) {
-      const deck = img('dock_deck');
       { const mx = deckX(o, Math.floor(o.len / 2)), L = lightAt ? lightAt(mx, o.y - 2) : amb, v = L ? Math.max(.25, Math.min(1.1, (L[0] + L[1] + L[2]) / 3)) : 1; c.filter = v < .97 || v > 1.03 ? 'brightness(' + v.toFixed(2) + ')' : 'none'; }   /* свет на месте причала: в тени и ночью темнеет вместе с миром, у огня светлее */
+      /* сваи до дна: настил стоит на них, а не висит над водой (под водой их притеняет сама вода) */
+      const yd = o.y * 2, bot = (x) => { let y = o.y + 1; while (y < S.H - 1 && y < o.y + 40 && !solid(y * S.W + x)) y++; return y * 2; };
+      for (let q = 0; q < o.placed; q += 3) {
+        const x = deckX(o, q), px = x * 2 + (o.dir > 0 ? 0 : 1), b = bot(x);
+        const wt = water((o.y + 1) * S.W + x); c.fillStyle = wt ? '#1c2438' : '#2a170e'; c.fillRect(px - 1, yd + 2, 3, b - yd - 2); c.fillStyle = wt ? '#506a80' : '#7a5030'; c.fillRect(px, yd + 2, 1, b - yd - 2);   /* под водой — мокрые, в синеву */
+        if (q + 3 < o.placed) { const px2 = deckX(o, q + 3) * 2 + (o.dir > 0 ? 0 : 1), h = Math.min(8, b - yd - 3); c.fillStyle = wt ? '#34465e' : '#4a2c18'; for (let k = 0; k <= 6; k++) { const xx = Math.round(px + (px2 - px) * k / 6); c.fillRect(xx, yd + 3 + Math.round(h * k / 6), 1, 1); c.fillRect(xx, yd + 3 + h - Math.round(h * k / 6), 1, 1); } }   /* распорки крестом */
+      }
       for (let q = 0; q < o.placed; q++) {
         const x = deckX(o, q), i = o.y * S.W + x; if (S.A.type[i] !== E.WOOD) continue;
-        if (deck && deck.width) c.drawImage(deck, (x * 2) % (deck.width - 4), 0, 2, Math.min(6, deck.height), x * 2, o.y * 2 - 1, 2, Math.min(6, deck.height));
+        for (let s = 0; s < 2; s++) { const px = x * 2 + s, seam = ((px + o.id) % 5) === 0;
+          c.fillStyle = '#2a170e'; c.fillRect(px, yd - 2, 1, 1); c.fillRect(px, yd + 2, 1, 1);
+          c.fillStyle = seam ? '#5a3820' : '#d8a868'; c.fillRect(px, yd - 1, 1, 1);
+          c.fillStyle = seam ? '#4a2c18' : (px & 1 ? '#a8743e' : '#b07c44'); c.fillRect(px, yd, 1, 1);
+          c.fillStyle = '#6a4224'; c.fillRect(px, yd + 1, 1, 1); }
       }
       if (!o.done) continue;
       /* перила: столбики и провисающая верёвка */
@@ -603,9 +621,14 @@ const Works = (function () {
       for (let x = Math.min(xa, xb); x <= Math.max(xa, xb); x += 12) { c.fillStyle = '#2a170e'; c.fillRect(x - 1, y0, 3, 10); c.fillStyle = '#8a5a32'; c.fillRect(x, y0 + 1, 1, 8); }
       c.fillStyle = '#c8a46a'; for (let x = Math.min(xa, xb); x < Math.max(xa, xb); x++) { const ph = ((x - Math.min(xa, xb)) % 12) / 12; c.fillRect(x, y0 + 2 + Math.round(Math.sin(ph * Math.PI) * 2), 1, 1); }
       const endX = deckX(o, o.len - 1) * 2;
-      draw1(c, 'anchor', endX - o.dir * 10 - 7, o.y * 2 - 19);
-      draw1(c, 'barrels', deckX(o, 1) * 2 - (o.dir > 0 ? 0 : 34), o.y * 2 - 18);
-      const by = img('buoy'); if (by && by.width) draw1(c, 'buoy', endX + o.dir * 14 - 5, (o.y + 2) * 2 - by.height + 4 + Math.round(Math.sin(T / 20 + o.id) * 1.5));
+      /* кнехт на краю и буёк на воде, привязанный верёвкой */
+      const kx = endX - o.dir * 3; c.fillStyle = '#1e1410'; c.fillRect(kx - 2, yd - 6, 5, 4); c.fillStyle = '#5a5050'; c.fillRect(kx - 1, yd - 5, 3, 3); c.fillStyle = '#8a8080'; c.fillRect(kx - 1, yd - 5, 1, 1);
+      const by = img('buoy'), sy = (o.y + 1) * 2, bob = Math.round(Math.sin(T / 20 + o.id) * 1);
+      if (by && by.width && water((o.y + 1) * S.W + deckX(o, o.len - 1) + o.dir * 7)) {
+        const bx = endX + o.dir * 14, bt = sy - Math.round(by.height * .6) + bob;
+        c.fillStyle = '#c8a46a'; for (let k = 1; k < 12; k++) { const t = k / 12; c.fillRect(Math.round(kx + (bx - kx) * t), Math.round(yd - 4 + (bt + 2 - yd + 4) * t + Math.sin(t * Math.PI) * 3), 1, 1); }
+        draw1(c, 'buoy', bx - (by.width >> 1), bt);
+      }
     }
     { const br2 = amb ? (amb[0] + amb[1] + amb[2]) / 3 : 1; c.filter = br2 < .97 ? 'brightness(' + br2.toFixed(2) + ')' : 'none'; }
     c.filter = 'none';

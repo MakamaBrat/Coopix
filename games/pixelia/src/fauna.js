@@ -21,17 +21,14 @@ const Fauna = (function () {
     dog: { n: 'Пёс', va: 'пса', h: 'Бегает и ходит за людьми.', mv: 'walk', sp: .3, sc: 1, follow: true },
     fox: { n: 'Лиса', va: 'лису', h: 'Быстрая и осторожная.', mv: 'walk', sp: .32, sc: 1, fd: 16, meat: 3 },
     frog: { n: 'Лягушка', va: 'лягушку', h: 'Прыгает и плавает.', mv: 'hop', sp: .5, sc: 1, swim: true, fd: 8, meat: 1 },
-    bird: { n: 'Птичка', va: 'птичку', h: 'Летает, садится на землю и деревья, клюёт.', mv: 'fly', sp: .55, sc: 1, face: -1, peck: true, fd: 12, meat: 1 },
     panda: { n: 'Панда', va: 'панду', h: 'Неспешная, много сидит.', mv: 'walk', sp: .11, sc: 2, lazy: true , meat: 6 },
     turtle: { n: 'Черепаха', va: 'черепаху', h: 'Медленная, хорошо плавает.', mv: 'walk', sp: .05, sc: 1, face: -1, swim: true, fd: 6, hide: true, meat: 4 },
     rabbit: { n: 'Кролик', va: 'кролика', h: 'Прыгает, пугливый.', mv: 'hop', sp: .6, sc: 1, shy: true, fd: 22, meat: 3 },
-    pigeon: { n: 'Голубь', va: 'голубя', h: 'Летает стайкой с другими, клюёт.', mv: 'fly', sp: .45, sc: 1, peck: true, fd: 10, meat: 2 },
     chick: { n: 'Цыплёнок', va: 'цыплёнка', h: 'Семенит и клюёт.', mv: 'walk', sp: .16, sc: 1, face: -1, peck: true, fd: 6, meat: 2 },
     lion: { n: 'Лев', va: 'льва', h: 'Царь зверей: гуляет и подолгу лежит.', mv: 'walk', sp: .24, sc: 2, lazy: true, meat: 10, beast: { hp: 100, bite: 20, n: 'лев' } },
     bear: { n: 'Медведь', va: 'медведя', h: 'Большой и сильный, плавает.', mv: 'walk', sp: .16, sc: 2, swim: true, meat: 12, beast: { hp: 120, bite: 24, n: 'медведь' } },
     penguin: { n: 'Пингвин', va: 'пингвина', h: 'Ходит вразвалку и отлично плавает.', mv: 'walk', sp: .09, sc: 1, swim: true, waddle: true, fd: 5 , meat: 3 },
     elephant: { n: 'Слон', va: 'слона', h: 'Огромный и спокойный.', mv: 'walk', sp: .12, sc: 2, hp: 150 , meat: 20 },
-    owl: { n: 'Сова', va: 'сову', h: 'Днём спит, ночью летает.', mv: 'fly', sp: .4, sc: 1, night: true, fd: 10 }
   };
   const MAX = 150, MAX_DEAD = 60, DAY = 14400;   /* DAY — кадров в игровых сутках (примерно) */
   /* fd — с какого расстояния зверь замечает человека и убегает (подкрадывающийся охотник — вдвое ближе), hide — прячется на месте;
@@ -419,7 +416,6 @@ const Fauna = (function () {
       const k2 = nearWater && rf() < .5 ? (rf() < .5 ? 'frog' : 'turtle') : land[(rf() * land.length) | 0];
       const m = KINDS[k2].sc > 1 ? 2 : 2 + (rf() < .4 ? 1 : 0); for (let q = 0; q < m; q++) { const xx = Math.max(6, Math.min(S.W - 7, x + (q ? (rf() < .5 ? -1 : 1) * (3 + rf() * 6) : 0))); let gg = 3; while (gg < S.H - 2 && !hard(Math.floor(xx), gg) && !liquid(Math.floor(xx), gg)) gg++; if (!liquid(Math.floor(xx), gg) && spawn(k2, Math.floor(xx), gg - 1)) k++; }
     }
-    for (let k = 0; k < 2 + (rf() * 3 | 0); k++) { const kk = ['bird', 'pigeon', 'bird', 'owl'][(rf() * 4) | 0], a = spawn(kk, 10 + rf() * (S.W - 20), 12 + rf() * 20); if (a) { a.st = 'fly'; pickSky(a); } }
   }
 
   /* ---------- рисование (слой людей, за людьми) ---------- */
@@ -456,7 +452,7 @@ const Fauna = (function () {
 
   /* раз в ~полсуток с шансом 60% из-за края карты выбегают 1–2 зверя (чаще дичь, иногда хищник, редко диковинка);
      гуляют день-два и уходят за край. Диких одновременно не больше шести */
-  const VISIT = [['rabbit', 4], ['chick', 2], ['fox', 2], ['turtle', 1], ['frog', 1], ['pigeon', 1], ['bird', 1], ['bear', .6], ['lion', .4], ['panda', .3], ['elephant', .25], ['penguin', .25], ['owl', .3], ['dog', .3], ['cat', .3]];
+  const VISIT = [['rabbit', 4], ['chick', 2], ['fox', 2], ['turtle', 1], ['frog', 1], ['bear', .6], ['lion', .4], ['panda', .3], ['elephant', .25], ['penguin', .25], ['dog', .3], ['cat', .3]];
   const VSUM = VISIT.reduce((t, v) => t + v[1], 0);
   function wander() {
     if (rf() > .6 || list.filter((a) => a.wild && !a.dead).length >= 6) return;

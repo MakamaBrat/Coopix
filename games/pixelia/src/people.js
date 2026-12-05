@@ -109,7 +109,8 @@ const People = (function () {
     jeans: ['..kPppPk..', '..kPppPk..', '..kPppPk..', '..kPppPk..', '..kgppgk..', '..kkkkkk..'],
     slacks: ['..kPppPk..', '..kPppPk..', '..kPppPk..', '..kPppPk..', '..kgppgk..', '..kkkkkk..'],   /* брюки костюма: летом не превращаются в шорты */
     dress: ['.kTTTTTtk.', '.kTTTTTtk.', '..kSDSDk..', '..kSDSDk..', '..kBBBBk..', '..kkkkkk..'],
-    gown: ['kTTTTTTTtk', 'kTTTTTTTtk', 'kTTTTTTTtk', 'kTTTTTTTtk', 'kTTTTTTTtk', '.kkBkkBkk.'],   /* юбка до пола (вся в торсе) */
+    gown: ['.kTTTTTtk.', '.kTtTTTtk.', 'kTTtTTTtTk', 'kTtTTtTTtk', 'kttttttttk', '.kkBkkBkk.'],   /* юбка до пола (вся в торсе): расклёшена к низу, складки, тёмная кайма — не коробка */
+    wskirt: ['.kTTTTTtk.', '.kTtTTTtk.', 'kTTtTTTtTk', '..kJjjJk..', '..kMMMMk..', '..kkkkkk..'],   /* зимняя шерстяная юбка ниже колена, из-под неё сапоги */
     maidskirt: ['.kNWWWWNk.', 'kNNWWWWNNk', '..kSDSDk..', '..kSDSDk..', '..kBBBBk..', '..kkkkkk..'],
     coatlegs: ['.kWPppPWk.', '.kwPppPwk.', '..kPppPk..', '..kPppPk..', '..kgppgk..', '..kkkkkk..'],
     firelegs: ['..kPppPk..', '..kPppPk..', '..kYyyYk..', '..kPppPk..', '..kBBBBk..', '..kkkkkk..'],
@@ -390,13 +391,13 @@ const People = (function () {
       else { body = 'hide'; legs = 'hidel'; pal = hp; femBody = 'hidef'; femLegs = 'hidel'; }
     } else if (ei === 1) {
       const t = at(LINEN, v), lp = { T: t, t: mul(t, .8), n: mix(t, cream, .5), M: [110, 74, 44], B: [90, 60, 36] };
-      if (winter) { const w = at(WOOL, v >> 2); body = 'cloak'; legs = 'boots'; pal = Object.assign(lp, { G: w, e: mul(w, .72), M: [110, 74, 44], J: [96, 70, 48], j: [70, 50, 34], n: w }); femBody = 'cloak'; femLegs = 'gown'; }
+      if (winter) { const w = at(WOOL, v >> 2); body = 'cloak'; legs = 'boots'; pal = Object.assign(lp, { G: w, e: mul(w, .72), M: [110, 74, 44], J: [96, 70, 48], j: [70, 50, 34], n: w, T: mix(w, [236, 220, 190], .12), t: mul(w, .66) }); femBody = 'cloak'; femLegs = 'wskirt'; }   /* зимой — шерстяная юбка цвета плаща ниже колена и сапоги */
       else { body = 'tunic'; legs = 'tunicl'; pal = lp; femBody = 'gown'; femLegs = 'gown'; }
     } else {
       const d = at(DYED, v), l = at(LINEN, v >> 3), hose = at([[70, 56, 44], [60, 60, 70], [96, 74, 50], [50, 62, 50]], v >> 1);
       const mp = { T: d, t: mul(d, .74), n: mix(l, cream, .4), J: hose, j: mul(hose, .75), M: [70, 46, 30], W: l, w: mul(l, .85), N: d, B: [60, 40, 30] };
       if (war) { body = 'armor'; legs = 'armor'; pal = Object.assign(mp, { h: [128, 138, 158], o: [96, 104, 124] }); }
-      else if (winter) { const w = at(WOOL, v >> 2); body = 'cloak'; legs = 'boots'; pal = Object.assign(mp, { G: w, e: mul(w, .72), n: w }); femBody = 'cloak'; femLegs = 'gown'; }
+      else if (winter) { const w = at(WOOL, v >> 2); body = 'cloak'; legs = 'boots'; pal = Object.assign(mp, { G: w, e: mul(w, .72), n: w, T: mix(w, [236, 220, 190], .12), t: mul(w, .66) }); femBody = 'cloak'; femLegs = 'wskirt'; }
       else {
         if ((v >> 2) % 2) { body = 'vest'; pal = Object.assign(mp, jacketPal(d), { W: l, w: mul(l, .85), Y: d }); } else { body = 'tunic'; pal = mp; }
         legs = 'boots';
@@ -477,7 +478,7 @@ const People = (function () {
   const rigCache = {};
   function rig(form) {
     if (rigCache[form]) return rigCache[form];
-    const F = FORMS[form] || FORMS.ref, g = base(form), at = (r) => g[r + HAT], skirt = ({ dress: 2, skirt: 2, maidskirt: 2, coatlegs: 2, gown: 5, hidel: 2 })[F.legs] || 0;
+    const F = FORMS[form] || FORMS.ref, g = base(form), at = (r) => g[r + HAT], skirt = ({ dress: 2, skirt: 2, maidskirt: 2, coatlegs: 2, gown: 5, hidel: 2, wskirt: 3 })[F.legs] || 0;
     const R = { head: [], torso: [], armSym: [[], []], legs: [[], []], props: F.props || [], back: F.back || [], skirt, noBlink: !!F.noBlink };
     for (let r = -3; r <= 9; r++) R.head.push(at(r).slice());
     for (let r = 10; r <= 16 + skirt; r++) { const row = at(r).slice(); if (r >= 11 && r <= 15) for (const x of [3, 4, 9, 10]) row[x] = '.';

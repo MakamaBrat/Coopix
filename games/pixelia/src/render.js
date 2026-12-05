@@ -2,7 +2,7 @@
 /* ПИКСЕЛИЯ — отрисовка: пиксель-арт, мягкое свечение, небо со звёздами и облаками */
 const Render = (function () {
   const { AIR, WALL, SKY, EARTH, SAND, SNOW, SALT, GUNP, ASH, WATER, BRINE, OIL, LAVA, ACID, MUD, FIRE, STEAM, SMOKE, GAS, STONE, METAL, GLASS,
-    WOOD, ICE, LEAF, SEED, SPROUT, SPARK, BATT, LAMP, CLONE, VOID, FLY, LITTER } = E;
+    WOOD, ICE, LEAF, SEED, SPROUT, SPARK, BATT, LAMP, CLONE, VOID, FLY, LITTER, GRAVEL } = E;
   const R = { lens: false, relief: true, W: 0, H: 0 };
   let cv, ctx, img, u32, gcv, gctx, gimg, gu32, lw, lh, light, lit, ltmp, wid, bgcv, tick = 0, litKey = -1;
   const clamp = (v) => v < 0 ? 0 : v > 255 ? 255 : v | 0;
@@ -92,7 +92,7 @@ const Render = (function () {
      в глубине темнеет — гора читается объёмом, а не плоской заливкой. Края: верх подсвечен, низ навесов в тени,
      свет чуть слева. Фактура: у камня — пласты, пятна, трещины и блёстки; у земли — комья и камешки; дёрн под травой;
      под водой грунт синеет. Над травой — редкие травинки. Пересчёт раз в 3 кадра */
-  const TERR = new Uint8Array(NT); for (const t of [EARTH, SAND, SNOW, SALT, GUNP, ASH, MUD, STONE, METAL, WALL]) TERR[t] = 1;
+  const TERR = new Uint8Array(NT); for (const t of [EARTH, SAND, SNOW, SALT, GUNP, ASH, MUD, STONE, METAL, WALL, GRAVEL]) TERR[t] = 1;
   let DEP = null, AOK = null, SHK = null, UW = null, WD = null, WF = null, TXS = null, TXE = null, TXW = null, TUFT = null, terrN = 0;
   const hash = (x, y) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
   function vnoise(x, y) {
@@ -155,7 +155,7 @@ const Render = (function () {
         if (up) f *= t === EARTH ? 1.06 : 1.16; else if (dn) f *= .68;
         if (x > 0 && !TERR[type[i - 1]]) f *= up ? 1.04 : .94;
         if (x < W - 1 && !TERR[type[i + 1]]) f *= up ? .9 : .76;
-        if (t === STONE) f *= TXS[i]; else if (t === EARTH || t === MUD) f *= TXE[i]; else if (t === SAND) f *= 1 + (TXE[i] - 1) * .5;
+        if (t === STONE) f *= TXS[i]; else if (t === GRAVEL) f *= .9 + (TXS[i] - 1) * .6; else if (t === EARTH || t === MUD) f *= TXE[i]; else if (t === SAND) f *= 1 + (TXE[i] - 1) * .5;
         const q = Math.round(f * 128); SHK[i] = q > 255 ? 255 : q; UW[i] = wet; if (wet) wet--;   /* под водой синеет только верхний слой грунта */
       }
     }
@@ -381,36 +381,68 @@ const Render = (function () {
       if (o.dead || (o.k !== 'ROCKET' && o.k !== 'GRENADE')) continue; const mx = Math.round(o.x), my = Math.round(o.y); if (mx < 0 || mx >= W || my < 0 || my >= H) continue;
       const li = (my >> 1) * lw3 + (mx >> 1) * 3, k = o.k === 'ROCKET' ? 1.5 : .3; light[li] += 1.6 * k; light[li + 1] += 1.0 * k; light[li + 2] += .3 * k;
     }
-    /* источник жидкости — водопадик: от источника до места, куда бьёт, — сплошная струя цвета жидкости (капли в полёте идут
-       с промежутками, поэтому струю рисуем поверх воздуха), по ней бегут блики, у краёв — водяная пыль, внизу — брызги и пена */
+    /* источник жидкости — водопадик: от источника до места, куда бьёт, — сплошная струя цвета жидкости; по ней бегут блики двух скоростей,
+       края дрожат; внизу — брызги дугами, облачко водяной пыли и круги по воде от места падения */
     for (const i of SRC) {
       const x = i % W, tpl = life[i], kd = KIND[tpl]; if (kd !== K.LIQUID && kd !== K.POWDER) continue;
-      const y0 = (i / W) | 0, bc = PAL[tpl * 256 + 128], br = bc & 255, bgc = (bc >> 8) & 255, bb = (bc >> 16) & 255;
+      const y0 = (i / W) | 0, bc = PAL[tpl * 256 + 128], br = bc & 255, bgc = (bc >> 8) & 255, bb = (bc >> 16) & 255, liq = kd === K.LIQUID;
       let y = y0 + 1; while (y < H - 1 && y - y0 < 90) { const j = y * W + x, tj = type[j]; if (tj !== AIR && !(tj === tpl && (type[j - 1] === AIR || type[j + 1] === AIR))) break; y++; }
       for (let yy = y0 + 1; yy < y; yy++) {
-        const j = yy * W + x, band = ((yy - tick) & 3) === 0, tj = type[j];
-        if (tj === AIR) u32[j] = band ? px(clamp(br + 90), clamp(bgc + 90), clamp(bb + 70), 235) : px(br, bgc, bb, 205);
-        else if (band) u32[j] = mix(u32[j], 235, 248, 255, .4);
-        if (kd === K.LIQUID) for (const sx of [x - 1, x + 1]) if (type[yy * W + sx] === AIR) u32[yy * W + sx] = ((yy * 7 + tick + sx) % 9) === 0 ? px(clamp(br + 110), clamp(bgc + 110), clamp(bb + 90), 150) : px(br, bgc, bb, 70);   /* края струи — полупрозрачные, иногда искрят */
+        const j = yy * W + x, b1 = ((yy - tick) & 3) === 0, b2 = ((yy * 2 + tick * 3) % 7) === 0, tj = type[j];
+        if (tj === AIR) u32[j] = b1 || b2 ? px(clamp(br + 100), clamp(bgc + 100), clamp(bb + 80), 240) : px(br, bgc, bb, 215);
+        else if (b1 || b2) u32[j] = mix(u32[j], 235, 248, 255, .45);
+        if (liq) for (const sx of [x - 1, x + 1]) { const q = yy * W + sx; if (type[q] !== AIR) continue; const w = (yy + (tick >> 1) + sx) % 4;
+          u32[q] = w === 0 ? px(clamp(br + 120), clamp(bgc + 120), clamp(bb + 100), 170) : w === 2 ? 0 : px(br, bgc, bb, 85); }   /* края струи дрожат */
       }
-      if (y - y0 >= 4 && kd === K.LIQUID) for (let k = 0; k < 6; k++) {
-        const ph = (tick * 2 + k * 13 + x * 7) % 20, sx = x + (k & 1 ? 1 : -1) * (1 + (ph >> 2) + (k >> 2)), sy = y - 1 - ((ph * (20 - ph)) >> 5);
-        if (sx > 0 && sx < W - 1 && sy > 0 && type[sy * W + sx] === AIR) u32[sy * W + sx] = px(225, 242, 255, clamp(235 - ph * 10));
+      if (y - y0 < 4 || !liq) continue;
+      const hitLiq = KIND[type[y * W + x]] === K.LIQUID;
+      for (let k = 0; k < 9; k++) {   /* брызги дугами разной высоты */
+        const T0 = 16 + (k % 3) * 5, ph = (tick * 2 + k * 11 + x * 7) % T0, side = k & 1 ? 1 : -1, reach = 1 + (k >> 1) % 4;
+        const sx = x + side * Math.round(ph / T0 * (reach + 2)), sy = y - 1 - Math.round((ph * (T0 - ph)) / (T0 * T0 / (2 + (k % 3)))) ;
+        if (sx > 0 && sx < W - 1 && sy > 0 && type[sy * W + sx] === AIR) u32[sy * W + sx] = px(225, 242, 255, clamp(240 - ph * 9));
+      }
+      for (let k = 0; k < 10; k++) {   /* облачко водяной пыли: клубится и тает */
+        const ph = ((tick + k * 9) % 48) / 48, ang = k * 2.4 + tick * .02, r = 1 + ph * 5;
+        const sx = Math.round(x + Math.cos(ang) * r * 1.4), sy = Math.round(y - 1 - ph * 4 - Math.abs(Math.sin(ang)) * 1.5);
+        if (sx > 0 && sx < W - 1 && sy > 0 && type[sy * W + sx] === AIR) u32[sy * W + sx] = px(240, 248, 255, clamp(120 * (1 - ph)));
+      }
+      if (hitLiq) for (let k = 0; k < 3; k++) {   /* круги по воде от места падения */
+        const r = ((tick * .35 + k * 6) % 18) | 0; if (r < 2) continue;
+        for (const sx of [x - r, x + r]) { if (sx < 1 || sx >= W - 1) continue; let sy = y; while (sy > 1 && KIND[type[(sy - 1) * W + sx]] === K.LIQUID) sy--;
+          const j = sy * W + sx; if (KIND[type[j]] === K.LIQUID && type[j - W] === AIR) { u32[j] = mix(u32[j], 240, 250, 255, .6 * (1 - r / 18)); if (type[j - 1] !== AIR) u32[j - 1] = mix(u32[j - 1], 240, 250, 255, .25 * (1 - r / 18)); } }
       }
     }
-    /* сток: в жидкости — водоворот (над стоком тёмная воронка, по ней крутятся светлые и тёмные завитки), на воздухе — тёмные искры по спирали */
+    /* сток: в воде — воронка, как в унитазе: над стоком крутится водоворот, сужаясь книзу (светлые и тёмные спирали бегут вниз),
+       на поверхности — тёмная ямка и бегущая вокруг пена, пузырьки по спирали уходят в сток. На воздухе — тёмные искры по спирали */
     for (const i of DRN) {
       const x = i % W, y = (i / W) | 0, s = (i * 2654435761) >>> 0;
       if (KIND[type[i - W]] === K.LIQUID) {
-        for (let r = 1; r <= 6; r++) { const yy = y - r; if (yy < 1) break; const hw = Math.min(5, r);
-          for (let dx = -hw; dx <= hw; dx++) { const xx = x + dx; if (xx < 1 || xx >= W - 1) continue; const j = yy * W + xx; if (KIND[type[j]] !== K.LIQUID) continue;
-            const st = (dx + r * 2 + (tick >> 1)) & 7; u32[j] = st === 0 ? mix(u32[j], 230, 245, 255, .35) : st < 3 ? mix(u32[j], 20, 6, 40, .55 - r * .05) : u32[j]; } }
+        let top = y - 1; while (top > 1 && KIND[type[(top - 1) * W + x]] === K.LIQUID && y - top < 40) top--;
+        const Hc = y - top;
+        for (let yy = y - 1; yy >= top; yy--) {
+          const h = y - yy, w = Math.min(7, 1 + h * .4);
+          for (let dx = -Math.ceil(w); dx <= Math.ceil(w); dx++) {
+            const xx = x + dx, u = dx / w; if (xx < 1 || xx >= W - 1 || Math.abs(u) > 1) continue; const j = yy * W + xx; if (KIND[type[j]] !== K.LIQUID) continue;
+            const ph = Math.asin(u) * 2.2 + h * .6 + tick * .4, sv = Math.sin(ph), kk = 1 - Math.abs(u) * .5;
+            if (sv > .84) u32[j] = mix(u32[j], 235, 248, 255, .26 * kk); else if (sv < -.72) u32[j] = mix(u32[j], 8, 18, 48, .2 * kk);   /* мягко: едва заметные завитки */
+          }
+        }
+        for (let dx = -10; dx <= 10; dx++) {   /* поверхность: ямка и пена по кругу */
+          const xx = x + dx; if (xx < 1 || xx >= W - 1) continue; const j = top * W + xx; if (KIND[type[j]] !== K.LIQUID || type[j - W] !== AIR) continue; const ad = Math.abs(dx);
+          if (ad <= 1) u32[j] = mix(u32[j], 6, 14, 36, .38); else if (ad <= 3) u32[j] = mix(u32[j], 14, 30, 70, .18);
+          else if (ad <= 7 && (((dx < 0 ? -dx : dx) * 3 + (dx < 0 ? tick : -tick)) % 8 + 8) % 8 < 1) u32[j] = mix(u32[j], 245, 252, 255, .4);
+        }
+        for (let b = 0; b < 3; b++) {   /* пузырьки по спирали вниз */
+          const ph = ((tick + b * 23 + (s & 31)) % 70) / 70, h = (1 - ph) * Hc, w = Math.min(7, 1 + h * .4), a = ph * 14 + b * 1.3;
+          const xx = Math.round(x + Math.sin(a) * w * .85), yy = Math.round(y - h), j = yy * W + xx;
+          if (yy > top && yy < y && xx > 0 && xx < W - 1 && KIND[type[j]] === K.LIQUID) u32[j] = mix(u32[j], 225, 242, 255, .55);
+        }
         continue;
       }
-      for (let k = 0; k < 3; k++) {
-        const ph = ((tick + ((s >>> (k * 7)) & 63)) % 36) / 36, r = 5 * (1 - ph) + .6, a = ph * 7 + (s & 63) * .1 + k * 2.1;
-        const sx = Math.round(x + Math.cos(a) * r), sy = Math.round(y + Math.sin(a) * r * .8); if (sx < 1 || sx >= W - 1 || sy < 1 || sy >= H - 1) continue;
-        const j = sy * W + sx; if (type[j] === AIR) u32[j] = px(120, 60, 190, clamp(70 + 170 * ph));
+      for (let k = 0; k < 4; k++) {
+        const ph = ((tick + ((s >>> (k * 7)) & 63)) % 36) / 36, r = 6 * (1 - ph) + .6, a = ph * 8 + (s & 63) * .1 + k * 1.6;
+        const sx = Math.round(x + Math.cos(a) * r), sy = Math.round(y + Math.sin(a) * r * .7); if (sx < 1 || sx >= W - 1 || sy < 1 || sy >= H - 1) continue;
+        const j = sy * W + sx; if (type[j] === AIR) u32[j] = ph > .7 ? px(30, 10, 50, 230) : px(120, 60, 190, clamp(60 + 170 * ph));
       }
     }
     if (P) lap('глыбы, молнии');

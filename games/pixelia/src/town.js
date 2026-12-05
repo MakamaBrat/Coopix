@@ -142,7 +142,7 @@ const Town = (function () {
     }
     for (let k = socs.length - 1; k >= 0; k--) {
       const s = socs[k], m = members(s);
-      if (!m.length) { if (!S.ents.some((e) => e.soc === s.id && alive(e)) && !(typeof Flight !== 'undefined' && Flight.aboard().some((e) => e.soc === s.id))) { note('Общество «' + s.name + '» опустело', s, true); socs.splice(k, 1); for (const b of Houses.list) if (b.soc === s.id) { b.soc = null; b.ver++; } } continue; }
+      if (!m.length) { if (!S.ents.some((e) => e.soc === s.id && alive(e)) && !(typeof Flight !== 'undefined' && Flight.aboard().some((e) => e.soc === s.id)) && !(typeof World !== 'undefined' && World.aboard().some((e) => e.soc === s.id))) { note('Общество «' + s.name + '» опустело', s, true); socs.splice(k, 1); for (const b of Houses.list) if (b.soc === s.id) { b.soc = null; b.ver++; } } continue; }
       if (!alive(ent(s.leader)) || ent(s.leader).soc !== s.id) { if (!(typeof Drama !== 'undefined' && Drama.succession(s))) elect(s); }   /* днём главу выбирает сход (drama.js) */
       /* развитое общество: людей много или уже несколько домов — жители начинают носить цвета своего знамени (People: socTint) */
       { const hs = Houses.list.filter((b) => b.soc === s.id && b.done && !b.ruin).length; if (!s.dev && (m.length >= 6 || (m.length >= 4 && hs >= 2))) { s.dev = true; note('«' + s.name + '» окрепло: жители начинают носить цвета своего знамени', s); } else if (s.dev && m.length < 3) s.dev = false; }
@@ -221,10 +221,13 @@ const Town = (function () {
   }
   function homeOf(e) { if (!e.home) return null; const b = Houses.byId(e.home.b); const r = b && !b.ruin && b.rooms[e.home.r]; if (r && !Houses.floorOK(b, r.f)) return null; if (!r || r.owners.indexOf(e.id) < 0) { e.home = null; return null; } return { b, r }; }
   const hasRole = (s, role) => Houses.list.some((b) => b.soc === s.id && !b.retire && b.rooms.some((r) => r.role === role));
+  /* школа — жилая комната, где ещё и учат (отдельное здание не нужно) */
+  const hasSchool = (s) => Houses.list.some((b) => b.soc === s.id && b.done && !b.ruin && !b.retire && b.rooms.some((r) => r.school));
+  const schoolOK = () => typeof Era === 'undefined' || !Era.on || Era.idx >= 1;
   /* есть жильё, и не в доме, который перестраивают (кампания: старый дом прошлой эпохи) */
   const housed = (e) => { const h = homeOf(e); return !!(h && !h.b.retire); };
   function needBuild(s) { const m = members(s); return homeless(s, m).length > 0 || civicNeed(s, m).length > 0 || !!s.want; }
-  function civicNeed(s, m) { const n = m.length, out = []; if (typeof Era !== 'undefined' && !Era.civicOK()) return out; if (n >= 5 && !hasRole(s, 'church')) out.push('church'); if (n >= 4 && !hasRole(s, 'workshop')) out.push('workshop'); if (n >= 6 && !hasRole(s, 'tavern')) out.push('tavern'); if (n >= 7 && !hasRole(s, 'library')) out.push('library'); return out; }
+  function civicNeed(s, m) { const n = m.length, out = []; if (typeof Era !== 'undefined' && !Era.civicOK()) return out; if (n >= 5 && !hasRole(s, 'church')) out.push('church'); if (n >= 4 && !hasRole(s, 'workshop')) out.push('workshop'); if (n >= 6 && !hasRole(s, 'tavern')) out.push('tavern'); if (n >= 7 && !hasRole(s, 'library') && !hasSchool(s)) out.push('library'); return out; }
   function planBuilding(s, m) {
     if (Houses.list.some((b) => b.soc === s.id && !b.done && !b.ruin)) { s.want = null; return; }
     const T = eraT(s);
@@ -270,12 +273,17 @@ const Town = (function () {
       return;
     }
     const style = T === 0 ? (cave ? 'stone' : 'wood') : roles.indexOf('church') >= 0 && roles.length === 1 ? 'stone' : roles.indexOf('library') >= 0 ? 'plaster' : (rf() < .5 ? 'wood' : 'plaster');
+    /* деревянный дом с подвалом: грунт под площадкой позволяет — роют этаж вниз, там ещё жилые комнаты (дом встаёт на этаж глубже, улица — на 1-м этаже) */
+    let cel = false;
+    if (T === 1 && style === 'wood' && Houses.cellarOK && Houses.cellarOK(site, nr * Houses.RW + 2) && rf() < .6) { cel = true; site = Object.assign({}, site, { g: site.g + Houses.FH, gs: null, cel: 1 }); }
     const rooms2 = roles.length, k2 = rooms2 / want.n;
     s.wood = Math.max(0, s.wood - Math.round((want.wood - 4) * k2 + 4)); s.stone = Math.max(0, s.stone - (T === 0 ? want.stone : 2 * rooms2)); s.bank = Math.max(0, s.bank - (T === 0 ? 0 : (T === 2 ? 5 : 3) * rooms2)); s.short = 0; s.want = null;
     /* роли по этажам: общественные — внизу, жилые — наверху */
     if (T === 0) roles.length = Math.min(roles.length, nr);   /* хижина — всегда в один этаж */
     const order = roles.slice().sort((a, b) => (a === 'home') - (b === 'home'));
+    if (cel) for (let q = 0; q < nr; q++) order.unshift('home');
     const b = Houses.create(s.id, site, nr, order, style, roles.indexOf('church') >= 0 ? 'purple' : s.roof);
+    if (cel) b.name = b.name + ' с подвалом';
     note((L ? L.name : 'Общество') + ' заложил' + (L && L.fem ? 'а' : '') + ' ' + b.name.toLowerCase() + ': ' + order.map((r) => Houses.ROLES[r].n.toLowerCase()).join(', ') + ' (' + nf + ' эт.)', s);
     if (L) Life.emote(L, 'alert', 120);
   }
@@ -287,7 +295,7 @@ const Town = (function () {
       if (!b.announced) { b.announced = true; if (typeof Era !== 'undefined') Era.add(12); note('Достроено: ' + b.name.toLowerCase() + ' («' + s.name + '»)', s, true); for (const e of m) if (Math.abs(e.x - (b.x0 + b.w / 2)) < 80) Life.emote(e, 'heart', 120); }
       b.rooms.forEach((r, ri) => {
         r.owners = r.owners.filter((id) => { const o = Life.byId(id); return alive(o) && o.home && o.home.b === b.id && o.home.r === ri; });
-        if (r.role === 'home' && !r.owners.length) {
+        if (r.role === 'home' && !r.owners.length && Houses.floorOK(b, r.f)) {   /* в комнату с пробитым полом не заселяют — сперва починят */
           let f = homeless(s, m)[0];
           /* бездомных нет — в свободную комнату переезжает взрослый ребёнок, живущий с родителями */
           if (!f) { const gk = m.find((p) => p.age >= 18 && p.mst !== 2 && p.home && p.par != null && (() => { const pa = Life.byId(p.par); return pa && pa.home && pa.home.b === p.home.b && pa.home.r === p.home.r; })()); if (gk) { const ob = Houses.byId(gk.home.b), orr = ob && ob.rooms[gk.home.r]; if (orr) orr.owners = orr.owners.filter((id) => id !== gk.id); gk.home = null; f = [gk]; } }
@@ -302,6 +310,13 @@ const Town = (function () {
         }
       });
     }
+    /* школа в жилом доме: с Древнего мира, когда в обществе 4+ человека и нет библиотеки — одна жилая комната становится и классом */
+    if (schoolOK() && m.length >= 4 && !hasRole(s, 'library') && !hasSchool(s)) {
+      let pick = null, pb = null;
+      for (const b of Houses.list) { if (b.soc !== s.id || !b.done || b.ruin || b.retire) continue; b.rooms.forEach((r) => { if (r.role !== 'home' || !Houses.floorOK(b, r.f)) return; if (!pick || b.rooms.length > pb.rooms.length || (b.rooms.length === pb.rooms.length && r.f < pick.f)) { pick = r; pb = b; } }); }
+      if (pick) { pick.school = 1; pb.ver = (pb.ver | 0) + 1; note('«' + s.name + '» открыло школу прямо в жилом доме: ' + pb.name.toLowerCase() + ' — днём там учат детей', s, true); }
+    }
+    if (hasSchool(s) && !m.some((e) => e.prof === 'scholar')) { const civicP = Object.values(CIVIC_PROF), c = m.filter((e) => e.age >= 18 && e.prof !== 'builder' && e.id !== s.leader && civicP.indexOf(e.prof) < 0).sort((a, b2) => (b2.smart || 0) - (a.smart || 0) || (b2.cha || 0) - (a.cha || 0))[0]; if (c) { c.prof = 'scholar'; note(c.name + ' теперь учитель в школе («' + s.name + '»)', s); } }
     /* родственники, переехавшие после свадьбы */
     for (const e of m) if (e.mate != null && e.mst === 2) { const p = Life.byId(e.mate); if (p && alive(p) && p.home && !homeOf(e)) { const b = Houses.byId(p.home.b), r = b && b.rooms[p.home.r]; if (r) { e.home = { b: b.id, r: p.home.r }; r.owners.push(e.id); } } }
   }
@@ -315,7 +330,7 @@ const Town = (function () {
   /* общественное место нужной роли в своём обществе (или любое) */
   function place(e, role) {
     let best = null, bd = 1e9;
-    for (const b of Houses.list) { if (!b.done || b.ruin) continue; b.rooms.forEach((r, ri) => { if (r.role !== role || !Houses.floorOK(b, r.f)) return; const d = Math.abs(b.x0 + b.w / 2 - e.x) + (b.soc === e.soc ? 0 : 60); if (d < bd) { bd = d; best = { b, r, ri }; } }); }
+    for (const b of Houses.list) { if (!b.done || b.ruin) continue; b.rooms.forEach((r, ri) => { if ((r.role !== role && !(role === 'library' && r.school && schoolOK())) || !Houses.floorOK(b, r.f)) return; const d = Math.abs(b.x0 + b.w / 2 - e.x) + (b.soc === e.soc ? 0 : 60); if (d < bd) { bd = d; best = { b, r, ri }; } }); }
     return bd < 220 ? best : null;
   }
   function site(e) { return Houses.list.find((b) => b.soc === e.soc && !b.done && !b.ruin) || null; }
@@ -357,7 +372,7 @@ const Town = (function () {
     { const c = live.find((e) => { const p = by.get(e.par); return p && by.get(p.par); }); if (c) { const p = by.get(c.par), g = by.get(p.par); record('gen3', 'три поколения живут вместе: ' + g.name + ', ' + p.name + ', ' + c.name, { id: c.id }); } }
     { const o = live.find((e) => e.age >= 80); if (o) record('old80', o.name + ' исполнилось 80 лет', { id: o.id }); }
     if (Houses.list.filter((b) => b.done && !b.ruin).length >= 10) record('h10', 'в мире 10 домов');
-    const yr = typeof Sky !== 'undefined' && Sky.Y ? Sky.Y.year : 1; for (const n of [2, 5, 10]) if (yr > n) record('y' + n, 'миру ' + n + (n < 5 ? ' года' : ' лет'));
+    const yr = (S.frame - (S.frame0 || 0)) / 1800; for (const n of [2, 5, 10]) if (yr >= n) record('y' + n, 'миру ' + n + (n < 5 ? ' года' : ' лет'));
   }
   const EVENTS = {
     caravan: { good: true, w: () => 3, run() {
@@ -396,7 +411,7 @@ const Town = (function () {
 
   /* раскол после проигранного схода (drama.js): группа уходит, если есть куда — свой дом */
   function secede(s, group) { const hs = houseFor(group); if (!hs) return false; found(group, s, hs); return true; }
-  function clear() { socs.length = 0; log.length = 0; nameK = 0; if (typeof Drama !== 'undefined') Drama.clear(); Houses.clear(); if (typeof Works !== 'undefined') Works.clear(); }
+  function clear() { socs.length = 0; log.length = 0; nameK = 0; story = { next: 0, bad: false, rec: {} }; if (typeof Drama !== 'undefined') Drama.clear(); Houses.clear(); if (typeof Works !== 'undefined') Works.clear(); }
   /* ---------- отношения между обществами и войны ----------
      Отношение (−10..10) тянется к средней симпатии их жителей друг к другу (×1,5), тесное соседство давит (−0,25 за проверку,
      иногда спор из-за земли), браки между обществами мирят. Ниже −6 — может начаться война; после потерь или со временем — мир. */

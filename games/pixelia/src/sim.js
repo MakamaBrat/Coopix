@@ -2,7 +2,7 @@
 /* ПИКСЕЛИЯ — ядро симуляции: клеточный автомат с температурой, давлением воды, горением, током, взрывами и ростом деревьев */
 const Sim = (function () {
   const { AIR, WALL, SKY, EARTH, SAND, SNOW, SALT, GUNP, ASH, WATER, BRINE, OIL, LAVA, ACID, MUD, FIRE, STEAM, SMOKE, GAS, STONE, METAL, GLASS,
-    WOOD, ICE, LEAF, SEED, SPROUT, SPARK, BATT, LAMP, CLONE, VOID, FLY, CONE, FSEED, LITTER } = E;
+    WOOD, ICE, LEAF, SEED, SPROUT, SPARK, BATT, LAMP, CLONE, VOID, FLY, CONE, FSEED, LITTER, GRAVEL } = E;
   const ERODE = .012;
   let W = 0, H = 0, N = 0;
   let type, Tm, life, aux, vv, burn, vy, fl, stamp, pr;
@@ -153,7 +153,7 @@ const Sim = (function () {
         } else if (t === SKY || t === VOID || t === CLONE || t === METAL) continue;
         const k = KIND[t];
         if ((k === K.SOLID || k === K.SPEC) && t !== WALL) {   /* расколотый гранит (теперь щебень) сразу летит */
-          if (t === STONE) { if (s > .42 && rnd() < (s - .3) * 1.6) { if (rnd() < .4) { put(i, rnd() < .4 ? SMOKE : AIR); continue; } conv(i, SAND); } else continue; }   /* ядро взрыва дробит камень: часть в пыль, часть в песок и летит */
+          if (t === STONE) { if (s > .42 && rnd() < (s - .3) * 1.6) { if (rnd() < .4) { put(i, rnd() < .4 ? SMOKE : AIR); continue; } conv(i, GRAVEL); } else continue; }   /* ядро взрыва дробит камень: часть в пыль, часть в песок и летит */
           else if (t === GLASS) { if (s > .18) conv(i, SAND); else continue; }
           else if (t === WOOD) { if (s > .4) { if (rnd() < .5) conv(i, ASH); else { put(i, FIRE); continue; } } else continue; }
           else if (t === ICE) { if (s > .5) conv(i, SNOW); else continue; }
@@ -659,7 +659,7 @@ const Sim = (function () {
         }
         if (tn === LAVA) { if (rnd() < .5) { conv(n, STONE); Tm[n] = 850; put(i, STEAM, 140); if (type[i - W] === AIR) put(i - W, STEAM, 130); sfx('hiss', .6); return true; } }
         else if (tn === FIRE) { put(n, AIR); if (rnd() < .15) { put(i, STEAM, 105); return true; } }
-        else if (tn === STONE && !brine && stamp[i] === ((fr - 1) & 0xffff) && rnd() < ERODE) conv(n, SAND);
+        else if (tn === STONE && !brine && stamp[i] === ((fr - 1) & 0xffff) && rnd() < ERODE) conv(n, GRAVEL);
         if (burn[n] !== 0 && rnd() < .35) { burn[n] = 0; if (rnd() < .3) { put(i, STEAM, 105); return true; } }
         return false;
       }
@@ -829,10 +829,10 @@ const Sim = (function () {
     if (burn[i] !== 0) { burnStep(i, x, y, t); t = type[i]; if (t === AIR || stamp[i] === fr) return; }
     if ((t === STONE || t === METAL) && Tm[i] < 900) {   /* оптимизация: камень и металл реагируют только на жар (плавление > 1400°) */
       /* вода размывает камень: раз в ~32 кадра клетка проверяет соседей; вода с двух сторон или снизу (угол, выступ, глыба в воде) —
-         понемногу крошится в песок, иногда растворяется совсем. Дно озера (вода только сверху) не размывается */
+         понемногу крошится в щебень, иногда растворяется совсем. Дно озера (вода только сверху) не размывается */
       if (t === STONE && ((i + fr) & 31) === 0 && !fl[i]) {
         let wet = 0; for (let k = 0; k < 4; k++) { const q = type[i + NB4[k]]; if (q === WATER || q === BRINE) wet++; }
-        if ((wet >= 2 || (wet && (type[i + W] === WATER || type[i + W] === BRINE))) && rnd() < .35) { if (rnd() < .75) conv(i, SAND); else put(i, AIR); }
+        if ((wet >= 2 || (wet && (type[i + W] === WATER || type[i + W] === BRINE))) && rnd() < .35) { if (rnd() < .75) conv(i, GRAVEL); else put(i, AIR); }
       }
       return;
     }
@@ -1111,7 +1111,7 @@ const Sim = (function () {
   /* ---------- вес и работа воды (полосами по 20 колонок, весь мир ~за 2 с) ----------
      по каждой колонке считается толща воды над клеткой (d):
      - земля, песок, пепел на дне раскисают в грязь (d ≥ 4), грязь и песок на склоне дна сползают в сторону, где вода (d ≥ 6), — грунт двигается;
-     - камень под водой понемногу размывается в песок, металл ржавеет и растворяется (минуты);
+     - камень под водой понемногу размывается в щебень, металл ржавеет и растворяется (минуты);
      - дерево построек и брёвна на глубине (d ≥ 10) ломаются в щепу (опавшая листва всплывает); живые деревья, дома и причалы не трогаются
        (дома ломает Houses.floodStep, по кускам) */
   let floodX = 1;
@@ -1122,14 +1122,14 @@ const Sim = (function () {
       for (let y = 2; y < H - 1; y++) {
         const i = y * W + x, t = type[i];
         if (t === WATER || t === BRINE) { d++; continue; }
-        if (d === 0) { if (t === STONE || t === METAL) { const sw = type[i - 1] === WATER || type[i + 1] === WATER || type[i + W] === WATER; if (sw && rnd() < (t === METAL ? .0012 : .0006)) { if (t === METAL) put(i, WATER); else conv(i, SAND); } } continue; }   /* сбоку от воды — медленнее */
+        if (d === 0) { if (t === STONE || t === METAL) { const sw = type[i - 1] === WATER || type[i + 1] === WATER || type[i + W] === WATER; if (sw && rnd() < (t === METAL ? .0012 : .0006)) { if (t === METAL) put(i, WATER); else conv(i, GRAVEL); } } continue; }   /* сбоку от воды — медленнее */
         const k = Math.min(1, d / 24);
         if (t === EARTH || t === SAND || t === ASH) { if (d >= 4 && rnd() < .03 * k + .004) conv(i, MUD); }
-        if ((t === MUD || t === SAND) && d >= 6 && rnd() < .05 * k) {   /* течение и вес воды сдвигают грунт вниз по склону дна */
+        if ((t === MUD || t === SAND || t === GRAVEL) && d >= 6 && rnd() < .05 * k) {   /* течение и вес воды сдвигают грунт вниз по склону дна */
           const s = rnd() < .5 ? -1 : 1;
           for (const sd of [s, -s]) { const j = i + sd; if ((type[j] === WATER || type[j] === BRINE) && !fl[j]) { swap(i, j); break; } }
-        } else if ((t === STONE || t === METAL) && rnd() < (t === METAL ? .012 : .004) * (.4 + k)) {   /* камень размывается в песок, металл ржавеет и растворяется */
-          if (t === METAL) put(i, WATER); else conv(i, SAND);
+        } else if ((t === STONE || t === METAL) && rnd() < (t === METAL ? .012 : .004) * (.4 + k)) {   /* камень размывается в щебень, металл ржавеет и растворяется */
+          if (t === METAL) put(i, WATER); else conv(i, GRAVEL);
         } else if (t === WOOD && aux[i] === 0 && d >= 10 && rnd() < .02 * k) {
           let keep = typeof Houses !== 'undefined' && Houses.list.some((b) => x >= b.x0 - 2 && x <= b.x0 + b.w + 2 && y <= b.g + 1 && y >= b.g - b.nf * 17 - 2);
           if (!keep && typeof Works !== 'undefined') keep = Works.docks.some((o) => Math.abs(o.y - y) <= 1) || S.camps.some((c) => Math.abs(c.x - x) < 4);
@@ -1185,7 +1185,7 @@ const Sim = (function () {
       if (rnd() < .25) put(i, AIR);   /* листва мёртвого дерева не желтеет, а понемногу исчезает: за 5–8 секунд крона тает пятнами */
     }
   }
-  /* выветривание: камень, открытый воздуху сверху, потихоньку крошится в песок (в дождь быстрее); в домах и у могил — нет */
+  /* выветривание: камень, открытый воздуху сверху, потихоньку крошится в щебень (в дождь быстрее); в домах и у могил — нет */
   function weathering() {
     const rain = (S.weather || 0) > 0;
     for (let k = 0; k < 220; k++) {
@@ -1193,7 +1193,7 @@ const Sim = (function () {
       if (type[i] !== STONE || type[i - W] !== AIR || rnd() > (rain ? .25 : .1)) continue;
       if (typeof Houses !== 'undefined' && Houses.blocks && Houses.blocks(x, y)) continue;
       if (S.graves.some((g) => Math.abs(g.x - x) < 7 && y > g.y - 14 && y <= g.y + 1)) continue;
-      conv(i, SAND);
+      conv(i, GRAVEL);
     }
   }
   /* S.prof = {} — замер частей шага в мс (для отладки производительности: Sim.prof = {} в консоли), иначе не стоит ничего */
@@ -1626,7 +1626,7 @@ const Sim = (function () {
           if (ground || e.swim) for (let up = 1; up <= 3; up++) if (bodyFree(ncx, fy - up) && bodyFree(lead, fy - up) && bodyFree(cx, fy - up)) {
             e.x = nx; e.y = fy - up; stepped = true;
             /* протаптывает тропу: верх высокой ступени из мягкой земли иногда осыпается под ногами */
-            if (!e.z && up >= 2 && rnd() < .3) { const j = (fy - up + 1) * W + ncx, t = type[j]; if (t === EARTH || t === SAND || t === MUD || t === SNOW || t === ASH || t === LITTER) put(j, AIR); }
+            if (!e.z && up >= 2 && rnd() < .3) { const j = (fy - up + 1) * W + ncx, t = type[j]; if (t === EARTH || t === SAND || t === GRAVEL || t === MUD || t === SNOW || t === ASH || t === LITTER) put(j, AIR); }
             break;
           }
           /* из воды на берег: стенка выше трёх клеток (пловец сидит в воде по грудь) — подтягивается и вылезает, если над стенкой свободно (до 11 клеток) */
@@ -1649,7 +1649,7 @@ const Sim = (function () {
               const j = (fy - k) * W + col, t = type[j];
               if (t === AIR || !(KIND[t] === K.SOLID || KIND[t] === K.POWDER)) continue;
               if (t === LEAF || t === SPROUT || t === LITTER || t === SEED || t === CONE || t === FSEED) { plants = true; if (rnd() < .3) put(j, AIR); }
-              else if (t === EARTH || t === SAND || t === MUD || t === SNOW || t === ASH || t === SALT) soft = true;
+              else if (t === EARTH || t === SAND || t === GRAVEL || t === MUD || t === SNOW || t === ASH || t === SALT) soft = true;
               else hard = true;
             }
             if (plants && !soft && !hard) { stepped = true; e.act = 'dig'; e.at = 8; }   /* проламывает листву */
@@ -1661,7 +1661,7 @@ const Sim = (function () {
               }
               if (!built && S.camps.some((c) => Math.abs(c.x - ncx - .5) < 4 && Math.abs(c.y - fy) < 4)) built = true;   /* камни вокруг костра — тоже постройка */
               const busy = !built && ents.some((o) => o !== e && o.act === 'dig' && o.at > 0 && !o.dying && Math.abs(o.x - e.x) < 3 && Math.abs(o.y - e.y) < 5);   /* рядом уже копают */
-              if (!built && !busy) for (const col of [ncx, lead]) for (let k = 0; k < HB; k++) { const j = (fy - k) * W + col, t = type[j]; if ((t === EARTH || t === SAND || t === MUD || t === SNOW || t === ASH || t === SALT) && rnd() < .12) put(j, AIR); else if ((t === STONE || t === ICE) && rnd() < .035) put(j, AIR); else if (t === WOOD && aux[j] !== 0 && rnd() < .05) put(j, AIR); }   /* ствол дерева на пути — прорубает */
+              if (!built && !busy) for (const col of [ncx, lead]) for (let k = 0; k < HB; k++) { const j = (fy - k) * W + col, t = type[j]; if ((t === EARTH || t === SAND || t === GRAVEL || t === MUD || t === SNOW || t === ASH || t === SALT) && rnd() < .12) put(j, AIR); else if ((t === STONE || t === ICE) && rnd() < .035) put(j, AIR); else if (t === WOOD && aux[j] !== 0 && rnd() < .05) put(j, AIR); }   /* ствол дерева на пути — прорубает */
               /* в постройку (костёр, ограда, дом) не долбят — разворачиваются; копает один: если рядом уже кто-то копает, не встают рядом с киркой */
               if (built || busy) { if (built) { e.blockF = S.frame; e.blockD = e.dir; } e.dir = -e.dir; e.bump = 0; stepped = true; }   /* упёрся в постройку: цель не бросает тут же (иначе берёт её снова и топчется на месте) — решает Life.run */
               else { stepped = true; e.act = 'dig'; e.at = 10; if (rnd() < .04) sfx('pop', .3); }

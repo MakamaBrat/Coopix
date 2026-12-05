@@ -79,6 +79,13 @@ const Houses = (function () {
     }
     return null;
   }
+  /* можно ли вырыть подвал под площадкой: на этаж вниз (и ещё 5 клеток под ним) сплошной грунт — без воды, пустот, шахт и чужих домов */
+  function cellarOK(site, w) {
+    const W = S.W, g = site.g; if (g + FH + 6 >= S.H - 2) return false;
+    for (let x = site.x0; x < site.x0 + w; x++) for (let y = g + 2; y <= g + FH + 5; y++) {   /* верхние 2 ряда — неровная земля, их и так выровняют */ const t = S.A.type[y * W + x]; if (t === E.AIR || plant(y * W + x) || !(KIND[t] === K.SOLID || KIND[t] === K.POWDER) || t === E.WALL) return false; }
+    if (typeof Works !== 'undefined' && Works.mines && Works.mines.some((m) => Math.abs(m.x0 - site.x0 - w / 2) < w + 10)) return false;
+    return true;
+  }
   /* выровнять площадку: ямы засыпать землёй, бугры срезать, растения убрать */
   function level(b, gs, h) {
     const W = S.W;
@@ -98,6 +105,10 @@ const Houses = (function () {
     if (b.kind === 'hut') b.hv = style === 'stone' ? 'cave' : (typeof Era !== 'undefined' && Era.idx === 0 ? 'hide' : 'straw');
     b.name = nameOf(b);
     level(b, site.gs, b.kind === 'hut' ? 38 : nf * FH + 2);
+    if (site.cel && b.kind !== 'hut') {   /* подвал: стенки ямы обложены камнем, иначе земля осыпается внутрь */
+      b.cel = 1; for (let y = b.g - FH; y <= b.g; y++) for (const x of [b.x0 - 1, b.x0 + b.w]) if (x > 1 && x < S.W - 2) { S.put(y * S.W + x, E.STONE); S.A.aux[y * S.W + x] = 0; }
+      for (let x = b.x0; x < b.x0 + b.w; x++) { const i = b.g * S.W + x; if (KIND[S.A.type[i]] !== K.SOLID) S.put(i, E.STONE); }   /* и пол подвала */
+    }
     list.push(b); bgDirty = true; return b;
   }
   function nameOf(b) {
@@ -327,10 +338,12 @@ const Houses = (function () {
   /* износ: со временем дом понемногу ветшает — изредка отваливается кусок с края (крыша и стены, не фундамент);
      заброшенный дом ветшает втрое быстрее. Строители чинят повреждённые дома (Life: repair) */
   function wearStep(b) {
-    const C = b.ch, p = lived(b) ? .028 : .085; if (Math.random() > p) return;
+    const C = b.ch, live = lived(b), p = live ? .028 : .085; if (Math.random() > p) return;
+    if (live && C.left < C.total * .92) return;   /* жилой дом ветшает лишь слегка — дальше его чинят, а не ждут развалин */
     const edge = [];
     for (let k = 0; k < C.has.length; k++) {
       if (!C.alive[k]) continue; const i = k % C.nx, j = (k / C.nx) | 0; if (j >= C.ny - 2) continue;
+      { const { x0, y0 } = chunkCells(b, k); let sl = false; for (let y = y0; y < y0 + 4 && !sl; y++) for (let x = x0; x < x0 + 4; x++) if (isSlab(b, x, y)) { sl = true; break; } if (sl) continue; }   /* перекрытия от времени не выпадают — иначе этаж «разрушен» и жильцы на улице */
       if ([[1, 0], [-1, 0], [0, -1], [0, 1]].some(([di, dj]) => { const ii = i + di, jj = j + dj; return ii < 0 || jj < 0 || ii >= C.nx || jj >= C.ny || !C.alive[jj * C.nx + ii]; })) edge.push(k);
     }
     if (!edge.length) return;
@@ -446,6 +459,8 @@ const Houses = (function () {
   }
   /* повреждён ли дом (выбиты или сгорели куски, но ещё не развалины) */
   const damaged = (b) => !!(b && b.done && !b.ruin && b.ch && b.ch.left < b.ch.total);
+  /* для вывески: заметно повреждён — пробит этаж или выбито больше десятой части */
+  const hurt = (b) => damaged(b) && (b.ch.left < b.ch.total * .9 || Array.from({ length: b.nf || 1 }, (_, f) => f).some((f) => !floorOK(b, f)));
   /* ремонт: возвращает n кусков, примыкающих к целым и не занятых чужими клетками; перекрытия в них кладутся заново */
   function repair(b, n) {
     const C = b.ch; if (!C) return 0; let done = 0;
@@ -504,10 +519,11 @@ const Houses = (function () {
   function put(c, k, x, y) { const im = img[k]; if (im && im.complete) c.drawImage(im, Math.round(x), Math.round(y)); return im; }
   /* обстановка одной комнаты; rx, ceil, floor — точки на холсте дома */
   function furnish(c, b, r, rx, ceil, floor, hasDoor, glows) {
-    const kind = r.role === 'home' ? (r.f === 0 && b.rooms.some((q) => q.role === 'home' && q.f > 0) ? 'living' : 'bed') : r.role;
+    const cel = b.cel && r.f === 0;   /* подвал: спальня без окон */
+    const kind = r.role === 'home' ? (!cel && r.f === (b.cel ? 1 : 0) && b.rooms.some((q) => q.role === 'home' && q.f > r.f) ? 'living' : 'bed') : r.role;
     const L = LAYOUT[kind][hasDoor ? 'door' : 'full'];
     for (const [k, x, y, fl, opt] of L) {
-      if (opt === 'skip') continue;
+      if (opt === 'skip' || (cel && k.startsWith('win'))) continue;
       if (k === 'bed') { const o = S && Life.byId ? null : null; bed(c, rx + x, floor - 9, BLANKET[(b.seed + r.i + r.f * 2) % BLANKET.length]); continue; }
       const im = img[k]; if (!im || !im.complete) continue;
       const px = rx + x, py = fl ? floor - im.height + y : ceil + y;
@@ -516,6 +532,10 @@ const Houses = (function () {
       if (k === 'lantern' || k === 'lamp' || k === 'lantern_wall' || k === 'candles2' || k === 'fireplace') glows.push([px, py, im.width, im.height, k === 'fireplace' ? 2 : 3]);
     }
     if (kind === 'living') r.chim = rx + (hasDoor ? 20 : 2) + 6;
+    if (r.school) {   /* школа при доме: грифельная доска на стене с мелом */
+      const bx = Math.round(rx + (hasDoor ? 30 : 27)), by = Math.round(ceil + 5), R = (x, y, w, h, f) => { c.fillStyle = f; c.fillRect(bx + x, by + y, w, h); };
+      R(-1, -1, 15, 10, '#1a0f0c'); R(0, 0, 13, 8, '#6a4424'); R(1, 1, 11, 6, '#24402e'); R(2, 2, 4, 1, '#d8e0d0'); R(7, 2, 3, 1, '#b8c4b0'); R(2, 4, 2, 1, '#b8c4b0'); R(5, 4, 5, 1, '#d8e0d0'); R(3, 8, 7, 1, '#4a2c18');
+    }
   }
 
   /* ---------- отрисовка одного дома в два кэша: фон (стены, окна, мебель) и передний план (перекрытия, столбы, крыша) ---------- */
@@ -626,6 +646,7 @@ const Houses = (function () {
       bg.fillStyle = 'rgba(28,14,20,.2)'; bg.fillRect(rx, ceil, room, FH * 2 - 2);
       bg.fillStyle = 'rgba(20,8,14,.28)'; bg.fillRect(rx, ceil, room, 3);   /* тень от потолка */
       bg.fillStyle = 'rgba(20,8,14,.16)'; bg.fillRect(rx, floor - 2, room, 2);
+      if (b.cel && r.f === 0) { bg.fillStyle = 'rgba(26,16,22,.32)'; bg.fillRect(rx, ceil, room, floor - ceil); bg.fillStyle = 'rgba(0,0,0,.18)'; for (let yy = ceil + 4; yy < floor - 2; yy += 6) bg.fillRect(rx, yy, room, 1); }   /* подвал: темнее, по стене — кладка */
       bg.globalAlpha = 1;
       if (!b.done) continue;
       const hasDoor = b.nf > 1 && r.i === 0;
@@ -795,5 +816,5 @@ const Houses = (function () {
   }
   function exportState() { return { nextId, list: list.map((b) => { const o = Object.assign({}, b); delete o.cache; delete o.ch; delete o.chDirty; if (b.ch) o.chSave = { alive: Array.from(b.ch.alive), char: Array.from(b.ch.char), nx: b.ch.nx, ny: b.ch.ny }; return o; }) }; }
   function importState(d) { list.length = 0; debris.length = 0; for (const b of d.list || []) { b.cache = null; b.ch = null; b.chDirty = false; b.ver = (b.ver | 0) + 1; list.push(b); } nextId = d.nextId || 1; bgDirty = true; }
-  return { slabAt: (x, y) => list.some((b) => !b.ruin && isSlab(b, x, y)), exportState, importState, dismantle, takeApart, bannerIcon, blocks, zone, init, img: (k) => img[k], list, byId, create, build, remove, step, clear, blast, debris, rescale, findSite, floorOf, where, standY, floorRow, doorX, roomX, useDoor, drawBg, drawFg, lights, lightFor, nameOf, floorOK, damaged, repair, ROLES, RW, FH, get ready() { return ready; }, set sim(v) { S = v; } };
+  return { slabAt: (x, y) => list.some((b) => !b.ruin && isSlab(b, x, y)), exportState, importState, dismantle, takeApart, bannerIcon, blocks, zone, init, img: (k) => img[k], list, byId, create, build, remove, step, clear, blast, debris, rescale, findSite, floorOf, hurt, cellarOK, where, standY, floorRow, doorX, roomX, useDoor, drawBg, drawFg, lights, lightFor, nameOf, floorOK, damaged, repair, ROLES, RW, FH, get ready() { return ready; }, set sim(v) { S = v; } };
 })();

@@ -40,7 +40,7 @@
 
   /* ---------- кампания ---------- */
   const DAYS = [
-    { say: 'Здравствуй, творец! Начнём с простого: смешай землю с водой и подожди — а течение воды крошит камень в песок.', goals: [{ t: 'Сделай грязь', h: 'Полей землю водой', ok: (c) => c[E.MUD] >= 8 }, { t: 'Получи песок', h: 'Пусти воду течь по камню', ok: (c) => c[E.SAND] >= 4 }], unl: ['SEED', 'FIRE', 'SAND'] },
+    { say: 'Здравствуй, творец! Начнём с простого: смешай землю с водой и подожди — а течение воды крошит камень в щебень.', goals: [{ t: 'Сделай грязь', h: 'Полей землю водой', ok: (c) => c[E.MUD] >= 8 }, { t: 'Получи песок', h: 'Пусти воду течь по камню', ok: (c) => c[E.SAND] >= 4 }], unl: ['SEED', 'FIRE', 'SAND'] },
     { say: 'Семя на влажной земле даст дерево. А огонь… огонь всё превращает в пепел.', goals: [{ t: 'Вырасти дерево', h: 'Семя на земле рядом с водой', ok: (c) => c[E.WOOD] >= 14 && c[E.LEAF] >= 10 }, { t: 'Сожги что-нибудь дотла', h: 'Нужен пепел', ok: (c) => c[E.ASH] >= 3 }], unl: ['OIL', 'LAVA', 'WOOD', 'LEAF', 'ASH', 'CONE', 'FSEED'] },
     { say: 'Лава плавит песок в стекло, а вода от жара превращается в пар. Вот и Жар с Холодом — береги их!', goals: [{ t: 'Сделай стекло', h: 'Песок + лава', ok: (c) => c[E.GLASS] >= 4 }, { t: 'Получи пар', h: 'Лава и вода', ok: (c) => c[E.STEAM] >= 8 }], unl: ['SALT', 'SNOW', 'GLASS', 'STEAM', 'SMOKE', 't:HEAT', 't:COLD'] },
     { say: 'Холод превращает воду в лёд, а соль делает воду тяжёлой и солёной.', goals: [{ t: 'Заморозь воду', h: 'Инструмент «Холод»', ok: (c) => c[E.ICE] >= 8 }, { t: 'Сделай рассол', h: 'Соль + вода', ok: (c) => c[E.BRINE] >= 6 }], unl: ['ICE', 'BRINE', 'METAL', 'BATT', 'LAMP', 'SPARK', 'GUNP', 't:BLAST'] },
@@ -205,6 +205,7 @@
     if (typeof Arms !== 'undefined') Arms.list.length = 0;
     if (typeof Town !== 'undefined') Town.clear();
     if (typeof Flight !== 'undefined') Flight.clear();
+    if (typeof World !== 'undefined') World.clear();
     Sim.generate(kind, { plain: G.camp && prog.day === 1 && !prog.finished }); Sim.frame0 = Sim.frame;   /* часы игры — с нуля */
     if (typeof Fauna !== 'undefined') { if (G.camp) Fauna.clear(); else Fauna.populate(kind); }   /* новый мир — свои звери (у Мудреца мир пустой) */
     Sim.stats.blasts = Sim.stats.lightning = Sim.stats.meteors = 0;
@@ -639,6 +640,7 @@
       hd.onclick = () => { pv.sopen[s.id] = !open; Snd.sfx('tap'); openPanel('people', true); };
       c.appendChild(hd);
       if (!open) { box.appendChild(c); continue; }
+      { const rn = h('button', 'pbtn srn', 'Переименовать'); rn.title = 'Дать обществу своё название'; rn.onclick = () => { Snd.sfx('tap'); renameSoc(s); }; c.appendChild(rn); }
       /* запасы — одной строкой */
       const res = h('div', 'sres'); c.appendChild(res);
       onLive(() => {
@@ -673,7 +675,7 @@
         for (const b of bs) {
           const key = 'b' + b.id, r = h('button', 'sb2'); r.appendChild(icon(b.done ? 'house' : 'build', 'pi16'));
           const bt = h('span'); r.appendChild(bt); const bm = h('small'); r.appendChild(bm);
-          onLive(() => { bt.textContent = b.name; bm.textContent = b.ruin ? 'рушится' : Houses.damaged(b) ? 'повреждён' : b.done ? b.rooms.length + ' комн.' : 'строится ' + Math.round(b.prog * 100) + '%'; });
+          onLive(() => { bt.textContent = b.name; bm.textContent = b.ruin ? 'рушится' : Houses.hurt(b) ? 'нужен ремонт' : b.done ? b.rooms.length + ' комн.' + (b.rooms.some((r) => r.school) ? ' · школа' : '') : 'строится ' + Math.round(b.prog * 100) + '%'; });
           r.onclick = () => { pv.fold[key] = !pv.fold[key]; Snd.sfx('tap'); openPanel('people', true); };
           c.appendChild(r);
           if (pv.fold[key]) {
@@ -856,10 +858,11 @@
 
   /* ---------- панели ---------- */
   let openedPanel = '';
-  function closePanel() { if (G.menuPause && openedPanel === 'world') { G.menuPause = false; G.paused = false; } openedPanel = ''; panel.classList.remove('open'); if (People.setSocMark) People.setSocMark(false); updateHud(); }
+  function closePanel() { if (G.menuPause && openedPanel === 'world') { G.menuPause = false; G.paused = false; } if (openedPanel === 'people' && !cardEnt) People.setSel(null); openedPanel = '';   /* стрелка выбора — только пока открыт житель, иначе её путают с меткой */ panel.classList.remove('open'); if (People.setSocMark) People.setSocMark(false); updateHud(); }
   function openPanel(name, force) {
     if (!force && openedPanel === name) { closePanel(); return; }
     if (G.menuPause && name !== 'world') { G.menuPause = false; G.paused = false; }
+    if (openedPanel === 'people' && name !== 'people' && !cardEnt) People.setSel(null);
     closePicker(); openedPanel = name; panel.innerHTML = ''; panel.dataset.kind = name;
     const titles = { fly: 'Небо и полёты', era: 'Прохождение', elements: 'Элементы', brush: 'Кисть', weather: 'Небо и погода', world: 'Мир', goals: G.camp ? 'Цели дня' : 'Мудрец', settings: 'Настройки', people: 'Жители', chron: 'Летопись' };
     const hd = h('div', 'phead'); hd.appendChild(h('span', '', titles[name])); const x = h('button', 'x'); x.title = 'Закрыть'; x.setAttribute('aria-label', 'Закрыть'); x.appendChild(img(Icons.ui('close'))); x.onclick = closePanel; hd.appendChild(x);
@@ -1060,7 +1063,7 @@
       const r = h('div', 'row');
       const a = btn('Новый мир', false, 'gold', 'undo'); a.onclick = () => startCampaign();
       const c = btn('Заново в этом мире', false, '', 'play'); c.onclick = () => {   /* тот же рельеф и следы прошлого рода (ямы, тела), новые десять человек каменного века */
-        hideModal(); closePanel(); Era.stop(); if (typeof Arms !== 'undefined') Arms.list.length = 0; Town.clear(); if (typeof Flight !== 'undefined') Flight.clear(); undoStack.length = 0;
+        hideModal(); closePanel(); Era.stop(); if (typeof Arms !== 'undefined') Arms.list.length = 0; Town.clear(); if (typeof Flight !== 'undefined') Flight.clear(); if (typeof World !== 'undefined') World.clear(); undoStack.length = 0;
         Era.start(Sim); updateHud(); renderBar(); eraChipUpdate();
       };
       const b = btn('Главное меню', false, '', 'home'); b.onclick = () => { hideModal(); if (typeof Era !== 'undefined') { Era.stop(); Sim.realism = !!G.real; } showTitle(); };
@@ -1139,6 +1142,122 @@
     $('#app').appendChild(el); flCard = el; setTimeout(() => { if (flCard === el) { el.remove(); flCard = null; } }, 25000);
   }
   if (typeof Flight !== 'undefined') { Flight.cb.watch = flyCall; Flight.cb.trip = flyTrip; }
+  /* ---------- мир за краем карты: глобус, посольства и походы (world.js) ---------- */
+  const worldChip = h('button', 'worldchip pb'); worldChip.title = 'Мир: посольства и походы в дальние земли'; worldChip.style.display = 'none'; $('#app').appendChild(worldChip);
+  worldChip.onclick = () => { Snd.sfx('tap'); openWorld(); };
+  let wmEl = null, wm = null;
+  function mainSoc() { return Town.socs.slice().sort((a, b) => Town.members(b).length - Town.members(a).length)[0] || null; }
+  function worldChipUpdate() {
+    const on = typeof World !== 'undefined' && title.classList.contains('hide') && World.unlocked(); worldChip.style.display = on ? '' : 'none'; if (!on) return;
+    if (!World.st.open) { World.st.open = true; toast('Открыт мир за краем карты: можно отправить посольство или войско в дальние земли', true); }
+    const L = World.status(); worldChip.innerHTML = '';
+    if (typeof WORLDA !== 'undefined') { const g = h('img', 'wcg'); g.src = WORLDA.globe; g.alt = ''; worldChip.appendChild(g); }
+    const t = h('div', '', '<b>Мир</b><small>' + (L.length ? L.length + (L.length === 1 ? ' поход' : ' похода') : 'дальние земли') + '</small>'); worldChip.appendChild(t);
+    for (const q of L.slice(0, 3)) { const b = h('i', q.mode === 'war' ? 'war' : ''); const f = h('em'); f.style.width = Math.round(q.prog * 100) + '%'; b.appendChild(f); t.appendChild(b); }
+  }
+  setInterval(worldChipUpdate, 1000);
+  const PH = { out: 'собираются у края карты', go: 'в пути', act: 'у цели', back: 'возвращаются' };
+  function openWorld() {
+    if (typeof World === 'undefined') return; closeWorld(); closePanel();
+    wm = { mode: 'talk', sel: null, T: 0, spots: [], was: G.paused }; G.paused = true; updateHud();
+    wmEl = h('div', 'worldmap'); const cv = h('canvas', 'wmcv'); wmEl.appendChild(cv);
+    const top = h('div', 'wmtop pb'); top.appendChild(h('b', '', 'Мир за краем карты'));
+    const mt = btn('Дипломатия', true, '', 'sage'), mw = btn('Завоевание', false, '', 'bolt');
+    mt.onclick = () => { wm.mode = 'talk'; mt.classList.add('on'); mw.classList.remove('on'); Snd.sfx('tap'); side(); }; mw.onclick = () => { wm.mode = 'war'; mw.classList.add('on'); mt.classList.remove('on'); Snd.sfx('tap'); side(); };
+    const hb = btn('Летопись походов', false, '', 'folder'); hb.onclick = () => { Snd.sfx('tap'); histModal(); };
+    const x = btn('Закрыть', false, '', 'close'); x.onclick = closeWorld;
+    top.append(mt, mw, hb, x); wmEl.appendChild(top);
+    const sd = h('div', 'wmside pb'); wmEl.appendChild(sd); wm.side = sd;
+    const ex = h('div', 'wmexp'); wmEl.appendChild(ex); wm.ex = ex;
+    $('#app').appendChild(wmEl);
+    cv.addEventListener('pointerdown', (ev) => { const r = cv.getBoundingClientRect(), px = (ev.clientX - r.left) * cv.width / r.width, py = (ev.clientY - r.top) * cv.height / r.height; const s = wm.spots.find((q) => Math.hypot(q.x - px, q.y - py + 8) < q.r + 6); if (s) { wm.sel = s.id; Snd.sfx('tap'); side(); } });
+    side(); expList();
+    const loop = () => { if (!wmEl) return; const r = cv.getBoundingClientRect(), w = Math.max(320, Math.round(r.width)), hh = Math.max(240, Math.round(r.height)); if (cv.width !== w || cv.height !== hh) { cv.width = w; cv.height = hh; } wm.T++; wm.spots = World.drawMap(cv.getContext('2d'), w, hh, wm.T, wm.mode, wm.sel); if (wm.T % 30 === 0) expList(); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+  function closeWorld() { if (!wmEl) return; wmEl.remove(); wmEl = null; if (wm && !wm.was) G.paused = false; wm = null; updateHud(); }
+  function side() {
+    const sd = wm.side; sd.innerHTML = '';
+    if (wm.sel == null) { sd.appendChild(h('div', 'hint', wm.mode === 'war' ? 'Выбери землю на глобусе, чтобы отправить туда войско. Победа приносит добычу и дань, поражение — врагов.' : 'Выбери землю на глобусе, чтобы отправить туда посольство с дарами. Дружба приносит караваны, союз — ещё и защиту.')); return; }
+    const I = World.info(wm.sel); sd.appendChild(h('div', 'phead', '<span>' + I.n + '</span>'));
+    sd.appendChild(h('div', 'hint', I.d));
+    const ul = h('ul', 'eralist'); ul.appendChild(h('li', '', 'Сейчас: <b>' + I.stN + '</b>')); ul.appendChild(h('li', '', 'Отношение к нам: ' + (I.mood > 0 ? '+' : '') + I.mood)); ul.appendChild(h('li', '', 'Сила войска: ' + '|'.repeat(I.pw) + ' · богатство: ' + '|'.repeat(I.wl))); ul.appendChild(h('li', '', 'Дорога: около ' + I.days + ' г. в одну сторону')); sd.appendChild(ul);
+    if (I.busy) { sd.appendChild(h('div', 'hint', 'Туда уже идёт наш отряд.')); return; }
+    if (I.st === 'conquered' && wm.mode === 'war') { sd.appendChild(h('div', 'hint', 'Эта земля уже платит нам дань.')); return; }
+    const r = h('div', 'row'), b = btn(wm.mode === 'war' ? 'Собрать войско' : 'Собрать посольство', false, 'gold wide', wm.mode === 'war' ? 'bolt' : 'sage'); b.onclick = () => { Snd.sfx('tap'); partyModal(I.id, wm.mode); }; r.appendChild(b); sd.appendChild(r);
+  }
+  function expList() {
+    if (!wm) return; const L = World.status(); wm.ex.innerHTML = '';
+    for (const q of L) { const c = h('button', 'wmrow pb' + (q.mode === 'war' ? ' war' : '')); c.appendChild(h('b', '', (q.mode === 'war' ? 'Войско → ' : 'Посольство → ') + q.land)); c.appendChild(h('small', '', PH[q.ph] + ' · ' + q.n + ' чел.')); const bar = h('i'); const f = h('em'); f.style.width = Math.round(q.prog * 100) + '%'; bar.appendChild(f); c.appendChild(bar); c.onclick = () => { Snd.sfx('tap'); expModal(q.id); }; wm.ex.appendChild(c); }
+  }
+  /* сбор отряда: галочки по людям, дары (для посольства), шанс успеха */
+  function partyModal(landId, mode) {
+    const s = mainSoc(); if (!s) { toast('Нет общества, из которого можно собрать отряд'); return; }
+    const all = Town.members(s).filter((e) => World.canGo(e)), pickd = new Set(), gifts = { food: 0, wood: 0, stone: 0, bank: 0 };
+    const w = h('div', 'wparty'); w.appendChild(h('div', 'phead', '<span>' + (mode === 'war' ? 'Войско' : 'Посольство') + ': ' + World.info(landId).n + '</span>'));
+    w.appendChild(h('div', 'hint', mode === 'war' ? 'Сильнее те, у кого есть оружие и кто цел и смел. Можно взять до 8 человек.' : 'Лучше говорят добрые, весёлые, торговцы, священники и учёные. Дары помогают. До 6 человек.'));
+    const max = mode === 'war' ? 8 : 6, list = h('div', 'wplist'); w.appendChild(list);
+    if (!all.length) list.appendChild(h('div', 'pempty', 'Сейчас некого отправить: все заняты, больны или ещё малы.'));
+    const sum = h('div', 'wpsum');
+    const upd = () => { const L = [...pickd].map((id) => Life.byId(id)).filter(Boolean), p = World.chance(landId, mode, L, gifts); sum.innerHTML = 'В отряде: <b>' + L.length + '</b> · ' + (mode === 'war' ? 'шанс победы' : 'шанс договориться') + ': <b>' + Math.round(p * 100) + '%</b>'; go.disabled = !L.length; };
+    for (const e of all) {
+      const r = h('button', 'wpp'); r.appendChild(face(e, 'rf')); const t = h('div', ''); t.appendChild(h('b', '', e.name)); t.appendChild(h('small', '', (Town.PROF[e.prof] ? Town.PROF[e.prof].n : '') + ' · ' + Math.floor(e.age) + ' л.' + (e.weapon ? ' · с оружием' : '') + ' · ' + (mode === 'war' ? 'сила ' + World.power(e).toFixed(1) : 'речь ' + World.charm(e).toFixed(1)))); r.appendChild(t);
+      r.onclick = () => { if (pickd.has(e.id)) pickd.delete(e.id); else if (pickd.size < max) pickd.add(e.id); else { toast('Больше не взять'); return; } r.classList.toggle('on', pickd.has(e.id)); Snd.sfx('tap'); upd(); };
+      list.appendChild(r);
+    }
+    if (mode === 'talk') {
+      w.appendChild(h('div', 'lbl', 'Дары из запасов «' + s.name + '»'));
+      const gr = h('div', 'wgifts'); w.appendChild(gr);
+      for (const [k, n, st] of [['food', 'еда', 4], ['wood', 'дерево', 4], ['stone', 'камень', 2], ['bank', 'монеты', 5]]) {
+        const c = h('div', 'wg'); const v = h('b', '', '0'); const mi = h('button', 'pbtn', '−'), pl = h('button', 'pbtn', '+');
+        mi.onclick = () => { gifts[k] = Math.max(0, gifts[k] - st); v.textContent = gifts[k]; upd(); }; pl.onclick = () => { gifts[k] = Math.min(Math.floor(s[k] || 0), gifts[k] + st); v.textContent = gifts[k]; upd(); };
+        c.append(h('span', '', n + ' (есть ' + Math.floor(s[k] || 0) + ')'), mi, v, pl); gr.appendChild(c);
+      }
+    }
+    w.appendChild(sum);
+    const r = h('div', 'row'), go = btn(mode === 'war' ? 'В поход!' : 'В путь!', false, 'gold'), no = btn('Отмена');
+    go.onclick = () => { const x = World.send(s.id, landId, mode, [...pickd], gifts); hideModal(); if (x) { Snd.sfx('chime'); toast((mode === 'war' ? 'Войско выступает' : 'Посольство отправляется') + ': идут к краю карты', true); side(); expList(); } };
+    no.onclick = hideModal; r.append(go, no); w.appendChild(r); showModal(w); upd();
+  }
+  function expModal(id) {
+    const x = World.st.exps.find((q) => q.id === id); if (!x) return;
+    const w = h('div', 'wexp'), L = World.defOf(World.landOf(x.land)); w.appendChild(h('div', 'phead', '<span>' + (x.mode === 'war' ? 'Войско' : 'Посольство') + ': ' + L.n + '</span>'));
+    const pp = h('div', 'wplist'); for (const e of x.on) { const r = h('div', 'wpp' + (x.dead.indexOf(e) >= 0 ? ' dead' : '')); r.appendChild(face(e, 'rf')); const t = h('div', ''); t.appendChild(h('b', '', e.name)); t.appendChild(h('small', '', x.dead.indexOf(e) >= 0 ? 'погиб' + (e.fem ? 'ла' : '') : x.abroad.indexOf(e) >= 0 ? 'остал' + (e.fem ? 'ась' : 'ся') + ' там' : x.ph === 'out' && e.trek ? 'идёт к краю карты' : '')); r.appendChild(t); r.appendChild(hpBar(e)); pp.appendChild(r); } w.appendChild(pp);
+    w.appendChild(h('div', 'lbl', 'Что было в пути'));
+    const ul = h('ul', 'eralist wlog'); for (const l of x.log) ul.appendChild(h('li', '', l.txt)); w.appendChild(ul);
+    const r = h('div', 'row');
+    if (x.ph === 'act' && !x.res) { const a = btn('Смотреть', false, 'gold', 'lens'), b = btn('Быстро', false, '', 'speed'); a.onclick = () => { hideModal(); sceneModal(x); }; b.onclick = () => { hideModal(); World.resolve(x); }; r.append(a, b); }
+    const c = btn('Закрыть'); c.onclick = hideModal; r.appendChild(c); w.appendChild(r); showModal(w);
+  }
+  function histModal() {
+    const w = h('div', 'wexp'); w.appendChild(h('div', 'phead', '<span>Летопись походов</span>'));
+    if (!World.st.hist.length) w.appendChild(h('div', 'hint', 'Пока никто не возвращался из дальних земель.'));
+    for (const q of World.st.hist) { const d = h('div', 'whist'); d.appendChild(h('b', '', (q.mode === 'war' ? 'Поход: ' : 'Посольство: ') + q.land + ' — ' + (q.ok ? 'удача' : 'неудача'))); d.appendChild(h('small', '', (q.day ? q.day + ' · ' : '') + q.names.join(', ') + (q.dead.length ? ' · погибли: ' + q.dead.join(', ') : '') + (q.abroad.length ? ' · остались там: ' + q.abroad.join(', ') : ''))); const ul = h('ul', 'eralist wlog'); for (const l of q.log.slice().reverse()) ul.appendChild(h('li', '', l.txt)); d.appendChild(ul); w.appendChild(d); }
+    const r = h('div', 'row'), c = btn('Закрыть'); c.onclick = hideModal; r.appendChild(c); w.appendChild(r); showModal(w);
+  }
+  /* сценка у цели: бой или переговоры, можно досмотреть или промотать */
+  function sceneModal(x) {
+    if (x.res) return; x.watch = true; const was = G.paused; G.paused = true; updateHud();
+    const sc = World.scene(x), w = h('div', 'wscene'); w.appendChild(h('div', 'phead', '<span>' + (x.mode === 'war' ? 'Бой' : 'Переговоры') + ': ' + World.defOf(World.landOf(x.land)).n + '</span>'));
+    const cv = h('canvas', 'wscv'); cv.width = 560; cv.height = 280; w.appendChild(cv); const say = h('div', 'wsay', ''); w.appendChild(say);
+    const r = h('div', 'row'), fast = btn('Быстро', false, '', 'speed'), ok = btn('Готово', false, 'gold'); ok.style.display = 'none'; r.append(fast, ok); w.appendChild(r);
+    let live = true; const fin = () => { if (!live) return; live = false; sc.finish(); hideModal(); if (!was) G.paused = false; updateHud(); if (wm) { side(); expList(); } };
+    fast.onclick = fin; ok.onclick = fin; showModal(w);
+    const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+    const loop = () => { if (!live || !modal.contains(cv)) { if (live) fin(); return; } const o = sc.draw(c, cv.width, cv.height); say.textContent = o.txt || ''; if (o.done) { ok.style.display = ''; fast.style.display = 'none'; } requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+  /* отряд дошёл — приглашение посмотреть */
+  if (typeof World !== 'undefined') {
+    World.cb.arrive = (x) => {
+      if (!title.classList.contains('hide')) return;
+      const L = World.defOf(World.landOf(x.land)), el = h('div', 'flcall pb'); if (typeof WORLDA !== 'undefined') { const g = h('img', 'wcg'); g.src = WORLDA.globe; el.appendChild(g); }
+      el.appendChild(h('span', '', (x.mode === 'war' ? 'Войско дошло: ' : 'Посольство дошло: ') + L.n));
+      const a = btn('Смотреть', false, 'gold', 'lens'), b = btn('Быстро', false, '', 'speed'); a.onclick = () => { el.remove(); Snd.sfx('tap'); sceneModal(x); }; b.onclick = () => { el.remove(); World.resolve(x); };
+      el.append(a, b); $('#app').appendChild(el); setTimeout(() => el.remove(), 20000); Snd.sfx('chime', .6);
+    };
+    World.cb.done = (x) => { const ok = x.mode === 'war' ? x.res.win : x.res.ok; toast((x.mode === 'war' ? (ok ? 'Победа! ' : 'Поражение: ') : (ok ? 'Договорились: ' : 'Не договорились: ')) + World.defOf(World.landOf(x.land)).n, ok); };
+  }
   function hideModal() { modal.classList.remove('on'); modal.innerHTML = ''; }
   modal.addEventListener('pointerdown', (e) => { if (e.target === modal) hideModal(); });
   /* выбор отношений двух обществ */
@@ -1153,6 +1272,15 @@
     const col = h('div', 'relopts');
     for (const [k, t, ic] of opts) { const bt = h('button', 'btn pb wide' + (k === cur ? ' on' : '') + (k === 'war' ? ' red' : '')); bt.appendChild(icon(ic)); bt.appendChild(document.createTextNode(t)); bt.onclick = () => { Town.setRelation(a.id, b.id, k); hideModal(); Snd.sfx(k === 'war' ? 'nope' : 'ok'); openPanel('people', true); }; col.appendChild(bt); }
     w.appendChild(col); showModal(w);
+  }
+  /* своё название общества: стартовое даётся само, игрок может сменить */
+  function renameSoc(s) {
+    const w = h('div'); w.appendChild(h('div', 'phead', '<span>Название общества</span>'));
+    const inp = h('input', 'tin'); inp.type = 'text'; inp.maxLength = 24; inp.value = s.name; inp.setAttribute('aria-label', 'Название общества'); w.appendChild(inp);
+    const r = h('div', 'row'), a = btn('Сохранить', false, 'gold'), b = btn('Отмена');
+    const ok = () => { const v = inp.value.replace(/\s+/g, ' ').trim().slice(0, 24); hideModal(); if (!v || v === s.name) return; const old = s.name; s.name = v; Town.note('Общество «' + old + '» теперь зовётся «' + v + '»', s); openPanel('people', true); };
+    a.onclick = ok; b.onclick = hideModal; inp.onkeydown = (ev) => { if (ev.key === 'Enter') ok(); else if (ev.key === 'Escape') hideModal(); };
+    r.append(a, b); w.appendChild(r); showModal(w); setTimeout(() => { inp.focus(); inp.select(); }, 30);
   }
   function confirmBox(text, yes) {
     const w = h('div'); w.appendChild(h('div', 'hint', text)); const r = h('div', 'row'); const a = btn('Да', false, 'gold'), b = btn('Отмена');
@@ -1474,7 +1602,6 @@
     if (camp && prog.unlocked.indexOf(G.sel) < 0 && !isTool(G.sel)) select(prog.unlocked[1] || 'WATER', true);
     updateHud(); renderBar(); closePanel();
     if (camp && !prog.finished) setTimeout(() => openPanel('goals', true), 500);
-    else if (!camp) toast('Рукой двигай мир, материал выбирай в ячейке слева');
   }
   function autosave() {
     if (title && !title.classList.contains('hide') && !G.dirty) { /* заставка: сохраняем как есть */ }
@@ -1561,13 +1688,14 @@
   Snd.on = G.sound;
   /* звук события по настроению: радость, горе, тревога или просто новость */
   /* звук заметки: мелодия — только у больших событий (радость, смерть, опасность), драма — тихие тона вниз, остальное — мягкий звон;
-     мелодии не чаще раза в 20 с, иначе короткий звук */
+     мелодии не чаще раза в 45 с, короткие звуки — не чаще раза в 6 с (иначе в людном мире звенит без конца) */
   const JOY = /поженил|[Рр]одил|близнец|Рекорд|Новый год|Карнавал|спас|Цель эпохи|цели эпохи/, SAD = /погиб|пал[а]? в бою|Не стало|умер|умерл|убит|случайно убил/,
     DANGER = /Война|напал|варвар|Пожар|комет|переворот/, DRAMA = /ушёл от|ушла от|застал|рушится|Засуха:|Болезнь:|ссор/;
-  let lastJingle = -1e9;
+  let lastJingle = -1e9, lastBlip = -1e9;
   const noteSound = (t) => {
     const mood = JOY.test(t) ? 'joy' : SAD.test(t) ? 'sad' : DANGER.test(t) ? 'alarm' : null, now = performance.now();
-    if (mood && now - lastJingle > 20000) { lastJingle = now; Snd.jingle(mood); return; }
+    if (mood && now - lastJingle > 45000) { lastJingle = now; lastBlip = now; Snd.jingle(mood); return; }
+    if (now - lastBlip < 6000) return; lastBlip = now;
     Snd.sfx(mood === 'joy' ? 'chime' : mood || DRAMA.test(t) ? 'hmm' : 'note');
   };
   if (typeof Town !== 'undefined') Town.onNote = (t, at) => { if (title.classList.contains('hide')) { toast(t, false, at); noteSound(t); } };

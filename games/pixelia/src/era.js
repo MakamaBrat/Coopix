@@ -25,7 +25,7 @@ const Era = (function () {
   /* чего ещё нет в эпохе (дела Life.pick) */
   const BAN = [
     ['dock', 'dockwork', 'dockfish', 'garden', 'sow', 'planttree', 'shaft', 'rod', 'readwalk', 'read', 'pray', 'drink', 'trade', 'learn'],
-    ['shaft', 'rod', 'readwalk', 'read', 'pray', 'drink', 'learn'],
+    ['shaft', 'rod', 'readwalk', 'read', 'pray', 'drink'],   /* учиться (learn) можно уже в Древнем мире — в школе при доме */
     ['rod'],
     []
   ];
@@ -140,7 +140,7 @@ const Era = (function () {
       const e = S.ents[S.ents.length - 1]; if (e) { e.gen = 1; e.stash = { food: 3, water: 3, wood: 2, stone: 0 }; }
       placed++;
     }
-    note('Начало прохождения: десять человек каменного века. Выжить вместе и дойти до Нового времени', true);
+    note('Начало прохождения: десять человек каменного века. Выжить вместе и дойти до Нового времени');   /* только в летопись: окно кампании и так это говорит */
   }
   function stop() { st.on = false; st.idx = 3; st.over = false; }
   const tier = () => st.on ? LIST[st.idx].tier : 1;
@@ -153,7 +153,7 @@ const Era = (function () {
   /* раз в секунду: знания, поколения, смена эпохи, конец игры */
   function tick(sim) {
     S = sim; if (!st.on || st.over || S.frame % 60) return;
-    const live = S.ents.filter(human).concat(typeof Flight !== 'undefined' ? Flight.aboard() : []);   /* экипаж в полёте жив */
+    const live = S.ents.filter(human).concat(typeof Flight !== 'undefined' ? Flight.aboard() : [], typeof World !== 'undefined' ? World.aboard() : []);   /* экипаж в полёте жив */
     if (!live.length) { st.over = true; note('Род угас: не осталось ни одного человека', true); if (cb.over) cb.over(summary()); return; }
     if (live.length > st.peak) st.peak = live.length;
     let ad = 0, kids = 0, g = 1; for (const e of live) { if (e.age >= 16) { ad++; g = Math.max(g, genOf(e)); } else kids++; }

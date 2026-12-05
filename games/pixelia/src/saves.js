@@ -31,6 +31,7 @@ const SaveKit = (function () {
     const S = Sim, L = Life.exportState(), all = new Set(L.reg);
     for (const e of S.ents) all.add(e);
     for (const c of Flight.crafts) for (const e of c.crew) all.add(e);
+    if (typeof World !== 'undefined') for (const x of World.st.exps) for (const e of x.on) all.add(e);
     const foreign = new Set([...all, ...Houses.list, ...Flight.crafts, ...Town.socs, ...Flight.guests]), foreignT = new Set([...all, ...Houses.list, ...Flight.crafts]);
     const people = [];
     for (const p of all) { if (p.id == null) continue; const o = {}; for (const k in p) { if (k.charCodeAt(0) === 95 || PDROP.has(k)) continue; const y = plain(p[k], foreign, [p]); if (y !== undefined) o[k] = y; } people.push(o); }
@@ -40,14 +41,14 @@ const SaveKit = (function () {
       sim: S.pack(), ents: S.ents.filter((e) => e.id != null && !e.barbDead).map((e) => e.id), people, life: { nextId: L.nextId },
       camps: plain(S.camps, null, []), homes: plain(S.homes, null, []), graves: plain(S.graves, null, []),
       town: plain(Town.exportState(), foreignT, []), houses: plain(Houses.exportState(), null, []), works: plain(Works.exportState(), null, []),
-      era: plain(Era.exportState(), null, []), flight: plain(Flight.exportState(), null, []), fauna: typeof Fauna !== 'undefined' ? Fauna.exportState() : null, live
+      era: plain(Era.exportState(), null, []), flight: plain(Flight.exportState(), null, []), world: typeof World !== 'undefined' ? plain(World.exportState(), null, []) : null, fauna: typeof Fauna !== 'undefined' ? Fauna.exportState() : null, live
     };
   }
   function restore(d) {
     if (!d || d.v !== V || !d.sim) throw new Error('bad_save');
     const S = Sim;
     if (typeof Arms !== 'undefined') Arms.list.length = 0;
-    Flight.clear(); Town.clear(); Houses.clear(); Works.clear(); if (typeof Era !== 'undefined') Era.stop();
+    Flight.clear(); Town.clear(); Houses.clear(); Works.clear(); if (typeof World !== 'undefined') World.clear(); if (typeof Era !== 'undefined') Era.stop();
     S.unpack(d.sim, S.W, S.H);   /* клетки; заодно очищает людей, костры, могилы */
     const kx = S.W / (d.W || S.W), ky = S.H / (d.H || S.H), sx = (v) => v * kx, sy = (v) => Math.round(v * ky);
     S.frame = d.frame | 0; S.frame0 = d.frame0 != null ? d.frame0 | 0 : (typeof Era !== 'undefined' && d.era && d.era.t0 != null ? d.era.t0 | 0 : 0); S.realism = !!d.real; S.weather = d.weather | 0; S.wind = d.wind | 0;
@@ -67,6 +68,7 @@ const SaveKit = (function () {
     Works.importState(d.works || {});
     if (typeof Era !== 'undefined' && d.era) Era.importState(d.era);
     Flight.importState(d.flight || {}, (id) => byId.get(id) || null); if (kx !== 1 || ky !== 1) Flight.rescale(kx, ky);
+    if (typeof World !== 'undefined') World.importState(d.world || null, (id) => byId.get(id) || null);   /* старые сохранения — без походов */
     if (typeof Fauna !== 'undefined') Fauna.importState(d.fauna || null, kx, ky);   /* старые сохранения — без зверей */
     return d;
   }

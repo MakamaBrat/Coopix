@@ -149,7 +149,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:28px;background:var(--gold
 #modal .box:before{left:-14px}#modal .box:after{right:-14px;transform:scaleX(-1)}
 #modal .gslot .nm{color:var(--muted)}
 #modal .box>div{display:flex;flex-direction:column;min-height:0}
-#toast{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 82px);transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:none;width:92vw}
+#toast{position:absolute;left:50%;top:calc(var(--hudh,74px) + 66px);transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:none;width:92vw}
 .pb.toast{padding:9px 16px;background:var(--slate2);color:var(--text);font-size:14px;text-align:center;box-shadow:0 0 0 3px var(--ink),inset 0 0 0 3px var(--gold2),0 6px 0 rgba(0,0,0,.3);animation:tin .25s steps(4),tout .3s steps(3) 2.4s forwards;max-width:100%}
 .pb.toast.good{color:var(--gold3);box-shadow:0 0 0 3px var(--ink),inset 0 0 0 3px var(--gold),inset 0 0 0 5px var(--gold2),0 0 16px rgba(246,200,78,.4)}
 @keyframes tin{from{transform:translateY(-14px);opacity:0}}
@@ -1000,6 +1000,45 @@ html.mui #modal .phead>span{padding:0 6px!important;max-width:calc(100% - 46px)}
 .panbar{bottom:calc(30px + env(safe-area-inset-bottom))!important}
 
 /* сколько игровых лет прошло — правый верхний угол */
-.playclock{position:absolute;right:10px;top:calc(var(--hudh,74px) + 8px);z-index:7;padding:3px 9px;border-radius:9px;font-size:12px;font-weight:800;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:#f4ead8;background:rgba(36,20,40,.72);box-shadow:0 0 0 1px rgba(232,192,104,.45);pointer-events:auto;user-select:none}
+.playclock{position:absolute;right:10px;top:calc(var(--hudh,74px) + 16px);z-index:7;padding:3px 9px;border-radius:9px;font-size:12px;font-weight:800;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:#f4ead8;background:rgba(36,20,40,.72);box-shadow:0 0 0 1px rgba(232,192,104,.45);pointer-events:auto;user-select:none}
 .offedge{position:absolute;top:70%;z-index:9;transform:translateY(-50%);padding:6px 9px;border-radius:10px;font-weight:800;font-size:13px;color:#f4ead8;background:rgba(36,20,40,.78);box-shadow:0 0 0 1px rgba(232,192,104,.5);cursor:pointer}
 .offedge.l{left:6px}.offedge.r{right:6px}
+
+.tin{display:block;width:100%;box-sizing:border-box;margin:10px 0 4px;padding:8px 10px;font:inherit;font-size:15px;color:#f4ead8;background:rgba(20,12,24,.75);border:0;border-radius:8px;box-shadow:0 0 0 2px rgba(232,192,104,.55);outline:none}
+.tin:focus{box-shadow:0 0 0 2px #ffd977}
+.scard2 .srn{display:block;margin:6px 10px 2px auto;font-size:12px;padding:4px 10px}
+/* ---------- мир за краем карты ---------- */
+.worldchip{position:absolute;left:10px;top:calc(var(--hudh,74px) + 66px);z-index:7;display:flex;align-items:center;gap:8px;padding:5px 12px 6px 6px;border-radius:12px;color:#f4ead8;text-align:left;cursor:pointer;min-width:120px;max-width:220px}
+.worldchip .wcg{width:30px;height:30px;object-fit:contain;image-rendering:pixelated}
+.worldchip b{display:block;font-size:13px;line-height:1.1}
+.worldchip small{display:block;font-size:11px;opacity:.8}
+.worldchip i,.wmrow i{display:block;height:4px;margin-top:3px;border-radius:2px;background:rgba(0,0,0,.4);overflow:hidden;min-width:90px}
+.worldchip i em,.wmrow i em{display:block;height:100%;background:linear-gradient(90deg,#e8b04a,#ffd977)}
+.worldchip i.war em,.wmrow.war i em{background:linear-gradient(90deg,#c83a3a,#ff7a5a)}
+.flcall .wcg{width:26px;height:26px;object-fit:contain;image-rendering:pixelated}
+.worldmap{position:absolute;inset:0;z-index:38;background:#070512}
+.wmcv{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;cursor:pointer}
+.wmtop{position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;color:#f4ead8;flex-wrap:wrap;justify-content:center;max-width:96vw}
+.wmtop b{font-size:15px;margin-right:6px}
+.wmtop .btn{min-height:34px;padding:4px 10px;font-size:13px}
+.wmtop .x{width:34px;height:34px}
+.wmside{position:absolute;right:12px;top:72px;width:min(300px,42vw);max-height:calc(100% - 90px);overflow:auto;padding:10px 12px;border-radius:12px;color:#f4ead8}
+.wmexp{position:absolute;left:12px;bottom:12px;display:flex;flex-direction:column;gap:6px;max-width:min(300px,50vw)}
+.wmrow{display:block;text-align:left;padding:6px 10px;border-radius:10px;color:#f4ead8;cursor:pointer}
+.wmrow b{display:block;font-size:13px}.wmrow small{display:block;font-size:11px;opacity:.8}
+.wplist{display:flex;flex-direction:column;gap:5px;max-height:42vh;overflow:auto;margin:8px 0}
+.wpp{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:9px;background:rgba(0,0,0,.25);color:#f4ead8;text-align:left;border:0;box-shadow:inset 0 0 0 2px transparent}
+.wpp.on{box-shadow:inset 0 0 0 2px #ffd977;background:rgba(232,176,74,.18)}
+.wpp.dead{opacity:.5}
+.wpp .rf{width:28px;height:28px;image-rendering:pixelated}
+.wpp b{display:block;font-size:13px}.wpp small{display:block;font-size:11px;opacity:.8}
+.wpp .hpb{margin-left:auto}
+.wgifts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
+.wg{display:flex;align-items:center;gap:6px;font-size:12px}.wg span{flex:1}.wg .pbtn{min-height:30px;padding:2px 9px}.wg b{min-width:22px;text-align:center}
+.wpsum{margin:8px 0;font-size:13px}
+.wlog{max-height:34vh;overflow:auto;font-size:12px}
+.whist{margin:8px 0;padding:6px 8px;border-radius:9px;background:rgba(0,0,0,.22)}.whist b{display:block;font-size:13px}.whist small{display:block;font-size:11px;opacity:.8}
+.wscene .wscv{display:block;width:100%;max-width:560px;margin:8px auto;border-radius:8px;image-rendering:pixelated;box-shadow:0 0 0 2px rgba(232,192,104,.5)}
+.wsay{min-height:40px;font-size:14px;text-align:center;padding:4px 8px}
+@media (max-width:640px){.wmside{left:12px;right:12px;width:auto;top:auto;bottom:12px;max-height:44%}.wmexp{top:64px;bottom:auto}}
+@media (max-width:640px){#toast{top:calc(var(--hudh,74px) + 118px)}}

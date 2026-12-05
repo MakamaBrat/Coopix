@@ -1,12 +1,13 @@
 'use strict';
 /* ПИКСЕЛИЯ — звук: без постоянного фона (он давал шипение). Только короткие эффекты: нажатия, появление, взрыв, гром, всплеск, треск дерева и редкий треск большого огня */
 const Snd = (function () {
-  let ctx = null, master = null, nb = null; const ch = {}; let on = true, ready = false;
+  let ctx = null, master = null, fx = null, nb = null; const ch = {}; let on = true, ready = false;
   function init() {
     if (ctx || !on) return;
     try {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       master = ctx.createGain(); master.gain.value = .42; master.connect(ctx.destination);
+      fx = ctx.createGain(); fx.gain.value = .55; fx.connect(master);   /* эффекты и джинглы тише музыки */
       nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); const d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       ready = true;
     } catch (e) { ctx = null; }
@@ -24,13 +25,22 @@ const Snd = (function () {
     if (!ready || !on) return;
     const s = ctx.createBufferSource(); s.buffer = nb; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, ctx.currentTime + dur);
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, ctx.currentTime); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + dur);
-    s.connect(f); f.connect(g); g.connect(master); s.start(ctx.currentTime, Math.random()); s.stop(ctx.currentTime + dur + .05);
+    s.connect(f); f.connect(g); g.connect(fx); s.start(ctx.currentTime, Math.random()); s.stop(ctx.currentTime + dur + .05);
   }
   function tone(freq, dur, vol, type, to) {
     if (!ready || !on) return;
     const o = ctx.createOscillator(); o.type = type || 'sine'; o.frequency.value = freq; if (to) o.frequency.exponentialRampToValueAtTime(to, ctx.currentTime + dur);
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, ctx.currentTime); g.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + dur);
-    o.connect(g); g.connect(master); o.start(); o.stop(ctx.currentTime + dur + .05);
+    o.connect(g); g.connect(fx); o.start(); o.stop(ctx.currentTime + dur + .05);
+  }
+  /* мотивы событий (полутоны от основы): обычная новость — звон, драма — тихо вниз, радость — вверх; основа случайная, так что подряд не повторяются */
+  const MEL = { note: [[0, 5], [0, 7], [0, 4, 7], [7, 0], [0, 12]], hmm: [[0, -5], [0, -3, -7], [3, 0, -4], [0, -2]], chime: [[0, 4, 7, 12], [0, 7, 12], [0, 2, 4, 7], [12, 7, 4, 12], [0, 5, 9, 12]] };
+  const MWAVE = { note: 'sine', hmm: 'triangle', chime: 'sine' }, MBASE = { note: [698, 784, 880], hmm: [392, 440, 523], chime: [784, 880, 988] };
+  let melLast = '';
+  function melody(kind, v) {
+    let m, b, key; do { m = MEL[kind][(Math.random() * MEL[kind].length) | 0]; b = MBASE[kind][(Math.random() * 3) | 0]; key = m + b; } while (key === melLast && MEL[kind].length > 1);
+    melLast = key; const step = kind === 'chime' ? 85 : 120, vol = (kind === 'chime' ? .04 : .035) * v;
+    m.forEach((st, i) => setTimeout(() => tone(b * Math.pow(2, st / 12), kind === 'hmm' ? .28 : .22, vol, MWAVE[kind]), i * step));
   }
   let lastBoom = 0; const lastBy = {};
   function sfx(name, v) {
@@ -50,9 +60,7 @@ const Snd = (function () {
       case 'pop': tone(520, .07, .07, 'triangle', 780); break;
       case 'engine': burst(160, 'lowpass', .5, .16 * v, 90); tone(55, .4, .07 * v, 'sawtooth', 48); break;   /* гул мотора */
       case 'sputter': [0, 110, 260, 330, 520].forEach((d) => setTimeout(() => burst(500, 'bandpass', .07, .2, 200), d)); break;   /* мотор чихает */
-      case 'note': tone(784, .16, .045, 'sine'); setTimeout(() => tone(1047, .24, .04, 'sine'), 110); break;   /* обычная новость: мягкий звон */
-      case 'hmm': tone(523, .2, .045, 'triangle'); setTimeout(() => tone(392, .3, .04, 'triangle'), 150); break;   /* драма: два тихих тона вниз */
-      case 'chime': [880, 1109, 1319, 1760].forEach((f, i) => setTimeout(() => tone(f, .35, .05, 'sine'), i * 90)); break;   /* находка, чудо */
+      case 'note': case 'hmm': case 'chime': melody(name, v); break;   /* звуки событий: каждый раз другой мотив и высота */
       case 'ufo': tone(420, .6, .05 * v, 'sine', 640); setTimeout(() => tone(640, .5, .04 * v, 'sine', 380), 300); break;
     }
   }
@@ -60,7 +68,7 @@ const Snd = (function () {
   const jb = {}; let jEnd = 0;
   function jingle(kind) {
     if (!on || !ctx || typeof SFXA === 'undefined' || !SFXA[kind] || ctx.currentTime < jEnd) return;
-    const play = (buf) => { if (ctx.currentTime < jEnd) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; g.gain.value = 1.1; s.connect(g); g.connect(master); s.start(); jEnd = ctx.currentTime + buf.duration; };
+    const play = (buf) => { if (ctx.currentTime < jEnd) return; const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf; g.gain.value = .8; s.playbackRate.value = [1, .94, 1.06][(Math.random() * 3) | 0]; s.connect(g); g.connect(fx); s.start(); jEnd = ctx.currentTime + buf.duration / s.playbackRate.value; };
     if (jb[kind]) { play(jb[kind]); return; }
     jEnd = ctx.currentTime + .4;   /* пока раскодируется — другие ждут */
     fetch(SFXA[kind]).then((r) => r.arrayBuffer()).then((a) => new Promise((res, rej) => ctx.decodeAudioData(a, res, rej))).then((buf) => { jb[kind] = buf; jEnd = 0; play(buf); }).catch(() => { jEnd = 0; });
