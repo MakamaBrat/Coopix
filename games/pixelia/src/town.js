@@ -395,11 +395,101 @@ const Town = (function () {
       const e = c[(Math.random() * c.length) | 0]; Life.infect(e); const s = byId(e.soc);
       note('Болезнь: заболел' + (e.fem ? 'а ' : ' ') + e.name + (s ? ' («' + s.name + '»)' : '') + '. Может перекинуться на других', s, true, { id: e.id }); return true; } }
   };
+  /* ---------- байки: мелкие смешные случаи из жизни деревни, раз в полдня–день, отдельно от больших событий. У каждой — небольшое
+     настоящее следствие (еда, дерево, знания эпохи, синяки, дружба, эмоция над головой); летопись сама пишет её в личные летописи
+     всех, кто назван по имени. Многие зависят от характера и ремесла. Подряд одна и та же не повторяется (story.tl — последние 14) ---------- */
+  const g = (e, m, f) => (e && e.fem ? f : m);
+  const hasT = (e, t) => !!(e && e.tr && e.tr.indexOf(t) >= 0);
+  const emo = (e, k, t) => { if (e && typeof Life !== 'undefined' && Life.emote) Life.emote(e, k, t || 140); };
+  const bruise = (e, n) => { if (e) { e.hp = Math.max(5, (e.hp || 100) - n); e.hurt = 10; } };
+  const cure = (e, n) => { if (e) e.hp = Math.min((e.ab && e.ab.hp) || 100, (e.hp || 0) + n); };
+  const bond = (a, b, n) => { if (!a || !b || !a.rel || !b.rel) return; a.rel[b.id] = (a.rel[b.id] || 0) + n; b.rel[a.id] = (b.rel[a.id] || 0) + n; };
+  const know = (n) => { if (typeof Era !== 'undefined' && Era.add) Era.add(n); };
+  const eraI = () => (typeof Era !== 'undefined' && Era.on ? Era.idx : 3);
+  const add = (s, k, n) => { s[k] = Math.max(0, (s[k] || 0) + n); };
+  const pk = (L) => (L.length ? L[(Math.random() * L.length) | 0] : null);
+  function taleCtx() {
+    const up = (e) => e.name && !e.sleep && !e.away && !e.dying && !e.trek && e.carriedBy == null;
+    const ss = socs.filter((s) => !s.barb && members(s).filter((e) => up(e) && e.age >= 14).length >= 2); if (!ss.length) return null;
+    const s = pk(ss), all = members(s).filter(up), ad = all.filter((e) => e.age >= 14), used = new Set();
+    const take = (L) => { const e = pk(L.filter((q) => !used.has(q.id))); if (e) used.add(e.id); return e; };
+    return { s, all, one: () => take(ad), kid: () => take(all.filter((e) => e.age >= 4 && e.age < 14)), old: () => take(ad.filter((e) => e.age >= 58)),
+      tr: (t) => take(ad.filter((e) => hasT(e, t))), pr: (p) => take(ad.filter((e) => e.prof === p)), lead: () => { const L = ent(s.leader); if (L && alive(L) && up(L)) { used.add(L.id); return L; } return null; } };
+  }
+  const TALES = [
+    (c) => { const a = c.one(); if (!a) return null; emo(a, 'zzz'); return a.name + ' ' + g(a, 'храпел', 'храпела') + ' всю ночь так, что утром соседи спросили, не было ли грозы.'; },
+    (c) => { const a = c.one(); if (!a) return null; emo(a, 'ask'); return a.name + ' полдня ' + g(a, 'искал', 'искала') + ' второй башмак. Башмак нашёлся на ноге.'; },
+    (c) => { const a = c.one(), b = c.one(), j = c.one(); if (!j) return null; add(c.s, 'food', -1); cure(j, 6); emo(j, 'meat'); return a.name + ' и ' + b.name + ' поспорили, чья похлёбка вкуснее. Судья: ' + j.name + '. ' + g(j, 'Съел', 'съела') + ' обе миски и ничего не ' + g(j, 'сказал', 'сказала') + '.'; },
+    (c) => { const k = c.kid(); if (!k) return null; know(2); emo(k, 'spark'); return g(k, 'Малыш ', 'Малышка ') + k.name + ' ' + g(k, 'разрисовал', 'разрисовала') + ' стену углём. Взрослые поворчали, но рисунок оставили: очень похоже на главу.'; },
+    (c) => { const a = c.one(); if (!a) return null; add(c.s, 'food', 4); emo(a, 'meat'); return a.name + ' ' + g(a, 'нашёл', 'нашла') + ' поляну с ягодами и ' + g(a, 'принёс', 'принесла') + ' полную корзину. Почти полную: дорога была длинная.'; },
+    (c) => { if ((c.s.food || 0) < 6) return null; const a = c.one(); if (!a) return null; add(c.s, 'food', -Math.min(5, Math.round(c.s.food / 6))); emo(a, 'angry'); return 'Мыши добрались до запасов. ' + a.name + ' ' + g(a, 'объявил', 'объявила') + ' им войну и теперь спит с палкой в обнимку.'; },
+    (c) => { const a = c.one(); if (!a) return null; bruise(a, 6); add(c.s, 'wood', -1); emo(a, 'down'); return a.name + ' ' + g(a, 'вытащил', 'вытащила') + ' полено из самого низа поленницы. Поленница обиделась и рухнула. ' + a.name + ' ' + g(a, 'цел', 'цела') + ', но тоже обижен' + g(a, '', 'а') + '.'; },
+    (c) => { const o = c.old(); if (!o) return null; know(3); emo(o, 'talk'); return o.name + ' весь вечер ' + g(o, 'рассказывал', 'рассказывала') + ', какой зелёной была трава в молодости. Дети уснули на третьей истории, а взрослые кое-что запомнили.'; },
+    (c) => { const a = c.one(); if (!a) return null; emo(a, 'shake'); return a.name + ' ' + g(a, 'чихнул', 'чихнула') + ' так, что с крыши слетела ворона и до вечера не возвращалась.'; },
+    (c) => { const a = c.one(), b = c.one(); if (!b) return null; bond(a, b, .5); emo(a, 'spark'); emo(b, 'angry'); return 'Устроили состязание, кто дальше бросит камень. Победа: ' + a.name + '. ' + b.name + ' требует переиграть, потому что «ветер был не тот».'; },
+    (c) => { const a = c.pr('fisher') || c.one(); if (!a) return null; add(c.s, 'food', 1); emo(a, 'spark'); return a.name + ' ' + g(a, 'поймал', 'поймала') + ' рыбу вот такой длины. С каждым пересказом рыба становится длиннее, сейчас она уже с лодку.'; },
+    (c) => { const a = c.one(), b = c.one(); if (!b) return null; bond(a, b, -.4); emo(a, 'cry'); return a.name + ' ' + g(a, 'попросил', 'попросила') + ' подстричь. Стригли: ' + b.name + '. Теперь ' + a.name + ' не снимает шапку даже дома.'; },
+    (c) => { const k = c.kid(); if (!k) return null; know(3); emo(k, 'ask'); return g(k, 'Малыш ', 'Малышка ') + k.name + ' спросил' + g(k, '', 'а') + ', почему небо не падает. Взрослые думают до сих пор, а заодно придумали пару полезных вещей.'; },
+    (c) => { const a = c.tr('brave') || c.one(); if (!a) return null; add(c.s, 'food', 3); bruise(a, 8); emo(a, 'shake'); return a.name + ' ' + g(a, 'полез', 'полезла') + ' за диким мёдом. Мёд добыт, лицо распухло, пчёлы довольны собой.'; },
+    (c) => { if ((c.s.food || 0) < 3) return null; const a = c.one(); if (!a) return null; add(c.s, 'food', -2); cure(a, 10); emo(a, 'meat'); return 'Ночью ' + a.name + ' ' + g(a, 'ходил', 'ходила') + ' во сне и ' + g(a, 'дошёл', 'дошла') + ' до общего котла. Утром котёл был пуст, а ' + a.name + ' ничего не помнит, но очень ' + g(a, 'сыт', 'сыта') + '.'; },
+    (c) => { const a = c.tr('lazy'); if (!a) return null; emo(a, 'zzz'); return a.name + ' так долго ' + g(a, 'отдыхал', 'отдыхала') + ' в тени, что тень ушла, а ' + a.name + ' остал' + g(a, 'ся', 'ась') + '.'; },
+    (c) => { const a = c.tr('work'); if (!a || (c.s.wood || 0) < 2) return null; add(c.s, 'wood', -1); emo(a, 'spark'); return a.name + ' ' + g(a, 'сколотил', 'сколотила') + ' табурет, пока все обедали. Табурет кривой, но сидят на нём по очереди и с гордостью.'; },
+    (c) => { const a = c.tr('jealous'); const m = a && ent(a.mate); if (!m || !alive(m)) return null; emo(a, 'angry'); emo(m, 'ask'); return a.name + ' ' + g(a, 'приревновал', 'приревновала') + ' ' + m.name + ' к пугалу на огороде. Пугало на всякий случай переодели.'; },
+    (c) => { const a = c.tr('greedy'); if (!a) return null; emo(a, 'money'); return a.name + ' ' + g(a, 'нашёл', 'нашла') + ' блестящий камешек и никому его не показывает. Где он спрятан, знает уже вся деревня.'; },
+    (c) => { const a = c.tr('caring'); if (!a) return null; for (const o of c.all) if (o !== a) bond(a, o, .3); emo(a, 'heart'); return a.name + ' ' + g(a, 'отдал', 'отдала') + ' свою порцию тому, кто был голоднее. Вечером соседи вернули вдвое и ещё пирог сверху.'; },
+    (c) => { const a = c.tr('brave'); if (!a) return null; emo(a, 'spark'); return a.name + ' в одиночку ' + g(a, 'выгнал', 'выгнала') + ' из кладовой огромного жука. Жук ушёл медленно и с достоинством.'; },
+    (c) => { const a = c.tr('timid'); if (!a) return null; emo(a, 'alert'); return a.name + ' ' + g(a, 'испугался', 'испугалась') + ' собственной тени и весь день ' + g(a, 'ходил', 'ходила') + ' так, чтобы солнце светило в лицо.'; },
+    (c) => { const a = c.tr('curious'); if (!a) return null; bruise(a, 4); know(2); emo(a, 'ask'); return a.name + ' ' + g(a, 'попробовал', 'попробовала') + ' на вкус странный гриб и полдня ' + g(a, 'разговаривал', 'разговаривала') + ' с деревьями. Деревья молчали, но ' + a.name + ' уверяет, что одно подмигнуло.'; },
+    (c) => { const a = c.tr('gloom'), k = c.kid(); if (!a || !k) return null; bond(a, k, 1); emo(a, 'heart'); return a.name + ' весь день ' + g(a, 'ворчал', 'ворчала') + ', пока ' + g(k, 'малыш ', 'малышка ') + k.name + ' не ' + g(k, 'показал', 'показала') + ' жука, похожего на главу. Ворчать дальше стало неловко.'; },
+    (c) => { const a = c.tr('cheer'), b = c.one(); if (!a || !b) return null; for (const o of c.all) emo(o, 'heart', 90); return a.name + ' ' + g(a, 'рассказал', 'рассказала') + ' шутку, и смеялась вся деревня. Через час дошло и до ' + (b.fem ? 'неё' : 'него') + ': ' + b.name + ' смеётся до сих пор.'; },
+    (c) => { const a = c.tr('romantic'); if (!a) return null; emo(a, 'heart'); return a.name + ' весь вечер ' + g(a, 'смотрел', 'смотрела') + ' на звёзды и ' + g(a, 'вздыхал', 'вздыхала') + '. Звёзды пока не ответили.'; },
+    (c) => { const k = c.kid(); if (!k) return null; emo(k, 'spark'); return g(k, 'Малыш ', 'Малышка ') + k.name + ' пропал' + g(k, '', 'а') + ' на полдня. ' + g(k, 'Нашёлся', 'Нашлась') + ' на верхушке дерева: «Смотрел' + g(k, '', 'а') + ', где кончается мир». Мир кончается за холмом.'; },
+    (c) => { const d = typeof Fauna !== 'undefined' && Fauna.list.find((q) => q.k === 'dog' && !q.dead && c.all.some((e) => Math.abs(e.x - q.x) < 60)); const a = c.one(); if (!d || !a || (c.s.food || 0) < 1) return null; add(c.s, 'food', -1); emo(a, 'angry'); return 'Пёс утащил обед. ' + a.name + ' ' + g(a, 'гонялся', 'гонялась') + ' за ним через всю деревню, а пёс решил, что это лучшая игра на свете.'; },
+    (c) => { if (eraI() < 1) return null; const a = c.one(); if (!a) return null; emo(a, 'ask'); return a.name + ': ветер унёс сохнущую рубаху. Её видели над лесом, она выглядела счастливой.'; },
+    (c) => { const a = c.pr('builder') || c.pr('mason'); if (!a) return null; emo(a, 'ask'); return a.name + ' ' + g(a, 'достроил', 'достроила') + ' стену и, кажется, ' + g(a, 'замуровал', 'замуровала') + ' в ней свой молоток. Стену решили не трогать: она теперь с характером.'; },
+    (c) => { const d = c.pr('doctor'), a = c.one(); if (!d || !a) return null; cure(a, 8); bond(a, d, .6); emo(a, 'cry'); return d.name + ' ' + g(d, 'вытащил', 'вытащила') + ' занозу. ' + a.name + ' ' + g(a, 'кричал', 'кричала') + ' так, будто это было копьё, а потом ' + g(a, 'принёс', 'принесла') + ' лекарю гостинец.'; },
+    (c) => { if (eraI() < 1) return null; const a = c.pr('farmer') || c.one(); if (!a) return null; add(c.s, 'food', 3); emo(a, 'spark'); return a.name + ' ' + g(a, 'вырастил', 'вырастила') + ' репу размером с голову. Её носили показывать по всем домам, а потом съели всей деревней.'; },
+    (c) => { const a = c.one(); if (!a) return null; emo(a, 'down'); return a.name + ' весь день ' + g(a, 'выслеживал', 'выслеживала') + ' зайца. Заяц весь день выслеживал охотника. Разошлись ничьей.'; },
+    (c) => { const a = c.one(); if (!a) return null; add(c.s, 'stone', 1); know(2); emo(a, 'spark'); return a.name + ' ' + g(a, 'откопал', 'откопала') + ' в земле старый кремнёвый нож. Нож лучше нового, и никто не знает, чей он.'; },
+    (c) => { const a = c.one(); if (!a) return null; for (const o of c.all) if (o !== a) emo(o, 'alert', 100); emo(a, 'talk'); return 'У костра ' + a.name + ' ' + g(a, 'рассказал', 'рассказала') + ' страшную историю про Безголового Барсука. Ночью никто не спал, а утром все делали вид, что выспались.'; },
+    (c) => { const o = socs.find((q) => q !== c.s && !q.barb && members(q).length); if (!o) return null; return '«' + c.s.name + '» и «' + o.name + '» поспорили, чей это куст малины. Пока спорили, малину съели птицы. Мир восстановлен: спорить больше не о чем.'; },
+    (c) => { const k = c.kid(); if (!k) return null; const w = pk(['тюпка', 'бракозябра', 'шмуль', 'кукарямба', 'пыхтелка', 'жмяк', 'фуфлик']); know(1); emo(k, 'talk'); return g(k, 'Малыш ', 'Малышка ') + k.name + ' ' + g(k, 'придумал', 'придумала') + ' слово «' + w + '». Теперь так говорит вся деревня, хотя никто не знает, что оно значит.'; },
+    (c) => { const L = c.lead(); if (!L) return null; emo(L, 'down'); return 'Глава ' + L.name + ' ' + g(L, 'споткнулся', 'споткнулась') + ' прямо на собрании. Решили, что это знак, и собрание перенесли на завтра.'; },
+    (c) => { const a = c.tr('cheer') || c.one(); if (!a || (c.s.food || 0) < 2) return null; add(c.s, 'food', -1); for (const o of c.all) { emo(o, 'heart', 120); cure(o, 3); } return a.name + ' ' + g(a, 'объявил', 'объявила') + ' сегодня Днём Хорошего Настроения. Работали мало, смеялись много, и все отлично выспались.'; },
+    (c) => { const a = c.one(); if (!a) return null; add(c.s, 'food', 2); emo(a, 'spark'); return 'Над деревней встала двойная радуга. ' + a.name + ' ' + g(a, 'пытался', 'пыталась') + ' дойти до её края. Не ' + g(a, 'дошёл', 'дошла') + ', зато ' + g(a, 'набрал', 'набрала') + ' грибов.'; },
+    (c) => { const a = c.one(), b = c.one(); if (!b || (c.s.food || 0) < 3) return null; add(c.s, 'food', -2); emo(a, 'meat'); bond(a, b, .4); return a.name + ' ' + g(a, 'поспорил', 'поспорила') + ', что съест десять лепёшек. Свидетель спора: ' + b.name + '. Съедено семь, но вид у ' + (a.fem ? 'неё' : 'него') + ' победный.'; },
+    (c) => { const a = c.one(); if (!a) return null; emo(a, 'talk'); return a.name + ' весь день ' + g(a, 'разговаривал', 'разговаривала') + ' с эхом в пещере. Говорит, лучший собеседник: ни разу не перебило и со всем согласилось.'; },
+    (c) => { const a = c.one(), b = c.one(); if (!b) return null; bond(a, b, 1); emo(a, 'heart'); emo(b, 'heart'); return a.name + ' и ' + b.name + ' вместе тащили бревно и застряли в дверях. Пока выбирались, стали лучшими друзьями.'; },
+    (c) => { const a = c.pr('lumber') || c.one(); if (!a) return null; add(c.s, 'wood', 3); emo(a, 'spark'); return a.name + ' ' + g(a, 'нашёл', 'нашла') + ' в лесу сухое дерево, поваленное бурей. Дров хватит надолго, а ещё там жила сова, и она очень недовольна.'; },
+    (c) => { const a = c.one(); if (!a) return null; bruise(a, 3); emo(a, 'shake'); return a.name + ' ' + g(a, 'наступил', 'наступила') + ' на грабли. Потом ещё раз, «чтобы проверить». Грабли работают.'; },
+    (c) => { const a = c.old(), k = c.kid(); if (!a || !k) return null; bond(a, k, 1); know(2); emo(a, 'heart'); emo(k, 'spark'); return a.name + ' ' + g(a, 'научил', 'научила') + ' ребёнка свистеть в травинку. Теперь ' + k.name + ' свистит с утра до ночи, а ' + a.name + ' делает вид, что ни при чём.'; },
+    (c) => { const a = c.pr('scholar') || c.tr('curious'); if (!a) return null; know(4); emo(a, 'spark'); return a.name + ' всю ночь ' + g(a, 'считал', 'считала') + ' звёзды. Сбил' + g(a, 'ся', 'ась') + ' на тысяче, начал' + g(a, '', 'а') + ' заново и под утро ' + g(a, 'понял', 'поняла') + ', как по ним искать дорогу.'; },
+    (c) => { const a = c.one(); if (!a || (c.s.stone || 0) < 1) return null; emo(a, 'angry'); return a.name + ' ' + g(a, 'уронил', 'уронила') + ' камень себе на ногу и ' + g(a, 'придумал', 'придумала') + ' три новых слова. Дети запомнили все три.'; },
+    (c) => { const a = c.one(), b = c.one(); if (!b) return null; emo(a, 'ask'); emo(b, 'ask'); return a.name + ' и ' + b.name + ' весь день искали друг друга по деревне, ходя по одному и тому же кругу в разные стороны.'; },
+    (c) => { if (!(typeof Sky !== 'undefined' && Sky.Y && Sky.Y.season === 3)) return null; const a = c.one(); if (!a) return null; emo(a, 'spark'); return a.name + ' ' + g(a, 'слепил', 'слепила') + ' снеговика, похожего на главу. Сходство заметили все, кроме самого главы.'; },
+    (c) => { if (!(typeof Sky !== 'undefined' && Sky.Y && Sky.Y.season === 1)) return null; const a = c.one(); if (!a) return null; cure(a, 6); emo(a, 'heart'); return 'Жара. ' + a.name + ' весь день ' + g(a, 'просидел', 'просидела') + ' в ручье и ' + g(a, 'вышел', 'вышла') + ' только к ужину, сморщенн' + g(a, 'ый', 'ая') + ' и счастлив' + g(a, 'ый', 'ая') + '.'; },
+  ];
+  function taleStep() {
+    if (!story.tale) { story.tale = S.frame + dayF() * (.35 + Math.random() * .3); return; }
+    if (S.frame < story.tale) return;
+    story.tale = S.frame + dayF() * (.5 + Math.random() * .6);
+    const c = taleCtx(); if (!c) return;
+    const tl = story.tl || (story.tl = []);
+    for (let n = 0; n < 8; n++) {
+      const i = (Math.random() * TALES.length) | 0; if (tl.includes(i)) continue;
+      let t = null; try { t = TALES[i](c); } catch (er) { t = null; }
+      if (!t) continue;
+      tl.push(i); if (tl.length > 14) tl.shift();
+      const who = c.all.find((e) => t.indexOf(e.name) >= 0);
+      note(t, c.s, true, who ? { id: who.id } : null); return;
+    }
+  }
   function storyStep() {
     if (S.drought && typeof Sky !== 'undefined' && Sky.day >= S.drought) { S.drought = 0; note('Засуха кончилась', null, true); }
     if (S.drought && S.weather > 0) S.weather = 0;
     if (!socs.some((s) => !s.barb && members(s).length)) return;
     if (S.frame % 600 === 30) records();
+    taleStep();
     if (!story.next) { story.next = S.frame + dayF() * .8; return; }
     if (S.frame < story.next) return;
     const pool = Object.entries(EVENTS).filter(([, ev]) => (!story.bad || ev.good) && ev.w() > 0); let tot = 0; for (const [, ev] of pool) tot += ev.w();
@@ -474,7 +564,7 @@ const Town = (function () {
   function mergeInto(small, big, coup) {
     for (const e of S.ents) if (e.soc === small.id) e.soc = big.id;
     for (const h of Houses.list) if (h.soc === small.id) { h.soc = big.id; h.ver++; }
-    if (typeof Works !== 'undefined') for (const L of [Works.mines, Works.docks, Works.rods, Works.gardens]) for (const o of L) if (o.soc === small.id) o.soc = big.id;
+    if (typeof Works !== 'undefined') for (const L of [Works.mines, Works.docks, Works.bridges, Works.rods, Works.gardens]) for (const o of L) if (o.soc === small.id) o.soc = big.id;
     for (const k of ['bank', 'wood', 'stone', 'food', 'water']) big[k] = (big[k] || 0) + (small[k] || 0);
     big.dev = big.dev || small.dev;
     socs.splice(socs.indexOf(small), 1);

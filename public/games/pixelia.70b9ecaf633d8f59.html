@@ -990,7 +990,7 @@ if ((t === WOOD || t === LEAF) && aux[i] !== 0) return true;
 if (t === LEAF) return false;
 if (typeof Houses !== 'undefined' && Houses.list.some((b) => !b.ruin && x >= b.x0 - 4 && x <= b.x0 + b.w + 4 && y <= b.g + 2 && y >= b.g - b.nf * 17 - 30)) return true;
 if (typeof Works !== 'undefined' && t === WOOD && Works.mines.some((m) => Math.abs(m.x0 - x) < 80 && m.steps.some(([sx, sy]) => Math.abs(sx - x) <= 1 && y >= sy - 16 && y <= sy + 1))) return true;
-if (typeof Works !== 'undefined' && (Works.rods.some((r) => Math.abs(r.x - x) <= 1) || Works.docks.some((o) => Math.abs(o.y - y) <= 1 && Math.abs(x - o.x0) <= o.len + 2))) return true;
+if (typeof Works !== 'undefined' && (Works.rods.some((r) => Math.abs(r.x - x) <= 1) || Works.docks.some((o) => Math.abs(o.y - y) <= 1 && Math.abs(x - o.x0) <= o.len + 2) || (t === WOOD && Works.bridges.some((o) => o.y === y && x > o.xL && x < o.xR)))) return true;
 if (S.camps.some((c) => Math.abs(c.x - x) < 4 && Math.abs(c.y - y) < 4)) return true;
 return false;
 }
@@ -1212,7 +1212,7 @@ for (const sd of [s, -s]) { const j = i + sd; if ((type[j] === WATER || type[j] 
 if (t === METAL) put(i, WATER); else conv(i, GRAVEL);
 } else if (t === WOOD && aux[i] === 0 && d >= 10 && rnd() < .02 * k) {
 let keep = typeof Houses !== 'undefined' && Houses.list.some((b) => x >= b.x0 - 2 && x <= b.x0 + b.w + 2 && y <= b.g + 1 && y >= b.g - b.nf * 17 - 2);
-if (!keep && typeof Works !== 'undefined') keep = Works.docks.some((o) => Math.abs(o.y - y) <= 1) || S.camps.some((c) => Math.abs(c.x - x) < 4);
+if (!keep && typeof Works !== 'undefined') keep = Works.docks.some((o) => Math.abs(o.y - y) <= 1) || Works.bridges.some((o) => o.y === y && x > o.xL && x < o.xR) || S.camps.some((c) => Math.abs(c.x - x) < 4);
 if (!keep) conv(i, LITTER);
 }
 d = 0;
@@ -1585,6 +1585,7 @@ else {
 if (e.vy > 1.1 && !e.dying) e.land = Math.min(12, 4 + Math.round(e.vy * 3));
 { const fh = e.fallTop != null ? e.y - e.fallTop : 0; e.fallTop = null;
 if (fh > 18 && e.load) scatterLoad(e);
+if (fh >= 4 && e.name && !(e.tumble > 0) && !e.dying && typeof Works !== 'undefined' && Works.fell) Works.fell(e, cx, Math.round(e.y - fh), fh);
 if (fh > 35) { e.hp -= (fh - 35) * 2.5 / (ab.tough || 1); e.hurt = 14; if (!e.dying && e.hp > 0) e.stun = Math.max(e.stun, 12 + Math.min(40, fh - 20)); } }
 if (e.tumble > 0 && e.vy > .6 && !e.dying && !e.z && e.hp > 0) { e.ko = 84; e.stun = Math.max(e.stun, 84); e.tumble = 0; }
 e.vy = 0;
@@ -1690,7 +1691,7 @@ else hard = true;
 if (plants && !soft && !hard) { stepped = true; e.act = 'dig'; e.at = 8; }
 else if ((soft && (e.goal != null || e.bump > 3)) || (hard && (e.goal != null || e.bump > 8) && !(e.age < 14))) {
 let built = false, planks = 0, other = false; for (const col of [ncx, lead]) for (let k = 0; k < HB; k++) { const j = (fy - k) * W + col, t = type[j]; if (t === WOOD && aux[j] === 0) { built = true; planks++; } else if (t === WALL || t === METAL || t === GLASS || t === SKY || t === BATT || t === LAMP || t === CLONE || t === VOID) { built = true; other = true; } }
-if (built && !other && planks <= 8 && !slabIn(ncx, lead, fy) && !(typeof Works !== 'undefined' && (Works.mines.some((m) => Math.abs(m.x0 - ncx) < 80 && m.steps.some(([sx, sy]) => Math.abs(sx - ncx) <= 3 && Math.abs(sy - fy) <= 16)) || Works.docks.some((o) => Math.abs(o.y - fy) <= 3 && Math.abs(ncx - o.x0) <= o.len + 2)))) {
+if (built && !other && planks <= 8 && !slabIn(ncx, lead, fy) && !(typeof Works !== 'undefined' && (Works.mines.some((m) => Math.abs(m.x0 - ncx) < 80 && m.steps.some(([sx, sy]) => Math.abs(sx - ncx) <= 3 && Math.abs(sy - fy) <= 16)) || Works.docks.some((o) => Math.abs(o.y - fy) <= 3 && Math.abs(ncx - o.x0) <= o.len + 2) || Works.bridges.some((o) => fy >= o.y - 1 && fy - HB <= o.y && ncx >= o.xL && ncx <= o.xR)))) {
 built = false; for (const col of [ncx, lead]) for (let k = 0; k < HB; k++) { const j = (fy - k) * W + col; if (type[j] === WOOD && aux[j] === 0 && rnd() < .08) put(j, AIR); }
 }
 if (!built && S.camps.some((c) => Math.abs(c.x - ncx - .5) < 4 && Math.abs(c.y - fy) < 4)) built = true;
@@ -5047,9 +5048,9 @@ if (last >= 0) { const st = m.steps[last]; start(e, 'unmine', 'Разбирае�
 else { start(e, 'unmine', 'Разбирает вход старой шахты', 1500, Works.gateX(m) + .5); e.bq = -1; }
 e.mid = m.id; e.dur = 70;
 }
-const WORKS = new Set(['chop', 'quarry', 'shaft', 'house', 'repair', 'build', 'garden', 'fish', 'dockfish', 'hunt', 'game', 'forage', 'water', 'dockwork', 'dock', 'razb', 'unmine', 'rod', 'job', 'trade', 'planttree']);
+const WORKS = new Set(['chop', 'quarry', 'shaft', 'house', 'repair', 'build', 'garden', 'fish', 'dockfish', 'hunt', 'game', 'forage', 'water', 'dockwork', 'dock', 'bridge', 'razb', 'unmine', 'rod', 'job', 'trade', 'planttree']);
 const LEISURE = new Set(['wander', 'rest', 'explore', 'readwalk', 'chat', 'rps', 'flower', 'bench', 'visit', 'exercise', 'swim', 'stars', 'dance', 'drink', 'read', 'together']);
-const STARVE_SKIP = new Set(['chop', 'quarry', 'shaft', 'house', 'repair', 'build', 'dockwork', 'dock', 'rod', 'arm', 'razb', 'unmine', 'explore', 'wander', 'rest', 'chat', 'together', 'rps']);
+const STARVE_SKIP = new Set(['chop', 'quarry', 'shaft', 'house', 'repair', 'build', 'dockwork', 'dock', 'bridge', 'rod', 'arm', 'razb', 'unmine', 'explore', 'wander', 'rest', 'chat', 'together', 'rps', 'pet']);
 const FOOD_TASKS = new Set(['hunt', 'game', 'fish', 'dockfish', 'forage', 'garden']);
 const JITTER_OK = new Set(['tag', 'play', 'rps', 'fight', 'beast', 'flee', 'dance', 'trick', 'hunt']);
 function unstick(e) {
@@ -5468,7 +5469,12 @@ const sc = Town.byId(e.soc), mine = Works.docks.find((o) => o.soc === e.soc);
 if (mine && !mine.done) opts.push(['dockwork', 9, mine]);
 else if (!mine && sc && sc.wood >= 6) { const sh = Works.findShore(Town.center(sc) || e.x, 150); if (sh) opts.push(['dock', 8, sh]); }
 }
+if (typeof Works !== 'undefined' && HAS() && !elder && !kid) {
+const br = Works.bridges.find((o) => o.soc === e.soc && !o.done), sc = br && Town.byId(e.soc);
+if (br && sc && sc.wood > 0 && !S.ents.some((o) => o !== e && o.task === 'bridge' && o.did === br.id)) opts.push(['bridge', e.prof === 'builder' ? 10 : 6, br]);
+}
 if (tod > .26 && tod < .36 && !elder) opts.push(['exercise', 1.4]);
+if (typeof Fauna !== 'undefined' && !e.sick) { const pa = Fauna.petPick(e); if (pa) opts.push(['pet', kid ? 2.6 : pa.owner === e.id ? 2 : .8, pa]); }
 if (HAS() && ((tod > .46 && tod < .56) || (tod > .68 && tod < .76))) opts.push(['eat', 3]);
 if (HAS()) { const fr = S.ents.filter((o) => o !== e && alive(o) && (e.rel[o.id] || 0) >= 2 && Town.homeOf(o)); if (fr.length && rf() < .5) opts.push(['visit', 1.2, fr[rr(fr.length)]]); }
 if (!HAS() && !elder && !homeNear(e) && S.homes.length < Math.max(1, Math.floor(S.ents.filter(alive).length / 3))) opts.push(['build', 1.1]);
@@ -5538,7 +5544,7 @@ for (const o of opts) if (['swim', 'readwalk', 'exercise', 'stars', 'flower', 'w
 }
 if (typeof Era !== 'undefined' && Era.on) for (let k = opts.length - 1; k >= 0; k--) if (!Era.ok(opts[k][0])) opts.splice(k, 1);
 if (!opts.length) opts.push(['wander', 1]);
-if (e.preg) for (const o of opts) if (['chop', 'quarry', 'shaft', 'house', 'repair', 'dockwork', 'dock', 'arm', 'explore', 'build', 'rod', 'game'].includes(o[0])) o[1] *= .15;
+if (e.preg) for (const o of opts) if (['chop', 'quarry', 'shaft', 'house', 'repair', 'dockwork', 'dock', 'bridge', 'arm', 'explore', 'build', 'rod', 'game'].includes(o[0])) o[1] *= .15;
 { const sc1 = HAS() && e.soc != null && Town.byId(e.soc), nm1 = sc1 ? Town.members(sc1).length : 1, dry = sc1 && (sc1.water || 0) < nm1 * 1.5, hungry = sc1 && (sc1.food || 0) < nm1 * 1.5;
 if (dry || hungry) {
 if (e.shift && !(dry && e.shift.k === 'water') && !(hungry && FOOD_TASKS.has(e.shift.k))) e.shift = null;
@@ -5630,8 +5636,10 @@ break;
 }
 case 'dock': { const o = Works.newDock(e.soc, ch[2]); Town.note(e.name + (e.fem ? ' начала' : ' начал') + ' строить причал', Town.byId(e.soc)); start(e, 'dockwork', 'Строит причал', 900, o.x0 + .5); e.dur = 700; e.did = o.id; break; }
 case 'dockwork': { const o = ch[2]; start(e, 'dockwork', 'Строит причал', 900, o.x0 + .5); e.dur = 700; e.did = o.id; break; }
+case 'bridge': { const o = ch[2]; start(e, 'bridge', 'Строит мостик через яму', 900, Works.bridgeStand(o)); e.dur = 700; e.did = o.id; break; }
 case 'dockfish': { const ds = ch[2]; start(e, 'fish', 'Идёт рыбачить на причал', 1200, ds.x); e.dur = 480; e.wx = ds.wx; e.dockSit = !!ds.edge; break; }
 case 'exercise': start(e, 'exercise', 'Делает зарядку', 200 + rr(80)); break;
+case 'pet': { const a = ch[2], K = Fauna.KINDS[a.k]; start(e, 'pet', (K.peck ? 'Идёт покормить ' : 'Идёт погладить ') + K.va, 700, a.x - (sgn(a.x - e.x) || 1) * 2.5); e.petA = a.id; e.petDone = 0; e.dur = 160 + rr(140); break; }
 case 'eat': { const far = e.noWay && e.noWay.k === 'eat' && S.frame - e.noWay.f < 3600, hh = !far && HAS() && Town.homeOf(e), hr = !far && hearth(e); if (hr) goRoom(e, hr, 'eat', 'Обедает', 900, 260); else if (hh) goRoom(e, { b: hh.b, r: hh.r, ri: e.home.r }, 'eat', 'Ест дома', 900, 260); else { start(e, 'eat', 'Перекусывает', 240); e.dur = 240; } e.food = mealKind(e, !!(hr || hh)); e.fin = () => { if (!eatNow(e)) { emote(e, 'down', 70); e.txt = 'Нечего есть'; } }; break; }
 case 'visit': { const o = ch[2], hh = Town.homeOf(o); goRoom(e, { b: hh.b, r: hh.r, ri: o.home.r }, 'visit', 'В гостях у ' + o.name, 1200, 300 + rr(200)); e.fin = () => { e.rel[o.id] = (e.rel[o.id] || 0) + .7; o.rel[e.id] = (o.rel[e.id] || 0) + .4; emote(e, 'heart', 70); }; break; }
 case 'dance': { const c = campNear(e); start(e, 'dance', 'Танцует у костра', 600, campSeat(e, c)); e.dspot = e.goal; e.dur = 260 + rr(160); e.fin = () => { for (const o of S.ents) if (o !== e && alive(o) && o.task === 'dance' && Math.abs(o.x - e.x) < 20) e.rel[o.id] = (e.rel[o.id] || 0) + .4; }; break; }
@@ -5904,7 +5912,24 @@ const tx = o.x0 + o.dir * o.placed + .5; if (Math.abs(tx - e.x) > 1.5) { face(e,
 e.idle = 1; e.dir = o.dir; e.act = 'dig'; e.at = 3;
 if (e.tt % 30 === 0) { const sc = Town.byId(e.soc); if (sc && sc.wood > 0) { if (Works.buildDock(o, 1)) { Town.note('Причал достроен (' + (sc ? sc.name : '') + ')', sc, true); emote(e, 'heart', 120); e.tt = 2; } if (o.placed % 2 === 0) sc.wood--; } else { e.txt = 'Нет дерева на причал'; e.tt = Math.min(e.tt, 2); } }
 } break;
+case 'bridge': if (e.phase === 'do') {
+const o = Works.bridges.find((q) => q.id === e.did); if (!o || o.done) { e.tt = Math.min(e.tt, 2); break; }
+const tx = Works.bridgeStand(o); if (e.y > o.y + 1) { e.txt = 'Не достать до мостика снизу'; e.tt = Math.min(e.tt, 2); break; }
+if (Math.abs(tx - e.x) > 1.2) { face(e, tx - e.x); e.idle = 0; break; }
+e.idle = 1; e.dir = o.dir; e.act = 'dig'; e.at = 3;
+if (e.tt % 30 === 0) { const sc = Town.byId(e.soc); if (sc && sc.wood > 0) { if (o.placed % 2 === 0) sc.wood--; if (Works.buildBridge(o)) {
+Town.note(e.name + ' ' + (e.fem ? 'достроила' : 'достроил') + ' мостик через яму' + (o.who && o.who.length ? '. Теперь ' + o.who.join(' и ') + ' ' + (o.who.length > 1 ? 'ходят' : 'ходит') + ' по нему с гордым видом' : ''), sc, true, { id: e.id });
+plog(e, (e.fem ? 'Построила' : 'Построил') + ' мостик через яму'); emote(e, 'heart', 120); e.tt = 2; } } else { e.txt = 'Нет дерева на мостик'; e.tt = Math.min(e.tt, 2); } }
+} break;
 case 'exercise': e.idle = 1; if (rf() < .004) emote(e, 'spark', 60); break;
+case 'pet': {
+const a = Fauna.byId(e.petA); if (!a || a.dead || Math.abs(a.x - e.x) > 50) { e.tt = Math.min(e.tt, 2); break; }
+Fauna.pet(a, e, e.phase === 'do'); if (e.phase !== 'do') break;
+const dx = a.x - e.x; if (Math.abs(dx) > 4) { face(e, dx); e.idle = 0; break; }
+e.idle = 1; face(e, dx);
+if (!e.petDone) { e.petDone = 1; const K = Fauna.KINDS[a.k]; emote(e, 'heart', 120); e.txt = (K.peck ? 'Кормит ' : 'Гладит ') + K.va; if (rf() < .35) plog(e, (K.peck ? 'Покормил' : 'Погладил') + (e.fem ? 'а ' : ' ') + K.va); }
+else if (rf() < .008) emote(e, 'heart', 80);
+} break;
 case 'eat': case 'visit': if (e.phase === 'do') { e.idle = 1; if (rf() < .005) emote(e, e.task === 'eat' ? 'meat' : 'talk', 60); } break;
 case 'dance': if (e.phase === 'do') { const c = campNear(e); if (!c) { e.tt = 0; break; }
 if (--e.t2 <= 0) { e.t2 = 70 + rr(90); e.idle = rf() < .3 ? 0 : 1; if (rf() < .5) e.dir = -e.dir; }
@@ -7328,11 +7353,98 @@ const c = S.ents.filter((e) => alive(e) && e.name && e.age >= 12 && !e.sick && !
 const e = c[(Math.random() * c.length) | 0]; Life.infect(e); const s = byId(e.soc);
 note('Болезнь: заболел' + (e.fem ? 'а ' : ' ') + e.name + (s ? ' («' + s.name + '»)' : '') + '. Может перекинуться на других', s, true, { id: e.id }); return true; } }
 };
+const g = (e, m, f) => (e && e.fem ? f : m);
+const hasT = (e, t) => !!(e && e.tr && e.tr.indexOf(t) >= 0);
+const emo = (e, k, t) => { if (e && typeof Life !== 'undefined' && Life.emote) Life.emote(e, k, t || 140); };
+const bruise = (e, n) => { if (e) { e.hp = Math.max(5, (e.hp || 100) - n); e.hurt = 10; } };
+const cure = (e, n) => { if (e) e.hp = Math.min((e.ab && e.ab.hp) || 100, (e.hp || 0) + n); };
+const bond = (a, b, n) => { if (!a || !b || !a.rel || !b.rel) return; a.rel[b.id] = (a.rel[b.id] || 0) + n; b.rel[a.id] = (b.rel[a.id] || 0) + n; };
+const know = (n) => { if (typeof Era !== 'undefined' && Era.add) Era.add(n); };
+const eraI = () => (typeof Era !== 'undefined' && Era.on ? Era.idx : 3);
+const add = (s, k, n) => { s[k] = Math.max(0, (s[k] || 0) + n); };
+const pk = (L) => (L.length ? L[(Math.random() * L.length) | 0] : null);
+function taleCtx() {
+const up = (e) => e.name && !e.sleep && !e.away && !e.dying && !e.trek && e.carriedBy == null;
+const ss = socs.filter((s) => !s.barb && members(s).filter((e) => up(e) && e.age >= 14).length >= 2); if (!ss.length) return null;
+const s = pk(ss), all = members(s).filter(up), ad = all.filter((e) => e.age >= 14), used = new Set();
+const take = (L) => { const e = pk(L.filter((q) => !used.has(q.id))); if (e) used.add(e.id); return e; };
+return { s, all, one: () => take(ad), kid: () => take(all.filter((e) => e.age >= 4 && e.age < 14)), old: () => take(ad.filter((e) => e.age >= 58)),
+tr: (t) => take(ad.filter((e) => hasT(e, t))), pr: (p) => take(ad.filter((e) => e.prof === p)), lead: () => { const L = ent(s.leader); if (L && alive(L) && up(L)) { used.add(L.id); return L; } return null; } };
+}
+const TALES = [
+(c) => { const a = c.one(); if (!a) return null; emo(a, 'zzz'); return a.name + ' ' + g(a, 'храпел', 'храпела') + ' всю ночь так, что утром соседи спросили, не было ли грозы.'; },
+(c) => { const a = c.one(); if (!a) return null; emo(a, 'ask'); return a.name + ' полдня ' + g(a, 'искал', 'искала') + ' второй башмак. Башмак нашёлся на ноге.'; },
+(c) => { const a = c.one(), b = c.one(), j = c.one(); if (!j) return null; add(c.s, 'food', -1); cure(j, 6); emo(j, 'meat'); return a.name + ' и ' + b.name + ' поспорили, чья похлёбка вкуснее. Судья: ' + j.name + '. ' + g(j, 'Съел', 'съела') + ' обе миски и ничего не ' + g(j, 'сказал', 'сказала') + '.'; },
+(c) => { const k = c.kid(); if (!k) return null; know(2); emo(k, 'spark'); return g(k, 'Малыш ', 'Малышка ') + k.name + ' ' + g(k, 'разрисовал', 'разрисовала') + ' стену углём. Взрослые поворчали, но рисунок оставили: очень похоже на главу.'; },
+(c) => { const a = c.one(); if (!a) return null; add(c.s, 'food', 4); emo(a, 'meat'); return a.name + ' ' + g(a, 'нашёл', 'нашла') + ' поляну с ягодами и ' + g(a, 'принёс', 'принесла') + ' полную корзину. Почти полную: дорога была длинная.'; },
+(c) => { if ((c.s.food || 0) < 6) return null; const a = c.one(); if (!a) return null; add(c.s, 'food', -Math.min(5, Math.round(c.s.food / 6))); emo(a, 'angry'); return 'Мыши добрались до запасов. ' + a.name + ' ' + g(a, 'объявил', 'объявила') + ' им войну и теперь спит с палкой в обнимку.'; },
+(c) => { const a = c.one(); if (!a) return null; bruise(a, 6); add(c.s, 'wood', -1); emo(a, 'down'); return a.name + ' ' + g(a, 'вытащил', 'вытащила') + ' полено из самого низа поленницы. Поленница обиделась и рухнула. ' + a.name + ' ' + g(a, 'цел', 'цела') + ', но тоже обижен' + g(a, '', 'а') + '.'; },
+(c) => { const o = c.old(); if (!o) return null; know(3); emo(o, 'talk'); return o.name + ' весь вечер ' + g(o, 'рассказывал', 'рассказывала') + ', какой зелёной была трава в молодости. Дети уснули на третьей истории, а взрослые кое-что запомнили.'; },
+(c) => { const a = c.one(); if (!a) return null; emo(a, 'shake'); return a.name + ' ' + g(a, 'чихнул', 'чихнула') + ' так, что с крыши слетела ворона и до вечера не возвращалась.'; },
+(c) => { const a = c.one(), b = c.one(); if (!b) return null; bond(a, b, .5); emo(a, 'spark'); emo(b, 'angry'); return 'Устроили состязание, кто дальше бросит камень. Победа: ' + a.name + '. ' + b.name + ' требует переиграть, потому что «ветер был не тот».'; },
+(c) => { const a = c.pr('fisher') || c.one(); if (!a) return null; add(c.s, 'food', 1); emo(a, 'spark'); return a.name + ' ' + g(a, 'поймал', 'поймала') + ' рыбу вот такой длины. С каждым пересказом рыба становится длиннее, сейчас она уже с лодку.'; },
+(c) => { const a = c.one(), b = c.one(); if (!b) return null; bond(a, b, -.4); emo(a, 'cry'); return a.name + ' ' + g(a, 'попросил', 'попросила') + ' подстричь. Стригли: ' + b.name + '. Теперь ' + a.name + ' не снимает шапку даже дома.'; },
+(c) => { const k = c.kid(); if (!k) return null; know(3); emo(k, 'ask'); return g(k, 'Малыш ', 'Малышка ') + k.name + ' спросил' + g(k, '', 'а') + ', почему небо не падает. Взрослые думают до сих пор, а заодно придумали пару полезных вещей.'; },
+(c) => { const a = c.tr('brave') || c.one(); if (!a) return null; add(c.s, 'food', 3); bruise(a, 8); emo(a, 'shake'); return a.name + ' ' + g(a, 'полез', 'полезла') + ' за диким мёдом. Мёд добыт, лицо распухло, пчёлы довольны собой.'; },
+(c) => { if ((c.s.food || 0) < 3) return null; const a = c.one(); if (!a) return null; add(c.s, 'food', -2); cure(a, 10); emo(a, 'meat'); return 'Ночью ' + a.name + ' ' + g(a, 'ходил', 'ходила') + ' во сне и ' + g(a, 'дошёл', 'дошла') + ' до общего котла. Утром котёл был пуст, а ' + a.name + ' ничего не помнит, но очень ' + g(a, 'сыт', 'сыта') + '.'; },
+(c) => { const a = c.tr('lazy'); if (!a) return null; emo(a, 'zzz'); return a.name + ' так долго ' + g(a, 'отдыхал', 'отдыхала') + ' в тени, что тень ушла, а ' + a.name + ' остал' + g(a, 'ся', 'ась') + '.'; },
+(c) => { const a = c.tr('work'); if (!a || (c.s.wood || 0) < 2) return null; add(c.s, 'wood', -1); emo(a, 'spark'); return a.name + ' ' + g(a, 'сколотил', 'сколотила') + ' табурет, пока все обедали. Табурет кривой, но сидят на нём по очереди и с гордостью.'; },
+(c) => { const a = c.tr('jealous'); const m = a && ent(a.mate); if (!m || !alive(m)) return null; emo(a, 'angry'); emo(m, 'ask'); return a.name + ' ' + g(a, 'приревновал', 'приревновала') + ' ' + m.name + ' к пугалу на огороде. Пугало на всякий случай переодели.'; },
+(c) => { const a = c.tr('greedy'); if (!a) return null; emo(a, 'money'); return a.name + ' ' + g(a, 'нашёл', 'нашла') + ' блестящий камешек и никому его не показывает. Где он спрятан, знает уже вся деревня.'; },
+(c) => { const a = c.tr('caring'); if (!a) return null; for (const o of c.all) if (o !== a) bond(a, o, .3); emo(a, 'heart'); return a.name + ' ' + g(a, 'отдал', 'отдала') + ' свою порцию тому, кто был голоднее. Вечером соседи вернули вдвое и ещё пирог сверху.'; },
+(c) => { const a = c.tr('brave'); if (!a) return null; emo(a, 'spark'); return a.name + ' в одиночку ' + g(a, 'выгнал', 'выгнала') + ' из кладовой огромного жука. Жук ушёл медленно и с достоинством.'; },
+(c) => { const a = c.tr('timid'); if (!a) return null; emo(a, 'alert'); return a.name + ' ' + g(a, 'испугался', 'испугалась') + ' собственной тени и весь день ' + g(a, 'ходил', 'ходила') + ' так, чтобы солнце светило в лицо.'; },
+(c) => { const a = c.tr('curious'); if (!a) return null; bruise(a, 4); know(2); emo(a, 'ask'); return a.name + ' ' + g(a, 'попробовал', 'попробовала') + ' на вкус странный гриб и полдня ' + g(a, 'разговаривал', 'разговаривала') + ' с деревьями. Деревья молчали, но ' + a.name + ' уверяет, что одно подмигнуло.'; },
+(c) => { const a = c.tr('gloom'), k = c.kid(); if (!a || !k) return null; bond(a, k, 1); emo(a, 'heart'); return a.name + ' весь день ' + g(a, 'ворчал', 'ворчала') + ', пока ' + g(k, 'малыш ', 'малышка ') + k.name + ' не ' + g(k, 'показал', 'показала') + ' жука, похожего на главу. Ворчать дальше стало неловко.'; },
+(c) => { const a = c.tr('cheer'), b = c.one(); if (!a || !b) return null; for (const o of c.all) emo(o, 'heart', 90); return a.name + ' ' + g(a, 'рассказал', 'рассказала') + ' шутку, и смеялась вся деревня. Через час дошло и до ' + (b.fem ? 'неё' : 'него') + ': ' + b.name + ' смеётся до сих пор.'; },
+(c) => { const a = c.tr('romantic'); if (!a) return null; emo(a, 'heart'); return a.name + ' весь вечер ' + g(a, 'смотрел', 'смотрела') + ' на звёзды и ' + g(a, 'вздыхал', 'вздыхала') + '. Звёзды пока не ответили.'; },
+(c) => { const k = c.kid(); if (!k) return null; emo(k, 'spark'); return g(k, 'Малыш ', 'Малышка ') + k.name + ' пропал' + g(k, '', 'а') + ' на полдня. ' + g(k, 'Нашёлся', 'Нашлась') + ' на верхушке дерева: «Смотрел' + g(k, '', 'а') + ', где кончается мир». Мир кончается за холмом.'; },
+(c) => { const d = typeof Fauna !== 'undefined' && Fauna.list.find((q) => q.k === 'dog' && !q.dead && c.all.some((e) => Math.abs(e.x - q.x) < 60)); const a = c.one(); if (!d || !a || (c.s.food || 0) < 1) return null; add(c.s, 'food', -1); emo(a, 'angry'); return 'Пёс утащил обед. ' + a.name + ' ' + g(a, 'гонялся', 'гонялась') + ' за ним через всю деревню, а пёс решил, что это лучшая игра на свете.'; },
+(c) => { if (eraI() < 1) return null; const a = c.one(); if (!a) return null; emo(a, 'ask'); return a.name + ': ветер унёс сохнущую рубаху. Её видели над лесом, она выглядела счастливой.'; },
+(c) => { const a = c.pr('builder') || c.pr('mason'); if (!a) return null; emo(a, 'ask'); return a.name + ' ' + g(a, 'достроил', 'достроила') + ' стену и, кажется, ' + g(a, 'замуровал', 'замуровала') + ' в ней свой молоток. Стену решили не трогать: она теперь с характером.'; },
+(c) => { const d = c.pr('doctor'), a = c.one(); if (!d || !a) return null; cure(a, 8); bond(a, d, .6); emo(a, 'cry'); return d.name + ' ' + g(d, 'вытащил', 'вытащила') + ' занозу. ' + a.name + ' ' + g(a, 'кричал', 'кричала') + ' так, будто это было копьё, а потом ' + g(a, 'принёс', 'принесла') + ' лекарю гостинец.'; },
+(c) => { if (eraI() < 1) return null; const a = c.pr('farmer') || c.one(); if (!a) return null; add(c.s, 'food', 3); emo(a, 'spark'); return a.name + ' ' + g(a, 'вырастил', 'вырастила') + ' репу размером с голову. Её носили показывать по всем домам, а потом съели всей деревней.'; },
+(c) => { const a = c.one(); if (!a) return null; emo(a, 'down'); return a.name + ' весь день ' + g(a, 'выслеживал', 'выслеживала') + ' зайца. Заяц весь день выслеживал охотника. Разошлись ничьей.'; },
+(c) => { const a = c.one(); if (!a) return null; add(c.s, 'stone', 1); know(2); emo(a, 'spark'); return a.name + ' ' + g(a, 'откопал', 'откопала') + ' в земле старый кремнёвый нож. Нож лучше нового, и никто не знает, чей он.'; },
+(c) => { const a = c.one(); if (!a) return null; for (const o of c.all) if (o !== a) emo(o, 'alert', 100); emo(a, 'talk'); return 'У костра ' + a.name + ' ' + g(a, 'рассказал', 'рассказала') + ' страшную историю про Безголового Барсука. Ночью никто не спал, а утром все делали вид, что выспались.'; },
+(c) => { const o = socs.find((q) => q !== c.s && !q.barb && members(q).length); if (!o) return null; return '«' + c.s.name + '» и «' + o.name + '» поспорили, чей это куст малины. Пока спорили, малину съели птицы. Мир восстановлен: спорить больше не о чем.'; },
+(c) => { const k = c.kid(); if (!k) return null; const w = pk(['тюпка', 'бракозябра', 'шмуль', 'кукарямба', 'пыхтелка', 'жмяк', 'фуфлик']); know(1); emo(k, 'talk'); return g(k, 'Малыш ', 'Малышка ') + k.name + ' ' + g(k, 'придумал', 'придумала') + ' слово «' + w + '». Теперь так говорит вся деревня, хотя никто не знает, что оно значит.'; },
+(c) => { const L = c.lead(); if (!L) return null; emo(L, 'down'); return 'Глава ' + L.name + ' ' + g(L, 'споткнулся', 'споткнулась') + ' прямо на собрании. Решили, что это знак, и собрание перенесли на завтра.'; },
+(c) => { const a = c.tr('cheer') || c.one(); if (!a || (c.s.food || 0) < 2) return null; add(c.s, 'food', -1); for (const o of c.all) { emo(o, 'heart', 120); cure(o, 3); } return a.name + ' ' + g(a, 'объявил', 'объявила') + ' сегодня Днём Хорошего Настроения. Работали мало, смеялись много, и все отлично выспались.'; },
+(c) => { const a = c.one(); if (!a) return null; add(c.s, 'food', 2); emo(a, 'spark'); return 'Над деревней встала двойная радуга. ' + a.name + ' ' + g(a, 'пытался', 'пыталась') + ' дойти до её края. Не ' + g(a, 'дошёл', 'дошла') + ', зато ' + g(a, 'набрал', 'набрала') + ' грибов.'; },
+(c) => { const a = c.one(), b = c.one(); if (!b || (c.s.food || 0) < 3) return null; add(c.s, 'food', -2); emo(a, 'meat'); bond(a, b, .4); return a.name + ' ' + g(a, 'поспорил', 'поспорила') + ', что съест десять лепёшек. Свидетель спора: ' + b.name + '. Съедено семь, но вид у ' + (a.fem ? 'неё' : 'него') + ' победный.'; },
+(c) => { const a = c.one(); if (!a) return null; emo(a, 'talk'); return a.name + ' весь день ' + g(a, 'разговаривал', 'разговаривала') + ' с эхом в пещере. Говорит, лучший собеседник: ни разу не перебило и со всем согласилось.'; },
+(c) => { const a = c.one(), b = c.one(); if (!b) return null; bond(a, b, 1); emo(a, 'heart'); emo(b, 'heart'); return a.name + ' и ' + b.name + ' вместе тащили бревно и застряли в дверях. Пока выбирались, стали лучшими друзьями.'; },
+(c) => { const a = c.pr('lumber') || c.one(); if (!a) return null; add(c.s, 'wood', 3); emo(a, 'spark'); return a.name + ' ' + g(a, 'нашёл', 'нашла') + ' в лесу сухое дерево, поваленное бурей. Дров хватит надолго, а ещё там жила сова, и она очень недовольна.'; },
+(c) => { const a = c.one(); if (!a) return null; bruise(a, 3); emo(a, 'shake'); return a.name + ' ' + g(a, 'наступил', 'наступила') + ' на грабли. Потом ещё раз, «чтобы проверить». Грабли работают.'; },
+(c) => { const a = c.old(), k = c.kid(); if (!a || !k) return null; bond(a, k, 1); know(2); emo(a, 'heart'); emo(k, 'spark'); return a.name + ' ' + g(a, 'научил', 'научила') + ' ребёнка свистеть в травинку. Теперь ' + k.name + ' свистит с утра до ночи, а ' + a.name + ' делает вид, что ни при чём.'; },
+(c) => { const a = c.pr('scholar') || c.tr('curious'); if (!a) return null; know(4); emo(a, 'spark'); return a.name + ' всю ночь ' + g(a, 'считал', 'считала') + ' звёзды. Сбил' + g(a, 'ся', 'ась') + ' на тысяче, начал' + g(a, '', 'а') + ' заново и под утро ' + g(a, 'понял', 'поняла') + ', как по ним искать дорогу.'; },
+(c) => { const a = c.one(); if (!a || (c.s.stone || 0) < 1) return null; emo(a, 'angry'); return a.name + ' ' + g(a, 'уронил', 'уронила') + ' камень себе на ногу и ' + g(a, 'придумал', 'придумала') + ' три новых слова. Дети запомнили все три.'; },
+(c) => { const a = c.one(), b = c.one(); if (!b) return null; emo(a, 'ask'); emo(b, 'ask'); return a.name + ' и ' + b.name + ' весь день искали друг друга по деревне, ходя по одному и тому же кругу в разные стороны.'; },
+(c) => { if (!(typeof Sky !== 'undefined' && Sky.Y && Sky.Y.season === 3)) return null; const a = c.one(); if (!a) return null; emo(a, 'spark'); return a.name + ' ' + g(a, 'слепил', 'слепила') + ' снеговика, похожего на главу. Сходство заметили все, кроме самого главы.'; },
+(c) => { if (!(typeof Sky !== 'undefined' && Sky.Y && Sky.Y.season === 1)) return null; const a = c.one(); if (!a) return null; cure(a, 6); emo(a, 'heart'); return 'Жара. ' + a.name + ' весь день ' + g(a, 'просидел', 'просидела') + ' в ручье и ' + g(a, 'вышел', 'вышла') + ' только к ужину, сморщенн' + g(a, 'ый', 'ая') + ' и счастлив' + g(a, 'ый', 'ая') + '.'; },
+];
+function taleStep() {
+if (!story.tale) { story.tale = S.frame + dayF() * (.35 + Math.random() * .3); return; }
+if (S.frame < story.tale) return;
+story.tale = S.frame + dayF() * (.5 + Math.random() * .6);
+const c = taleCtx(); if (!c) return;
+const tl = story.tl || (story.tl = []);
+for (let n = 0; n < 8; n++) {
+const i = (Math.random() * TALES.length) | 0; if (tl.includes(i)) continue;
+let t = null; try { t = TALES[i](c); } catch (er) { t = null; }
+if (!t) continue;
+tl.push(i); if (tl.length > 14) tl.shift();
+const who = c.all.find((e) => t.indexOf(e.name) >= 0);
+note(t, c.s, true, who ? { id: who.id } : null); return;
+}
+}
 function storyStep() {
 if (S.drought && typeof Sky !== 'undefined' && Sky.day >= S.drought) { S.drought = 0; note('Засуха кончилась', null, true); }
 if (S.drought && S.weather > 0) S.weather = 0;
 if (!socs.some((s) => !s.barb && members(s).length)) return;
 if (S.frame % 600 === 30) records();
+taleStep();
 if (!story.next) { story.next = S.frame + dayF() * .8; return; }
 if (S.frame < story.next) return;
 const pool = Object.entries(EVENTS).filter(([, ev]) => (!story.bad || ev.good) && ev.w() > 0); let tot = 0; for (const [, ev] of pool) tot += ev.w();
@@ -7397,7 +7509,7 @@ function merge(a, b, ma, mb) { const big = ma.length >= mb.length ? a : b; merge
 function mergeInto(small, big, coup) {
 for (const e of S.ents) if (e.soc === small.id) e.soc = big.id;
 for (const h of Houses.list) if (h.soc === small.id) { h.soc = big.id; h.ver++; }
-if (typeof Works !== 'undefined') for (const L of [Works.mines, Works.docks, Works.rods, Works.gardens]) for (const o of L) if (o.soc === small.id) o.soc = big.id;
+if (typeof Works !== 'undefined') for (const L of [Works.mines, Works.docks, Works.bridges, Works.rods, Works.gardens]) for (const o of L) if (o.soc === small.id) o.soc = big.id;
 for (const k of ['bank', 'wood', 'stone', 'food', 'water']) big[k] = (big[k] || 0) + (small[k] || 0);
 big.dev = big.dev || small.dev;
 socs.splice(socs.indexOf(small), 1);
@@ -7873,6 +7985,52 @@ for (let q = 0; q < n && o.placed < o.len; q++) { const x = deckX(o, o.placed), 
 if (o.placed >= o.len && !o.done) { o.done = true; }
 ver++; return o.done;
 }
+const bridges = [], pits = [];
+const surfAt = (x, y0) => { for (let y = Math.max(2, y0); y < Math.min(S.H - 1, y0 + 48); y++) { const i = y * S.W + x, t = S.A.type[i]; if (t === E.AIR || KIND[t] === K.GAS || isPlantCell(i)) continue; return y; } return S.H; };
+const plankX = (o, k) => o.dir > 0 ? o.xL + 1 + k : o.xR - 1 - k;
+const bridgeStand = (o) => plankX(o, o.placed) - o.dir + .5;
+function fell(e, x, top, fh) {
+if (!S || fh < 4 || fh > 40 || e.soc == null || typeof Town === 'undefined') return;
+const sc = Town.byId(e.soc); if (!sc || sc.barb) return;
+const W = S.W, rim = top + 1; let xL = -1, xR = -1, gL = 0, gR = 0;
+for (let k = 0; k <= 16 && xL < 0; k++) { const xx = x - k; if (xx < 4) return; const g = surfAt(xx, rim - 4); if (g <= rim + 3) { xL = xx; gL = g; } }
+for (let k = 0; k <= 16 && xR < 0; k++) { const xx = x + k; if (xx > W - 5) return; const g = surfAt(xx, rim - 4); if (g <= rim + 3) { xR = xx; gR = g; } }
+if (xL < 0 || xR < 0) return;
+const w = xR - xL - 1, y = Math.max(gL, gR); if (w < 2 || w > 14 || Math.abs(gL - gR) > 3) return;
+let deep = 0;
+for (let xx = xL + 1; xx < xR; xx++) {
+deep = Math.max(deep, surfAt(xx, Math.min(gL, gR)) - y);
+for (let yy = y - 4; yy <= y + 3; yy++) { const t = S.A.type[yy * W + xx]; if (t === E.LAVA || t === E.FIRE || (yy < y && solid(yy * W + xx))) return; }
+}
+if (deep < 4) return;
+const mid = (xL + xR) / 2;
+if (bridges.some((o) => o.xR >= xL - 3 && o.xL <= xR + 3) || mines.some((m) => Math.abs(m.x0 - mid) < 14) || lifts.some((l) => Math.abs(l.x - mid) < 10)) return;
+if ((S.graves || []).some((g) => Math.abs(g.x - mid) < 10) || (typeof Houses !== 'undefined' && Houses.list.some((b) => xR >= b.x0 - 2 && xL <= b.x0 + b.w + 2))) return;
+let p = pits.find((q) => Math.abs(q.xL - xL) <= 2 && Math.abs(q.xR - xR) <= 2);
+if (!p) { p = { xL, xR, who: [] }; pits.push(p); if (pits.length > 24) pits.shift(); }
+if (!p.who.includes(e.name)) p.who.push(e.name); p.n = (p.n || 0) + 1;
+if (typeof Life !== 'undefined' && Life.plog) Life.plog(e, (e.fem ? 'Свалилась' : 'Свалился') + ' в яму' + (p.n > 1 ? ' — в ту же самую, ' + (p.n === 2 ? 'второй' : 'уже не первый') + ' раз' : ''));
+if (p.n < 2) return;
+pits.splice(pits.indexOf(p), 1);
+const c = Town.center(sc), o = { id: nextId++, soc: sc.id, xL, xR, y, dir: c == null || c <= mid ? 1 : -1, len: w, placed: 0, done: false, who: p.who.slice(0, 4) };
+bridges.push(o); ver++;
+const names = o.who.join(' и ');
+Town.note('«' + sc.name + '» строит мостик через яму: ' + (o.who.length > 1 ? 'туда уже падали ' + names : names + ' ' + (e.fem ? 'свалилась' : 'свалился') + ' туда дважды'), sc, true, { x: Math.round(mid), y });
+}
+function buildBridge(o) {
+const x = plankX(o, o.placed), i = o.y * S.W + x;
+if (!solid(i)) { S.put(i, E.WOOD); S.A.aux[i] = 0; }
+o.placed++; if (o.placed >= o.len) o.done = true; ver++; return o.done;
+}
+function bridgesStep() {
+for (let k = bridges.length - 1; k >= 0; k--) {
+const o = bridges[k], own = typeof Town !== 'undefined' && Town.byId(o.soc);
+if (!o.done && !own) { bridges.splice(k, 1); ver++; continue; }
+if (!o.placed && surfAt(o.dir > 0 ? o.xL : o.xR, o.y - 3) > o.y + 2) { bridges.splice(k, 1); ver++; continue; }
+if (!o.placed) continue; let ok = 0; for (let q = 0; q < o.placed; q++) if (S.A.type[o.y * S.W + plankX(o, q)] === E.WOOD) ok++;
+if (ok < o.placed * .4) { bridges.splice(k, 1); ver++; }
+}
+}
 const isPlantCell = (i) => { const t = S.A.type[i]; return t === E.LEAF || t === E.LITTER || t === E.SEED || t === E.CONE || t === E.FSEED || t === E.SPROUT || t === E.SNOW || (t === E.WOOD && S.A.aux[i] !== 0); };
 function groundOf(x, y0) {
 for (let y = Math.max(4, y0 - 12); y < Math.min(S.H - 1, y0 + 16); y++) { const i = y * S.W + x, t = S.A.type[i]; if (t === E.AIR || KIND[t] === K.GAS || isPlantCell(i)) continue; return solid(i) ? y : -1; }
@@ -7960,6 +8118,7 @@ if (S.frame % 60) return;
 gardensStep();
 for (let k = rods.length - 1; k >= 0; k--) { const r = rods[k]; if (S.A.type[(r.g - ROD_H) * S.W + r.x] !== E.METAL && S.A.type[(r.g - ROD_H + 1) * S.W + r.x] !== E.METAL) { const side = Math.random() < .5 ? -1 : 1; for (let y = r.g - 1; y >= r.g - ROD_H; y--) { const i = y * S.W + r.x; if (S.A.type[i] === E.METAL && S.launch) S.launch(i, side * (.1 + (r.g - y) * .05), -.1); } rods.splice(k, 1); ver++; } }
 minesStep(); gravesStep();
+if (S.frame % 30 === 0) bridgesStep();
 for (let k = docks.length - 1; k >= 0; k--) { const o = docks[k]; if (!o.placed) continue; let ok = 0; for (let q = 0; q < o.placed; q++) if (S.A.type[o.y * S.W + deckX(o, q)] === E.WOOD) ok++; if (ok < o.placed * .4) { docks.splice(k, 1); ver++; } }
 }
 const gardens = [];
@@ -8113,7 +8272,7 @@ let best = null, bd = 150;
 for (const o of docks) { if (!o.done) continue; const k = (Math.random() * 4) | 0, x = deckX(o, o.len - 2 - k), d = Math.abs(x - e.x); if (d < bd) { bd = d; best = { x: x + .5, wx: deckX(o, o.len + 2), dock: o, edge: k === 0 }; } }
 return best;
 }
-function clear() { chests.length = 0; lifts.length = 0; mines.length = 0; docks.length = 0; rods.length = 0; gardens.length = 0; birds.length = 0; arrows.length = 0; ver++; }
+function clear() { chests.length = 0; lifts.length = 0; mines.length = 0; docks.length = 0; bridges.length = 0; pits.length = 0; rods.length = 0; gardens.length = 0; birds.length = 0; arrows.length = 0; ver++; }
 const draw1 = (c, k, x, y, flip) => { const im = img(k); if (!im || !im.complete || !im.width) return null; if (flip) { c.save(); c.translate(Math.round(x) + im.width, Math.round(y)); c.scale(-1, 1); c.drawImage(im, 0, 0); c.restore(); } else c.drawImage(im, Math.round(x), Math.round(y)); return im; };
 function drawBg(c, T) {
 drawGraves(c);
@@ -8232,13 +8391,34 @@ c.fillStyle = '#c8a46a'; for (let k = 1; k < 12; k++) { const t = k / 12; c.fill
 draw1(c, 'buoy', bx - (by.width >> 1), bt);
 }
 }
+for (const o of bridges) {
+if (!o.placed) continue;
+{ const L = lightAt ? lightAt(Math.round((o.xL + o.xR) / 2), o.y - 2) : amb, v = L ? Math.max(.25, Math.min(1.1, (L[0] + L[1] + L[2]) / 3)) : 1; c.filter = v < .97 || v > 1.03 ? 'brightness(' + v.toFixed(2) + ')' : 'none'; }
+const yd = o.y * 2;
+for (let q = 0; q < o.placed; q++) {
+const x = plankX(o, q); if (S.A.type[o.y * S.W + x] !== E.WOOD) continue;
+for (let s = 0; s < 2; s++) { const px = x * 2 + s, seam = ((px + o.id) % 4) === 0;
+c.fillStyle = '#2a170e'; c.fillRect(px, yd - 2, 1, 1); c.fillRect(px, yd + 2, 1, 1);
+c.fillStyle = seam ? '#5a3820' : '#d8a868'; c.fillRect(px, yd - 1, 1, 1);
+c.fillStyle = seam ? '#4a2c18' : (px & 1 ? '#a8743e' : '#b07c44'); c.fillRect(px, yd, 1, 1);
+c.fillStyle = '#6a4224'; c.fillRect(px, yd + 1, 1, 1); }
+}
+if (!o.done) continue;
+const xa = o.xL * 2 + 1, xb = o.xR * 2, top = yd - 11, span = xb - xa;
+for (const x of [xa, xb]) { c.fillStyle = '#2a170e'; c.fillRect(x - 1, top - 1, 3, yd - top + 1); c.fillStyle = '#8a5a32'; c.fillRect(x, top, 1, yd - top - 1); c.fillStyle = '#c8a46a'; c.fillRect(x - 1, top - 1, 3, 1); }
+const sag = Math.min(5, 1 + span / 10);
+c.fillStyle = '#c8a46a';
+for (let x = xa + 1; x < xb; x++) { const t = (x - xa) / span, d = Math.sin(t * Math.PI); c.fillRect(x, top + 1 + Math.round(d * sag), 1, 1); c.fillRect(x, top + 6 + Math.round(d * sag * .6), 1, 1); }
+c.fillStyle = '#8a6a3e'; for (let x = xa + 6; x < xb - 3; x += 6) { const t = (x - xa) / span, d = Math.sin(t * Math.PI); for (let y = top + 2 + Math.round(d * sag); y < yd - 2; y++) c.fillRect(x, y, 1, 1); }
+c.fillStyle = '#4a2c18'; for (let k = 0; k < 7; k++) { c.fillRect(xa + 1 + k, yd + 3 + k, 1, 1); c.fillRect(xb - 1 - k, yd + 3 + k, 1, 1); }
+}
 { const br2 = amb ? (amb[0] + amb[1] + amb[2]) / 3 : 1; c.filter = br2 < .97 ? 'brightness(' + br2.toFixed(2) + ')' : 'none'; }
 c.filter = 'none';
 }
 function lights(fn, night) { for (const r of rods) if (r.hit > 0) fn(r.x, r.g - ROD_H, 1.6 * r.hit / 30, 1.5 * r.hit / 30, 1 * r.hit / 30); if (night < .05) return; for (const m of mines) m.steps.forEach(([x, y], k) => { if (k % 7 === 5) fn(x, y - 10, .8 * night, .6 * night, .3 * night); }); for (const m of mines) fn(m.x0 + m.dir * 3, m.g - 10, .6 * night, .45 * night, .2 * night); }
-function exportState() { return { mines, docks, rods, gardens, lifts, chests, nextId, birdId }; }
-function importState(d) { for (const [L, k] of [[mines, 'mines'], [docks, 'docks'], [rods, 'rods'], [gardens, 'gardens'], [lifts, 'lifts'], [chests, 'chests']]) { L.length = 0; for (const o of d[k] || []) L.push(o); } birds.length = 0; arrows.length = 0; nextId = d.nextId || 1; birdId = d.birdId || 1; ver++; graveSig = ''; }
-return { scar, scarNear, blastLifts: (cx, cy, R) => { for (const l of lifts.slice()) for (const [x, y] of [[l.x, l.y], [l.x2, l.y2]]) if (Math.hypot(x - cx, y - 6 - cy) < R + 4) { breakLift(l, 'взрыв'); break; } }, chests, chestFor, openChest, lifts, newLift, liftById, removeLift, useLift, touch: () => { ver++; }, beamsLeft, takeBeam, removeMine, gateX, aim, exportState, importState, gardens, gardenJob, bedOf, bedDo, CROP_RU, birds, birdNear, birdById, takeBird, shoot, mines, docks, rods, benches, benchNear, rodSite, buildRod, rodFor, mineNear, newMine, addStep, findShore, newDock, buildDock, fishSpot, shootAt, step, clear, drawBg, drawFg, lights, get ver() { return ver; } };
+function exportState() { return { mines, docks, bridges, rods, gardens, lifts, chests, nextId, birdId }; }
+function importState(d) { for (const [L, k] of [[mines, 'mines'], [docks, 'docks'], [bridges, 'bridges'], [rods, 'rods'], [gardens, 'gardens'], [lifts, 'lifts'], [chests, 'chests']]) { L.length = 0; for (const o of d[k] || []) L.push(o); } birds.length = 0; arrows.length = 0; nextId = d.nextId || 1; birdId = d.birdId || 1; ver++; graveSig = ''; }
+return { scar, scarNear, blastLifts: (cx, cy, R) => { for (const l of lifts.slice()) for (const [x, y] of [[l.x, l.y], [l.x2, l.y2]]) if (Math.hypot(x - cx, y - 6 - cy) < R + 4) { breakLift(l, 'взрыв'); break; } }, chests, chestFor, openChest, lifts, newLift, liftById, removeLift, useLift, touch: () => { ver++; }, beamsLeft, takeBeam, removeMine, gateX, aim, exportState, importState, gardens, gardenJob, bedOf, bedDo, CROP_RU, birds, birdNear, birdById, takeBird, shoot, mines, docks, rods, benches, benchNear, rodSite, buildRod, rodFor, mineNear, newMine, addStep, findShore, newDock, buildDock, bridges, fell, buildBridge, bridgeStand, fishSpot, shootAt, step, clear, drawBg, drawFg, lights, get ver() { return ver; } };
 })();
 </script>
 <script>
@@ -9947,7 +10127,7 @@ const liquid = (x, y) => { const t = typ(x, y); return t !== E.WALL && KIND[t] =
 const setOf = (a) => a.baby ? FRB[a.k] : FR[a.k], scl = (a) => a.baby && KINDS[a.k].sc > 1 ? 1 : KINDS[a.k].sc;
 const dims = (a) => { const f = setOf(a), sc = scl(a); return f ? { bh: Math.ceil(f.h * sc / 2), bw: Math.max(2, Math.ceil(f.w * sc / 2)) } : { bh: 5, bw: 4 }; };
 function bodyFree(a, x, y) { const { bh } = dims(a); const cx = Math.floor(x); for (let k = 0; k < bh; k++) if (hard(cx, y - k)) return false; return true; }
-function grounded(a) { const { bw } = dims(a), y = Math.round(a.y) + 1, x = a.x; return floor(a, Math.floor(x), y) || floor(a, Math.floor(x - bw / 3), y) || floor(a, Math.floor(x + bw / 3), y); }
+function grounded(a) { const { bw } = dims(a), y = Math.round(a.y) + 1, x = a.x; return floor(a, Math.floor(x), y) || floor(a, Math.floor(x - bw / 2), y) || floor(a, Math.floor(x + bw / 2), y); }
 const night = () => { const t = typeof Sky !== 'undefined' ? Sky.time : .4; return t > .85 || t < .2; };
 function danger(a, R) {
 const cx = Math.floor(a.x), cy = Math.round(a.y); let sx = 0;
@@ -9984,7 +10164,7 @@ const byId = (id) => list.find((a) => a.id === id) || null;
 const alivePerson = (o) => o && !o.dying && !o.dead && !o.z && o.name;
 function scare(a, R) {
 let best = null, bd = 1e9;
-for (const p of S.ents) { if (p.dying || p.room || (p.carriedBy != null)) continue; const sneak = p.task === 'hunt' && p.phase === 'go' && p.prey === a.id, k = sneak ? .45 : p.fear > 0 || p.task === 'tag' ? 1.4 : 1;
+for (const p of S.ents) { if (p.dying || p.room || (p.carriedBy != null) || (p.task === 'pet' && p.petA === a.id)) continue; const sneak = p.task === 'hunt' && p.phase === 'go' && p.prey === a.id, k = sneak ? .45 : p.fear > 0 || p.task === 'tag' ? 1.4 : 1;
 const d = Math.abs(p.x - a.x); if (d < R * k && Math.abs(p.y - a.y) < 14 && d < bd) { bd = d; best = p; } }
 return best;
 }
@@ -10001,10 +10181,14 @@ const K = KINDS[a.k], r = rf(), sleepy = K.night ? !night() : night();
 if (sleepy) { a.st = 'sleep'; a.t = 400 + (rf() * 400 | 0); return; }
 if (a.baby && a.mom != null && byId(a.mom) && !byId(a.mom).dead && r < .75) { a.st = 'tail'; a.t = 200 + (rf() * 200 | 0); return; }
 if (K.mv === 'fly' && r < .25) { a.st = 'fly'; pickSky(a); a.vy = -.6; return; }
-if (K.follow && r < .45) { const p = S.ents.find((e) => !e.dying && !e.z && e.name && Math.abs(e.x - a.x) < 70 && Math.abs(e.y - a.y) < 20); if (p) { a.st = 'follow'; a.who = p.id; a.t = 300 + (rf() * 300 | 0); return; } }
+if (K.follow && r < (a.owner != null ? .7 : .45)) {
+const near = (e) => alivePerson(e) && !e.room && Math.abs(e.x - a.x) < 120 && Math.abs(e.y - a.y) < 30;
+const p = S.ents.find((e) => e.id === a.owner && near(e)) || S.ents.find((e) => near(e) && Math.abs(e.x - a.x) < 70 && Math.abs(e.y - a.y) < 20);
+if (p) { a.st = 'follow'; a.who = p.id; a.rest = false; a.t = 400 + (rf() * 400 | 0); return; }
+}
 if (K.peck && r < .55) { a.st = 'peck'; a.t = 60 + (rf() * 90 | 0); return; }
 if (r < (K.lazy ? .5 : .3)) { a.st = rf() < .5 ? 'sit' : 'idle'; a.t = 120 + (rf() * (K.lazy ? 500 : 240) | 0); if (rf() < .4) a.dir = -a.dir; return; }
-a.st = K.mv === 'hop' ? 'hop' : 'walk'; a.dir = rf() < .5 ? -1 : 1; a.t = 90 + (rf() * 240 | 0);
+a.st = K.mv === 'hop' ? 'hop' : 'walk'; a.dir = a.scF != null && S.frame - a.scF < 900 ? (sgn(a.x - a.scX) || 1) : rf() < .5 ? -1 : 1; a.t = 90 + (rf() * 240 | 0);
 }
 function stepOne(a) {
 if (S.frame % 30 === a.seed % 30 && leaving(a)) return;
@@ -10042,22 +10226,37 @@ if (a.vx) { const nx = a.x + a.vx; if (bodyFree(a, Math.floor(nx + sgn(a.vx) * d
 let y = Math.round(a.y); const y2 = Math.round(ny); while (y < y2 && !floor(a, cx, y + 1) && !liquid(cx, y + 1)) y++;
 a.y = y < y2 ? y : ny; return;
 }
-if (a.air) { a.air = false; const h = Math.round(a.y) - a.fall; a.vy = 0; a.vx = 0; a.land = 8; if (h > (K.mv === 'hop' ? 30 : 24) && !a.soft) return die(a, 'fall'); a.soft = 0; }
+if (a.air) { a.air = false; const h = Math.round(a.y) - a.fall; a.vy = 0; a.vx = 0; a.land = K.mv === 'hop' || h >= 3 ? 8 : 0; if (h > (K.mv === 'hop' ? 30 : 24) && !a.soft) return die(a, 'fall'); a.soft = 0; }
 a.y = Math.round(a.y);
 if (S.frame % 15 === a.seed % 15) { const d = danger(a, K.shy ? 14 : 10); if (d) { a.flee = 90; a.dir = d; if (a.st === 'sleep' || a.st === 'sit') a.st = K.mv === 'hop' ? 'hop' : 'walk'; if (K.mv === 'fly') { a.st = 'fly'; pickSky(a); a.vy = -1; return; } } }
 if (K.fd && !K.beast && S.frame % 12 === a.seed % 12 && !(a.flee > 0)) { const p = scare(a, K.fd * (a.baby ? 1.3 : 1)); if (p) {
 if (K.hide) { a.st = 'sit'; a.t = 150; }
-else { a.flee = 100; a.dir = sgn(a.x - p.x) || 1; if (a.st !== 'walk' && a.st !== 'hop') a.st = K.mv === 'hop' ? 'hop' : 'walk'; if (K.mv === 'fly') { a.st = 'fly'; pickSky(a); a.vy = -1; return; } } } }
+else { a.flee = 100; a.dir = sgn(a.x - p.x) || 1; a.scX = p.x; a.scF = S.frame; if (a.st !== 'walk' && a.st !== 'hop') a.st = K.mv === 'hop' ? 'hop' : 'walk'; if (K.mv === 'fly') { a.st = 'fly'; pickSky(a); a.vy = -1; return; } } } }
 if (a.flee > 0) a.flee--; if (a.hurtT > 0) a.hurtT--; if (a.bite > 0) a.bite--;
 if (a.hp < hpOf(a)) a.hp = Math.min(hpOf(a), a.hp + .004);
 if (a.baby && --a.baby <= 0) a.baby = 0;
+if (a.petT > 0) a.petT--;
+if (K.follow && !a.baby && S.frame % 20 === a.seed % 20) {
+const b = list.find((o) => !o.dead && KINDS[o.k].beast && Math.abs(o.x - a.x) < 45 && Math.abs(o.y - a.y) < 20);
+if (b) { if (!(a.bark > 0) && typeof Life !== 'undefined') for (const p of S.ents) if (alivePerson(p) && Math.abs(p.x - a.x) < 40 && Math.abs(p.y - a.y) < 20) Life.emote(p, 'alert', 70); a.bark = 50; a.dir = sgn(b.x - a.x) || a.dir; if (a.st !== 'follow') { a.st = 'idle'; a.t = 50; } }
+}
+if (a.bark > 0 && --a.bark % 12 === 0) a.bite = 5;
 if (K.beast && beastStep(a, K)) return;
 if (--a.t <= 0 && !(a.flee > 0)) choose(a);
 if (a.land > 0) { a.land--; return; }
 switch (a.st) {
 case 'walk': case 'follow': {
-if (a.st === 'follow') { const p = S.ents.find((e) => e.id === a.who && !e.dying); if (!p) { a.t = 0; break; } if (Math.abs(p.x - a.x) < 6) { a.dir = sgn(p.x - a.x) || a.dir; a.ft = 0; break; } a.dir = sgn(p.x - a.x); }
-walk(a, K.sp * (a.flee > 0 ? 2.2 : 1), 2); break;
+let sp = K.sp * (a.flee > 0 ? 2.2 : 1);
+if (a.st === 'follow') {
+const p = S.ents.find((e) => e.id === a.who && !e.dying); if (!p) { a.t = 0; break; }
+const dx = p.x - (p.dir || 1) * 3 - a.x;
+if (a.rest) {
+if (Math.abs(dx) > 9) { a.rest = false; a.restT = 0; }
+else { a.restT = (a.restT || 0) + 1; a.ft = 0; a.spd = 0; const fd = sgn(p.x - a.x); if (Math.abs(p.x - a.x) > 2.5 && fd !== a.dir && S.frame - (a.turnF || -999) > 40) { a.dir = fd; a.turnF = S.frame; } break; }
+} else if (Math.abs(dx) < 1.5) { a.rest = true; a.restT = 0; a.ft = 0; a.spd = 0; break; }
+a.dir = sgn(dx) || a.dir; if (Math.abs(dx) > 24) sp *= 1.7;
+}
+walk(a, sp, 2); break;
 }
 case 'hop': {
 if (a.hopT == null || a.hopT <= 0) a.hopT = 20 + (rf() * 30 | 0);
@@ -10067,10 +10266,10 @@ break;
 }
 case 'tail': {
 const m = byId(a.mom); if (!m || m.dead) { a.st = 'idle'; a.t = 60; break; }
-if (Math.abs(m.x - a.x) > 4) { a.dir = sgn(m.x - a.x); walk(a, Math.max(K.sp, .12) * (m.flee > 0 ? 2.2 : 1.1), 2); a.ft = 1; } else a.ft = 0;
+const far = Math.abs(m.x - a.x); if (a.rest ? far > 7 : far > 2.5) { a.rest = false; a.dir = sgn(m.x - a.x); walk(a, Math.max(K.sp, .12) * (m.flee > 0 ? 2.2 : 1.1), 2); a.ft = 1; } else { a.rest = true; a.ft = 0; a.spd = 0; }
 break;
 }
-case 'idle': if (rf() < .006) a.dir = -a.dir; break;
+case 'idle': if (rf() < .0025 && S.frame - (a.turnF || -999) > 120) { a.dir = -a.dir; a.turnF = S.frame; } break;
 }
 }
 function findMeal(a) {
@@ -10151,13 +10350,19 @@ const a = ad[(rf() * ad.length) | 0], b = ad.find((o) => o !== a && Math.abs(o.x
 const kid = spawn(k, Math.floor(a.x), Math.round(a.y), { baby: DAY * 2, mom: a.id, st: 'tail', t: 400 }); if (kid) { kid.dir = a.dir; if (typeof Life !== 'undefined' && rf() < .3) for (const p of S.ents) if (alivePerson(p) && p.age < 14 && Math.abs(p.x - a.x) < 30) Life.emote(p, 'heart', 90); }
 }
 }
+function turn(a) {
+a.spd = 0;
+if (S.frame - (a.turnF || -999) < 45) { if (!(a.flee > 0) && a.st !== 'follow' && a.st !== 'tail') { a.st = 'idle'; a.t = 40 + (rf() * 80 | 0); } a.ft = 0; return; }
+a.dir = -a.dir; a.turnF = S.frame;
+}
 function walk(a, sp, up) {
+a.spd = (a.spd || 0) + (sp - (a.spd || 0)) * .12; sp = a.spd;
 const { bw } = dims(a), nx = a.x + a.dir * sp, lead = Math.floor(nx + a.dir * bw / 2), fy = Math.round(a.y);
-if (!KINDS[a.k].swim && !(a.flee > 0) && (liquid(lead, fy + 1) || liquid(lead, fy) || liquid(lead, fy + 3))) { a.dir = -a.dir; return; }
+if (!KINDS[a.k].swim && !(a.flee > 0) && (liquid(lead, fy + 1) || liquid(lead, fy) || liquid(lead, fy + 3))) { turn(a); return; }
 let ny = null; for (let u = 0; u <= up; u++) if (bodyFree(a, lead, fy - u) && bodyFree(a, Math.floor(nx), fy - u)) { ny = fy - u; break; }
-if (ny == null) { a.dir = -a.dir; return; }
+if (ny == null) { turn(a); return; }
 let drop = 0; while (drop < 12 && !floor(a, lead, ny + 1 + drop) && !liquid(lead, ny + 1 + drop)) drop++;
-if (drop > (a.flee > 0 ? 10 : 6) && !liquid(lead, ny + 1 + drop)) { a.dir = -a.dir; return; }
+if (drop > (a.flee > 0 ? 10 : 6) && !liquid(lead, ny + 1 + drop)) { turn(a); return; }
 a.x = nx; a.y = ny;
 }
 function fly(a) {
@@ -10174,6 +10379,27 @@ if (!a.landing) { const L = landSpot(a); if (L) { a.tx = L.x; a.ty = L.y; a.land
 }
 if (a.landing && Math.abs(a.tx - a.x) < 2) { a.vx *= .8; a.vy = Math.max(a.vy, .35); }
 if (a.landing && grounded(a) && Math.abs(a.tx - a.x) < 4) { a.landing = false; a.st = sleepy ? 'sleep' : 'idle'; a.t = sleepy ? 600 : 60 + (rf() * 120 | 0); a.vx = 0; a.vy = 0; a.y = Math.round(a.y); }
+}
+const TAME = new Set(['cat', 'dog', 'chick', 'panda', 'penguin', 'turtle', 'rabbit', 'elephant']);
+function petPick(e) {
+let best = null, bd = 46;
+for (const a of list) {
+if (a.dead || !TAME.has(a.k) || a.flee > 0 || a.st === 'fly' || a.st === 'swim' || a.air || Math.abs(a.y - e.y) > 10) continue;
+const d = Math.abs(a.x - e.x); if (d >= bd) continue;
+if (S.ents.some((o) => o !== e && !o.dying && ((o.task === 'pet' && o.petA === a.id) || (o.task === 'hunt' && o.prey === a.id)))) continue;
+bd = d; best = a;
+}
+return best;
+}
+function pet(a, e, close) {
+if (a.dead || KINDS[a.k].beast || a.st === 'fly' || a.st === 'swim' || a.air) return;
+const d = Math.abs(e.x - a.x); a.flee = 0; if (d > 30) return;
+if (a.st !== 'sleep') {
+if (KINDS[a.k].peck) a.st = 'peck'; else if (a.st !== 'sit') a.st = close && d < 5 ? 'sit' : 'idle';
+a.t = Math.max(a.t, 40); a.ft = 0; a.spd = 0;
+const fd = sgn(e.x - a.x); if (d > 1.5 && fd !== a.dir && S.frame - (a.turnF || -999) > 30) { a.dir = fd; a.turnF = S.frame; }
+}
+if (close && d < 5) { a.petT = 40; if (KINDS[a.k].follow) a.owner = e.id; }
 }
 function blast(cx, cy, R, power) {
 for (const a of list) {
@@ -10216,12 +10442,22 @@ else if ((a.st === 'walk' || a.st === 'follow' || a.st === 'tail' || a.st === 's
 else if (a.st === 'peck') im = (t % 50) < 12 ? f.peck : (t % 200 < 6 ? f.blink : f.idle);
 else if (a.st === 'sit') im = (t % 240) < 8 ? f.sleep : f.sit;
 else im = (t % 170) < 7 ? f.blink : (t % 130) < 40 ? f.breath : f.idle;
-const dw = im.width * sc, dh = im.height * sc, X = Math.round(a.x * 2 - dw / 2) + (a.bite > 0 ? a.dir * 2 : 0), Y = Math.round((a.y + 1) * 2 - dh) + oy;
+if (a.st === 'follow' && a.rest && a.restT > 90 && !a.dead) im = (t % 240) < 8 ? f.sleep : f.sit;
+if (a.ry == null || a.dead || a.air || a.st === 'fly' || a.st === 'swim' || Math.abs(a.y - a.ry) > 4) a.ry = a.y; else a.ry += (a.y - a.ry) * .25;
+const dw = im.width * sc, dh = im.height * sc, X = Math.round(a.x * 2 - dw / 2) + (a.bite > 0 ? a.dir * 2 : 0), Y = Math.round((a.ry + 1) * 2 - dh) + oy;
 const flip = (a.dir * (K.face || 1)) < 0 && !a.dead;
 c.save(); if (a.hurtT > 0 && (a.hurtT >> 1) & 1) c.globalAlpha = .45;
 if (a.sub > 0) { const top = Math.round((a.y + 1 - a.sub) * 2) + 1; c.beginPath(); c.rect(X - 2, 0, dw + 4, top); c.clip(); }
 if (flip) { c.translate(X + dw, Y); c.scale(-1, 1); c.drawImage(im, 0, 0, dw, dh); } else c.drawImage(im, X, Y, dw, dh);
 c.restore();
+if (a.petT > 0 && !a.dead) {
+const p = ((t % 60) / 60), hx = X + (dw >> 1) - 2, hy = Y - 3 - Math.round(p * 6); c.globalAlpha = 1 - p * .7; c.fillStyle = '#ff5a7a';
+c.fillRect(hx, hy, 2, 1); c.fillRect(hx + 3, hy, 2, 1); c.fillRect(hx, hy + 1, 5, 1); c.fillRect(hx + 1, hy + 2, 3, 1); c.fillRect(hx + 2, hy + 3, 1, 1); c.globalAlpha = 1;
+}
+if (a.bark > 0 && (a.bark % 12) > 5 && !a.dead) {
+const mx = flip ? X - 2 : X + dw + 1, my = Y + 2, s2 = flip ? -1 : 1; c.fillStyle = '#ffffff';
+c.fillRect(mx, my, 1, 1); c.fillRect(mx + s2, my + 1, 1, 2); c.fillRect(mx, my + 3, 1, 1); c.fillRect(mx + 2 * s2, my - 1, 1, 1); c.fillRect(mx + 3 * s2, my, 1, 4); c.fillRect(mx + 2 * s2, my + 4, 1, 1);
+}
 if (a.st === 'sleep' && !a.dead) {
 const p = (t % 90) / 90, zx = X + (flip ? 1 : dw - 3) + Math.round(p * 4), zy = Y - 2 - Math.round(p * 8); c.globalAlpha = 1 - p; c.fillStyle = '#ffffff';
 c.fillRect(zx, zy, 3, 1); c.fillRect(zx + 1, zy + 1, 1, 1); c.fillRect(zx, zy + 2, 3, 1); c.globalAlpha = 1;
@@ -10250,14 +10486,14 @@ return false;
 }
 function step(sim) { S = sim; if (!ready) return; if (S.frame % 600 === 301) breed(); if (S.frame % (DAY / 2) === 777) wander(); for (let i = list.length - 1; i >= 0; i--) if (list[i]) stepOne(list[i]); }
 function clear() { list.length = 0; }
-const SAVE = ['id', 'k', 'x', 'y', 'dir', 'st', 't', 'dead', 'why', 'char', 'tx', 'ty', 'seed', 'hp', 'baby', 'mom', 'hunger', 'hmax', 'dt', 'wild', 'leaveF'];
+const SAVE = ['id', 'k', 'x', 'y', 'dir', 'st', 't', 'dead', 'why', 'char', 'tx', 'ty', 'seed', 'hp', 'baby', 'mom', 'hunger', 'hmax', 'dt', 'wild', 'leaveF', 'owner'];
 function exportState() { return { nextId, list: list.map((a) => { const o = {}; for (const k of SAVE) if (a[k] !== undefined) o[k] = a[k]; return o; }) }; }
 function importState(d, kx, ky) {
 list.length = 0; if (!d) return; nextId = d.nextId || 1;
 for (const o of d.list || []) { if (!KINDS[o.k]) continue; const a = Object.assign({ vx: 0, vy: 0, ft: 0, sub: 0, fall: 0, bur: 0, drown: 0, flee: 0, land: 0, crouch: 0 }, o); if (kx) { a.x *= kx; a.y = Math.round(a.y * ky); if (a.tx != null) a.tx *= kx; if (a.ty != null) a.ty *= ky; } if (!a.t) a.t = 30; if (a.hp == null) a.hp = hpOf(a); if (KINDS[a.k].beast && a.hmax == null) { a.hmax = DAY; a.hunger = 0; } if (a.st === 'stalk' || a.st === 'eat') a.st = 'idle'; list.push(a); }
 }
 init();
-return { KINDS, FR, list, byId, prey, hurt, hitAt, butcher, threats, size: dims, spawn, step, draw, clear, populate, blast, shock, erase, icon, exportState, importState, get ready() { return ready; }, set sim(v) { S = v; } };
+return { KINDS, FR, list, byId, prey, hurt, hitAt, butcher, threats, size: dims, spawn, step, draw, clear, populate, blast, shock, erase, icon, petPick, pet, exportState, importState, get ready() { return ready; }, set sim(v) { S = v; } };
 })();
 </script>
 <script>
@@ -10813,6 +11049,26 @@ const EV = [
 { w: 1, f: (x) => { const a = one(x); return a && a.name + ' ' + g(a, 'увидел', 'увидела') + ' во сне дорогу домой и теперь всем её рассказывает. Дорога во сне была короче.'; } },
 { w: 1, f: (x) => { const p = two(x); return p && p[0].name + ' ' + g(p[0], 'проспорил', 'проспорила') + ' желание. ' + p[1].name + ' ' + g(p[1], 'пожелал', 'пожелала') + ', чтобы проигравший неделю носил поклажу. Неделя тянется очень долго.'; } },
 { w: 1, f: (x) => { all(x).forEach((e) => heal(e, 4)); return 'Нашли горячий источник. Купались до сморщенных пальцев.'; } },
+{ w: 2, f: (x) => { const a = one(x); if (!a) return null; return a.name + ' ' + g(a, 'забыл', 'забыла') + ', зачем вообще ' + g(a, 'пошёл', 'пошла') + ' в поход. Напомнили. ' + g(a, 'Удивился', 'Удивилась') + ' и ' + g(a, 'пошёл', 'пошла') + ' дальше с ещё большим воодушевлением.'; } },
+{ w: 2, f: (x) => { const p = two(x); if (!p) return null; hurt(p[0], 3); hurt(p[1], 3); return p[0].name + ' и ' + p[1].name + ' всю ночь делили одно одеяло. К утру одеяло порвалось пополам, и спор разрешился сам собой.'; } },
+{ w: 2, f: (x) => { const a = one(x); if (!a) return null; x.bonus += .2; return 'Попугай в чужом лесу выучил имя: ' + a.name + '. Теперь кричит его на весь лес, и отряд идёт как знаменитость.'; } },
+{ w: 1, f: (x) => { all(x).forEach((e) => hurt(e, 5)); delay(x, .05); return 'Ночью ударил град размером с орех. Спрятались под телегу. Телега гудела, как барабан.'; } },
+{ w: 2, f: (x) => { const a = one(x); if (!a) return null; x.lootRoad = (x.lootRoad || 0) + 4; return a.name + ' ' + g(a, 'выменял', 'выменяла') + ' у пастуха старую ложку на новую. Пастух уверен, что обхитрил отряд. Отряд уверен в обратном.'; } },
+{ w: 2, f: (x) => { const a = one(x); if (!a) return null; return a.name + ' ' + g(a, 'учился', 'училась') + ' ездить на осле. Осёл ездить на ' + (a.fem ? 'ней' : 'нём') + ' отказался.'; } },
+{ w: 2, f: () => 'Ночевали у старой мельницы. Мельник храпел так, что крутились жернова.' },
+{ w: 1, f: (x) => { const a = one(x); if (!a) return null; hurt(a, 6); return a.name + ' ' + g(a, 'решил', 'решила') + ' погладить ежа. Ёж решил иначе.'; } },
+{ w: 2, f: (x) => { if (x.mode !== 'talk') return null; const a = one(x); if (!a) return null; x.bonus += .6; return a.name + ' всю дорогу ' + g(a, 'учил', 'учила') + ' вежливые слова на чужом языке. Выучено три: «здравствуйте», «спасибо» и, кажется, «коза».'; } },
+{ w: 2, f: (x) => { if (x.mode !== 'war') return null; const a = one(x); if (!a) return null; x.bonus += .3; return a.name + ' ' + g(a, 'точил', 'точила') + ' оружие так усердно, что затупил' + g(a, '', 'а') + ' точильный камень. Враги, говорят, уже наслышаны.'; } },
+{ w: 1, f: (x) => { const p = two(x); if (!p) return null; heal(p[0], 6); heal(p[1], 6); return 'На привале ' + p[0].name + ' и ' + p[1].name + ' устроили соревнование, кто быстрее уснёт. Победили оба, проиграл костёр: его никто не потушил, но он сам догорел.'; } },
+{ w: 1, f: (x) => { if (!x.gifts || !x.gifts.food) return null; x.gifts.food = Math.max(0, x.gifts.food - 2); return 'Козы снова. Те же самые. Они шли за отрядом три дня и съели часть даров. Видимо, совещание закончилось решением идти с нами.'; } },
+{ w: 2, f: (x) => { const a = one(x); if (!a) return null; return 'В придорожном трактире ' + a.name + ' ' + g(a, 'спел', 'спела') + ' песню. Хозяин подарил ' + (a.fem ? 'ей' : 'ему') + ' пирог, чтобы пение прекратилось.'; } },
+{ w: 1, f: (x) => { all(x).forEach((e) => heal(e, 8)); return 'Целый день шли под тёплым солнцем по ровной дороге. Ничего не случилось. Это было прекрасно.'; } },
+{ w: 1, f: (x) => { const a = one(x); if (!a) return null; delay(x, .04); return a.name + ' ' + g(a, 'увидел', 'увидела') + ' в кустах глаза и ' + g(a, 'поднял', 'подняла') + ' тревогу. Глаза оказались двумя светлячками. Светлячки тоже испугались.'; } },
+{ w: 1, f: (x) => { const a = one(x); if (!a) return null; x.lootRoad = (x.lootRoad || 0) + 3; return a.name + ' ' + g(a, 'нашёл', 'нашла') + ' на дороге кошелёк. Хозяина искали полдня, не нашли. Кошелёк едет с отрядом и ведёт себя прилично.'; } },
+{ w: 2, f: (x) => { const p = two(x); if (!p) return null; return p[0].name + ' ' + g(p[0], 'рассказал', 'рассказала') + ', что умеет разговаривать с птицами. ' + p[1].name + ' ' + g(p[1], 'попросил', 'попросила') + ' доказать. Птицы улетели, вопрос остался открытым.'; } },
+{ w: 1, f: (x) => { delay(x, -.05); return 'Попутный ветер дул в спину весь день. Отряд шёл так бодро, что обогнал собственную тень.'; } },
+{ w: 1, f: (x) => { const a = one(x); if (!a) return null; hurt(a, 4); return a.name + ' ' + g(a, 'упал', 'упала') + ' в овраг и ' + g(a, 'нашёл', 'нашла') + ' там другую дорогу. Дорога вела обратно в овраг.'; } },
+{ w: 2, f: (x) => { const a = one(x); if (!a) return null; return 'Ночью ' + a.name + ' ' + g(a, 'стоял', 'стояла') + ' на страже и ' + g(a, 'видел', 'видела') + ', как по небу пролетел огонёк. Утром ' + g(a, 'рассказывал', 'рассказывала') + ' об этом так, что огонёк стал драконом.'; } },
 { w: 1, f: (x) => { const a = one(x); return a && 'Местный мальчишка принял отряд за бродячий цирк. ' + a.name + ' не стал'.replace('не стал', g(a, 'не стал', 'не стала')) + ' его разочаровывать и показал фокус с исчезающей монетой. Монета исчезла насовсем.'; } }
 ];
 function stayAbroad(x) {

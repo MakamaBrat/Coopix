@@ -887,7 +887,7 @@ const Sim = (function () {
     if (t === LEAF) return false;
     if (typeof Houses !== 'undefined' && Houses.list.some((b) => !b.ruin && x >= b.x0 - 4 && x <= b.x0 + b.w + 4 && y <= b.g + 2 && y >= b.g - b.nf * 17 - 30)) return true;   /* развалины опорой не служат */
     if (typeof Works !== 'undefined' && t === WOOD && Works.mines.some((m) => Math.abs(m.x0 - x) < 80 && m.steps.some(([sx, sy]) => Math.abs(sx - x) <= 1 && y >= sy - 16 && y <= sy + 1))) return true;   /* крепь и крыша шахты */
-    if (typeof Works !== 'undefined' && (Works.rods.some((r) => Math.abs(r.x - x) <= 1) || Works.docks.some((o) => Math.abs(o.y - y) <= 1 && Math.abs(x - o.x0) <= o.len + 2))) return true;
+    if (typeof Works !== 'undefined' && (Works.rods.some((r) => Math.abs(r.x - x) <= 1) || Works.docks.some((o) => Math.abs(o.y - y) <= 1 && Math.abs(x - o.x0) <= o.len + 2) || (t === WOOD && Works.bridges.some((o) => o.y === y && x > o.xL && x < o.xR)))) return true;   /* причал на сваях, мостик на столбиках */
     if (S.camps.some((c) => Math.abs(c.x - x) < 4 && Math.abs(c.y - y) < 4)) return true;
     return false;
   }
@@ -1132,7 +1132,7 @@ const Sim = (function () {
           if (t === METAL) put(i, WATER); else conv(i, GRAVEL);
         } else if (t === WOOD && aux[i] === 0 && d >= 10 && rnd() < .02 * k) {
           let keep = typeof Houses !== 'undefined' && Houses.list.some((b) => x >= b.x0 - 2 && x <= b.x0 + b.w + 2 && y <= b.g + 1 && y >= b.g - b.nf * 17 - 2);
-          if (!keep && typeof Works !== 'undefined') keep = Works.docks.some((o) => Math.abs(o.y - y) <= 1) || S.camps.some((c) => Math.abs(c.x - x) < 4);
+          if (!keep && typeof Works !== 'undefined') keep = Works.docks.some((o) => Math.abs(o.y - y) <= 1) || Works.bridges.some((o) => o.y === y && x > o.xL && x < o.xR) || S.camps.some((c) => Math.abs(c.x - x) < 4);
           if (!keep) conv(i, LITTER);   /* доски под толщей воды ломаются — щепа всплывает */
         }
         d = 0;
@@ -1539,6 +1539,7 @@ const Sim = (function () {
         if (e.vy > 1.1 && !e.dying) e.land = Math.min(12, 4 + Math.round(e.vy * 3));
         { const fh = e.fallTop != null ? e.y - e.fallTop : 0; e.fallTop = null;   /* высота убивает (с запасом — см. ниже) */
           if (fh > 18 && e.load) scatterLoad(e);   /* упал с высоты с ношей — камни вылетают из рук */
+          if (fh >= 4 && e.name && !(e.tumble > 0) && !e.dying && typeof Works !== 'undefined' && Works.fell) Works.fell(e, cx, Math.round(e.y - fh), fh);   /* свалился в яму: два раза в одну — построят мостик */
           if (fh > 35) { e.hp -= (fh - 35) * 2.5 / (ab.tough || 1); e.hurt = 14; if (!e.dying && e.hp > 0) e.stun = Math.max(e.stun, 12 + Math.min(40, fh - 20)); } }   /* до 35 клеток не больно, дальше 2,5 за клетку — насмерть примерно с 75 */
         if (e.tumble > 0 && e.vy > .6 && !e.dying && !e.z && e.hp > 0) { e.ko = 84; e.stun = Math.max(e.stun, 84); e.tumble = 0; }   /* отбросило — лежит в нокдауне */
         e.vy = 0;
@@ -1656,7 +1657,7 @@ const Sim = (function () {
             else if ((soft && (e.goal != null || e.bump > 3)) || (hard && (e.goal != null || e.bump > 8) && !(e.age < 14))) {   /* к цели мешает стенка — прокапывает (камень прорубает медленно), постройки не трогает */
               let built = false, planks = 0, other = false; for (const col of [ncx, lead]) for (let k = 0; k < HB; k++) { const j = (fy - k) * W + col, t = type[j]; if (t === WOOD && aux[j] === 0) { built = true; planks++; } else if (t === WALL || t === METAL || t === GLASS || t === SKY || t === BATT || t === LAMP || t === CLONE || t === VOID) { built = true; other = true; } }
               /* невысокая кучка досок, а не часть дома, шахты, причала — завал из обломков: разбирают, а не разворачиваются (иначе вечно упираются) */
-              if (built && !other && planks <= 8 && !slabIn(ncx, lead, fy) && !(typeof Works !== 'undefined' && (Works.mines.some((m) => Math.abs(m.x0 - ncx) < 80 && m.steps.some(([sx, sy]) => Math.abs(sx - ncx) <= 3 && Math.abs(sy - fy) <= 16)) || Works.docks.some((o) => Math.abs(o.y - fy) <= 3 && Math.abs(ncx - o.x0) <= o.len + 2)))) {
+              if (built && !other && planks <= 8 && !slabIn(ncx, lead, fy) && !(typeof Works !== 'undefined' && (Works.mines.some((m) => Math.abs(m.x0 - ncx) < 80 && m.steps.some(([sx, sy]) => Math.abs(sx - ncx) <= 3 && Math.abs(sy - fy) <= 16)) || Works.docks.some((o) => Math.abs(o.y - fy) <= 3 && Math.abs(ncx - o.x0) <= o.len + 2) || Works.bridges.some((o) => fy >= o.y - 1 && fy - HB <= o.y && ncx >= o.xL && ncx <= o.xR)))) {
                 built = false; for (const col of [ncx, lead]) for (let k = 0; k < HB; k++) { const j = (fy - k) * W + col; if (type[j] === WOOD && aux[j] === 0 && rnd() < .08) put(j, AIR); }
               }
               if (!built && S.camps.some((c) => Math.abs(c.x - ncx - .5) < 4 && Math.abs(c.y - fy) < 4)) built = true;   /* камни вокруг костра — тоже постройка */

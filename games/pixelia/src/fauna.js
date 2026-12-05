@@ -134,7 +134,7 @@ const Fauna = (function () {
   const setOf = (a) => a.baby ? FRB[a.k] : FR[a.k], scl = (a) => a.baby && KINDS[a.k].sc > 1 ? 1 : KINDS[a.k].sc;   /* детёныш крупного — обычный рисунок в одинарном размере */
   const dims = (a) => { const f = setOf(a), sc = scl(a); return f ? { bh: Math.ceil(f.h * sc / 2), bw: Math.max(2, Math.ceil(f.w * sc / 2)) } : { bh: 5, bw: 4 }; };
   function bodyFree(a, x, y) { const { bh } = dims(a); const cx = Math.floor(x); for (let k = 0; k < bh; k++) if (hard(cx, y - k)) return false; return true; }
-  function grounded(a) { const { bw } = dims(a), y = Math.round(a.y) + 1, x = a.x; return floor(a, Math.floor(x), y) || floor(a, Math.floor(x - bw / 3), y) || floor(a, Math.floor(x + bw / 3), y); }
+  function grounded(a) { const { bw } = dims(a), y = Math.round(a.y) + 1, x = a.x; return floor(a, Math.floor(x), y) || floor(a, Math.floor(x - bw / 2), y) || floor(a, Math.floor(x + bw / 2), y); }   /* опора — под любым краем тела, как и шаг на ступеньку (передним краем): иначе на ступеньке зверь подскакивает и падает назад каждый кадр */
   const night = () => { const t = typeof Sky !== 'undefined' ? Sky.time : .4; return t > .85 || t < .2; };
   function danger(a, R) {   /* огонь или лава рядом: куда бежать (знак), иначе 0 */
     const cx = Math.floor(a.x), cy = Math.round(a.y); let sx = 0;
@@ -177,7 +177,7 @@ const Fauna = (function () {
   /* человек рядом, которого зверь заметил: подкрадывающийся охотник (идёт к добыче) — вдвое ближе, бегущий — дальше */
   function scare(a, R) {
     let best = null, bd = 1e9;
-    for (const p of S.ents) { if (p.dying || p.room || (p.carriedBy != null)) continue; const sneak = p.task === 'hunt' && p.phase === 'go' && p.prey === a.id, k = sneak ? .45 : p.fear > 0 || p.task === 'tag' ? 1.4 : 1;
+    for (const p of S.ents) { if (p.dying || p.room || (p.carriedBy != null) || (p.task === 'pet' && p.petA === a.id)) continue; const sneak = p.task === 'hunt' && p.phase === 'go' && p.prey === a.id, k = sneak ? .45 : p.fear > 0 || p.task === 'tag' ? 1.4 : 1;
       const d = Math.abs(p.x - a.x); if (d < R * k && Math.abs(p.y - a.y) < 14 && d < bd) { bd = d; best = p; } }
     return best;
   }
@@ -195,10 +195,14 @@ const Fauna = (function () {
     if (sleepy) { a.st = 'sleep'; a.t = 400 + (rf() * 400 | 0); return; }
     if (a.baby && a.mom != null && byId(a.mom) && !byId(a.mom).dead && r < .75) { a.st = 'tail'; a.t = 200 + (rf() * 200 | 0); return; }
     if (K.mv === 'fly' && r < .25) { a.st = 'fly'; pickSky(a); a.vy = -.6; return; }
-    if (K.follow && r < .45) { const p = S.ents.find((e) => !e.dying && !e.z && e.name && Math.abs(e.x - a.x) < 70 && Math.abs(e.y - a.y) < 20); if (p) { a.st = 'follow'; a.who = p.id; a.t = 300 + (rf() * 300 | 0); return; } }
+    if (K.follow && r < (a.owner != null ? .7 : .45)) {   /* пёс: к хозяину (кто его гладил), иначе к любому рядом */
+      const near = (e) => alivePerson(e) && !e.room && Math.abs(e.x - a.x) < 120 && Math.abs(e.y - a.y) < 30;
+      const p = S.ents.find((e) => e.id === a.owner && near(e)) || S.ents.find((e) => near(e) && Math.abs(e.x - a.x) < 70 && Math.abs(e.y - a.y) < 20);
+      if (p) { a.st = 'follow'; a.who = p.id; a.rest = false; a.t = 400 + (rf() * 400 | 0); return; }
+    }
     if (K.peck && r < .55) { a.st = 'peck'; a.t = 60 + (rf() * 90 | 0); return; }
     if (r < (K.lazy ? .5 : .3)) { a.st = rf() < .5 ? 'sit' : 'idle'; a.t = 120 + (rf() * (K.lazy ? 500 : 240) | 0); if (rf() < .4) a.dir = -a.dir; return; }
-    a.st = K.mv === 'hop' ? 'hop' : 'walk'; a.dir = rf() < .5 ? -1 : 1; a.t = 90 + (rf() * 240 | 0);
+    a.st = K.mv === 'hop' ? 'hop' : 'walk'; a.dir = a.scF != null && S.frame - a.scF < 900 ? (sgn(a.x - a.scX) || 1) : rf() < .5 ? -1 : 1; a.t = 90 + (rf() * 240 | 0);   /* недавно пугнули — гуляет в другую сторону */
   }
   function stepOne(a) {
     if (S.frame % 30 === a.seed % 30 && leaving(a)) return;
@@ -242,24 +246,40 @@ const Fauna = (function () {
       let y = Math.round(a.y); const y2 = Math.round(ny); while (y < y2 && !floor(a, cx, y + 1) && !liquid(cx, y + 1)) y++;
       a.y = y < y2 ? y : ny; return;
     }
-    if (a.air) { a.air = false; const h = Math.round(a.y) - a.fall; a.vy = 0; a.vx = 0; a.land = 8; if (h > (K.mv === 'hop' ? 30 : 24) && !a.soft) return die(a, 'fall'); a.soft = 0; }   /* поставленный рукой зверь первое падение переживает */
+    if (a.air) { a.air = false; const h = Math.round(a.y) - a.fall; a.vy = 0; a.vx = 0; a.land = K.mv === 'hop' || h >= 3 ? 8 : 0; if (h > (K.mv === 'hop' ? 30 : 24) && !a.soft) return die(a, 'fall');   /* сошёл со ступеньки — идёт дальше, не приседая */ a.soft = 0; }   /* поставленный рукой зверь первое падение переживает */
     a.y = Math.round(a.y);
     /* испуг: огонь рядом — бежит прочь */
     if (S.frame % 15 === a.seed % 15) { const d = danger(a, K.shy ? 14 : 10); if (d) { a.flee = 90; a.dir = d; if (a.st === 'sleep' || a.st === 'sit') a.st = K.mv === 'hop' ? 'hop' : 'walk'; if (K.mv === 'fly') { a.st = 'fly'; pickSky(a); a.vy = -1; return; } } }
     /* заметил человека — убегает (черепаха прячется в панцирь); птицы взлетают */
     if (K.fd && !K.beast && S.frame % 12 === a.seed % 12 && !(a.flee > 0)) { const p = scare(a, K.fd * (a.baby ? 1.3 : 1)); if (p) {
       if (K.hide) { a.st = 'sit'; a.t = 150; }
-      else { a.flee = 100; a.dir = sgn(a.x - p.x) || 1; if (a.st !== 'walk' && a.st !== 'hop') a.st = K.mv === 'hop' ? 'hop' : 'walk'; if (K.mv === 'fly') { a.st = 'fly'; pickSky(a); a.vy = -1; return; } } } }
+      else { a.flee = 100; a.dir = sgn(a.x - p.x) || 1; a.scX = p.x; a.scF = S.frame; if (a.st !== 'walk' && a.st !== 'hop') a.st = K.mv === 'hop' ? 'hop' : 'walk'; if (K.mv === 'fly') { a.st = 'fly'; pickSky(a); a.vy = -1; return; } } } }
     if (a.flee > 0) a.flee--; if (a.hurtT > 0) a.hurtT--; if (a.bite > 0) a.bite--;
     if (a.hp < hpOf(a)) a.hp = Math.min(hpOf(a), a.hp + .004);   /* раны затягиваются */
     if (a.baby && --a.baby <= 0) a.baby = 0;   /* вырос */
+    if (a.petT > 0) a.petT--;
+    /* пёс лает на хищника: поворачивается к нему, люди рядом настораживаются */
+    if (K.follow && !a.baby && S.frame % 20 === a.seed % 20) {
+      const b = list.find((o) => !o.dead && KINDS[o.k].beast && Math.abs(o.x - a.x) < 45 && Math.abs(o.y - a.y) < 20);
+      if (b) { if (!(a.bark > 0) && typeof Life !== 'undefined') for (const p of S.ents) if (alivePerson(p) && Math.abs(p.x - a.x) < 40 && Math.abs(p.y - a.y) < 20) Life.emote(p, 'alert', 70); a.bark = 50; a.dir = sgn(b.x - a.x) || a.dir; if (a.st !== 'follow') { a.st = 'idle'; a.t = 50; } }
+    }
+    if (a.bark > 0 && --a.bark % 12 === 0) a.bite = 5;
     if (K.beast && beastStep(a, K)) return;
     if (--a.t <= 0 && !(a.flee > 0)) choose(a);
     if (a.land > 0) { a.land--; return; }
     switch (a.st) {
       case 'walk': case 'follow': {
-        if (a.st === 'follow') { const p = S.ents.find((e) => e.id === a.who && !e.dying); if (!p) { a.t = 0; break; } if (Math.abs(p.x - a.x) < 6) { a.dir = sgn(p.x - a.x) || a.dir; a.ft = 0; break; } a.dir = sgn(p.x - a.x); }
-        walk(a, K.sp * (a.flee > 0 ? 2.2 : 1), 2); break;
+        let sp = K.sp * (a.flee > 0 ? 2.2 : 1);
+        if (a.st === 'follow') {   /* идёт рядом, чуть позади; догнал — стоит (потом садится), пока человек не отойдёт на 9 клеток */
+          const p = S.ents.find((e) => e.id === a.who && !e.dying); if (!p) { a.t = 0; break; }
+          const dx = p.x - (p.dir || 1) * 3 - a.x;
+          if (a.rest) {
+            if (Math.abs(dx) > 9) { a.rest = false; a.restT = 0; }
+            else { a.restT = (a.restT || 0) + 1; a.ft = 0; a.spd = 0; const fd = sgn(p.x - a.x); if (Math.abs(p.x - a.x) > 2.5 && fd !== a.dir && S.frame - (a.turnF || -999) > 40) { a.dir = fd; a.turnF = S.frame; } break; }
+          } else if (Math.abs(dx) < 1.5) { a.rest = true; a.restT = 0; a.ft = 0; a.spd = 0; break; }
+          a.dir = sgn(dx) || a.dir; if (Math.abs(dx) > 24) sp *= 1.7;   /* отстал — бежит вдогонку */
+        }
+        walk(a, sp, 2); break;
       }
       case 'hop': {
         if (a.hopT == null || a.hopT <= 0) a.hopT = 20 + (rf() * 30 | 0);
@@ -269,10 +289,10 @@ const Fauna = (function () {
       }
       case 'tail': {   /* детёныш за мамой */
         const m = byId(a.mom); if (!m || m.dead) { a.st = 'idle'; a.t = 60; break; }
-        if (Math.abs(m.x - a.x) > 4) { a.dir = sgn(m.x - a.x); walk(a, Math.max(K.sp, .12) * (m.flee > 0 ? 2.2 : 1.1), 2); a.ft = 1; } else a.ft = 0;
+        const far = Math.abs(m.x - a.x); if (a.rest ? far > 7 : far > 2.5) { a.rest = false; a.dir = sgn(m.x - a.x); walk(a, Math.max(K.sp, .12) * (m.flee > 0 ? 2.2 : 1.1), 2); a.ft = 1; } else { a.rest = true; a.ft = 0; a.spd = 0; }   /* догнал маму — стоит, пока она не отойдёт */
         break;
       }
-      case 'idle': if (rf() < .006) a.dir = -a.dir; break;
+      case 'idle': if (rf() < .0025 && S.frame - (a.turnF || -999) > 120) { a.dir = -a.dir; a.turnF = S.frame; } break;
     }
   }
   /* ---------- хищник (медведь, лев): голоден — выслеживает дичь (чаще) или человека (одиночку, ночью — любого рядом),
@@ -364,13 +384,20 @@ const Fauna = (function () {
     }
   }
   /* шаг по земле: ступенька до up клеток, обрыв выше 6 — разворот (бегущий прыгает и с 10) */
+  /* упёрся: разворот, но не чаще раза в ~0,7 с — иначе у стенки дёргается туда-сюда; второй раз подряд — постоит и подумает */
+  function turn(a) {
+    a.spd = 0;
+    if (S.frame - (a.turnF || -999) < 45) { if (!(a.flee > 0) && a.st !== 'follow' && a.st !== 'tail') { a.st = 'idle'; a.t = 40 + (rf() * 80 | 0); } a.ft = 0; return; }
+    a.dir = -a.dir; a.turnF = S.frame;
+  }
   function walk(a, sp, up) {
+    a.spd = (a.spd || 0) + (sp - (a.spd || 0)) * .12; sp = a.spd;   /* разгоняется и тормозит плавно, а не рывком */
     const { bw } = dims(a), nx = a.x + a.dir * sp, lead = Math.floor(nx + a.dir * bw / 2), fy = Math.round(a.y);
-    if (!KINDS[a.k].swim && !(a.flee > 0) && (liquid(lead, fy + 1) || liquid(lead, fy) || liquid(lead, fy + 3))) { a.dir = -a.dir; return; }   /* неплавающие к воде не идут */
+    if (!KINDS[a.k].swim && !(a.flee > 0) && (liquid(lead, fy + 1) || liquid(lead, fy) || liquid(lead, fy + 3))) { turn(a); return; }   /* неплавающие к воде не идут */
     let ny = null; for (let u = 0; u <= up; u++) if (bodyFree(a, lead, fy - u) && bodyFree(a, Math.floor(nx), fy - u)) { ny = fy - u; break; }
-    if (ny == null) { a.dir = -a.dir; return; }
+    if (ny == null) { turn(a); return; }
     let drop = 0; while (drop < 12 && !floor(a, lead, ny + 1 + drop) && !liquid(lead, ny + 1 + drop)) drop++;
-    if (drop > (a.flee > 0 ? 10 : 6) && !liquid(lead, ny + 1 + drop)) { a.dir = -a.dir; return; }
+    if (drop > (a.flee > 0 ? 10 : 6) && !liquid(lead, ny + 1 + drop)) { turn(a); return; }
     a.x = nx; a.y = ny;
   }
   function fly(a) {
@@ -390,6 +417,29 @@ const Fauna = (function () {
     if (a.landing && grounded(a) && Math.abs(a.tx - a.x) < 4) { a.landing = false; a.st = sleepy ? 'sleep' : 'idle'; a.t = sleepy ? 600 : 60 + (rf() * 120 | 0); a.vx = 0; a.vy = 0; a.y = Math.round(a.y); }
   }
 
+  /* ---------- люди и звери: житель подходит погладить (цыплёнка — покормить). Зверь ждёт и смотрит на него, рядом — садится;
+     над ним сердечко. Пса, которого гладили, считают хозяином: он ходит за ним чаще ---------- */
+  const TAME = new Set(['cat', 'dog', 'chick', 'panda', 'penguin', 'turtle', 'rabbit', 'elephant']);
+  function petPick(e) {
+    let best = null, bd = 46;
+    for (const a of list) {
+      if (a.dead || !TAME.has(a.k) || a.flee > 0 || a.st === 'fly' || a.st === 'swim' || a.air || Math.abs(a.y - e.y) > 10) continue;
+      const d = Math.abs(a.x - e.x); if (d >= bd) continue;
+      if (S.ents.some((o) => o !== e && !o.dying && ((o.task === 'pet' && o.petA === a.id) || (o.task === 'hunt' && o.prey === a.id)))) continue;
+      bd = d; best = a;
+    }
+    return best;
+  }
+  function pet(a, e, close) {
+    if (a.dead || KINDS[a.k].beast || a.st === 'fly' || a.st === 'swim' || a.air) return;
+    const d = Math.abs(e.x - a.x); a.flee = 0; if (d > 30) return;
+    if (a.st !== 'sleep') {
+      if (KINDS[a.k].peck) a.st = 'peck'; else if (a.st !== 'sit') a.st = close && d < 5 ? 'sit' : 'idle';
+      a.t = Math.max(a.t, 40); a.ft = 0; a.spd = 0;
+      const fd = sgn(e.x - a.x); if (d > 1.5 && fd !== a.dir && S.frame - (a.turnF || -999) > 30) { a.dir = fd; a.turnF = S.frame; }
+    }
+    if (close && d < 5) { a.petT = 40; if (KINDS[a.k].follow) a.owner = e.id; }
+  }
   /* ---------- внешние силы ---------- */
   function blast(cx, cy, R, power) {
     for (const a of list) {
@@ -436,12 +486,23 @@ const Fauna = (function () {
       else if (a.st === 'peck') im = (t % 50) < 12 ? f.peck : (t % 200 < 6 ? f.blink : f.idle);
       else if (a.st === 'sit') im = (t % 240) < 8 ? f.sleep : f.sit;
       else im = (t % 170) < 7 ? f.blink : (t % 130) < 40 ? f.breath : f.idle;
-      const dw = im.width * sc, dh = im.height * sc, X = Math.round(a.x * 2 - dw / 2) + (a.bite > 0 ? a.dir * 2 : 0), Y = Math.round((a.y + 1) * 2 - dh) + oy;
+      if (a.st === 'follow' && a.rest && a.restT > 90 && !a.dead) im = (t % 240) < 8 ? f.sleep : f.sit;   /* пёс у ног хозяина садится */
+      /* высота на экране догоняет настоящую плавно: по кочкам и ступенькам идёт, а не скачет по клетке */
+      if (a.ry == null || a.dead || a.air || a.st === 'fly' || a.st === 'swim' || Math.abs(a.y - a.ry) > 4) a.ry = a.y; else a.ry += (a.y - a.ry) * .25;
+      const dw = im.width * sc, dh = im.height * sc, X = Math.round(a.x * 2 - dw / 2) + (a.bite > 0 ? a.dir * 2 : 0), Y = Math.round((a.ry + 1) * 2 - dh) + oy;
       const flip = (a.dir * (K.face || 1)) < 0 && !a.dead;
       c.save(); if (a.hurtT > 0 && (a.hurtT >> 1) & 1) c.globalAlpha = .45;   /* ранен — мигает */
       if (a.sub > 0) { const top = Math.round((a.y + 1 - a.sub) * 2) + 1; c.beginPath(); c.rect(X - 2, 0, dw + 4, top); c.clip(); }   /* в воде видна только верхняя часть */
       if (flip) { c.translate(X + dw, Y); c.scale(-1, 1); c.drawImage(im, 0, 0, dw, dh); } else c.drawImage(im, X, Y, dw, dh);
       c.restore();
+      if (a.petT > 0 && !a.dead) {   /* сердечко над зверем, которого гладят */
+        const p = ((t % 60) / 60), hx = X + (dw >> 1) - 2, hy = Y - 3 - Math.round(p * 6); c.globalAlpha = 1 - p * .7; c.fillStyle = '#ff5a7a';
+        c.fillRect(hx, hy, 2, 1); c.fillRect(hx + 3, hy, 2, 1); c.fillRect(hx, hy + 1, 5, 1); c.fillRect(hx + 1, hy + 2, 3, 1); c.fillRect(hx + 2, hy + 3, 1, 1); c.globalAlpha = 1;
+      }
+      if (a.bark > 0 && (a.bark % 12) > 5 && !a.dead) {   /* лай: дуги у морды */
+        const mx = flip ? X - 2 : X + dw + 1, my = Y + 2, s2 = flip ? -1 : 1; c.fillStyle = '#ffffff';
+        c.fillRect(mx, my, 1, 1); c.fillRect(mx + s2, my + 1, 1, 2); c.fillRect(mx, my + 3, 1, 1); c.fillRect(mx + 2 * s2, my - 1, 1, 1); c.fillRect(mx + 3 * s2, my, 1, 4); c.fillRect(mx + 2 * s2, my + 4, 1, 1);
+      }
       if (a.st === 'sleep' && !a.dead) {   /* «з-з-з» над спящим */
         const p = (t % 90) / 90, zx = X + (flip ? 1 : dw - 3) + Math.round(p * 4), zy = Y - 2 - Math.round(p * 8); c.globalAlpha = 1 - p; c.fillStyle = '#ffffff';
         c.fillRect(zx, zy, 3, 1); c.fillRect(zx + 1, zy + 1, 1, 1); c.fillRect(zx, zy + 2, 3, 1); c.globalAlpha = 1;
@@ -474,12 +535,12 @@ const Fauna = (function () {
   }
   function step(sim) { S = sim; if (!ready) return; if (S.frame % 600 === 301) breed(); if (S.frame % (DAY / 2) === 777) wander(); for (let i = list.length - 1; i >= 0; i--) if (list[i]) stepOne(list[i]); }
   function clear() { list.length = 0; }
-  const SAVE = ['id', 'k', 'x', 'y', 'dir', 'st', 't', 'dead', 'why', 'char', 'tx', 'ty', 'seed', 'hp', 'baby', 'mom', 'hunger', 'hmax', 'dt', 'wild', 'leaveF'];
+  const SAVE = ['id', 'k', 'x', 'y', 'dir', 'st', 't', 'dead', 'why', 'char', 'tx', 'ty', 'seed', 'hp', 'baby', 'mom', 'hunger', 'hmax', 'dt', 'wild', 'leaveF', 'owner'];
   function exportState() { return { nextId, list: list.map((a) => { const o = {}; for (const k of SAVE) if (a[k] !== undefined) o[k] = a[k]; return o; }) }; }
   function importState(d, kx, ky) {
     list.length = 0; if (!d) return; nextId = d.nextId || 1;
     for (const o of d.list || []) { if (!KINDS[o.k]) continue; const a = Object.assign({ vx: 0, vy: 0, ft: 0, sub: 0, fall: 0, bur: 0, drown: 0, flee: 0, land: 0, crouch: 0 }, o); if (kx) { a.x *= kx; a.y = Math.round(a.y * ky); if (a.tx != null) a.tx *= kx; if (a.ty != null) a.ty *= ky; } if (!a.t) a.t = 30; if (a.hp == null) a.hp = hpOf(a); if (KINDS[a.k].beast && a.hmax == null) { a.hmax = DAY; a.hunger = 0; } if (a.st === 'stalk' || a.st === 'eat') a.st = 'idle'; list.push(a); }
   }
   init();
-  return { KINDS, FR, list, byId, prey, hurt, hitAt, butcher, threats, size: dims, spawn, step, draw, clear, populate, blast, shock, erase, icon, exportState, importState, get ready() { return ready; }, set sim(v) { S = v; } };
+  return { KINDS, FR, list, byId, prey, hurt, hitAt, butcher, threats, size: dims, spawn, step, draw, clear, populate, blast, shock, erase, icon, petPick, pet, exportState, importState, get ready() { return ready; }, set sim(v) { S = v; } };
 })();

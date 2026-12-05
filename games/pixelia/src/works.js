@@ -227,6 +227,55 @@ const Works = (function () {
     if (o.placed >= o.len && !o.done) { o.done = true; }
     ver++; return o.done;
   }
+  /* ---------- мостики через небольшие ямы: житель второй раз свалился в одну и ту же яму (ширина 2–14, глубина от 4, края почти вровень) —
+     община кладёт через неё настил из настоящих клеток дерева, как причал: по клетке, 1 дерево на 2 клетки. Строят с ближнего к деревне края.
+     pits — где падали (не сохраняется), bridges — мостики (в сохранении) ---------- */
+  const bridges = [], pits = [];
+  const surfAt = (x, y0) => { for (let y = Math.max(2, y0); y < Math.min(S.H - 1, y0 + 48); y++) { const i = y * S.W + x, t = S.A.type[i]; if (t === E.AIR || KIND[t] === K.GAS || isPlantCell(i)) continue; return y; } return S.H; };
+  const plankX = (o, k) => o.dir > 0 ? o.xL + 1 + k : o.xR - 1 - k;
+  const bridgeStand = (o) => plankX(o, o.placed) - o.dir + .5;   /* стоит на краю или на последней доске и кладёт следующую */
+  function fell(e, x, top, fh) {
+    if (!S || fh < 4 || fh > 40 || e.soc == null || typeof Town === 'undefined') return;
+    const sc = Town.byId(e.soc); if (!sc || sc.barb) return;
+    const W = S.W, rim = top + 1; let xL = -1, xR = -1, gL = 0, gR = 0;
+    for (let k = 0; k <= 16 && xL < 0; k++) { const xx = x - k; if (xx < 4) return; const g = surfAt(xx, rim - 4); if (g <= rim + 3) { xL = xx; gL = g; } }
+    for (let k = 0; k <= 16 && xR < 0; k++) { const xx = x + k; if (xx > W - 5) return; const g = surfAt(xx, rim - 4); if (g <= rim + 3) { xR = xx; gR = g; } }
+    if (xL < 0 || xR < 0) return;   /* обрыв, а не яма */
+    const w = xR - xL - 1, y = Math.max(gL, gR); if (w < 2 || w > 14 || Math.abs(gL - gR) > 3) return;
+    let deep = 0;
+    for (let xx = xL + 1; xx < xR; xx++) {
+      deep = Math.max(deep, surfAt(xx, Math.min(gL, gR)) - y);
+      for (let yy = y - 4; yy <= y + 3; yy++) { const t = S.A.type[yy * W + xx]; if (t === E.LAVA || t === E.FIRE || (yy < y && solid(yy * W + xx))) return; }   /* над настилом — свободно, рядом нет огня */
+    }
+    if (deep < 4) return;
+    const mid = (xL + xR) / 2;
+    if (bridges.some((o) => o.xR >= xL - 3 && o.xL <= xR + 3) || mines.some((m) => Math.abs(m.x0 - mid) < 14) || lifts.some((l) => Math.abs(l.x - mid) < 10)) return;
+    if ((S.graves || []).some((g) => Math.abs(g.x - mid) < 10) || (typeof Houses !== 'undefined' && Houses.list.some((b) => xR >= b.x0 - 2 && xL <= b.x0 + b.w + 2))) return;
+    let p = pits.find((q) => Math.abs(q.xL - xL) <= 2 && Math.abs(q.xR - xR) <= 2);
+    if (!p) { p = { xL, xR, who: [] }; pits.push(p); if (pits.length > 24) pits.shift(); }
+    if (!p.who.includes(e.name)) p.who.push(e.name); p.n = (p.n || 0) + 1;
+    if (typeof Life !== 'undefined' && Life.plog) Life.plog(e, (e.fem ? 'Свалилась' : 'Свалился') + ' в яму' + (p.n > 1 ? ' — в ту же самую, ' + (p.n === 2 ? 'второй' : 'уже не первый') + ' раз' : ''));
+    if (p.n < 2) return;
+    pits.splice(pits.indexOf(p), 1);
+    const c = Town.center(sc), o = { id: nextId++, soc: sc.id, xL, xR, y, dir: c == null || c <= mid ? 1 : -1, len: w, placed: 0, done: false, who: p.who.slice(0, 4) };
+    bridges.push(o); ver++;
+    const names = o.who.join(' и ');
+    Town.note('«' + sc.name + '» строит мостик через яму: ' + (o.who.length > 1 ? 'туда уже падали ' + names : names + ' ' + (e.fem ? 'свалилась' : 'свалился') + ' туда дважды'), sc, true, { x: Math.round(mid), y });
+  }
+  function buildBridge(o) {
+    const x = plankX(o, o.placed), i = o.y * S.W + x;
+    if (!solid(i)) { S.put(i, E.WOOD); S.A.aux[i] = 0; }
+    o.placed++; if (o.placed >= o.len) o.done = true; ver++; return o.done;
+  }
+  function bridgesStep() {
+    for (let k = bridges.length - 1; k >= 0; k--) {
+      const o = bridges[k], own = typeof Town !== 'undefined' && Town.byId(o.soc);
+      if (!o.done && !own) { bridges.splice(k, 1); ver++; continue; }   /* общества больше нет — стройку бросили */
+      if (!o.placed && surfAt(o.dir > 0 ? o.xL : o.xR, o.y - 3) > o.y + 2) { bridges.splice(k, 1); ver++; continue; }   /* край, с которого строили, срыли или обвалился */
+      if (!o.placed) continue; let ok = 0; for (let q = 0; q < o.placed; q++) if (S.A.type[o.y * S.W + plankX(o, q)] === E.WOOD) ok++;
+      if (ok < o.placed * .4) { bridges.splice(k, 1); ver++; }   /* сгорел или разрушен */
+    }
+  }
   /* ---------- лавочки у домов: по одной у готового дома, на ровной земле сбоку ---------- */
   /* место выбирается один раз и запоминается у дома (b.bench); заново — только если под лавкой пропала земля или рядом встал другой дом.
      Земля ищется без травы, листвы, семян и снега — иначе место «прыгало» каждый кадр, пока росла трава */
@@ -323,6 +372,7 @@ const Works = (function () {
     gardensStep();
     for (let k = rods.length - 1; k >= 0; k--) { const r = rods[k]; if (S.A.type[(r.g - ROD_H) * S.W + r.x] !== E.METAL && S.A.type[(r.g - ROD_H + 1) * S.W + r.x] !== E.METAL) { const side = Math.random() < .5 ? -1 : 1; for (let y = r.g - 1; y >= r.g - ROD_H; y--) { const i = y * S.W + r.x; if (S.A.type[i] === E.METAL && S.launch) S.launch(i, side * (.1 + (r.g - y) * .05), -.1); } rods.splice(k, 1); ver++; } }   /* сломанный шест не остаётся висеть: остаток валится */
     minesStep(); gravesStep();
+    if (S.frame % 30 === 0) bridgesStep();
     for (let k = docks.length - 1; k >= 0; k--) { const o = docks[k]; if (!o.placed) continue; let ok = 0; for (let q = 0; q < o.placed; q++) if (S.A.type[o.y * S.W + deckX(o, q)] === E.WOOD) ok++; if (ok < o.placed * .4) { docks.splice(k, 1); ver++; } }
   }
 
@@ -489,7 +539,7 @@ const Works = (function () {
     for (const o of docks) { if (!o.done) continue; const k = (Math.random() * 4) | 0, x = deckX(o, o.len - 2 - k), d = Math.abs(x - e.x); if (d < bd) { bd = d; best = { x: x + .5, wx: deckX(o, o.len + 2), dock: o, edge: k === 0 }; } }
     return best;
   }
-  function clear() { chests.length = 0; lifts.length = 0; mines.length = 0; docks.length = 0; rods.length = 0; gardens.length = 0; birds.length = 0; arrows.length = 0; ver++; }
+  function clear() { chests.length = 0; lifts.length = 0; mines.length = 0; docks.length = 0; bridges.length = 0; pits.length = 0; rods.length = 0; gardens.length = 0; birds.length = 0; arrows.length = 0; ver++; }
   /* ---------- рисование ---------- */
   const draw1 = (c, k, x, y, flip) => { const im = img(k); if (!im || !im.complete || !im.width) return null; if (flip) { c.save(); c.translate(Math.round(x) + im.width, Math.round(y)); c.scale(-1, 1); c.drawImage(im, 0, 0); c.restore(); } else c.drawImage(im, Math.round(x), Math.round(y)); return im; };
   /* за миром (слой домов): балки и фонари в шахте, сваи причала, рама входа, ворот, вагонетка */
@@ -630,12 +680,34 @@ const Works = (function () {
         draw1(c, 'buoy', bx - (by.width >> 1), bt);
       }
     }
+    for (const o of bridges) {
+      if (!o.placed) continue;
+      { const L = lightAt ? lightAt(Math.round((o.xL + o.xR) / 2), o.y - 2) : amb, v = L ? Math.max(.25, Math.min(1.1, (L[0] + L[1] + L[2]) / 3)) : 1; c.filter = v < .97 || v > 1.03 ? 'brightness(' + v.toFixed(2) + ')' : 'none'; }
+      const yd = o.y * 2;
+      for (let q = 0; q < o.placed; q++) {
+        const x = plankX(o, q); if (S.A.type[o.y * S.W + x] !== E.WOOD) continue;
+        for (let s = 0; s < 2; s++) { const px = x * 2 + s, seam = ((px + o.id) % 4) === 0;
+          c.fillStyle = '#2a170e'; c.fillRect(px, yd - 2, 1, 1); c.fillRect(px, yd + 2, 1, 1);
+          c.fillStyle = seam ? '#5a3820' : '#d8a868'; c.fillRect(px, yd - 1, 1, 1);
+          c.fillStyle = seam ? '#4a2c18' : (px & 1 ? '#a8743e' : '#b07c44'); c.fillRect(px, yd, 1, 1);
+          c.fillStyle = '#6a4224'; c.fillRect(px, yd + 1, 1, 1); }
+      }
+      if (!o.done) continue;
+      /* столбики на краях и две провисающие верёвки-перила; под настилом — подкосы в стенки ямы */
+      const xa = o.xL * 2 + 1, xb = o.xR * 2, top = yd - 11, span = xb - xa;
+      for (const x of [xa, xb]) { c.fillStyle = '#2a170e'; c.fillRect(x - 1, top - 1, 3, yd - top + 1); c.fillStyle = '#8a5a32'; c.fillRect(x, top, 1, yd - top - 1); c.fillStyle = '#c8a46a'; c.fillRect(x - 1, top - 1, 3, 1); }
+      const sag = Math.min(5, 1 + span / 10);
+      c.fillStyle = '#c8a46a';
+      for (let x = xa + 1; x < xb; x++) { const t = (x - xa) / span, d = Math.sin(t * Math.PI); c.fillRect(x, top + 1 + Math.round(d * sag), 1, 1); c.fillRect(x, top + 6 + Math.round(d * sag * .6), 1, 1); }
+      c.fillStyle = '#8a6a3e'; for (let x = xa + 6; x < xb - 3; x += 6) { const t = (x - xa) / span, d = Math.sin(t * Math.PI); for (let y = top + 2 + Math.round(d * sag); y < yd - 2; y++) c.fillRect(x, y, 1, 1); }   /* вертикальные стропы до настила */
+      c.fillStyle = '#4a2c18'; for (let k = 0; k < 7; k++) { c.fillRect(xa + 1 + k, yd + 3 + k, 1, 1); c.fillRect(xb - 1 - k, yd + 3 + k, 1, 1); }
+    }
     { const br2 = amb ? (amb[0] + amb[1] + amb[2]) / 3 : 1; c.filter = br2 < .97 ? 'brightness(' + br2.toFixed(2) + ')' : 'none'; }
     c.filter = 'none';
   }
   /* свет фонарей в шахтах ночью */
   function lights(fn, night) { for (const r of rods) if (r.hit > 0) fn(r.x, r.g - ROD_H, 1.6 * r.hit / 30, 1.5 * r.hit / 30, 1 * r.hit / 30); if (night < .05) return; for (const m of mines) m.steps.forEach(([x, y], k) => { if (k % 7 === 5) fn(x, y - 10, .8 * night, .6 * night, .3 * night); }); for (const m of mines) fn(m.x0 + m.dir * 3, m.g - 10, .6 * night, .45 * night, .2 * night); }
-  function exportState() { return { mines, docks, rods, gardens, lifts, chests, nextId, birdId }; }
-  function importState(d) { for (const [L, k] of [[mines, 'mines'], [docks, 'docks'], [rods, 'rods'], [gardens, 'gardens'], [lifts, 'lifts'], [chests, 'chests']]) { L.length = 0; for (const o of d[k] || []) L.push(o); } birds.length = 0; arrows.length = 0; nextId = d.nextId || 1; birdId = d.birdId || 1; ver++; graveSig = ''; }
-  return { scar, scarNear, blastLifts: (cx, cy, R) => { for (const l of lifts.slice()) for (const [x, y] of [[l.x, l.y], [l.x2, l.y2]]) if (Math.hypot(x - cx, y - 6 - cy) < R + 4) { breakLift(l, 'взрыв'); break; } }, chests, chestFor, openChest, lifts, newLift, liftById, removeLift, useLift, touch: () => { ver++; }, beamsLeft, takeBeam, removeMine, gateX, aim, exportState, importState, gardens, gardenJob, bedOf, bedDo, CROP_RU, birds, birdNear, birdById, takeBird, shoot, mines, docks, rods, benches, benchNear, rodSite, buildRod, rodFor, mineNear, newMine, addStep, findShore, newDock, buildDock, fishSpot, shootAt, step, clear, drawBg, drawFg, lights, get ver() { return ver; } };
+  function exportState() { return { mines, docks, bridges, rods, gardens, lifts, chests, nextId, birdId }; }
+  function importState(d) { for (const [L, k] of [[mines, 'mines'], [docks, 'docks'], [bridges, 'bridges'], [rods, 'rods'], [gardens, 'gardens'], [lifts, 'lifts'], [chests, 'chests']]) { L.length = 0; for (const o of d[k] || []) L.push(o); } birds.length = 0; arrows.length = 0; nextId = d.nextId || 1; birdId = d.birdId || 1; ver++; graveSig = ''; }
+  return { scar, scarNear, blastLifts: (cx, cy, R) => { for (const l of lifts.slice()) for (const [x, y] of [[l.x, l.y], [l.x2, l.y2]]) if (Math.hypot(x - cx, y - 6 - cy) < R + 4) { breakLift(l, 'взрыв'); break; } }, chests, chestFor, openChest, lifts, newLift, liftById, removeLift, useLift, touch: () => { ver++; }, beamsLeft, takeBeam, removeMine, gateX, aim, exportState, importState, gardens, gardenJob, bedOf, bedDo, CROP_RU, birds, birdNear, birdById, takeBird, shoot, mines, docks, rods, benches, benchNear, rodSite, buildRod, rodFor, mineNear, newMine, addStep, findShore, newDock, buildDock, bridges, fell, buildBridge, bridgeStand, fishSpot, shootAt, step, clear, drawBg, drawFg, lights, get ver() { return ver; } };
 })();
