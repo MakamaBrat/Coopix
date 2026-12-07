@@ -1505,7 +1505,7 @@ function pkHit(x,y,amt,r,r0){if(!MAP.pk.length||amt<=0)return 0;let h=0;r=r||6;
 function arPre(){if(MAP.k=='street')return;MAP.t+=D;
  for(const m of MAP.mv){m.ox=m.x;m.oy=m.y;const[nx,ny]=mvPos(m,MAP.t),dx=nx-m.x,dy=ny-m.y,x0=m.x-m.w/2-3,x1=m.x+m.w/2+3;
   for(const c of ch){if(c.gone||c.hup||c.hg)continue;let on=0;for(const q of c.p){if(q.y>m.y+6){on=0;break;}if(q.x>x0&&q.x<x1&&q.y>m.y-7&&q.y<m.y+2.5)on=1;}   // везём только стоящих на платформе, не тех, кто под ней
-   if(on){for(const q of c.p){q.x+=dx;q.y+=dy;q.px+=dx;q.py+=dy;if(q.sx!=null){q.sx+=dx;q.sy+=dy;}}if(c.gs!=null)c.gs+=dy;if(c.ly!=null)c.ly+=dy;}}
+   if(on){for(const q of c.p){q.x+=dx;q.y+=dy;q.px+=dx;q.py+=dy;if(q.sx!=null){q.sx+=dx;q.sy+=dy;}}if(c.gs!=null)c.gs+=dy;if(c.ly!=null)c.ly+=dy;if(c.gw)for(let k=0;k<2;k++)if(c.gw.a[k]!=null){c.gw.a[k]+=dx;if(c.gw.ay)c.gw.ay[k]+=dy;}}}
   for(const it of items)if(!it.h&&it.x>x0&&it.x<x1&&Math.abs(it.y+it.t.r-m.y)<5){it.x+=dx;it.y+=dy;}
   m.x=nx;m.y=ny;segSet(m.s,nx-m.w/2,ny,nx+m.w/2,ny);}}
 /* шаг после физики: падение в пропасть, ток */
@@ -1748,12 +1748,16 @@ function pose(c){
   const w=c.wk,s=Math.sin(c.ph),q=Math.cos(c.ph);
   if(c.gr){
     const fr=x=>x-Math.floor(x),uA=fr(c.ph/6.2832),uB=fr(uA+.5);
-    const st=.6-.22*(c.gv||0),lf=13+10*(c.gv||0);
-    const lg=(u,base,sv=0)=>{let x,l=0;if(u<st)x=15-30*(u/st);else{const t=(u-st)/(1-st);x=-15+30*t*t*(3-2*t);l=Math.sin(Math.PI*t)*lf;}return[base+x*w*(1-.55*sv),l*w*(1-.8*sv)];};
+    const st=c.gSt||.62,lf=(7+5*w)*(1-(c.gv||0))+23*(c.gv||0),SR=c.gR||8;
+    const lg=(u,base,sv=0)=>{let x,l=0;if(u<st)x=SR-2*SR*(u/st);else{const t=(u-st)/(1-st);x=-SR+2*SR*t*t*(3-2*t);l=Math.sin(Math.PI*t)*lf;}return[base*(1-w)+x*(1-.55*sv),l*w*(1-.8*sv)];};
     const A=lg(uA,6,c.inj[2]),B=lg(uB,-6,c.inj[3]),ca=Math.cos(c.ph)*10,m=w*.65;
     o[8]=[A[0],43-A[1]];o[10]=[B[0],43-B[1]];o[7]=[A[0]*.5+5+A[1]*.4,22-A[1]*.7];o[9]=[B[0]*.5+4+B[1]*.4,22-B[1]*.7];if(c.inj[2]>.7&&c.inj[3]<.5){o[8]=[-5,26];o[7]=[7,16];}if(c.inj[3]>.7&&c.inj[2]<.5){o[10]=[-5,26];o[9]=[7,16];}
-    o[1]=[4*w+Math.sin(c.ph)*1.5*w+6*c.hurt,-32];o[0]=[6*w+Math.sin(c.ph)*1.5*w+11*c.hurt,-46];
+    o[1]=[2*w+Math.sin(c.ph)*1.2*w+6*c.hurt,-32];o[0]=[3.5*w+Math.sin(c.ph)*1.2*w+11*c.hurt,-46];
     o[3]=[8+(5-ca*.5-8)*m,-20-2*m];o[4]=[19+(6-ca-19)*m,-30+16*m];o[5]=[2+(5+ca*.5-2)*m,-20-2*m];o[6]=[13+(6+ca-13)*m,-31+17*m];
+    {const rg=1-(c.gd??1);if(rg>.01){   // врагов рядом нет: руки опущены и качаются в противоход ногам
+      const S=o[1],arm=(s,dx)=>{const a=.42*s,b=a+.75+.3*Math.max(0,s),ex=S[0]+dx+17*Math.sin(a),ey=S[1]+17*Math.cos(a);return[[ex,ey],[ex+17*Math.sin(b),ey+17*Math.cos(b)]];},
+       sw=Math.cos(c.ph)*Math.min(1,w*1.15),A1=arm(-sw,1),B1=arm(sw,-2),Lb=(i,t)=>{o[i]=[o[i][0]+(t[0]-o[i][0])*rg,o[i][1]+(t[1]-o[i][1])*rg];};
+      Lb(3,A1[0]);Lb(4,A1[1]);Lb(5,B1[0]);Lb(6,B1[1]);}}
     {const gg=c.gv||0,ln=c.ln||0;
      if(gg>0){const u=(1-Math.cos(c.ph))/2,v=1-u,Lp=(a,b,t)=>a+(b-a)*t,E=t=>[Lp(-5,10,t),Lp(-19,-22,t)],H=t=>[Lp(-8,18,t),Lp(-27,-30,t)];
       [[3,E(u)],[4,H(u)],[5,E(v)],[6,H(v)]].forEach(([i,t])=>{o[i]=[o[i][0]+(t[0]-o[i][0])*gg,o[i][1]+(t[1]-o[i][1])*gg];});}
@@ -1834,16 +1838,21 @@ function upd(c,ip){
   const wantRun=!!(ip.run&&ip.mx&&c.gr&&(c.limp||0)<.55&&c.k>.7&&!c.bl&&!c.at&&c.cs<.35&&!(c.dz>0)&&!(c.gz>0)&&!c.th&&!c.sl);
   const rnm=(wantRun||(c.at&&c.at.rs))?1:0;
   const am=(c.sl||c.dg>0)?0:(c.at&&c.at.rs)?.85:(c.at||c.bl||c.th)?.3:c.dz>0?.15:c.gz>0?.1:1;
-  const des=ip.mx*(rnm?c.rs:c.ws)*am*(1-.55*c.cs)*(1-.72*(c.pr||0))*(1-.3*c.hurt)*(1-.6*(c.limp||0))*(1-.25*(c.dp||0)),dsg=Math.sign(des);
+  const des0=ip.mx*(rnm?c.rs:c.ws)*am*(1-.55*c.cs)*(1-.72*(c.pr||0))*(1-.3*c.hurt)*(1-.6*(c.limp||0))*(1-.25*(c.dp||0)),dsg0=Math.sign(des0),
+   wb=dsg0&&c.gr&&!c.at&&wallD(c,dsg0)<10,des=wb?0:des0,dsg=wb?0:dsg0;c.wb=wb;   // упёрся в ящик выше ступеньки — стоит, а не лезет по нему ногами
+  if(wb&&c.k>.7&&c.cs<.3&&!c.bl&&!c.th&&!c.sl&&!(c.dz>0)&&!(c.gz>0)&&(c.limp||0)<.55){c.wbT=(c.wbT||0)+D;const s=wallD.s,tp=wallD.y;   // держит направление у ящика по пояс — забирается на него
+   if(c.wbT>.22&&s&&wallD.h<=48){const ex=wallD.x,fx=ex+dsg0*22;if(Math.abs(gy(fx,tp-4)-tp)<3){c.f=dsg0;c.hup={t:0,s:dsg0,ax:ex-dsg0*8,ay:tp+6,fx,fy:tp-43,gx:ex};c.wbT=0;dust(ex,tp,2);}}}
+  else c.wbT=0;
   let skid=0;
-  if(!c.gr||c.k<=.5||c.fl||c.sl||c.dg>0||c.stun>0){c.vc=vx;c.vi=0;}
+  c.vT=null;if(!c.gr||c.k<=.5||c.fl||c.sl||c.dg>0||c.stun>0){c.vc=vx;c.vi=0;}
   else{
     if(!dsg){if(Math.abs(c.vc)>.05){const sd=av>2.2;c.vc-=Math.sign(c.vc)*Math.min(Math.abs(c.vc),sd?.09:.35);skid=sd?1:0;}c.vi*=.8;}
     else if(dsg*c.vc<-.05){c.vc+=dsg*Math.min(Math.abs(c.vc),.2);skid=av>2.2?1:0;c.vi*=.8;}
     else if(Math.abs(des)>Math.abs(c.vc))c.vc+=dsg*Math.min(Math.abs(des)-Math.abs(c.vc),rnm?.085:.24);
     else c.vc-=dsg*Math.min(Math.abs(c.vc)-Math.abs(des),.2);
-    c.vi=clamp(c.vi*.99+(c.vc-vx)*.02,-1.6,1.6);
-    h.px=h.x-(vx+(c.vc+c.vi-vx)*.4*c.k);
+    c.vi=clamp(c.vi*.99+(c.vc-vx)*.02,-1.6,1.6);if(c.gw&&(c.gw.a[0]!=null||c.gw.a[1]!=null))c.vi=clamp(c.vi,-GW.vic,GW.vic);
+    if(c.gw&&(c.gw.a[0]!=null||c.gw.a[1]!=null)){const dv=(c.vc+c.vi-vx)*.4*c.k;for(let i=0;i<7;i++)p[i].px-=dv;c.vT=c.vc+c.vi;}   // ходьба ведёт весь корпус, а не один таз — без раскачки
+    else h.px=h.x-(vx+(c.vc+c.vi-vx)*.4*c.k);   // ползком, в заносе и т. п. — как раньше, тянем таз
   }
   if(c.dg>0)h.px=h.x-vx*.9;
   if(!c.gr&&c.k>.5&&!c.fl)h.px=h.x-(vx+(des-vx)*.04*c.k);
@@ -1855,9 +1864,19 @@ function upd(c,ip){
   c.sv+=(av-c.sv)*.2;c.bkw=fvx<-.4?1:0;
   c.gv+=((c.gr&&!c.sl&&c.dg<=0?clamp((c.sv/c.rs-.55)/.3,0,1):0)-c.gv)*.12;
   c.wk+=(Math.min(1,c.sv/1.8)-c.wk)*.12;
-  c.ln+=((c.sl?0:(skid?-.55:clamp(fvx/c.rs*.95+clamp((des-vx)*c.f*.12,-.3,.3),-.4,1)))-c.ln)*.15;
-  if(c.gr&&!c.sl)c.ph+=c.sv*(.12-.035*c.gv)*(c.bkw?-.85:1)*(1-.8*c.sk)*(1-.3*(c.limp||0));{const I2=c.inj[2],I3=c.inj[3],fr=x=>x-Math.floor(x),uA=fr(c.ph/6.2832),uB=fr(uA+.5);c.limp=Math.max(I2,I3)*.6+Math.min(I2,I3)*.4;c.dp=((I2>.15&&uA<.6?I2:0)+(I3>.15&&uB<.6?I3:0))*c.wk;for(let i=0;i<4;i++)if(c.inj[i]>.2&&Math.random()<.03*c.inj[i]){const q=c.p[[4,6,8,10][i]];PP({x:q.x,y:q.y,vx:Math.random()-.5,vy:0,l:.8});}}
-  if(c.gr&&c.jc<=0&&c.k>.2&&(Math.abs(p[1].x-h.x)<24||c.sl)){const vy=h.y-h.py,tg=c.gs-43+20*c.cs*(1-(c.pr||0))+34*(c.pr||0)+(c.dz>0?9:c.gz>0?5:0)+(c.sl?27:0)+2*c.gv+4.5*(c.dp||0)+(2*(1-c.gv)*Math.cos(c.ph*2)-5*c.gv*Math.cos(2*c.ph-5.52))*c.wk;h.py-=clamp((tg-h.y)*.14-vy*.3-.5,-4,4)*c.k;}
+  c.ln+=((c.sl?0:(skid?-.55:clamp(fvx/c.rs*(.45+.5*c.gv)+clamp((des-vx)*c.f*.12,-.3,.3),-.4,1)))-c.ln)*.15;
+  c.gRs=(c.gRs??0)+(Math.max(Math.abs(des),Math.min(c.sv,Math.abs(des)+.6))-(c.gRs??0))*.06;   // длина шага — от желаемой скорости, а не от рывков
+  {const gv=c.gv||0,Rw=Math.min(19,4+c.gRs*8.5)*(1-.35*(c.limp||0))*(()=>{if(!c.gr)return 1;const r=(gB(c))-20,a=gy(h.x+10,r),b=gy(h.x-10,r);if(a>1e8||b>1e8)return 1;const s=(a-b)/20;return Math.max(.55,1/(1+s*s));})();c.gR=Rw;c.gSt=.62-.28*gv;
+   const S=2*(Rw+(14-Rw)*gv)/c.gSt;c.gS=S;   // путь таза за полный цикл (две ступни)
+   if(c.gr&&!c.sl){const kk=c.at&&c.at.ty=='k',W=c.gw||(c.gw={a:[null,null],lo:[0,0],sd:[1,1],ps:[0,0],ld:1});let du=kk?0:vx*c.f/S*(1-.8*c.sk);
+    if(!kk&&Math.abs(vx)<.35&&(!ip.mx||c.wb)){const u=((c.ph/6.2832)%1+1)%1,ds=c.gSt-.5;if(ds>0&&!(u<ds||(u>=.5&&u<.5+ds)))du=(W.ld<0?-1:1)*.03;else{W.rp=1;du=0;}}   // остановка: доводим шаг до опоры на обе ноги, а стоя на обеих — фаза не ползёт от мелкой дрожи
+    if(!kk&&W.rp&&((ip.mx&&!c.wb)||Math.abs(vx)>.6)&&W.a[0]!=null&&W.a[1]!=null){   // трогаемся: первой идёт задняя нога
+     const md=ip.mx||Math.sign(vx),rear=(W.a[0]-h.x)*md<(W.a[1]-h.x)*md?0:1,ur=md*c.f>0?c.gSt:.005,u1=rear?ur-.5:ur;c.ph=6.2832*(Math.floor(c.ph/6.2832)+u1-Math.floor(u1));W.rp=0;du=0;}
+    if(Math.abs(du)>1e-4&&Math.abs(vx)>=.35)W.ld=Math.sign(du);/* направление шага — по настоящему движению, не по откату */c.ph+=du*6.2832;}}{const I2=c.inj[2],I3=c.inj[3],fr=x=>x-Math.floor(x),uA=fr(c.ph/6.2832),uB=fr(uA+.5);c.limp=Math.max(I2,I3)*.6+Math.min(I2,I3)*.4;c.dp=((I2>.15&&uA<.6?I2:0)+(I3>.15&&uB<.6?I3:0))*c.wk;for(let i=0;i<4;i++)if(c.inj[i]>.2&&Math.random()<.03*c.inj[i]){const q=c.p[[4,6,8,10][i]];PP({x:q.x,y:q.y,vx:Math.random()-.5,vy:0,l:.8});}}
+  if(c.gr&&c.jc<=0&&c.k>.2&&(Math.abs(p[1].x-h.x)<24||c.sl)){const vy=h.y-h.py,tg0=c.gs-43+20*c.cs*(1-(c.pr||0))+34*(c.pr||0)+(c.dz>0?9:c.gz>0?5:0)+(c.sl?27:0)+2*c.gv+4.5*(c.dp||0)+(-5*c.gv*Math.cos(2*c.ph-5.52))*c.wk+1.2*c.wk*(1-c.gv),tg=Math.max(tg0,Math.min(gHip(c),tg0+13));if(Math.abs(tg-h.y)<5)c.hI=clamp((c.hI||0)+(tg-h.y)*.01,-2,.5);else c.hI=(c.hI||0)*.95;   // накопление только около цели — без подскока после приземления
+   const dn=vy>1.5&&(p[8].y>gy(p[8].x,p[8].y-14)-4||p[10].y>gy(p[10].x,p[10].y-14)-4);   // приземление: ноги пружинят сильнее
+   let X=(tg-h.y)*.2-vy*(dn?.55:.3)-.9+c.hI;if(X>0&&!(p[8].y>gy(p[8].x,p[8].y-14)-6||p[10].y>gy(p[10].x,p[10].y-14)-6))X=0;   // вниз тянем, только стоя на ноге: падение не быстрее тяжести
+   const Xc=clamp(X,dn?-8:-4,4)*c.k;h.py-=Xc;if(dn&&Xc<0)for(const i of[0,1,3,5])p[i].py-=Xc*.6;}   // при приземлении ноги держат весь корпус, а не один таз — он не складывается вперёдelse c.hI=(c.hI||0)*.9;
   c.jb=ip.jump?.14:Math.max(0,(c.jb||0)-D);
   if(c.jb>0&&c.gr&&c.jc<=0&&c.k>.6&&!c.at){p.forEach(q=>q.py=q.y+11*(1-.45*(c.limp||0)));c.jc=.25;c.gt=0;c.jb=0;}else if(ip.jump&&c.pl&&!c.gr&&c.dj<1&&c.jc<=0&&c.k>.6&&!c.at){p.forEach(q=>q.py=q.y+10);c.jc=.25;c.gt=0;c.dj=1;c.jb=0;spark(h.x,h.y+30);}
   if(c.gr&&c.jc<.12){c.dj=0;c.jcut=0;}
@@ -1906,16 +1925,59 @@ function upd(c,ip){
       if(Math.abs(pof)>46)c.k=Math.max(0,c.k-D*3);
     }
   }
+  {let nr=c.bl||c.at||c.bst>0||c.cs>.5||c.it;if(!nr)for(const e of ch)if(e!==c&&!e.dead&&!e.gone&&e.tm!==c.tm&&Math.abs(e.p[2].x-h.x)<200&&Math.abs(e.p[2].y-h.y)<130){nr=1;break;}c.gd=(c.gd??1)+((nr?1:0)-(c.gd??1))*(nr?.15:.04);}
   c.fv+=(c.f-c.fv)*.3;const o=pose(c);const q0=c.po||(c.po=o.map(v=>v.slice()));for(let i=0;i<11;i++){q0[i][0]+=(o[i][0]-q0[i][0])*.45;q0[i][1]+=(o[i][1]-q0[i][1])*.45;o[i]=q0[i];}
+  const GT=gaitT(c,o);
   for(let i=0;i<11;i++){
     if(i==2)continue;
     const G=c.gl;let tx=h.x+o[i][0]*c.fv,ty=h.y+o[i][1],w=c.k*(i<2?.55:.4);if(i==8||i==10)ty=Math.min(ty,gy(tx,p[i].y)-1);if(c.hg&&c.at&&(i>=7||i===c.at.free))w=.4;
+    let cl=6;if(GT&&GT[i]){tx=GT[i][0];ty=GT[i][1];w=GT[i][2]*c.k;cl=GT[i][3];}
     if(c.k<.6&&(i==4||i==6)){const t=Math.sign(p[1].x-h.x)||c.f;tx=p[1].x+t*20;ty=Math.min(G-3,p[1].y+26);w=.12;}
     if(c.lying){if(i==4||i==6){tx=p[1].x;ty=G;w=.22;}else if(i==7||i==9){tx=h.x+c.f*6;ty=G;w=.2;}else if(i==8||i==10){tx=h.x-c.f*6;ty=G;w=.2;}}
     if(c.st&&(i==c.st.f||i==c.st.f-1)){const u=Math.min(1,c.st.t/.22),e=u*u*(3-2*u),sx=c.st.x0+(c.st.x1-c.st.x0)*e,fl=Math.sin(Math.PI*u)*15;if(i==c.st.f){tx=sx;ty=G-fl;}else{tx=(h.x+sx)/2+5*c.f;ty=h.y+(G-fl-h.y)/2-6;}w=Math.max(w,.5);}
-    const cx=clamp((tx-p[i].x)*w,-6,6),cy=clamp((ty-p[i].y)*w,-6,6);p[i].x+=cx;p[i].y+=cy;p[i].px+=cx*.8;p[i].py+=cy*.8;
+    const cx=clamp((tx-p[i].x)*w,-cl,cl),cy=clamp((ty-p[i].y)*w,-cl,cl);p[i].x+=cx;p[i].y+=cy;p[i].px+=cx*.8;p[i].py+=cy*.8;
   }
+  if(GT)for(let k=0;k<2;k++)if(c.gw.a[k]!=null){const q=p[k?10:8];if(q.y>gy(q.x,q.y-14)-3)q.px=q.x-(q.x-q.px)*.1;}   // опорная ступня не едет
+  if(GT)for(const[ki,fi]of[[7,8],[9,10]])if(GT[ki]){   // колено — по фактической ступне, без добавки скорости: нога не натянута и не дёргает таз
+   const K=p[ki],F=p[fi],dx=F.x-h.x,dy=F.y-h.y,d=Math.hypot(dx,dy)||1,hd=Math.min(d,43.8)/2,e=Math.sqrt(Math.max(0,484-hd*hd)),nx=-dy/d,ny=dx/d,sg=nx*c.f>=0?1:-1,
+    mx=(h.x+dx/d*hd+nx*e*sg-K.x)*.7,my=(h.y+dy/d*hd+ny*e*sg-K.y)*.7,hvx=h.x-h.px,hvy=h.y-h.py;K.x+=mx;K.y+=my;
+   const kw=(1-(c.gv||0))*GW.legv;K.px+=(K.x-hvx-K.px)*kw;K.py+=(K.y-hvy-K.py)*kw;if(c.gw.a[fi==8?0:1]==null&&GT[fi]){F.px+=(F.x-hvx-F.px)*kw;F.py+=(F.y-hvy-F.py)*kw;}}   // нога в переносе едет со скоростью таза, дугу задают мышцы — своего разгона, который дёргал бы таз, у неё нет
 }
+const GW={post:.6,pos:.6,legv:.75,vic:.5};   // настройки шага: доводка скорости корпуса после связей, доводка пути, нога в переносе без своей скорости, предел накопленной поправки
+/* шаг: опорная ступня стоит в точке касания, переносимая летит дугой к следующей; колени — по длине ноги, всегда вперёд */
+function gaitT(c,o){
+ const p=c.p,h=p[2],gv=c.gv||0,a=c.at,kk=a&&a.ty=='k',W=c.gw||(c.gw={a:[null,null],lo:[0,0],sd:[1,1],ps:[0,0],ld:1});
+ const on=c.gr&&c.k>.5&&!c.lying&&!c.sl&&!c.slam&&!c.hg&&!c.hup&&!c.fl&&!c.th&&(c.pr||0)<.4&&!(c.dz>0)&&!(c.gz>0)&&c.ko<=0&&c.jc<=.05&&!c.dead&&c.stun<=0&&h.y>gB(c)-60;   // таз высоко над землёй (сошёл с края) — ноги не тянем вниз
+ if(!on||c.sk>.3){W.a[0]=W.a[1]=null;W.ps[0]=W.ps[1]=0;W.rp=1;W.tl=0;return null;}W.tl=(W.tl||0)+1;
+ const hv=h.x-h.px,sett=W.tl<10&&Math.abs(hv)>1.2;   // только что приземлился с разбега — ступни ещё проскальзывают, не ставим их намертво   // занос — ступни едут сами
+ const fr=x=>x-Math.floor(x),u0=fr(c.ph/6.2832),SR=c.gR||8,st=c.gSt||.62,f=c.fv,lf=(7+5*c.wk)*(1-gv),T={},wdC={},wd=d=>wdC[d]??(wdC[d]=wallD(c,d));
+ for(let k=0;k<2;k++){const fi=k?10:8,ki=k?9:7,u=k?fr(u0+.5):u0,q=p[fi];
+  if((kk&&k==0)||(c.st&&c.st.f==fi)||(c.inj[2+k]>.7&&c.inj[3-k]<.5)){W.a[k]=null;W.ps[k]=0;continue;}   // бьющая, шагающая для равновесия или подбитая нога — по позе
+  const gq=gy(q.x,q.y-14);let tx,ty,wt,cl;
+  if(u<st){   // опора
+   if(W.a[k]==null&&q.y>gq-5&&!sett){W.a[k]=q.x;(W.ay||(W.ay=[0,0]))[k]=gq;}
+   if(W.a[k]!=null){const dx=W.a[k]-h.x,ay=W.ay?W.ay[k]:q.y,dv=ay-((gB(c))-30),mr=Math.min(30,Math.sqrt(Math.max(64,43.5*43.5-dv*dv)));if(Math.abs(dx)>mr){W.a[k]=h.x+Math.sign(dx)*mr;if(W.ay)W.ay[k]=gy(W.a[k],ay-14);}tx=W.a[k];ty=gy(tx,q.y-14);wt=.85;cl=12;}
+   else{tx=h.x+f*(SR-2*SR*u/st);ty=Math.min(gy(tx,q.y-14),q.y+4);wt=.5;cl=9;}
+   W.ps[k]=1;}
+  else{   // перенос
+   if(W.ps[k]!==2){W.lo[k]=q.x;W.sd[k]=W.ld;}W.ps[k]=2;W.a[k]=null;
+   // перенос в мире: ступня трогается с места и гасит скорость к точке, куда встанет (с учётом хода таза до касания)
+   const t=clamp((u-st)/(1-st),0,1),s=t*t*(3-2*t),X0=W.lo[k],Sc=(1-st)*(c.gS||40),fw=W.sd[k]>=0,Xl=h.x+f*(fw?SR+(1-t)*Sc:-SR-t*Sc),xw=fw?X0+(Xl-X0)*s:Xl+(X0-Xl)*s;
+   tx=xw*(1-gv)+(h.x+f*o[fi][0])*gv;{const dm=Math.sign(tx-h.x)||1,wl=wd(dm);if(wl<99)tx=dm>0?Math.min(tx,h.x+wl):Math.max(tx,h.x-wl);}const rf=(gB(c))-16,gT=gy(tx,rf),g2=t<.75?Math.min(gT,gy(q.x,rf)):gT;ty=(g2-Math.sin(Math.PI*t)*lf)*(1-gv)+(h.y+o[fi][1])*gv;ty=Math.min(ty,g2-1,q.y+6);wt=.6;cl=10;}
+  T[fi]=[tx,ty,wt,cl];
+  const dx=tx-h.x,dy=ty-h.y,d=Math.hypot(dx,dy)||1,hd=Math.min(d,43.6)/2,e=Math.sqrt(Math.max(0,484-hd*hd)),nx=-dy/d,ny=dx/d,sg=nx*c.f>=0?1:-1;
+  T[ki]=[h.x+dx/d*hd+nx*e*sg,h.y+dy/d*hd+ny*e*sg,.45,8];}
+ return T;}
+/* уровень, на котором стоит персонаж: сглаженный или сразу новый, если поднялся на ступеньку */
+function gB(c){const v=Math.min(c.gs??1e9,c.gl??1e9);return v<1e8?v:c.p[2].y+42;}
+/* сколько до стенки выше ступеньки (ящик, уступ, стена) в сторону d от таза; 99 — нет. wallD.y — верх стенки, wallD.h — её высота */
+function wallD(c,d){const h=c.p[2],r=gB(c),y1=r-14;let best=99,wx=0,tp=0,sg=null;
+ for(const s of SEG){if(s.off||s.win||s.door||Math.abs(s.ny)>.4||s.nx*d>=0)continue;const t=Math.min(s.ay,s.by),b=Math.max(s.ay,s.by);if(b<y1||t>y1||b-t<1)continue;
+  const x=s.ax+(s.bx-s.ax)*(y1-s.ay)/((s.by-s.ay)||1),dx=(x-h.x)*d;if(dx<-2||dx>34||dx>=best)continue;best=dx;wx=x;tp=t;sg=s;}
+ for(const W of MAP.wl||[]){if(W.b||W.yb<y1||W.yb-W.h>y1)continue;const x=d>0?W.x0:W.x1,dx=(x-h.x)*d;if(dx<-2||dx>34||dx>=best)continue;best=dx;wx=x;tp=W.yb-W.h;sg=null;}
+ if(best>=99)return 99;wallD.y=tp;wallD.h=r-tp;wallD.x=wx;wallD.s=sg;return Math.max(0,best-2);}
+/* насколько низко должен быть таз, чтобы стоящие ноги до земли доставали */
+function gHip(c){const W=c.gw;if(!W)return -1e9;const h=c.p[2];let y=-1e9;for(let k=0;k<2;k++){const ax=W.a[k];if(ax==null)continue;const dx=ax-h.x;y=Math.max(y,gy(ax,(W.ay?W.ay[k]:h.y+42)-14)-Math.sqrt(Math.max(0,43.2*43.2-dx*dx)));}return y;}
 const IM=[1.2,.8,.5,1.3,1.6,1.3,1.6,1,1.2,1,1.2];
 function integ(c){
   if(c.gone)return;
@@ -1996,7 +2058,7 @@ function hit(a,v,hp){
   if(bk){spark(hp.x,hp.y);imp(hp.x,hp.y,'#9fd8ff',7);hitSnd(0);}
   else{blood(hp.x,hp.y,10+(F|0),a.f);flash=.12;fx=hp.x;fy=hp.y;v.hfl=.1;imp(hp.x,hp.y,F>=10?'#ffe27a':'#ffffff',7+F*.7);hitSnd(F>=10?2:1);dmgNum(hp.x,hp.y-18,dm,a.pl?'#ffe27a':'#ffffff');if(v===pl)vig=Math.max(vig,.22+F*.015);
    if(a.p){a.cn=(a.cnT>0?(a.cn||0):0)+1;a.cnT=1.1;if(a.cn>=2&&a.pl)popTxt(a.p[0].x,a.p[0].y-36,'КОМБО '+a.cn,'#ff5ec4',a.cn>=3?22:18);}}
-  if(a.at.hv)ts=.5;
+  if(a.at&&a.at.hv)ts=.5;   // взрыв бочки от этого удара мог сбросить удар самого атакующего
   if(v.hp<=0&&!v.dead){v.dead=1;v.k=0;v.p.forEach(q=>{q.px-=a.f*6;q.py+=4;});ts=.35;if(a.pl)score++;drop(v.p[2].x,v.p[2].y-30);}
 }
 function ai(c){
@@ -2098,7 +2160,7 @@ function hangAtk(c,ty){const p=c.p;
  else{c.hand^=1;c.at={ty:'p',t:0,d:.26,h:0,hd:c.hand,hv:0,ay:0,free:c.hand?6:4};p[2].px-=c.f*.9;}}
 function climb(c){const u=c.hup,p=c.p,S=[[0,-46],[0,-32],[0,0],[8,-20],[19,-30],[2,-20],[13,-31],[5,22],[8,43],[-3,22],[-8,43]];u.t+=D;const B=u.t>.28,hx=B?u.fx:u.ax,hy=B?u.fy:u.ay;
  if(c.stun>0||c.ko>0){c.hup=null;c.hg=null;c.rg=.5;return;}
- if(u.t>.6){for(let i=0;i<11;i++){const q=p[i];q.x=u.fx+S[i][0]*c.f;q.y=u.fy+S[i][1];q.px=q.x;q.py=q.y;}c.hup=null;c.hg=null;c.rg=.5;c.k=Math.max(c.k,.6);return;}
+ if(u.t>.6){for(let i=0;i<11;i++){const q=p[i];q.x=u.fx+S[i][0]*c.f;q.y=u.fy+S[i][1];q.px=q.x;q.py=q.y;}c.hup=null;c.hg=null;c.rg=.5;c.k=Math.max(c.k,.6);c.gs=c.gl=u.fy+43;return;}
  p.forEach((q,i)=>{if(i==4||i==6)return;q.x+=(hx+S[i][0]*c.f-q.x)*.28;q.y+=(hy+S[i][1]-q.y)*.28;q.px=q.x;q.py=q.y;});
  [[4,2],[6,-2]].forEach(([i,o])=>{const q=p[i];q.x=u.gx+(B?u.s*16:0)+o*c.f;q.y=u.ay-6-(B?8:0);q.px=q.x;q.py=q.y;});}
 function brk(it){const n=it.t.n,C=n=='bottle'?['#2e8b57','#7be0a0','#fff']:n=='brick'?['#b5523b','#e0a08e','#888']:['#6b4a2b','#8b6a3e','#3a2a18'],N=n=='brick'?14:n=='chair'?12:16;for(let i=0;i<N;i++){const a=Math.random()*6.28,s=2+Math.random()*5;PP({x:it.x,y:it.y,vx:Math.cos(a)*s+it.vx*.3,vy:Math.sin(a)*s-2,l:1.5+Math.random()*.6,c:C[i%3],s:n=='brick'?3+Math.random()*4:2+Math.random()*3});}if(n=='brick')for(let i=0;i<6;i++)PP({x:it.x,y:it.y,vx:(Math.random()-.5)*4,vy:-Math.random()*2,l:.9,c:'#ddd',s:6});shake=Math.max(shake,n=='brick'?5:3);it.dead=1;if(n!='bottle')burst(it.x,it.y,n=='brick'?3:4,n=='brick'?['#b5523b','#9a4430']:['#6b4a2b','#8b6a3e'],n=='brick'?9:12,3,{ev:1,vx:it.vx*.3});if(n=='bottle')glass(it.x,it.y,1);else{dust(it.x,it.y,4);chips(it.x,it.y,n=='brick'?'#b5523b':'#8b6a3e',8)}}
@@ -2221,6 +2283,7 @@ function step(){
   if(drag){const q=drag,ox=q.x,oy=q.y,a=q.px,b=q.py;q.x+=(mouse.x-q.x)*.35;q.y+=(mouse.y-q.y)*.35;q.px=ox;q.py=oy;collide(q);q.px=q.x-(q.x-a)*.3;q.py=b;}
   for(const c of ch){
     integ(c);
+    if(c.vT!=null&&c.gw&&(c.gw.a[0]!=null||c.gw.a[1]!=null)&&!c.dead){const h=c.p[2],d=h.x-h.px,dv=(d-c.vT)*GW.post*c.k,s=(c.vT-d)*GW.pos*c.k;for(let i=0;i<7;i++){c.p[i].px+=dv+s;c.p[i].x+=s;}}   // шаг ногами не раскачивает скорость корпуса
     if(!c.at&&(c.gr||c.k<.3))for(const[a,b,d]of[[2,7,8],[2,9,10],[1,3,4],[1,5,6]]){const A=c.p[a],B=c.p[b],C=c.p[d],fs=a==2?c.f:-c.f,ex=C.x-A.x,ey=C.y-A.y,l=Math.hypot(ex,ey)||1,sd=((B.x-A.x)*ey-(B.y-A.y)*ex)/l*fs;if(sd<2){const m=(2-sd)*.5*fs/l,mx=ey*m,my=-ex*m;B.x+=mx;B.y+=my;B.px+=mx;B.py+=my;}}
     const l=c.at&&c.p[c.at.ty=='p'?(c.at.hd?6:4):8];
     if(l){c.tr.push({x:l.x,y:l.y});if(c.tr.length>8)c.tr.shift();}else if(c.tr.length)c.tr.shift();
@@ -2634,6 +2697,9 @@ function hudInfo(){
     else hudTxt(String(am),254,y+21,15,'#ffb23f','right',1);
   }
 }
+/* верх экранных кнопок в координатах холста — подсказки внизу ставим выше, чтобы не налезали */
+function btnTop(){const r=cv.getBoundingClientRect();if(!r.height)return H;let t=H;
+ for(const b of document.querySelectorAll('#w .b')){if(b.dataset.k=='d'||!b.offsetParent)continue;const q=b.getBoundingClientRect();if(q.bottom<r.top+r.height*.5)continue;t=Math.min(t,(q.top-r.top)/r.height*H);}return t;}
 function hudHint(){
   if(TOUCH||!SET.hint||pl.dead||t0>=10)return;
   const a=Math.min(1,(10-t0)/1.2,.2+t0);
@@ -2641,12 +2707,13 @@ function hudHint(){
   ctx.font='700 11px '+UF;
   const kw=k=>Math.max(22,ctx.measureText(k).width+12);
   let tw=0;const wd=it.map(([ks,lb])=>{const w=ks.reduce((s,k)=>s+kw(k)+3,0)+ctx.measureText(lb).width+6;tw+=w+16;return w;});
-  tw-=16;let x=(W-tw)/2;const y=H-34;
+  tw-=16;let x=(W-tw)/2;const y=Math.min(H-34,btnTop()-34),sc=Math.min(1,(W-24)/(tw+24));
+  ctx.save();ctx.translate(W/2,y);ctx.scale(sc,sc);ctx.translate(-W/2,-y);
   ctx.globalAlpha=a;hudPanel(x-12,y-8,tw+24,34,'#3a2a70',8);
   it.forEach(([ks,lb],i)=>{let cx=x;
     for(const k of ks){const w=kw(k);cutP(cx,y-2,w,22,4);ctx.fillStyle='#2a1a66';ctx.fill();ctx.strokeStyle='#8a5cff';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='700 11px '+UF;ctx.fillText(k,cx+w/2,y+13);cx+=w+3;}
     ctx.textAlign='left';ctx.fillStyle='#cdbfff';ctx.font='700 11px '+UF;ctx.fillText(lb,cx+3,y+13);x+=wd[i]+16;});
-  ctx.globalAlpha=1;
+  ctx.globalAlpha=1;ctx.restore();
 }
 function hudWaveBanner(){
   if(PV.on||UI.open)return;
@@ -2665,9 +2732,9 @@ function drawNetHud(){
     if(NET.peerHid||age>1500){ctx.fillStyle='rgba(7,4,15,.6)';ctx.fillRect(0,0,W,H);
       hudBanner(NET.peerHid?'ДРУГ СВЕРНУЛ ИГРУ':'НЕТ СВЯЗИ С ДРУГОМ',NET.peerHid?'Пауза, пока он не вернётся':'Ждём ответа ('+(age/1000|0)+' с)','#ffb23f',H/2-30);}
     const t=(NET.role=='host'?'ХОСТ · ИГРОКОВ '+(PEERS.length+1):'ГОСТЬ')+' · '+NET.rtt+' МС';
-    ctx.font='700 11px '+UF;const w=ctx.measureText(t).width+34,x=TOUCH?(W-w)/2:W-w-14,y=H-30;
+    ctx.font='700 11px '+UF;const w=ctx.measureText(t).width+34,x=TOUCH?(W-w)/2:W-w-14,y=Math.min(H-30,btnTop()-28);
     hudPanel(x,y,w,22,'#3a2a70',6);ctx.fillStyle='#5dff8a';ctx.fillRect(x+10,y+8,6,6);hudTxt(t,x+24,y+15,11,'#c8ffdc');}
-  if(performance.now()<NET.msgT){ctx.font='700 15px '+UF;const w=ctx.measureText(NET.msg).width+44,x=(W-w)/2,y=H-92;
+  if(performance.now()<NET.msgT){ctx.font='700 15px '+UF;const w=ctx.measureText(NET.msg).width+44,x=(W-w)/2,y=Math.min(H-92,btnTop()-42);
     hudPanel(x,y,w,34,'#a56bff',9);hudTxt(NET.msg,W/2,y+22,15,'#fff','center');}
 }
 function drawWait(){ctx.fillStyle='#0e0820';ctx.fillRect(0,0,W,H);hudTxt('ПОДКЛЮЧЕНИЕ К ХОСТУ'+'.'.repeat(1+((performance.now()/400)|0)%3),W/2-150,H/2,26,'#fff','left',1);hudTxt('Подожди пару секунд',W/2,H/2+30,14,'#9b86d6','center');}
