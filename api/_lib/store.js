@@ -217,6 +217,16 @@ export function supabaseStore(url, serviceKey) {
     },
     /** кто написал боту: ник, имя, язык, счётчик сообщений, первый и последний раз */
     async botSeen(u) { ok(await db.rpc("bot_seen", { p_id: u.id, p_username: String(u.username ?? "").slice(0, 64), p_first: String(u.first_name ?? "").slice(0, 128), p_last: String(u.last_name ?? "").slice(0, 128), p_lang: String(u.language_code ?? "").slice(0, 16) })); },
+    /** получатели рассылки из бота: bot — кто писал боту маркета, all — они же и все игроки маркета (без забаненных). Пачками по 1000 */
+    async broadcastIds(kind) {
+      const all = async (q) => { const out = []; for (let from = 0; ; from += 1000) { const r = ok(await q().range(from, from + 999)) ?? []; out.push(...r.map((x) => Number(x.tg_id))); if (r.length < 1000) return out; } };
+      const bot = await all(() => db.from("bot_users").select("tg_id").order("tg_id"));
+      if (kind !== "all") return bot;
+      const users = await all(() => db.from("users").select("tg_id").eq("banned", false).order("tg_id"));
+      return [...new Set([...bot, ...users])];
+    },
+    /** флаги игры из бота админа (access, dl_off) без смены updated_at: статичный файл игры (public/games) остаётся в силе */
+    async patchGame(id, p) { return ok(await db.from("games").update(p).eq("id", id).select(GAME_COLS).maybeSingle()); },
     /** очередь «рандомной игры» игрока: оставшиеся игры круга и последняя присланная */
     async getBotDeck(uid) { const r = ok(await db.from("bot_users").select("deck,last_game").eq("tg_id", uid).maybeSingle()); return r ? { deck: r.deck ?? [], last: r.last_game ?? "" } : null; },
     async setBotDeck(uid, deck, last) { ok(await db.from("bot_users").upsert({ tg_id: uid, deck, last_game: last, last_seen: new Date().toISOString() }, { onConflict: "tg_id" })); },

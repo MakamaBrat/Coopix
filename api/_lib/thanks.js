@@ -10,6 +10,7 @@ import { itemPrice } from "./items.js";
 import { createHash } from "node:crypto";
 import { deflateSync } from "node:zlib";
 import { WIDGET_GAMES } from "./widgets.js";
+import { createBotAdmin } from "./botadmin.js";
 
 export const STAR_OPTIONS = [10, 50, 100, 250, 500];
 export const webhookSecret = (botToken) => createHash("sha256").update("coopix-webhook:" + botToken).digest("hex").slice(0, 48);
@@ -81,7 +82,7 @@ export function widgetHtml(h, raw = false) {
 }
 
 /** Обработчик вебхука бота. tgApi(method, params) -> Promise<result>. */
-export function createBot({ store, botToken, tgApi, tgPhoto = null, notify, log, weight, gameBots = async () => [], tgApiFor = null, tgPhotoFor = null }) {
+export function createBot({ store, botToken, tgApi, tgPhoto = null, notify, log, weight, gameBots = async () => [], tgApiFor = null, tgPhotoFor = null, adminIds = [] }) {
   const secret = webhookSecret(botToken);
   const ok = { status: 200, body: { ok: true } };
 
@@ -249,6 +250,9 @@ export function createBot({ store, botToken, tgApi, tgPhoto = null, notify, log,
     return ok;
   }
 
+  let admin = null;
+  const adm = () => admin ??= createBotAdmin({ store, tgApi, botToken, adminIds, secret, botUser });
+
   return {
     secret,
     async handle(req) {
@@ -258,13 +262,20 @@ export function createBot({ store, botToken, tgApi, tgPhoto = null, notify, log,
       let u = req.body;
       if (typeof u === "string") { try { u = JSON.parse(u); } catch { return ok; } }
       if (!u || typeof u !== "object") return ok;
+      const h = String(req.headers?.["x-forwarded-host"] ?? req.headers?.host ?? "").split(",")[0].trim();
+      const site = /^[a-z0-9.-]+(:\d+)?$/i.test(h) && !/^(localhost|127\.)/.test(h) ? "https://" + h : ""; // адрес маркета для кнопки «Открыть»
+      if (req.query?.bc) { try { await adm().worker(site); } catch (e) { console.error("[bcast]", e?.message); } return ok; } // пачка рассылки (вызов самого себя)
+      if (u.callback_query) { await adm().onCallback(u.callback_query, site); return ok; }
       const from = u.message?.from;
       if (from?.id && !from.is_bot && u.message.chat?.type === "private") { try { await store.botSeen(from); } catch { /* таблицы ещё нет — не мешаем боту */ } }
       if (u.pre_checkout_query) await preCheckout(u.pre_checkout_query);
       else if (u.message?.successful_payment) await paid(u.message);
+      else if (u.message && adminIds.includes(Number(from?.id))) {   // главный админ: команды /admin, /post и ввод для них
+        let done = false;
+        try { done = await adm().onMessage(u.message, site); } catch (e) { console.error("[botadm]", e?.message); done = true; }
+        if (!done && u.message.text) { try { await message(u.message, site); } catch { /* ответ боту не должен ронять вебхук */ } }
+      }
       else if (u.message?.text) {
-        const h = String(req.headers?.["x-forwarded-host"] ?? req.headers?.host ?? "").split(",")[0].trim();
-        const site = /^[a-z0-9.-]+(:\d+)?$/i.test(h) && !/^(localhost|127\.)/.test(h) ? "https://" + h : ""; // адрес маркета для кнопки «Открыть»
         try { await message(u.message, site); } catch { /* ответ боту не должен ронять вебхук */ }
       }
       return ok; // на остальное (обычные сообщения боту) просто отвечаем 200

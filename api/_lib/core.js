@@ -105,7 +105,7 @@ export function createCore({ store, verify, botToken, tgApiFor = null, tgPhotoFo
   const forget = (id) => { seen.delete(Number(id) + ":market"); seen.delete(Number(id) + ":game"); };
   let marketBotName = ""; // @username маркет-бота (getMe, один раз): игры внутри маркета открывают по нему «Ещё игры»
   const hub = createHub({ store, botToken, notify, adminIds, tgApi, tgFile, tgDoc });
-  const bot = createBot({ store, botToken, tgApi: tgApi ?? (async () => {}), tgPhoto, notify, log: hub.log, weight: WEIGHTS.thank, gameBots: () => gameBots(false), tgApiFor, tgPhotoFor });
+  const bot = createBot({ store, botToken, tgApi: tgApi ?? (async () => {}), tgPhoto, notify, log: hub.log, weight: WEIGHTS.thank, gameBots: () => gameBots(false), tgApiFor, tgPhotoFor, adminIds });
   /* игровые боты отвечают на /start карточкой своей игры: вебхук каждого — /api/bot?b=<бот> со своим секретом (из его токена).
      Подключается при добавлении бота, кнопкой «Подключить приём звёзд» и кнопкой «Включить /start» во вкладке «Боты» */
   const siteOf = (req) => { const h = String(req.headers?.["x-forwarded-host"] ?? req.headers?.host ?? "").split(",")[0].trim(); return /^[a-z0-9.-]+(:\d+)?$/i.test(h) && !/^(localhost|127\.)/.test(h) ? "https://" + h : ""; };
@@ -324,7 +324,7 @@ export function createCore({ store, verify, botToken, tgApiFor = null, tgPhotoFo
       if (!/^https:\/\/[a-z0-9.-]+(:\d+)?\/api\/bot$/i.test(url)) return json(400, { error: "bad_url" });
       if (!tgApi) return json(503, { error: "payments_off" });
       try {
-        await tgApi("setWebhook", { url, secret_token: bot.secret, allowed_updates: ["message", "pre_checkout_query"] });
+        await tgApi("setWebhook", { url, secret_token: bot.secret, allowed_updates: ["message", "pre_checkout_query", "callback_query"] });
         // команды в меню бота: «/random» видно в кнопке «Меню», даже если игрок ещё не нажимал /start
         try { await tgApi("setMyCommands", { commands: [{ command: "random", description: "🎲 Рандомная игра прямо в чате" }, { command: "start", description: "Показать кнопку «Рандомная игра»" }] }); } catch { /* не критично */ }
         const games = await hookGameBots(url.replace(/\/api\/bot$/i, "")).catch(() => []);   // игровые боты: карточка игры на /start

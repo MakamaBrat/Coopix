@@ -111,6 +111,7 @@ export function memStore() {
     async addPurchase(row) { if (this.purchases.some((t) => t.charge_id === row.charge_id)) return null; const t = { id: crypto.randomUUID(), status: "paid", ...row }; this.purchases.push(t); return { id: t.id }; },
     botUsers: new Map(),
     async botSeen(u) { const p = this.botUsers.get(u.id); this.botUsers.set(u.id, { ...p, tg_id: u.id, username: u.username ?? "", first_name: u.first_name ?? "", messages: (p?.messages ?? 0) + 1 }); },
+    async broadcastIds(kind) { const bot = [...this.botUsers.keys()].map(Number); return kind === "all" ? [...new Set([...bot, ...[...users.values()].filter((u) => !u.banned).map((u) => Number(u.tg_id))])] : bot; },
     async getBotDeck(uid) { const u = this.botUsers.get(uid); return u ? { deck: u.deck ?? [], last: u.last ?? "" } : null; },
     async setBotDeck(uid, deck, last) { this.botUsers.set(uid, { ...(this.botUsers.get(uid) ?? { tg_id: uid }), deck: [...deck], last }); },
     async resetAdminPurchases(uid, game = "") { const n = this.purchases.length; this.purchases = this.purchases.filter((p) => !(p.user_id === uid && (p.kind === "game" || p.kind === "item") && String(p.charge_id).startsWith("admin-") && (!game || p.item_id === game || String(p.item_id).startsWith(game + ":")))); return n - this.purchases.length; },
@@ -125,6 +126,7 @@ export function memStore() {
       const base = this.games.get(row.id) ?? { description: "", changes: "", version: "0.1", author_name: "", author_id: null, item: "cassette", cover: "b:retro", tint: null, bg: "auto", link: "", access: "staff", sort: 100, file_html: null, submission: null, tags: ["Arcade"], title: "" };
       const g = { ...base, ...structuredClone(row) }; this.games.set(g.id, g); return { ...g, has_file: g.file_html != null };
     },
+    async patchGame(id, p) { const g = this.games.get(id); if (!g) return null; Object.assign(g, structuredClone(p)); return { ...g, has_file: g.file_html != null }; },
     async deleteGame(id) { this.games.delete(id); },
     async createEdit({ game_id, author_id, patch }) {
       this.edits = this.edits.filter((e) => !(e.game_id === game_id && e.author_id === author_id && e.status === "new"));
