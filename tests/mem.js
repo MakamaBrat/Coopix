@@ -111,7 +111,12 @@ export function memStore() {
     async addPurchase(row) { if (this.purchases.some((t) => t.charge_id === row.charge_id)) return null; const t = { id: crypto.randomUUID(), status: "paid", ...row }; this.purchases.push(t); return { id: t.id }; },
     botUsers: new Map(),
     async botSeen(u) { const p = this.botUsers.get(u.id); this.botUsers.set(u.id, { ...p, tg_id: u.id, username: u.username ?? "", first_name: u.first_name ?? "", messages: (p?.messages ?? 0) + 1 }); },
-    async broadcastIds(kind) { const bot = [...this.botUsers.keys()].map(Number); return kind === "all" ? [...new Set([...bot, ...[...users.values()].filter((u) => !u.banned).map((u) => Number(u.tg_id))])] : bot; },
+    async broadcastIds(kind) {
+      const ok = (u) => !u.banned, k = String(kind);
+      if (k.startsWith("g:")) return [...users.values()].filter((u) => ok(u) && this.userBots.has(u.tg_id + "|" + k.slice(2))).map((u) => Number(u.tg_id));
+      const bot = [...this.botUsers.keys()].map(Number);
+      return k === "all" ? [...new Set([...bot, ...[...users.values()].filter((u) => ok(u) && u.via_market !== false).map((u) => Number(u.tg_id))])] : bot;
+    },
     async getBotDeck(uid) { const u = this.botUsers.get(uid); return u ? { deck: u.deck ?? [], last: u.last ?? "" } : null; },
     async setBotDeck(uid, deck, last) { this.botUsers.set(uid, { ...(this.botUsers.get(uid) ?? { tg_id: uid }), deck: [...deck], last }); },
     async resetAdminPurchases(uid, game = "") { const n = this.purchases.length; this.purchases = this.purchases.filter((p) => !(p.user_id === uid && (p.kind === "game" || p.kind === "item") && String(p.charge_id).startsWith("admin-") && (!game || p.item_id === game || String(p.item_id).startsWith(game + ":")))); return n - this.purchases.length; },

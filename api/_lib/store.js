@@ -217,12 +217,14 @@ export function supabaseStore(url, serviceKey) {
     },
     /** кто написал боту: ник, имя, язык, счётчик сообщений, первый и последний раз */
     async botSeen(u) { ok(await db.rpc("bot_seen", { p_id: u.id, p_username: String(u.username ?? "").slice(0, 64), p_first: String(u.first_name ?? "").slice(0, 128), p_last: String(u.last_name ?? "").slice(0, 128), p_lang: String(u.language_code ?? "").slice(0, 16) })); },
-    /** получатели рассылки из бота: bot — кто писал боту маркета, all — они же и все игроки маркета (без забаненных). Пачками по 1000 */
+    /** получатели рассылки из бота (без забаненных), пачками по 1000.
+     *  bot — кто писал боту маркета; all — они же и игроки, заходившие через маркет; g:<username> — игроки этого игрового бота */
     async broadcastIds(kind) {
       const all = async (q) => { const out = []; for (let from = 0; ; from += 1000) { const r = ok(await q().range(from, from + 999)) ?? []; out.push(...r.map((x) => Number(x.tg_id))); if (r.length < 1000) return out; } };
+      if (String(kind).startsWith("g:")) return all(() => db.from("users").select("tg_id,user_bots!inner(bot_id)").eq("user_bots.bot_id", kind.slice(2)).eq("banned", false).order("tg_id"));
       const bot = await all(() => db.from("bot_users").select("tg_id").order("tg_id"));
       if (kind !== "all") return bot;
-      const users = await all(() => db.from("users").select("tg_id").eq("banned", false).order("tg_id"));
+      const users = await all(() => db.from("users").select("tg_id").eq("banned", false).eq("via_market", true).order("tg_id"));
       return [...new Set([...bot, ...users])];
     },
     /** флаги игры из бота админа (access, dl_off) без смены updated_at: статичный файл игры (public/games) остаётся в силе */
