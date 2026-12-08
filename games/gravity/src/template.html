@@ -134,25 +134,25 @@
   <button class="x" data-back aria-label="Закрыть">✕</button>
   <h2>Мультиплеер</h2><p class="sub">До 4 гонщиков на одной трассе. Каждый едет на своём мотоцикле и видит соперников.</p>
   <div class="st" id="mps"></div><div class="er" id="mper"></div>
-  <div id="mproom" style="display:none"><div id="mpplayers"></div><div id="mprace"></div><div class="rw"><button class="pr" id="mppick">🏁 Выбрать трассу и начать гонку</button></div></div>
+  <div id="mproom" style="display:none"><div id="mpplayers"></div><div id="mprace"></div><div class="rw"><button class="pr" id="mppick"><span data-ic="flag"></span> Выбрать трассу и начать гонку</button></div></div>
   <div id="mpsetup">
     <div id="mprec" style="display:none"></div>
     <label class="nl" for="mpn"><i>1</i>Твоё имя</label><div class="rw"><input id="mpn" maxlength="16" placeholder="Твоё имя" autocomplete="off"></div>
     <div class="nl"><i>2</i>Как подключаться</div>
-    <div class="seg"><button id="mt5"><b>🌍 Онлайн</b><small>по интернету, в 1 нажатие</small></button><button id="mt1"><b>📡 Wi‑Fi</b><small>в одной сети</small></button><button id="mt4"><b>📷 QR и коды</b><small>без интернета</small></button></div>
+    <div class="seg"><button id="mt5"><b><span data-ic="globe"></span> Онлайн</b><small>по интернету, в 1 нажатие</small></button><button id="mt1"><b><span data-ic="net"></span> Wi‑Fi</b><small>в одной сети</small></button><button id="mt4"><b><span data-ic="qr"></span> QR и коды</b><small>без интернета</small></button></div>
     <div class="nl"><i>3</i>Создай игру или зайди в чужую</div>
-    <div id="mpp5" style="display:none"><div class="ng"><div class="nc"><h4>⚡ Быстрая игра</h4><p>Нажми — игра сама найдёт открытую комнату или создаст свою. С друзьями: все вводят <b>одно и то же слово</b> и жмут кнопку (слово = пароль).</p><div class="rw"><input id="mpw" maxlength="32" placeholder="слово-пароль (можно пусто)" autocomplete="off" autocapitalize="off"></div><div class="rw"><button class="pr" id="mpqk">⚡ Играть онлайн</button><button id="mpqc" style="display:none">Отмена</button></div></div>
-      <div class="nc"><h4>🔎 Открытые комнаты <span class="cnt" id="mponc"></span></h4><div id="mporl"></div></div></div>
+    <div id="mpp5" style="display:none"><div class="ng"><div class="nc"><h4><span data-ic="bolt"></span> Быстрая игра</h4><p>Нажми — игра сама найдёт открытую комнату или создаст свою. С друзьями: все вводят <b>одно и то же слово</b> и жмут кнопку (слово = пароль).</p><div class="rw"><input id="mpw" maxlength="32" placeholder="слово-пароль (можно пусто)" autocomplete="off" autocapitalize="off"></div><div class="rw"><button class="pr" id="mpqk"><span data-ic="bolt"></span> Играть онлайн</button><button id="mpqc" style="display:none">Отмена</button></div></div>
+      <div class="nc"><h4><span data-ic="search"></span> Открытые комнаты <span class="cnt" id="mponc"></span></h4><div id="mporl"></div></div></div>
       <details><summary>Не соединяется?</summary><p>Игра идёт напрямую между устройствами, поэтому в мобильном интернете соединение может не пройти — попробуйте Wi‑Fi. Новые комнаты видны через несколько секунд.</p></details></div>
-    <div id="mpp1" style="display:none"><div class="ng"><div class="nc"><h4>🎮 Создать игру</h4><p>Ты станешь хостом. Друзья из твоей Wi‑Fi сети увидят игру в своём списке.</p><div class="rw"><button class="pr" id="mpah">Создать игру</button><button id="mpau" style="display:none">Отменить игру</button></div></div>
-      <div class="nc"><h4>🔎 Доступные игры <span class="cnt" id="mpnac"></span></h4><div id="mparl"></div></div></div>
+    <div id="mpp1" style="display:none"><div class="ng"><div class="nc"><h4><span data-ic="pad"></span> Создать игру</h4><p>Ты станешь хостом. Друзья из твоей Wi‑Fi сети увидят игру в своём списке.</p><div class="rw"><button class="pr" id="mpah">Создать игру</button><button id="mpau" style="display:none">Отменить игру</button></div></div>
+      <div class="nc"><h4><span data-ic="search"></span> Доступные игры <span class="cnt" id="mpnac"></span></h4><div id="mparl"></div></div></div>
       <details><summary>Список пуст, хотя друг уже создал игру?</summary><p>Если список пуст — введите <b>одно и то же слово</b> на обоих устройствах и нажмите «Применить».</p><div class="rw"><input id="mpwr" placeholder="слово комнаты"><button id="mpwgo">Применить</button></div></details></div>
   </div>
   <div id="mpp4"><div id="mp0" class="ng">
-    <div class="nc"><h4>🎮 Создать игру</h4><p>Ты — хост. Друзей подключаешь по QR‑коду.</p><div class="rw"><button class="pr" id="mph">Создать игру</button></div></div>
-    <div class="nc"><h4>🙋 Присоединиться</h4><p>Сфотографируй QR хоста или вставь его код.</p><div class="rw"><button class="ac" id="mpj">Присоединиться</button></div></div>
+    <div class="nc"><h4><span data-ic="pad"></span> Создать игру</h4><p>Ты — хост. Друзей подключаешь по QR‑коду.</p><div class="rw"><button class="pr" id="mph">Создать игру</button></div></div>
+    <div class="nc"><h4><span data-ic="user"></span> Присоединиться</h4><p>Сфотографируй QR хоста или вставь его код.</p><div class="rw"><button class="ac" id="mpj">Присоединиться</button></div></div>
   </div></div>
-  <div id="mp1"><div class="nc"><h4>🎮 Ты — хост</h4><p>Подключай друзей по одному: каждому нужен свой QR‑код.</p><div class="rw"><button class="pr" id="mpa">➕ Добавить игрока</button></div></div></div>
+  <div id="mp1"><div class="nc"><h4><span data-ic="pad"></span> Ты — хост</h4><p>Подключай друзей по одному: каждому нужен свой QR‑код.</p><div class="rw"><button class="pr" id="mpa"><span data-ic="plus"></span> Добавить игрока</button></div></div></div>
   <div id="mpx"><div class="nc">
     <p id="mpt"></p>
     <div class="qv"><canvas id="mpq"></canvas></div>

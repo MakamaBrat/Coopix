@@ -125,7 +125,8 @@ function sfxInit(){
    failS(){if(!this.ok())return;const c=this.ctx,t=c.currentTime+.003,o=c.createOscillator(),f=c.createBiquadFilter();o.type="triangle";o.frequency.setValueAtTime(330,t);o.frequency.exponentialRampToValueAtTime(92,t+.42);
     f.type="lowpass";f.frequency.value=1200;o.connect(f);this.env(f,t,.01,.22,.42);o.start(t);o.stop(t+.5)}})}
 /* свист воздуха: непрерывный шум, громкость и тон — от скорости */
-function windStep(on,sp,air){
+/* свист воздуха выключен: пользователь назвал шипение на фоне лишним */
+function windStep(on,sp,air){if(SND.wg){try{SND.wg.gain.value=0;SND.wind.stop()}catch(e){}SND.wind=SND.wg=null}return;
   if(typeof SFX==="undefined"||!SFX.ctx){if(on&&sp>3&&typeof SFX!=="undefined")SFX.ok();return}
   const c=SFX.ctx;
   if(!SND.wind){try{const s=c.createBufferSource();s.buffer=SFX.nb;s.loop=true;const f=c.createBiquadFilter();f.type="bandpass";f.Q.value=.7;f.frequency.value=500;const g=c.createGain();g.gain.value=0;s.connect(f);f.connect(g);g.connect(SFX.out);s.start();SND.wind=s;SND.wf=f;SND.wg=g}catch(e){return}}
@@ -145,15 +146,15 @@ const pops=document.createElement("div");pops.id="cbPops";
  const st=document.createElement("style");st.textContent=
  "#cbBox{position:absolute;left:50%;top:calc(var(--cbt,10.5vmin));transform:translateX(-50%) scale(.9);z-index:4;display:flex;flex-direction:column;align-items:center;gap:.3vmin;pointer-events:none;opacity:0;transition:opacity .2s,transform .2s;padding:.6vmin 2.6vmin .9vmin;border-radius:2.2vmin;background:linear-gradient(180deg,#0b0b10b8,#0b0b1080);border:1px solid #ffffff26}"+
  "#cbBox.on{opacity:1;transform:translateX(-50%) scale(1)}#cbBox.bump{animation:cbB .22s ease-out}@keyframes cbB{0%{transform:translateX(-50%) scale(1.12)}100%{transform:translateX(-50%) scale(1)}}"+
- "#cbBox .p{display:flex;align-items:baseline;gap:1.2vmin;font-weight:900;font-size:max(15px,3.7vmin);color:#fff;letter-spacing:.03em;font-variant-numeric:tabular-nums;line-height:1.05}"+
- "#cbBox .p b{color:#ffd24a;font-size:.8em}#cbBox .l{max-width:62vw;font-size:max(10px,2vmin);font-weight:700;color:#d8d8e2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
+ "#cbBox .p{display:flex;align-items:baseline;gap:1.2vmin;font-weight:900;font-size:max(12px,2.9vmin);color:#fff;letter-spacing:.03em;font-variant-numeric:tabular-nums;line-height:1.05}"+
+ "#cbBox .p b{color:#ffd24a;font-size:.8em}#cbBox .l{max-width:50vw;font-size:max(9px,1.6vmin);font-weight:700;color:#d8d8e2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"+
  "#cbPops{position:absolute;left:0;right:0;top:calc(var(--cbt,10.5vmin) + max(40px,9vmin));height:0;z-index:4;pointer-events:none}"+
  ".cbPop{position:absolute;left:50%;top:0;transform:translate(-50%,0);white-space:nowrap;font-weight:800;font-size:max(12px,2.7vmin);color:#fff;text-shadow:0 .2vmin 0 #000,0 0 1vmin #000c;letter-spacing:.02em;animation:cbP .95s cubic-bezier(.2,.9,.3,1) forwards}"+
  ".cbPop i{font-style:normal;color:#7dffb2;margin-left:.5em}@keyframes cbP{0%{opacity:0;transform:translate(-50%,1vmin) scale(.85)}12%{opacity:1;transform:translate(-50%,0) scale(1.04)}22%{transform:translate(-50%,0) scale(1)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-2.4vmin)}}"+
  ".cbPop.big{font-size:max(18px,4.6vmin);color:#ffd24a;animation-duration:1.5s}.cbPop.big small{display:block;text-align:center;font-size:.42em;color:#fff;letter-spacing:.08em;text-transform:uppercase}"+
  ".cbPop.rec small{color:#7dffb2}.cbPop.bad{color:#ff8a7a;font-size:max(13px,3vmin)}.cbPop.bad s{color:#ffffffa0;margin-left:.5em;font-size:.8em}"+
  "#evt{top:calc(var(--cbt,10.5vmin) + max(92px,22vmin))!important}"+
- "@media(orientation:portrait){#game{--cbt:24vw}#cbBox{padding:1vw 3.6vw 1.4vw;border-radius:3.4vw}#cbBox .p{font-size:5.2vw}#cbBox .l{font-size:2.9vw;max-width:84vw}.cbPop{font-size:3.9vw}.cbPop.big{font-size:6.4vw}.cbPop.bad{font-size:4.2vw}#cbPops{top:calc(var(--cbt) + 12vw)}}"+
+ "@media(orientation:portrait){#game{--cbt:24vw}#cbBox{padding:1vw 3.6vw 1.4vw;border-radius:3.4vw}#cbBox .p{font-size:4.2vw}#cbBox .l{font-size:2.4vw;max-width:70vw}.cbPop{font-size:3.9vw}.cbPop.big{font-size:6.4vw}.cbPop.bad{font-size:4.2vw}#cbPops{top:calc(var(--cbt) + 12vw)}}"+
  "body.ncp #cbBox,body.ncp #cbPops,#game.rp #cbBox{display:none!important}";
  document.head.appendChild(st)}
 function pop(html,cls,ms){

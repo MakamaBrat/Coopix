@@ -231,7 +231,7 @@ body.paper .pop{text-shadow:2px 2px 0 #1b1b1f}
 @media (min-width:700px){.lvg{grid-template-columns:repeat(8,minmax(0,1fr))}}
 .lv{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px 7px;border-radius:12px;border:1.5px solid var(--ln);background:var(--pn2);min-height:88px;min-width:0}
 .lv>i{font:700 15px Tektur;font-style:normal}
-.lv>span{font-size:11px;color:var(--mu);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lv>span{font-size:10.5px;line-height:1.15;color:var(--mu);max-width:100%;min-height:2.3em;text-align:center;overflow:hidden;overflow-wrap:break-word;hyphens:auto;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .lv>small{font:600 11px Tektur;color:var(--gr);min-height:14px}
 .lv>small .i{width:15px;height:15px;color:var(--mu)}
 .lv.lk{opacity:.42;cursor:default}

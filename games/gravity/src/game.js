@@ -1447,7 +1447,7 @@ lvRec=i=>{const L=GROUPS[0][i];return L&&SAVE.lv[L.id]||null},
 lvStars=i=>{const r=lvRec(i);return r?r[1]|0:0},
 /* звёзды за время: 3 — не дольше st[0], 2 — не дольше st[1], 1 — просто доехал */
 starsFor=(L,tm)=>!L||!L.st?1:tm<=L.st[0]?3:tm<=L.st[1]?2:1,
-unlocked=(t,e)=>t!==0||SAVE.set.all||e===0||!!lvRec(e-1),
+unlocked=(t,e)=>t!==0||SAVE.set.all||e===0||!!lvRec(e-1)||!!lvRec(e),
 fmt=t=>{
   if(t==null)return"—";
   const e=Math.floor(t/10),
@@ -1624,8 +1624,9 @@ function respawn(){
   say("С чекпоинта "+(G.cp+1),1.2),
   netSendState(!0)
 }
+/* «Заново»: призрак перечитываем из сохранения — рекорд, поставленный только что, сразу едет рядом */
 function restart(){
-  G&&(G.hh&&!NET.on&&(G.hh.on=!1,G.hh.gone=!1,G.hh.lying=null),G.hh&&NET.on&&G.hh.on&&(G.hh.on=!1),G.cp=-1,G.bike.reset(),G.time=0,G.run=!1,G.state="ride",G.endT=0,G.wreck=null,G.prev=G.cur=G.bike.view,runReset(),ghostReset(),hudStatic(),netSendState(!0))
+  G&&(G.hh&&!NET.on&&(G.hh.on=!1,G.hh.gone=!1,G.hh.lying=null),G.hh&&NET.on&&G.hh.on&&(G.hh.on=!1),G.cp=-1,G.bike.reset(),G.time=0,G.run=!1,G.state="ride",G.endT=0,G.wreck=null,G.prev=G.cur=G.bike.view,runReset(),ghostLoad(),hudStatic(),netSendState(!0))
 }
 /* ввод попытки по тикам: длины серий одинаковых нажатий (для призрака) */
 function recInput(m){
@@ -2302,7 +2303,15 @@ IC={
   gear:SV('<circle cx="12" cy="12" r="7" stroke-width="3.6" stroke-dasharray="2.6 2.9"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1.6"/>'),
   home:SV('<path d="M3.8 11.2L12 4.2l8.2 7"/><path d="M6.2 9.6v10.2h4.2v-5.4h3.2v5.4h4.2V9.6"/>'),
   ghost:SV('<path d="M5.6 20.4V10.8a6.4 6.4 0 0112.8 0v9.6l-2.1-1.6-2.2 1.6-2.1-1.6-2.1 1.6-2.2-1.6z"/><circle cx="9.8" cy="11" r=".9" style="fill:currentColor"/><circle cx="14.2" cy="11" r=".9" style="fill:currentColor"/>'),
-  map:SV('<path d="M3.6 6.4l5.4-2.2 6 2.2 5.4-2.2v13.4l-5.4 2.2-6-2.2-5.4 2.2zM9 4.2v13.4M15 6.4v13.4"/>')
+  map:SV('<path d="M3.6 6.4l5.4-2.2 6 2.2 5.4-2.2v13.4l-5.4 2.2-6-2.2-5.4 2.2zM9 4.2v13.4M15 6.4v13.4"/>'),
+  /* экран мультиплеера */
+  globe:SV('<circle cx="12" cy="12" r="8.6"/><path d="M3.4 12h17.2M12 3.4c2.6 2.6 3.6 5.6 3.6 8.6s-1 6-3.6 8.6c-2.6-2.6-3.6-5.6-3.6-8.6s1-6 3.6-8.6z"/>'),
+  qr:SV('<rect x="3.8" y="3.8" width="6.4" height="6.4" rx="1"/><rect x="13.8" y="3.8" width="6.4" height="6.4" rx="1"/><rect x="3.8" y="13.8" width="6.4" height="6.4" rx="1"/><path d="M13.8 13.8h2.6v2.6M17.4 17.4h2.8v2.8h-2.8"/>'),
+  bolt:SV('<path d="M13.4 2.8L5.2 13.4h6l-1 7.8 8.6-11h-6.2z"/>',1),
+  search:SV('<circle cx="10.4" cy="10.4" r="6.2"/><path d="M15 15l5.2 5.2"/>'),
+  pad:SV('<path d="M7.4 7.6h9.2a4.2 4.2 0 014.1 3.4l1 5.2a2.4 2.4 0 01-4.1 2.1l-2.2-2.5H8.6l-2.2 2.5a2.4 2.4 0 01-4.1-2.1l1-5.2a4.2 4.2 0 014.1-3.4z"/><path d="M8 10.6v3.2M6.4 12.2h3.2"/><circle cx="15.6" cy="11.4" r=".8" style="fill:currentColor"/><circle cx="17.4" cy="13.2" r=".8" style="fill:currentColor"/>'),
+  user:SV('<circle cx="12" cy="8.2" r="3.8"/><path d="M4.6 20.2a7.4 7.4 0 0114.8 0"/>'),
+  plus:SV('<path d="M12 5v14M5 12h14"/>')
 },
 stars=(t,e)=>[1,2,3].map(n=>`<i class="${n<=t?"on":""}${e&&n>e&&n<=t?" new":""}">${IC.star}</i>`).join(""),
 /* заголовок трассы: «Лес 2-3 · Подъём к флагу» для кампании, «Мои трассы · …» для своих */
@@ -3721,7 +3730,8 @@ function drawFlag(t,e,n){
   a=8,
   i=e+30,
   r=(d,p)=>[t+d*o,i-p*a+Math.sin(d*3+NOW/160)*1.1*d+s*d*.3];
-  if(n)for(let d=0;d<4;d++)for(let p=0;p<2;p++){
+  /* n: 0 старт (зелёный), 1 финиш (клетчатый), 2 чекпоинт впереди (жёлтый), 3 пройденный чекпоинт (синий) */
+  if(n===1)for(let d=0;d<4;d++)for(let p=0;p<2;p++){
     const h=r(d/4,p/2),
     g=r((d+1)/4,p/2),
     y=r((d+1)/4,(p+1)/2),
@@ -4740,11 +4750,12 @@ function course(t,e,n){
   {name:t,pts:A,biome:e,easy:1}
 }
 /* Кампания: 4 мира по 8 уровней, открываются по порядку. id уровня не меняется никогда — по нему хранятся
-   рекорды, звёзды и призраки. st — время на 3 и 2 звезды (мс, по боту ×1.15 и ×1.5, см. scripts/build_gravity.py),
-   c — монеты за первый финиш, hh — на уровне ждёт попутчик. */
+   рекорды, звёзды и призраки; порядок в мире — от лёгкого к трудному (по доле доездов «живого» бота).
+   st — время на 3 и 2 звезды (ниже, ST), c — монеты за первый финиш, hh — на уровне ждёт попутчик. */
 const WORLDS=[{n:"Парк",b:"park",c:"#3fae49"},{n:"Лес",b:"forest",c:"#2f8f5a"},{n:"Пустыня",b:"desert",c:"#e0a43a"},{n:"Горы",b:"mount",c:"#5b7bd6"}],
 LV=(t,e,n,A)=>Object.assign(A,{id:t,name:e,biome:n}),
 CAMPAIGN=[
+/* Парк */
 LV("p1","Первый выезд","park",easyTrack("",1800,t=>Math.sin(t/60)*3)),
 LV("p2","Холмики","park",easyTrack("",2400,t=>Math.sin(t/90)*14*smooth(t/200))),
 LV("p3","Две горки","park",easyTrack("",2300,t=>70*smooth((t-200)/300)-70*smooth((t-650)/300)+90*smooth((t-1200)/320)-90*smooth((t-1750)/320))),
@@ -4753,40 +4764,44 @@ LV("p4","Ступеньки вниз","park",easyTrack("",2400,t=>{
   for(let n=1;n<=10;n++)e-=22*smooth((t-n*200)/70);
   return e
 })),
-LV("p5","Трамплинчик","park",easyTrack("",2600,t=>{
+LV("p5","Трамплин","park",easyTrack("",2600,t=>{
   const e=n=>t>n&&t<n+90?(t-n)*.32:0;
   return e(300)+e(750)+e(1250)+e(1800)+e(2300)+Math.sin(t/140)*6
 }),{hh:1}),
 LV("p6","Первые прыжки","park",course("","park",[["flat",120],["kicker",70,16],["lip",16],["flat",160],["hill",160,24],["flat",80],["kicker",80,22],["lip",10],["land",90,12],["flat",120],["table",70,24,70],["flat",100],["bumps",4,60,8],["flat",80],["kicker",80,20],["lip",20],["flat",120],["hill",220,36],["flat",60],["table",80,30,90],["flat",120],["kicker",90,24],["lip",12],["land",100,14],["flat",100],["hill",160,30]])),
 LV("p7","Волны","park",easyTrack("",3e3,t=>Math.sin(t/70)*18*smooth(t/300)+Math.sin(t/33)*3),{hh:1}),
-LV("p8","Лестница","park",course("","park",[["flat",100],["steps",6,60,10],["flat",80],["down",160,60],["flat",60],["steps",8,50,12],["flat",60],["land",200,96],["flat",100],["steps",5,70,14],["flat",60],["down",200,70],["bumps",4,60,8],["steps",6,55,12],["flat",80],["land",220,72],["flat",80]])),
+LV("p8","Лестница","park",course("","park",[["flat",100],["steps",6,60,10],["flat",80],["down",160,60],["flat",60],["steps",8,50,12],["flat",60],["land",200,96],["flat",100],["steps",6,55,12],["flat",80],["land",220,72],["flat",80]])),
+/* Лес */
 LV("f1","Длинный спуск","forest",easyTrack("",2600,t=>-t*.12+Math.sin(t/50)*6)),
-LV("f2","Ритм леса","forest",course("","forest",[["flat",80],["bumps",6,55,9],["flat",100],["bumps",5,80,16],["flat",80],["up",200,40],["bumps",8,42,7],["flat",60],["down",220,50],["bumps",6,70,14],["flat",80],["hill",200,40],["bumps",5,90,18],["flat",60],["valley",260,50],["bumps",10,40,6],["flat",80],["hill",240,46]])),
 LV("f3","Подъём к флагу","forest",easyTrack("",2400,t=>t*.1+Math.sin(t/80)*8),{hh:1}),
-LV("f4","Горки","forest",course("","forest",[["flat",80],["valley",260,70],["hill",220,60],["valley",300,90],["hill",260,80],["valley",340,110],["flat",60],["hill",300,90],["valley",280,80],["bumps",4,60,10],["valley",360,120],["hill",300,100],["valley",300,90],["flat",60]])),
 LV("f5","Корни","forest",course("","forest",[["flat",80],["bumps",6,30,4],["flat",60],["bumps",5,45,8],["flat",60],["bumps",4,70,14],["flat",80],["bumps",8,28,5],["hill",160,30],["bumps",5,50,9],["flat",80],["valley",200,40],["bumps",6,40,7],["flat",100]])),
+LV("f2","Ритм леса","forest",course("","forest",[["flat",80],["bumps",6,55,9],["flat",100],["bumps",5,80,16],["flat",80],["up",200,40],["down",220,50],["bumps",6,70,14],["flat",80],["bumps",10,40,6],["flat",80],["hill",240,46]])),
+LV("f8","Лесная тропа","forest",course("","forest",[["flat",80],["bumps",4,50,8],["kicker",80,20],["lip",16],["flat",100],["up",220,50],["bumps",5,40,6],["down",200,60],["flat",60],["table",80,30,70],["flat",60],["valley",260,60],["kicker",90,24],["gap",50,90],["land",80,14],["bumps",6,45,8],["hill",200,40],["flat",80]])),
+LV("f4","Горки","forest",course("","forest",[["flat",100],["valley",300,50],["hill",220,50],["valley",300,80],["hill",260,80],["valley",340,100],["flat",60],["hill",300,90],["valley",280,80],["hill",300,100],["valley",300,90],["flat",60]])),
 LV("f6","Овраги","forest",course("","forest",[["flat",100],["valley",160,30],["flat",60],["kicker",70,14],["gap",40,60],["flat",80],["valley",220,50],["flat",50],["kicker",80,18],["gap",55,80],["land",70,10],["flat",80],["valley",260,60],["hill",120,20],["kicker",80,20],["gap",60,90],["flat",120]]),{hh:1}),
 LV("f7","Двойные","forest",course("","forest",[["flat",120],["kicker",80,22],["lip",22],["flat",40],["kicker",80,22],["lip",22],["flat",120],["kicker",90,26],["gap",55,100],["land",60,10],["flat",60],["kicker",90,26],["gap",60,100],["land",90,20],["flat",100],["bumps",4,60,12],["flat",80],["kicker",80,22],["lip",22],["flat",40],["kicker",80,22],["lip",22],["flat",40],["kicker",80,22],["lip",22],["flat",120],["table",90,40,80],["flat",100]])),
-LV("f8","Лесная тропа","forest",course("","forest",[["flat",80],["bumps",4,50,8],["kicker",80,20],["lip",16],["flat",100],["up",220,50],["bumps",5,40,6],["down",200,60],["flat",60],["table",80,30,70],["flat",60],["valley",260,60],["kicker",90,24],["gap",50,90],["land",80,14],["bumps",6,45,8],["hill",200,40],["flat",80]])),
-LV("d1","Каньон","desert",course("","desert",[["flat",140],["kicker",90,26],["gap",50,120],["land",80,18],["flat",160],["hill",200,30],["flat",100],["kicker",90,28],["gap",65,140],["land",90,20],["flat",180],["bumps",4,70,10],["flat",120],["kicker",100,32],["gap",70,160],["land",100,24],["flat",160],["valley",300,70],["flat",140],["kicker",100,30],["gap",60,150],["land",100,22],["flat",100]])),
+/* Пустыня */
+LV("d6","Высокий стол","desert",course("","desert",[["flat",120],["table",100,40,140],["flat",60],["up",160,60],["flat",80],["lip",30],["land",100,30],["flat",80],["table",120,60,160],["flat",80],["kicker",100,30],["gap",60,130],["land",90,20],["flat",120]])),
 LV("d2","Столы","desert",course("","desert",[["flat",120],["table",80,30,90],["flat",70],["table",90,40,70],["flat",70],["table",100,50,60],["flat",70],["table",120,60,120],["flat",90],["bumps",4,70,10],["table",90,36,50],["flat",60],["table",110,54,80],["flat",70],["table",130,66,100],["flat",80]]),{hh:1}),
-LV("d3","Дюны","desert",course("","desert",[["flat",100],["hill",260,40],["flat",40],["hill",320,60],["valley",200,30],["hill",360,80],["flat",60],["valley",300,60],["hill",300,70],["hill",240,40],["valley",340,90],["hill",380,100],["flat",100]])),
+LV("d3","Дюны","desert",course("","desert",[["flat",100],["hill",320,60],["valley",200,30],["hill",360,80],["flat",60],["valley",300,60],["hill",300,70],["flat",50],["up",120,40],["down",120,40],["valley",340,90],["hill",380,100],["flat",100]])),
+LV("d1","Каньон","desert",course("","desert",[["flat",140],["kicker",90,26],["gap",50,120],["land",80,18],["flat",160],["hill",200,30],["flat",100],["kicker",90,28],["gap",65,140],["land",90,20],["flat",180],["bumps",4,70,10],["flat",120],["kicker",100,32],["gap",70,160],["land",100,24],["flat",160],["valley",300,70],["flat",140],["kicker",100,30],["gap",60,150],["land",100,22],["flat",100]])),
 LV("d4","Мостики","desert",course("","desert",[["flat",120],["kicker",80,20],["gap",45,90],["land",60,8],["flat",80],["kicker",80,22],["gap",55,100],["land",70,10],["flat",80],["kicker",90,26],["gap",65,110],["land",80,14],["flat",100],["kicker",90,28],["gap",75,120],["land",90,16],["flat",120]])),
 LV("d5","Барханы","desert",course("","desert",[["flat",80],["bumps",5,120,22],["flat",60],["bumps",4,160,32],["flat",60],["bumps",6,90,16],["flat",80],["bumps",3,200,44],["flat",100]]),{hh:1}),
-LV("d6","Высокий стол","desert",course("","desert",[["flat",120],["table",100,40,140],["flat",60],["up",160,60],["flat",80],["lip",30],["land",100,30],["flat",80],["table",120,60,160],["flat",80],["kicker",100,30],["gap",60,130],["land",90,20],["flat",120]])),
-LV("d7","Ущелье","desert",course("","desert",[["flat",100],["up",200,70],["flat",40],["kicker",60,14],["gap",70,140],["land",100,40],["flat",80],["up",220,80],["kicker",70,18],["gap",80,160],["land",120,50],["flat",100],["valley",280,70],["kicker",100,30],["gap",70,150],["land",100,24],["flat",120]])),
+LV("d7","Ущелье","desert",course("","desert",[["flat",100],["up",200,70],["flat",60],["kicker",80,22],["gap",56,140],["land",100,40],["flat",80],["up",180,60],["flat",40],["down",100,20],["kicker",80,22],["gap",64,150],["land",120,50],["flat",100],["valley",280,70],["kicker",100,30],["gap",70,150],["land",100,24],["flat",120]])),
 LV("d8","Мираж","desert",course("","desert",[["flat",100],["kicker",90,26],["gap",60,120],["land",90,20],["table",100,46,90],["flat",60],["bumps",4,100,18],["flat",60],["hill",300,70],["valley",260,60],["kicker",100,30],["gap",70,140],["land",100,26],["flat",80],["table",120,60,120],["flat",60],["bumps",3,160,30],["flat",100]])),
-LV("m1","Обрывы","mount",course("","mount",[["flat",100],["up",200,80],["flat",60],["lip",40],["land",120,40],["flat",80],["up",180,70],["flat",40],["lip",50],["land",140,60],["flat",100],["lip",30],["land",100,30],["flat",100],["up",260,100],["bumps",3,60,8],["lip",45],["land",140,50],["flat",80],["up",200,80],["flat",60],["lip",55],["land",160,70],["flat",80]])),
-LV("m2","Перевал","mount",course("","mount",[["flat",80],["up",300,90],["bumps",4,60,8],["up",260,80],["flat",60],["hill",120,20],["down",300,100],["bumps",5,70,10],["down",260,70],["flat",80],["up",340,120],["bumps",6,50,7],["up",300,100],["flat",80],["down",260,90],["valley",240,40],["down",340,120],["flat",80]]),{hh:1}),
-LV("m3","Крутой склон","mount",course("","mount",[["flat",80],["up",160,60],["flat",40],["steps",4,40,14],["flat",40],["up",180,80],["flat",60],["down",200,90],["flat",60],["up",140,60],["steps",5,36,12],["flat",60],["down",260,120],["flat",100]])),
+/* Горы */
+LV("m3","Крутой склон","mount",course("","mount",[["flat",80],["up",160,60],["flat",40],["steps",4,40,14],["flat",40],["up",180,80],["flat",60],["lip",40],["land",160,50],["flat",60],["up",140,60],["steps",5,36,12],["flat",60],["lip",50],["land",200,70],["flat",100]])),
+LV("m2","Перевал","mount",course("","mount",[["flat",80],["up",240,110],["bumps",4,50,8],["up",200,90],["flat",40],["lip",50],["land",120,40],["down",200,70],["kicker",80,24],["gap",56,120],["land",100,30],["up",260,120],["steps",4,40,14],["flat",60],["down",260,110],["valley",200,40],["flat",80]]),{hh:1}),
+LV("m6","Пики","mount",course("","mount",[["flat",100],["up",80,30],["down",80,30],["flat",50],["up",90,40],["down",90,40],["flat",50],["up",100,50],["down",100,50],["flat",60],["valley",200,50],["up",110,55],["down",110,55],["flat",40],["lip",40],["land",100,30],["up",120,60],["down",120,60],["flat",60],["valley",240,60],["up",130,65],["down",130,65],["flat",100]]),{hh:1}),
 LV("m4","Карниз","mount",course("","mount",[["flat",100],["up",300,140],["flat",60],["lip",30],["land",80,20],["flat",60],["lip",40],["land",90,24],["flat",60],["lip",50],["land",100,30],["flat",80],["lip",60],["land",120,40],["flat",120]])),
-LV("m5","Лавина","mount",course("","mount",[["flat",80],["up",300,160],["flat",40],["down",300,80],["kicker",60,12],["land",90,30],["down",200,60],["kicker",70,16],["land",100,40],["down",240,70],["kicker",80,18],["land",110,40],["flat",120]])),
-LV("m6","Пики","mount",course("","mount",[["flat",100],["hill",120,30],["flat",40],["hill",140,40],["flat",40],["hill",160,50],["flat",60],["valley",200,60],["hill",180,60],["flat",40],["hill",200,70],["flat",60],["valley",220,70],["hill",220,80],["flat",100]]),{hh:1}),
-LV("m7","Ледник","mount",course("","mount",[["flat",80],["up",400,120],["bumps",6,40,6],["up",300,90],["flat",60],["down",300,100],["bumps",8,35,5],["down",300,90],["flat",60],["kicker",100,30],["gap",70,150],["land",110,30],["flat",100]])),
-LV("m8","Финал","mount",course("","mount",[["flat",100],["bumps",4,60,10],["flat",60],["kicker",90,26],["gap",55,120],["land",90,20],["table",90,40,80],["flat",60],["steps",5,55,12],["flat",40],["lip",50],["land",120,40],["valley",300,80],["hill",200,50],["flat",80],["kicker",100,32],["gap",70,150],["land",110,26],["flat",80],["up",260,90],["bumps",4,60,8],["lip",45],["land",140,50],["flat",60],["table",110,50,70],["flat",60],["valley",320,90],["hill",260,70],["flat",100]]))
+LV("m1","Обрывы","mount",course("","mount",[["flat",100],["up",200,80],["flat",60],["lip",55],["land",100,40],["flat",80],["up",180,70],["flat",40],["lip",65],["land",110,50],["flat",80],["kicker",80,22],["gap",50,120],["land",90,24],["flat",80],["up",260,100],["bumps",3,60,8],["lip",60],["land",110,50],["flat",80],["up",200,80],["flat",50],["lip",70],["land",120,60],["flat",80]])),
+LV("m7","Ледник","mount",course("","mount",[["flat",80],["up",300,120],["bumps",5,40,6],["up",240,90],["flat",40],["lip",50],["land",120,40],["down",260,80],["bumps",6,35,5],["down",240,70],["flat",60],["kicker",100,30],["gap",70,150],["land",110,30],["flat",100]])),
+LV("m5","Лавина","mount",course("","mount",[["flat",80],["up",300,160],["flat",40],["down",240,90],["kicker",70,20],["gap",50,100],["land",100,40],["down",200,70],["lip",40],["land",100,40],["kicker",80,24],["gap",56,120],["land",110,50],["down",240,80],["kicker",90,26],["gap",60,120],["land",120,50],["flat",120]])),
+LV("m8","Финал","mount",course("","mount",[["flat",100],["bumps",4,60,10],["flat",60],["kicker",90,26],["gap",55,120],["land",90,20],["table",90,40,80],["flat",60],["steps",5,55,12],["flat",40],["lip",50],["land",120,40],["valley",300,80],["hill",200,50],["flat",80],["kicker",100,32],["gap",70,150],["land",110,26],["flat",80],["up",260,90],["bumps",4,60,8],["lip",45],["land",140,50],["flat",60],["table",110,50,70],["flat",100]]))
 ];
-/* время на звёзды: [3★, 2★] в мс — по боту (поиск лучшей езды на стартовом мопеде, лёгкая физика) */
-const ST={};
+/* время на звёзды: [3★, 2★] в мс. Бот (поиск лучшей езды, стартовый мопед, лёгкая физика) проходит уровень за t;
+   3★ — не дольше t×1.15 (с округлением вверх до 0.5 с), 2★ — t×1.5 (до 1 с). Поменял трассу — перемерь бота. */
+const ST={p1:[27500,36000],p2:[38000,50000],p3:[37000,48000],p4:[35000,46000],p5:[41500,54000],p6:[49500,65000],p7:[48500,64000],p8:[51000,67000],f1:[40500,53000],f3:[37500,49000],f5:[43500,57000],f2:[52000,68000],f8:[47000,62000],f4:[55000,72000],f6:[32500,43000],f7:[42000,55000],d6:[32000,42000],d2:[50000,65000],d3:[50000,66000],d1:[51000,67000],d4:[28000,37000],d5:[54500,72000],d7:[38000,49000],d8:[56500,74000],m3:[36500,47000],m2:[47500,62000],m6:[44000,57000],m4:[22000,29000],m1:[42500,56000],m7:[41500,54000],m5:[37500,49000],m8:[65500,86000]};
 CAMPAIGN.forEach((t,e)=>{
   t.w=e>>3,
   t.c=70+14*e,

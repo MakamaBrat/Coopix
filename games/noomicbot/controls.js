@@ -107,6 +107,8 @@ function btnLook(){const g=$$("game");if(!g)return;const v=SAVE.set.btn==null?1:
  "#game[data-zb='2'] .zone{background:#0b0b10c2!important;box-shadow:inset 0 0 0 1.5px #ffffff4d,0 .4vmin 1.6vmin #0006!important}"+
  "#game .zone.down{background:#ffffffe0!important;color:#0b0b0f!important;text-shadow:none!important;transform:scale(.97)}#game .zone.down .zi{filter:none}"+
  "#game #zMenu .zi,#game #zMenu2 .zi{width:60%;height:60%}"+
+ /* камера в паузе: без размера SVG раздувался на весь экран */
+ "#pCam{display:inline-flex!important;align-items:center;justify-content:center}#pCam .zi{width:1.5em;height:1.5em;flex:none}"+
  /* в горизонтали дубль кнопки паузы стоял поверх «Отпустить» — переносим вправо от левой колонки */
  "@media(orientation:landscape){#zMenu2{left:calc(env(safe-area-inset-left) + 1% + 15.6% + 1.6vmin)!important;top:2.4vmin!important}}"+
  "@media(orientation:portrait){#game .zone{gap:1vw}#game .zone .zi{width:6.2vw;height:6.2vw}#game .zone .zl{font-size:3.3vw}#adv .zone .zl{font-size:2.9vw}#adv .zone .zi{width:5vw;height:5vw}#zTurboL .zi,#zTurboA .zi{display:none}}"+
