@@ -178,9 +178,9 @@ let seed = ((Date.now() ^ 0x9e3779b9) | 0) || 1;
 function rnd() { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) * 2.3283064365386963e-10; }
 function rn(n) { return (rnd() * n) | 0; }
 const sfx = (n, v) => { if (S.sfx) S.sfx(n, v); };
-let liqY0 = 1, liqY1 = 1e9, liqAll = true, elecIdle = false, gasAny = true;
+let liqY0 = 1, liqY1 = 1e9, liqAll = true, elecIdle = false, gasAny = true, gasY0 = 0, gasY1 = 1e9;
 function alloc(w, h) {
-liqAll = true; elecIdle = false; gasAny = true;
+liqAll = true; elecIdle = false; gasAny = true; gasY0 = 0; gasY1 = 1e9;
 W = w; H = h; N = w * h;
 type = new Uint8Array(N); Tm = new Float32Array(N).fill(AMB); life = new Uint8Array(N); aux = new Uint8Array(N);
 vv = new Uint8Array(N); burn = new Uint8Array(N); vy = new Int8Array(N); fl = new Uint8Array(N); zs = new Uint8Array(N); stamp = new Uint16Array(N); pr = new Uint8Array(N);
@@ -210,12 +210,14 @@ case SPARK: life[i] = 3; break;
 }
 }
 function put(i, t, temp) {
-if (KIND[t] === K.LIQUID) liqAll = true; else if (t === SPARK || t === BATT) elecIdle = false; else if (KIND[t] === K.GAS) gasAny = true;
+if (KIND[t] === K.LIQUID) liqAll = true; else if (t === SPARK || t === BATT) elecIdle = false; else if (KIND[t] === K.GAS) gasSeen(i);
 type[i] = t; life[i] = 0; aux[i] = 0; burn[i] = 0; vy[i] = 0; fl[i] = 0; vv[i] = (rnd() * 256) | 0;
 Tm[i] = temp === undefined ? (T0[t] === 20 ? AMB : T0[t]) : temp;
 initLife(i, t);
 }
-function conv(i, t) { if (KIND[t] === K.LIQUID) liqAll = true; else if (KIND[t] === K.GAS) gasAny = true; type[i] = t; life[i] = 0; aux[i] = 0; burn[i] = 0; initLife(i, t); }
+const earthRest = (i) => { const j = i + W, o = EARTH * NT; return burn[i] === 0 && vy[i] === 0 && FALL[o + type[j]] === 0 && FALL[o + type[j - 1]] === 0 && FALL[o + type[j + 1]] === 0 && type[i - 1] !== WATER && type[i + 1] !== WATER && type[i - W] !== WATER; };
+function gasSeen(i) { gasAny = true; const y = (i / W) | 0; if (y < gasY0) gasY0 = y; if (y > gasY1) gasY1 = y; }
+function conv(i, t) { if (KIND[t] === K.LIQUID) liqAll = true; else if (KIND[t] === K.GAS) gasSeen(i); type[i] = t; life[i] = 0; aux[i] = 0; burn[i] = 0; initLife(i, t); }
 function swap(a, b) {
 let t = type[a]; type[a] = type[b]; type[b] = t;
 const f = Tm[a]; Tm[a] = Tm[b]; Tm[b] = f;
@@ -1286,17 +1288,19 @@ if (S.pressure && (fr & 1) === 0) pressurePass();
 if (P) lap('давление');
 for (let y = H - 2; y >= 1; y--) {
 const b = y * W;
-if (((y + fr) & 1) === 0) { for (let x = 1; x < W - 1; x++) { const i = b + x, t = type[i]; if (t === AIR || stamp[i] === fr || fl[i] !== 0 || KIND[t] === K.GAS) continue; cellUpd(i, x, y); } }
-else { for (let x = W - 2; x >= 1; x--) { const i = b + x, t = type[i]; if (t === AIR || stamp[i] === fr || fl[i] !== 0 || KIND[t] === K.GAS) continue; cellUpd(i, x, y); } }
+if (((y + fr) & 1) === 0) { for (let x = 1; x < W - 1; x++) { const i = b + x, t = type[i]; if (t === AIR || (t === STONE && burn[i] === 0 && Tm[i] < 900 && ((i + fr) & 31) !== 0) || (t === EARTH && earthRest(i)) || stamp[i] === fr || fl[i] !== 0 || KIND[t] === K.GAS) continue; cellUpd(i, x, y); } }
+else { for (let x = W - 2; x >= 1; x--) { const i = b + x, t = type[i]; if (t === AIR || (t === STONE && burn[i] === 0 && Tm[i] < 900 && ((i + fr) & 31) !== 0) || (t === EARTH && earthRest(i)) || stamp[i] === fr || fl[i] !== 0 || KIND[t] === K.GAS) continue; cellUpd(i, x, y); } }
 }
 if (P) lap('клетки');
-if (gasAny) { let ng = 0;
-for (let y = 1; y < H - 1; y++) {
-const b = y * W;
+if (gasAny) { let ng = 0, gy0 = 1e9, gy1 = -1;
+if (S.frame % 60 === 0) { gasY0 = 0; gasY1 = 1e9; }
+for (let y = Math.max(1, gasY0 - 2), ye = Math.min(H - 1, gasY1 + 3); y < ye; y++) {
+const b = y * W, n0 = ng;
 if (((y + fr) & 1) === 0) { for (let x = 1; x < W - 1; x++) { const i = b + x, t = type[i]; if (KIND[t] !== K.GAS) continue; ng++; if (stamp[i] === fr || fl[i] !== 0) continue; gasCell(i, x, y); } }
 else { for (let x = W - 2; x >= 1; x--) { const i = b + x, t = type[i]; if (KIND[t] !== K.GAS) continue; ng++; if (stamp[i] === fr || fl[i] !== 0) continue; gasCell(i, x, y); } }
+if (ng > n0) { if (y < gy0) gy0 = y; gy1 = y; }
 }
-if (!ng) gasAny = false; }
+gasY0 = gy0; gasY1 = gy1; if (!ng) gasAny = false; }
 if (P) lap('газы');
 stepEnts(); if (P) lap('люди и всё живое'); if (plants.length) stepPlants(); stepTrees(); if (P) lap('растения');
 thermal(); if (P) lap('тепло');
@@ -1431,7 +1435,7 @@ for (let i = 0; i < N; i++) { const v = Math.max(-300, Math.min(3000, Math.round
 return { v: 1, w: W, h: H, t: enc(type), l: enc(life), a: enc(aux), b: enc(burn), tl: enc(lo), th: enc(hi) };
 }
 function unpack(d, mapW, mapH) {
-liqAll = true; elecIdle = false; gasAny = true;
+liqAll = true; elecIdle = false; gasAny = true; gasY0 = 0; gasY1 = 1e9;
 const ow = d.w, oh = d.h, on = ow * oh;
 const ot = dec(d.t, on), ol = dec(d.l, on), oa = dec(d.a, on), ob = dec(d.b, on), tl = dec(d.tl, on), th = dec(d.th, on);
 if (mapW) { if (mapW !== W || mapH !== H) alloc(mapW, mapH); else clear(); } else if (!type || ow !== W || oh !== H) alloc(ow, oh); else clear();
