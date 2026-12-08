@@ -82,6 +82,11 @@ def build(debug=None):
     ip = os.path.join(D, "i18n.js")
     if os.path.exists(ip):
         js = js + "\n" + open(ip, encoding="utf-8").read()
+    # испытания 2–6 с медалями, ощущение игры (камера, частицы, звук, комбо), кнопки и значки
+    for name in ("content.js", "feel.js", "controls.js"):
+        fp = os.path.join(D, name)
+        if os.path.exists(fp):
+            js = js + "\n" + open(fp, encoding="utf-8").read()
     js = theme(js)
     # 1) кнопки турбин
     a = '<button class="zone" id="zArch" data-k="arch">'

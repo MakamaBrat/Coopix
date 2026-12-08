@@ -829,7 +829,7 @@ const Life = (function () {
   }
   function oreFound(e, t) {
     const m = Works.mines.find((q) => q.id === e.sh.mine); if (!m || m.found) return; m.found = true;
-    emote(e, 'spark', 120); Town.note(e.name + (e.fem ? ' нашла ' : ' нашёл ') + (ORE_RU[t] || 'залежь') + ' в шахте', Town.byId(e.soc), true); if (typeof Era !== 'undefined') Era.add(15);
+    emote(e, 'spark', 120); Town.note(e.name + (e.fem ? ' нашла ' : ' нашёл ') + (ORE_RU[t] || 'залежь') + ' в шахте', Town.byId(e.soc)); if (typeof Era !== 'undefined') Era.add(15);
   }
   /* нефть: связная залежь откачивается (до 80 клеток) — в казну общества */
   function pumpOil(e, i0) {
@@ -882,7 +882,7 @@ const Life = (function () {
       Works.addStep(m, col, fy + 1);
       /* шахта истощается: чем больше из неё взяли, тем меньше отдаёт; выработанную бросают и закладывают новую в другом месте */
       m.out = (m.out || 0) + stone + metal * 3 + misc; f = Math.max(0, 1 - m.out / 60);
-      if (f <= .12 && !m.dry) { m.dry = true; m.done = true; e.sh.why = 'dry'; Town.note('Шахта выработана — ' + (Town.byId(e.soc) || {}).name + ' будут искать новое место', Town.byId(e.soc), true); }
+      if (f <= .12 && !m.dry) { m.dry = true; m.done = true; e.sh.why = 'dry'; Town.note('Шахта выработана — ' + (Town.byId(e.soc) || {}).name + ' будут искать новое место', Town.byId(e.soc)); }
     }
     const gs = Math.round(stone * f), gm = Math.round(metal * f), gx = Math.round(misc * f);
     if (gs || gm) { gain(e, 'stone', gs); gain(e, 'metal', gm); if (gs) Town.earn(e, 1); }   /* добытое копится в руках — домой в сундук его несут сами */
@@ -1251,7 +1251,7 @@ const Life = (function () {
       case 'propose': { const m = mate; if (!alive(m) || m.sleep || m.fight) { start(e, 'wander', 'Гуляет', 200); break; }
         start(e, 'propose', 'Идёт делать предложение ' + nm(m, 'd'), 900, m.x + (e.x < m.x ? -5 : 5)); e.dur = 230; e.pid = m.id; start(m, 'proposed', 'Ждёт ' + nm(e, 'v'), 1400); m.pid = e.id;
         e.fin = () => { const q = byId(e.pid); if (!q || !alive(q)) return;
-          if (rf() < .9) { e.engaged = q.engaged = true; e.rel[q.id] = (e.rel[q.id] || 0) + 2; q.rel[e.id] = (q.rel[e.id] || 0) + 2; emote(e, 'heart', 150); emote(q, 'heart', 150); if (HAS()) Town.note('Помолвка: ' + e.name + ' и ' + q.name + '. ' + (q.fem ? 'Она согласилась' : 'Он согласился') + '!', Town.byId(e.soc), true); }
+          if (rf() < .9) { e.engaged = q.engaged = true; e.rel[q.id] = (e.rel[q.id] || 0) + 2; q.rel[e.id] = (q.rel[e.id] || 0) + 2; emote(e, 'heart', 150); emote(q, 'heart', 150); if (HAS()) Town.note('Помолвка: ' + e.name + ' и ' + q.name + '. ' + (q.fem ? 'Она согласилась' : 'Он согласился') + '!', Town.byId(e.soc)); }
           else { emote(e, 'broken', 120); emote(q, 'ask', 80); e.rel[q.id] = (e.rel[q.id] || 0) - 1; }
           q.tt = Math.min(q.tt, 40); };
         break; }
@@ -1768,7 +1768,7 @@ const Life = (function () {
     /* беременность: живот растёт ~40 с, потом рождается ребёнок рядом с мамой */
     if (e.preg) {
       if (++e.preg >= 1400) { e.preg = 0; const m = byId(e.mate); S.spawnEnt(Math.round(e.x), e.y, false, People.randomForm(), null, { age: 0, par: e.id, par2: e.mate, kid: true });
-        if (rf() < .08) { const k1 = S.ents[S.ents.length - 1]; S.spawnEnt(Math.round(e.x) + 1, e.y, false, People.randomForm(), null, { age: 0, par: e.id, par2: e.mate, kid: true }); const k2 = S.ents[S.ents.length - 1]; if (HAS() && k1 && k2) Town.note('Родились близнецы: ' + k1.name + ' и ' + k2.name + ' (мама — ' + e.name + ')', Town.byId(e.soc), true, { id: e.id }); } { const kid = S.ents[S.ents.length - 1]; if (kid && typeof Era !== 'undefined') Era.born(kid, e, m); joy(e, 'родился ребёнок', 9000); joy(m, 'родился ребёнок', 9000); plog(e, 'Родился ребёнок: ' + (kid && kid.name || '')); if (m) plog(m, 'Родился ребёнок: ' + (kid && kid.name || '')); if (kid) plog(kid, 'Родился. Мама — ' + e.name + (m ? ', папа — ' + m.name : '')); } emote(e, 'heart', 200); if (m && alive(m)) emote(m, 'heart', 200); if (HAS()) Town.note(e.name + ' родила ребёнка', Town.byId(e.soc), true); }
+        if (rf() < .08) { const k1 = S.ents[S.ents.length - 1]; S.spawnEnt(Math.round(e.x) + 1, e.y, false, People.randomForm(), null, { age: 0, par: e.id, par2: e.mate, kid: true }); const k2 = S.ents[S.ents.length - 1]; if (HAS() && k1 && k2) Town.note('Родились близнецы: ' + k1.name + ' и ' + k2.name + ' (мама — ' + e.name + ')', Town.byId(e.soc), true, { id: e.id }); } { const kid = S.ents[S.ents.length - 1]; if (kid && typeof Era !== 'undefined') Era.born(kid, e, m); joy(e, 'родился ребёнок', 9000); joy(m, 'родился ребёнок', 9000); plog(e, 'Родился ребёнок: ' + (kid && kid.name || '')); if (m) plog(m, 'Родился ребёнок: ' + (kid && kid.name || '')); if (kid) plog(kid, 'Родился. Мама — ' + e.name + (m ? ', папа — ' + m.name : '')); } emote(e, 'heart', 200); if (m && alive(m)) emote(m, 'heart', 200); if (HAS()) Town.note(e.name + ' родила ребёнка', Town.byId(e.soc)); }
     } else if (e.fem && e.mate != null && e.mst >= 1 && e.age >= 18 && e.age <= 48 && S.tod > .25 && S.tod < .7 && S.ents.length < 90 && rf() < (e.mst === 2 ? 1 / 850 : 1 / 1700)) {   /* мама 18–48 лет; супруги ~вдвое чаще прежнего, пара до свадьбы — вдвое реже супругов; беременность ~23 с */   /* рождаемость выше: зачатие ~вдвое чаще, беременность 30 с */
       const m = byId(e.mate); if (alive(m) && Math.abs(m.x - e.x) < 30) { e.preg = 1; emote(e, 'heart', 120); emote(m, 'heart', 120); if (HAS()) Town.note(e.name + ' ждёт ребёнка', Town.byId(e.soc)); }
     }

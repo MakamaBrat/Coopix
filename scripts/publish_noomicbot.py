@@ -20,6 +20,9 @@ row = {
     "shot_img": jpg("shot.jpg"), "access": "public", "sort": 6,
     "play_kind": "auto", "play_html": rd("tv.html"), "file_html": rd("NoomicBot.html"),
     "dl_off": True, "price": 0,
+    # отметка свежести, как в publish_pixelia.py: по ней сервер (hub.js, staticOf) до деплоя отдаёт новый файл из базы,
+    # а не прежний с CDN; static_games ниже запишет её же в api/_lib/static_games.js
+    "updated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),
 }
 url, key = env()
 st, out = req("POST", f"{url}/rest/v1/games", key, row)

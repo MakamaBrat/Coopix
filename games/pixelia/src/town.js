@@ -292,7 +292,7 @@ const Town = (function () {
     for (const b of Houses.list.slice()) {
       if (b.soc !== s.id || !b.done || b.ruin) continue;
       if (b.retire) { if (!b.razb && !b.rooms.some((r) => r.owners.some((id) => { const o = Life.byId(id); return alive(o) && o.home && o.home.b === b.id; }))) { b.razb = true; note('Жильцы переехали — «' + s.name + '» разбирает ' + b.name.toLowerCase() + ' на брёвна и камень', s); } continue; }   /* разбирают руками (Life: razb), по кускам сверху */
-      if (!b.announced) { b.announced = true; if (typeof Era !== 'undefined') Era.add(12); note('Достроено: ' + b.name.toLowerCase() + ' («' + s.name + '»)', s, true); for (const e of m) if (Math.abs(e.x - (b.x0 + b.w / 2)) < 80) Life.emote(e, 'heart', 120); }
+      if (!b.announced) { b.announced = true; if (typeof Era !== 'undefined') Era.add(12); note('Достроено: ' + b.name.toLowerCase() + ' («' + s.name + '»)', s); for (const e of m) if (Math.abs(e.x - (b.x0 + b.w / 2)) < 80) Life.emote(e, 'heart', 120); }
       b.rooms.forEach((r, ri) => {
         r.owners = r.owners.filter((id) => { const o = Life.byId(id); return alive(o) && o.home && o.home.b === b.id && o.home.r === ri; });
         if (r.role === 'home' && !r.owners.length && Houses.floorOK(b, r.f)) {   /* в комнату с пробитым полом не заселяют — сперва починят */
@@ -372,7 +372,7 @@ const Town = (function () {
     { const c = live.find((e) => { const p = by.get(e.par); return p && by.get(p.par); }); if (c) { const p = by.get(c.par), g = by.get(p.par); record('gen3', 'три поколения живут вместе: ' + g.name + ', ' + p.name + ', ' + c.name, { id: c.id }); } }
     { const o = live.find((e) => e.age >= 80); if (o) record('old80', o.name + ' исполнилось 80 лет', { id: o.id }); }
     if (Houses.list.filter((b) => b.done && !b.ruin).length >= 10) record('h10', 'в мире 10 домов');
-    const yr = (S.frame - (S.frame0 || 0)) / 1800; for (const n of [2, 5, 10]) if (yr >= n) record('y' + n, 'миру ' + n + (n < 5 ? ' года' : ' лет'));
+    const yr = (S.frame - (S.frame0 || 0)) / 1800; for (const n of [50, 100]) if (yr >= n) record('y' + n, 'миру ' + n + ' лет');   /* год — 30 с: «2, 5, 10 лет» сыпались в первые минуты */
   }
   const EVENTS = {
     caravan: { good: true, w: () => 3, run() {
@@ -485,7 +485,7 @@ const Town = (function () {
     }
   }
   function storyStep() {
-    if (S.drought && typeof Sky !== 'undefined' && Sky.day >= S.drought) { S.drought = 0; note('Засуха кончилась', null, true); }
+    if (S.drought && typeof Sky !== 'undefined' && Sky.day >= S.drought) { S.drought = 0; note('Засуха кончилась', null); }
     if (S.drought && S.weather > 0) S.weather = 0;
     if (!socs.some((s) => !s.barb && members(s).length)) return;
     if (S.frame % 600 === 30) records();
@@ -497,7 +497,7 @@ const Town = (function () {
     story.next = S.frame + dayF() * .3;
   }
   /* караван: дошёл и наторговал — уходит за край; ушедших убирает летописец */
-  function caravanArrived(e) { const s = byId(e.caravan.soc); if (!s) return; s.food = (s.food || 0) + 12; s.wood = (s.wood || 0) + 6; s.stone = (s.stone || 0) + 4; note('Караван торгует в «' + s.name + '»: еда +12, дерево +6, камень +4', s, true, { id: e.id }); }
+  function caravanArrived(e) { const s = byId(e.caravan.soc); if (!s) return; s.food = (s.food || 0) + 12; s.wood = (s.wood || 0) + 6; s.stone = (s.stone || 0) + 4; note('Караван торгует в «' + s.name + '»: еда +12, дерево +6, камень +4', s, false, { id: e.id }); }
 
   /* раскол после проигранного схода (drama.js): группа уходит, если есть куда — свой дом */
   function secede(s, group) { const hs = houseFor(group); if (!hs) return false; found(group, s, hs); return true; }

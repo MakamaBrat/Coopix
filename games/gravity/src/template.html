@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<script>/* Coopix: в маркете игра идёт в песочнице без localStorage. Тогда данные лежат в window.__CPX_SAVE (их даёт маркет),
+   а изменения уходят маркету сообщением {coopix:"save"}. Вне маркета работает обычный localStorage. */
+(function () {
+  try { var t = window.localStorage; t.setItem("__cpx_t", "1"); t.removeItem("__cpx_t"); return; } catch (e) { }
+  var D = window.__CPX_SAVE, has = Object.prototype.hasOwnProperty;
+  if (!D || typeof D !== "object") D = {};
+  /* записанное прямо перед перезагрузкой (смена языка) переживает её в window.name */
+  try {
+    if (window.name && window.name.indexOf("cpxs:") === 0) {
+      var w = JSON.parse(window.name.slice(5));
+      for (var k in w) { if (w[k] === null) delete D[k]; else D[k] = String(w[k]); }
+      window.name = "";
+    }
+  } catch (e) { }
+  var tm = 0, dirty = {}, chg = {};
+  function pick(set) { var o = {}, any = false; for (var k in set) { o[k] = has.call(D, k) ? D[k] : null; any = true; } return any ? o : null; }
+  function flush() { clearTimeout(tm); var o = pick(dirty); dirty = {}; if (o) try { parent.postMessage({ coopix: "save", data: o }, "*"); } catch (e) { } }
+  function post(k) { dirty[k] = chg[k] = 1; clearTimeout(tm); tm = setTimeout(flush, 150); }
+  var ls = {
+    getItem: function (k) { k = String(k); return has.call(D, k) ? D[k] : null; },
+    setItem: function (k, v) { k = String(k); v = String(v); if (D[k] === v) return; D[k] = v; post(k); },
+    removeItem: function (k) { k = String(k); if (!has.call(D, k)) return; delete D[k]; post(k); },
+    clear: function () { for (var k in D) { delete D[k]; post(k); } },
+    key: function (i) { return Object.keys(D)[i] || null; }
+  };
+  Object.defineProperty(ls, "length", { get: function () { return Object.keys(D).length; } });
+  try { Object.defineProperty(window, "localStorage", { get: function () { return ls; }, configurable: true }); } catch (e) { }
+  /* всё изменённое за жизнь страницы: иначе после перезагрузки игра увидит устаревший __CPX_SAVE и затрёт им новое */
+  addEventListener("pagehide", function () { var o = pick(chg); if (o) try { window.name = "cpxs:" + JSON.stringify(o); } catch (e) { } flush(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) flush(); });
+})();</script>
+@@LANG@@
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0d0720">
+<title>Gravity Fight</title>
+<style>
+@@FONTS@@
+@@CSS@@
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="hud">
+  <button class="hb" id="hpause" aria-label="Пауза" data-ic="pause"></button>
+  <button class="hb" id="hrst" aria-label="Заново" data-ic="again"></button>
+  <button class="hb" id="hsnd" aria-label="Звук" data-ic="snd"></button><button class="hb" id="hbike" aria-label="Мотоцикл" data-ic="bike"></button><div id="hzv"></div>
+  <div id="hbar"><div id="hprog"></div></div>
+  <div id="htimer"><div id="htime">0:00.00</div><span id="hbest"></span><span id="hgoal"></span></div>
+  <div id="hmsg"></div><div id="hcd" style="display:none"></div>
+  <div id="hpl"></div>
+  <div class="pad" id="pback"><svg viewBox="0 0 24 24"><path d="M17.6 18.4A7.6 7.6 0 106.4 8.2"/><path d="M5.2 3.6v5.2h5.2"/></svg><small>назад</small></div>
+  <div class="pad" id="pfwd"><svg viewBox="0 0 24 24"><path d="M6.4 18.4A7.6 7.6 0 1117.6 8.2"/><path d="M18.8 3.6v5.2h-5.2"/></svg><small>вперёд</small></div>
+  <div class="pad" id="pbrk"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.4"/></svg><small>тормоз</small></div>
+  <div class="pad" id="pgas"><svg viewBox="0 0 24 24"><path d="M12 4.4l7.6 12.4H4.4z"/></svg><small>газ</small></div>
+</div>
+<div id="toast"></div>
+
+<div class="scr" id="s-main"><div class="mm">
+  <div class="logo"><h1>Gravity<br>Fight</h1><span class="cj">МОТО-ТРИАЛ</span><p id="mprog"></p></div>
+  <div>
+    <button class="btn pr" id="bplay"><span class="ic" data-ic="play"></span><span><b>Играть</b><small id="bplays">Следующий уровень</small></span></button>
+    <button class="btn" id="bdraw"><span class="ic" data-ic="pencil"></span><span><b>Рисовать трассу</b><small>Нарисуй пальцем и поделись с другом</small></span></button>
+    <button class="btn" id="btracks"><span class="ic" data-ic="map"></span><span><b>Уровни</b><small>4 мира · 32 уровня · свои трассы</small></span></button>
+    <button class="btn" id="bbike"><span class="ic" data-ic="bike"></span><span><b>Мотоцикл</b><small id="mbike"></small></span></button>
+    <button class="btn" id="bstyle"><span class="ic" data-ic="cap"></span><span><b>Стиль гонщика</b><small>шапки, шлемы, кофты</small></span></button>
+    <button class="btn cy" id="bmp"><span class="ic" data-ic="net"></span><span><b>Мультиплеер</b><small>Онлайн · Wi‑Fi · QR — до 4 гонщиков</small></span></button>
+    <button class="btn" id="blang"><span class="ic">Aa</span><span><b data-lt>Язык: Русский → English</b></span></button>
+    <div class="two"><button class="btn" id="bsave"><span class="ic"></span><span><b>Сохранить</b><small>в файл .txt</small></span></button><button class="btn" id="bload"><span class="ic"></span><span><b>Загрузить</b><small>из файла</small></span></button></div>
+    <div class="two"><button class="btn" id="bset"><span class="ic" data-ic="gear"></span><span><b>Настройки</b></span></button><button class="btn" id="bhelp"><span class="ic">?</span><span><b>Помощь</b></span></button></div>
+    <button class="btn" id="bsnd" data-snd><span class="ic"></span><span><b>Звук: вкл</b><small>нажми, чтобы выключить</small></span></button>
+  </div>
+</div></div>
+
+<div class="scr" id="s-pause"><div class="cd">
+  <h2>Пауза</h2><p class="sub" id="pname"></p>
+  <button class="btn pr" id="bres"><span class="ic" data-ic="play"></span><span><b>Продолжить</b></span></button>
+  <button class="btn" id="brst"><span class="ic" data-ic="again"></span><span><b>Заново</b><small>Клавиша R</small></span></button>
+  <div class="two"><button class="btn" id="btr2"><span class="ic" data-ic="map"></span><span><b>Уровни</b></span></button><button class="btn" id="bbk2"><span class="ic" data-ic="bike"></span><span><b>Мотоцикл</b></span></button></div>
+  <button class="btn cy" id="bmp2"><span class="ic" data-ic="net"></span><span><b>Мультиплеер</b></span></button>
+  <button class="btn" id="bsnd2" data-snd><span class="ic"></span><span><b>Звук: вкл</b><small>нажми, чтобы выключить</small></span></button>
+  <button class="btn" id="bexit"><span class="ic" data-ic="home"></span><span><b>Главное меню</b></span></button>
+</div></div>
+
+<div class="scr" id="s-tracks"><div class="cd" style="width:min(760px,100%)">
+  <button class="x" data-back aria-label="Закрыть">✕</button>
+  <h2>Уровни</h2><p class="sub">Пройди уровень — откроется следующий. Звёзды — за время: чем быстрее, тем больше.</p>
+  <div class="tabs" id="tl-tabs"></div><div id="tl"></div>
+</div></div>
+
+<div class="scr" id="s-bikes"><div class="cd">
+  <button class="x" data-back aria-label="Закрыть">✕</button>
+  <h2>Мотоцикл</h2><p class="sub">20 мотоциклов: у каждого своя физика мотора и наклона. Дорогие — быстрее и с помощником равновесия. Монеты дают за уровни, звёзды и сальто.</p>
+  <div id="bl"></div>
+</div></div>
+
+<div class="scr" id="s-style"><div class="cd" style="width:min(760px,100%)">
+  <button class="x" data-back aria-label="Закрыть">✕</button>
+  <h2>Стиль гонщика</h2><p class="sub">Выбери, что надеть. Видно и тебе, и друзьям в сетевой игре.</p>
+  <canvas id="stpv" width="240" height="150" style="display:block;margin:0 auto 8px;max-width:100%"></canvas>
+  <h3 style="margin:6px 0">На голову</h3><div id="sthat" class="wgrid"></div>
+  <h3 style="margin:10px 0 6px">Одежда</h3><div id="sttop" class="wgrid"></div>
+</div></div>
+<style>.wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px}.wgrid button{height:64px;border-radius:12px;border:2px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;cursor:pointer;padding:4px;color:inherit;font:600 11px inherit}.wgrid button.ac{border-color:#ffd23c;background:rgba(255,210,60,.16)}.wgrid img{max-width:100%;max-height:100%}</style>
+
+<div class="scr" id="s-set"><div class="cd">
+  <button class="x" data-back aria-label="Закрыть">✕</button>
+  <h2>Настройки</h2><div id="setl"></div>
+</div></div>
+
+<div class="scr" id="s-help"><div class="cd help">
+  <button class="x" data-back aria-label="Закрыть">✕</button>
+  <h2>Как играть</h2>
+  <p><b>Газ</b> — <kbd>↑</kbd> или <kbd>W</kbd>. <b>Тормоз</b> — <kbd>↓</kbd> или <kbd>S</kbd>.</p>
+  <p><b>Наклон назад</b> — <kbd>←</kbd>/<kbd>A</kbd>, <b>вперёд</b> — <kbd>→</kbd>/<kbd>D</kbd>. Наклоном выравнивай мотоцикл в прыжке и приземляйся на оба колеса.</p>
+  <p><kbd>R</kbd> — заново, <kbd>Esc</kbd> — пауза. На телефоне слева кнопки наклона, справа — газ и тормоз (можно жать несколько сразу).</p>
+  <p>Разбился, если гонщик ударился головой или мотоцикл сломался. Тогда — снова с последнего чекпоинта (жёлтый флажок). Финиш — у клетчатого флага.</p>
+  <p><b>Звёзды</b>: одна — за финиш, две и три — если уложился во время (оно видно под таймером). Звёзды и первые финиши дают монеты на новые мотоциклы.</p>
+  <p><b>Сальто</b> в прыжке — бонусные монеты, если приземлился на колёса. <b>Призрак</b> — твой лучший заезд на этом уровне, обгоняй его.</p>
+</div></div>
+
+<div class="scr" id="s-res"><div class="cd res">
+  <h2 id="rtitle">Финиш!</h2><p class="sub" id="rname"></p>
+  <div class="big" id="rtime"></div><div class="rst sr3" id="rstars"></div><p id="rgoal"></p><div id="rbest"></div>
+  <div id="rboard"></div>
+  <button class="btn pr" id="rnext"><span class="ic" data-ic="play"></span><span><b>Следующая трасса</b></span></button>
+  <div class="two"><button class="btn" id="ragain"><span class="ic" data-ic="again"></span><span><b>Ещё раз</b></span></button><button class="btn" id="rmenu"><span class="ic" data-ic="map"></span><span><b>Уровни</b></span></button></div>
+</div></div>
+
+<div class="scr" id="s-mp"><div class="cd">
+  <button class="x" data-back aria-label="Закрыть">✕</button>
+  <h2>Мультиплеер</h2><p class="sub">До 4 гонщиков на одной трассе. Каждый едет на своём мотоцикле и видит соперников.</p>
+  <div class="st" id="mps"></div><div class="er" id="mper"></div>
+  <div id="mproom" style="display:none"><div id="mpplayers"></div><div id="mprace"></div><div class="rw"><button class="pr" id="mppick">🏁 Выбрать трассу и начать гонку</button></div></div>
+  <div id="mpsetup">
+    <div id="mprec" style="display:none"></div>
+    <label class="nl" for="mpn"><i>1</i>Твоё имя</label><div class="rw"><input id="mpn" maxlength="16" placeholder="Твоё имя" autocomplete="off"></div>
+    <div class="nl"><i>2</i>Как подключаться</div>
+    <div class="seg"><button id="mt5"><b>🌍 Онлайн</b><small>по интернету, в 1 нажатие</small></button><button id="mt1"><b>📡 Wi‑Fi</b><small>в одной сети</small></button><button id="mt4"><b>📷 QR и коды</b><small>без интернета</small></button></div>
+    <div class="nl"><i>3</i>Создай игру или зайди в чужую</div>
+    <div id="mpp5" style="display:none"><div class="ng"><div class="nc"><h4>⚡ Быстрая игра</h4><p>Нажми — игра сама найдёт открытую комнату или создаст свою. С друзьями: все вводят <b>одно и то же слово</b> и жмут кнопку (слово = пароль).</p><div class="rw"><input id="mpw" maxlength="32" placeholder="слово-пароль (можно пусто)" autocomplete="off" autocapitalize="off"></div><div class="rw"><button class="pr" id="mpqk">⚡ Играть онлайн</button><button id="mpqc" style="display:none">Отмена</button></div></div>
+      <div class="nc"><h4>🔎 Открытые комнаты <span class="cnt" id="mponc"></span></h4><div id="mporl"></div></div></div>
+      <details><summary>Не соединяется?</summary><p>Игра идёт напрямую между устройствами, поэтому в мобильном интернете соединение может не пройти — попробуйте Wi‑Fi. Новые комнаты видны через несколько секунд.</p></details></div>
+    <div id="mpp1" style="display:none"><div class="ng"><div class="nc"><h4>🎮 Создать игру</h4><p>Ты станешь хостом. Друзья из твоей Wi‑Fi сети увидят игру в своём списке.</p><div class="rw"><button class="pr" id="mpah">Создать игру</button><button id="mpau" style="display:none">Отменить игру</button></div></div>
+      <div class="nc"><h4>🔎 Доступные игры <span class="cnt" id="mpnac"></span></h4><div id="mparl"></div></div></div>
+      <details><summary>Список пуст, хотя друг уже создал игру?</summary><p>Если список пуст — введите <b>одно и то же слово</b> на обоих устройствах и нажмите «Применить».</p><div class="rw"><input id="mpwr" placeholder="слово комнаты"><button id="mpwgo">Применить</button></div></details></div>
+  </div>
+  <div id="mpp4"><div id="mp0" class="ng">
+    <div class="nc"><h4>🎮 Создать игру</h4><p>Ты — хост. Друзей подключаешь по QR‑коду.</p><div class="rw"><button class="pr" id="mph">Создать игру</button></div></div>
+    <div class="nc"><h4>🙋 Присоединиться</h4><p>Сфотографируй QR хоста или вставь его код.</p><div class="rw"><button class="ac" id="mpj">Присоединиться</button></div></div>
+  </div></div>
+  <div id="mp1"><div class="nc"><h4>🎮 Ты — хост</h4><p>Подключай друзей по одному: каждому нужен свой QR‑код.</p><div class="rw"><button class="pr" id="mpa">➕ Добавить игрока</button></div></div></div>
+  <div id="mpx"><div class="nc">
+    <p id="mpt"></p>
+    <div class="qv"><canvas id="mpq"></canvas></div>
+    <input id="mpf" type="file" accept="image/*" capture="environment" hidden>
+    <textarea id="mpo" readonly></textarea>
+    <div class="rw"><button id="mpcp">📋 Копировать</button></div>
+    <textarea id="mpm" placeholder="код друга"></textarea>
+    <div class="rw"><button class="ac" id="mpsc">📷 Сфотографировать</button><button class="pr" id="mpok">OK</button></div>
+  </div></div>
+  <div class="nf"><button id="mpl">Выйти</button><small>Игра идёт напрямую между устройствами. Удачные подключения запоминаются — повтор в одно нажатие.</small></div>
+</div></div>
+
+<script>var ASSETS=@@ASSETS@@;</script>
+<script type="text/plain" id="gdz">@@GDZ@@</script>
+<script>(async()=>{try{if(!window.DecompressionStream)throw 0;const b=Uint8Array.from(atob(document.getElementById("gdz").textContent),c=>c.charCodeAt(0));const t=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();const e=document.createElement("script");e.textContent=t;document.body.appendChild(e);try{document.getElementById("bplay").click()}catch(_){}/* сразу игра, без главного меню: меню — в паузе (⏸ → «Главное меню») */}catch(x){document.body.insertAdjacentHTML("beforeend","<div style=\"position:fixed;inset:0;display:grid;place-items:center;background:#111;color:#fff;font:16px sans-serif;padding:20px;text-align:center;z-index:99\">Браузер слишком старый для игры. Обновите Chrome, Safari или Firefox.</div>")}})();</script>
+<script>/* Coopix Market: игра стартует сразу в партию, маркет на 2 секунды показывает «Настроить игру».
+   Нажатие присылает {coopix:"menu"} — уходим в главное меню игры. menuok говорит маркету, что игра это умеет. */
+(function(){if(window.parent===window)return;function go(){var b=document.getElementById("bexit");if(b)b.click();}
+addEventListener("message",function(e){if(e.source===window.parent&&e.data&&e.data.coopix==="menu")try{go()}catch(x){}});
+try{window.parent.postMessage({coopix:"menuok"},"*")}catch(x){}})();</script>
+</body>
+</html>

@@ -19,7 +19,7 @@
   /* человечек всегда под рукой на нижней полке */
   G.sel = 'EARTH'; G.paused = false; G.menuPause = false; G.lens = false; G.weather = 0; G.wind = 0; G.camp = false; G.mode = 'brush';   /* настройки кисти убраны: всегда обычная кисть, размер — в окне выбора */
   let prog = store.get('prog', null) || { day: 1, unlocked: ['EARTH', 'WATER', 'STONE', 't:HUMAN'], done: {}, finished: false };
-  const saveSet = () => store.set('set', { sel: G.sel, size: G.size, shape: G.shape, mode: G.mode, replace: G.replace, speed: 1, cs: G.cs, sound: G.sound, time: Sky.time, tcycle: G.tcycle, biome: G.biome, sday: Sky.day, dsec: Sky.Y.daySec, slen: Sky.Y.slen, cal3: 1, cal2: 1, wauto: G.wauto, lastEl: G.lastEl, recent: G.recent, real: !!G.real, cat: G.cat, big: G.big, calm: G.calm });
+  const saveSet = () => store.set('set', { sel: G.sel, size: G.size, shape: G.shape, mode: G.mode, replace: G.replace, speed: 1, cs: G.cs, sound: G.sound, time: Sky.time, tcycle: G.tcycle, biome: G.biome, sday: Sky.day, dsec: Sky.Y.daySec, slen: Sky.Y.slen, cal3: 1, cal2: 1, wauto: G.wauto, lastEl: G.lastEl, recent: G.recent, real: !!G.real, cat: G.cat, big: G.big, calm: G.calm, quiet: G.quiet });
   if (prog.unlocked && prog.unlocked.indexOf('t:HUMAN') < 0) prog.unlocked.push('t:HUMAN');
   const saveProg = () => store.set('prog', prog);
   /* доступность: крупный интерфейс и меньше анимаций (настройки) */
@@ -188,7 +188,7 @@
     Render.init($('#sim'), $('#glow'), $('#bg'), W, H);
     fx.width = W; fx.height = H;
     { const ds = document.documentElement.style; ds.setProperty('--hudh', (hud.offsetTop + hud.offsetHeight) + 'px'); ds.setProperty('--barh', (bar.offsetHeight ? Math.max(0, window.innerHeight - bar.offsetTop) : 0) + 'px'); }
-    if (g.wide && first && !G.wideTip) { G.wideTip = 1; setTimeout(() => toast('Мир шире экрана: двигай его «Рукой» сверху или двумя пальцами'), 1600); }   /* целиком в сцене, даже если она уменьшилась */
+    if (g.wide && first && !G.wideTip) { G.wideTip = 1; const tip = () => { if ($('#title').classList.contains('hide')) toast('Мир шире экрана: двигай его «Рукой» сверху или двумя пальцами'); else setTimeout(tip, 1000); }; setTimeout(tip, 1600); }   /* не в главном меню — когда игрок уже в мире */   /* целиком в сцене, даже если она уменьшилась */
     field.style.width = (W * cs) + 'px'; field.style.height = (H * cs) + 'px';
     view.z = 1; view.x = 0; view.y = 0; applyView();
   }
@@ -430,6 +430,7 @@
   let tkSeen = null, tkQ = [], tkBusy = 0;
   function tickerTick() {
     if (!title.classList.contains('hide') || typeof Town === 'undefined') return;
+    if (G.quiet) { tkQ = []; tkSeen = Town.log[0] || null; return; }   /* уведомления выключены в настройках */
     const L = Town.log; if (!L.length) { tkSeen = null; return; }
     if (tkSeen === null || L.indexOf(tkSeen) < 0) { tkSeen = L[0]; return; }
     const fresh = []; for (const it of L) { if (it === tkSeen) break; if (!it.big) fresh.push(it); }
@@ -1075,6 +1076,8 @@
     const mk = (title, opts, cur, set) => { const r = h('div', 'row'); r.appendChild(h('div', 'lbl', title)); opts.forEach((o) => { const b = btn(o[1], cur() === o[0], '', o[2]); b.onclick = () => { set(o[0]); Snd.sfx('tap'); openPanel('settings', true); }; r.appendChild(b); }); body.appendChild(r); };
     mk('Звук', [[true, 'Вкл', 'sound'], [false, 'Выкл', 'mute']], () => G.sound, (v) => { G.sound = v; Snd.on = v; saveSet(); });
     mk('Размер текста и кнопок', [[0, 'Обычный'], [1, 'Крупный']], () => G.big ? 1 : 0, (v) => { G.big = v; applyA11y(); saveSet(); });
+    mk('Всплывающие события', [[0, 'Вкл'], [1, 'Выкл']], () => G.quiet ? 1 : 0, (v) => { G.quiet = v; if (v) { $('#toast').innerHTML = ''; ticker.classList.remove('show'); } saveSet(); });
+    body.appendChild(h('div', 'hint', 'Выкл: события мира не всплывают сверху и не бегут строкой внизу. Всё по-прежнему пишется в «Летопись».'));
     mk('Анимации интерфейса', [[0, 'Все'], [1, 'Поменьше']], () => G.calm ? 1 : 0, (v) => { G.calm = v; applyA11y(); saveSet(); });
     body.appendChild(h('div', 'hint', 'Pixxelia — песочница миров. Элементы реагируют друг с другом: пробуй смешивать!'));
   }
@@ -1148,7 +1151,7 @@
   let wmEl = null, wm = null;
   function mainSoc() { return Town.socs.slice().sort((a, b) => Town.members(b).length - Town.members(a).length)[0] || null; }
   function worldChipUpdate() {
-    const on = typeof World !== 'undefined' && title.classList.contains('hide') && World.unlocked(); worldChip.style.display = on ? '' : 'none'; if (!on) return;
+    const on = typeof World !== 'undefined' && title.classList.contains('hide') && World.unlocked(); worldChip.style.display = on ? '' : 'none'; document.documentElement.classList.toggle('wc-on', on); if (!on) return;
     if (!World.st.open) { World.st.open = true; toast('Открыт мир за краем карты: можно отправить посольство или войско в дальние земли', true); }
     const L = World.status(); worldChip.innerHTML = '';
     if (typeof WORLDA !== 'undefined') { const g = h('img', 'wcg'); g.src = WORLDA.globe; g.alt = ''; worldChip.appendChild(g); }
@@ -1286,7 +1289,9 @@
     const w = h('div'); w.appendChild(h('div', 'hint', text)); const r = h('div', 'row'); const a = btn('Да', false, 'gold'), b = btn('Отмена');
     a.onclick = () => { hideModal(); yes(); }; b.onclick = hideModal; r.append(a, b); w.appendChild(r); showModal(w);
   }
-  function toast(msg, good, at) { const t = h('div', 'toast pb' + (good ? ' good' : ''), msg); $('#toast').appendChild(t);
+  /* уведомления — сразу под панелями эпохи и «Мир» слева: их высота меняется (текст переносится), поэтому по факту, а не числом в CSS */
+  function toastTop() { const tb = $('#toast'); let y = 0; for (const el of [$('.erachip'), worldChip]) if (el && el.offsetParent !== null) y = Math.max(y, el.offsetTop + el.offsetHeight); tb.style.top = y ? (y + 8) + 'px' : ''; }
+  function toast(msg, good, at) { toastTop(); const t = h('div', 'toast pb' + (good ? ' good' : ''), msg); $('#toast').appendChild(t);
     if (at) { const b = h('button', 'tshow', 'Показать'); b.onclick = (ev) => { ev.stopPropagation(); showAt(at); t.remove(); }; t.appendChild(b); }   /* событие: камера к месту */
     setTimeout(() => t.remove(), at ? 5500 : 2900); while ($('#toast').children.length > 3) $('#toast').firstChild.remove(); }
   function galleryModal(saving) {
@@ -1698,7 +1703,7 @@
     if (now - lastBlip < 6000) return; lastBlip = now;
     Snd.sfx(mood === 'joy' ? 'chime' : mood || DRAMA.test(t) ? 'hmm' : 'note');
   };
-  if (typeof Town !== 'undefined') Town.onNote = (t, at) => { if (title.classList.contains('hide')) { toast(t, false, at); noteSound(t); } };
+  if (typeof Town !== 'undefined') Town.onNote = (t, at) => { if (title.classList.contains('hide') && !G.quiet) { toast(t, false, at); noteSound(t); } };
   /* «Показать»: следить за человеком из события, а если его нет — приблизить место */
   function showAt(at) { if (at.id != null && Life.byId(at.id) && !Life.byId(at.id).dying) { setFollow(at.id); return; } if (at.x == null) return; setFollow(null); view.z = Math.max(view.z, 2.2); view.x = -((at.x / W - .5) * W * cs) * view.z; view.y = -(((at.y || H / 2) / H - .5) * H * cs) * view.z; applyView(); }
   Sky.set({ time: G.time, auto: G.tcycle, lock: G.biome, slen: G.slen, day: G.sday, dsec: G.dsec });
