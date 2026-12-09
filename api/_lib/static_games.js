@@ -7,8 +7,8 @@ export default /*JSON*/{
   "at": 1796750023417
  },
  "guitartabs": {
-  "f": "guitartabs.9a15fb0e48347bcc.html",
-  "h": "9a15fb0e48347bcc",
+  "f": "guitartabs.06158d33c2c16a2d.html",
+  "h": "06158d33c2c16a2d",
   "at": 1795891985972
  },
  "metro": {

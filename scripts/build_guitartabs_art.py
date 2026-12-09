@@ -38,6 +38,8 @@ COVERS = {
     "fur-elise": "a_synth", "minuet-g": "a_notes", "blues-e": "a_electric", "waltz-am": "a_vinyl", "love-song": "b_records",
     "golden-brown": "b_guitar", "where-is-my-mind": "a_neon@0.25", "ruins": "a_statue", "amazing-grace": "b_phones", "oh-susanna": "a_guitar", "scarborough-fair": "a_phones",
     "red-river-valley": "b_guitarist", "auld-lang-syne": "b_concert", "silent-night": "b_wave", "danny-boy": "a_concert",
+    "nothing-else-matters": "a_electric", "me-gustas-tu": "a_sunset", "je-te-laisserai": "b_wave", "coraline": "a_synth",
+    "paint-it-black": "a_vinyl", "my-little-pony": "a_cassette", "looking-out-for-you": "a_guitar",
     "drunken-sailor": "a_drums", "ochi-chornye": "b_vinyl", "oi-to-ne-vecher": "b_mic", "chorny-voron": "a_neon@0", "vecherny-zvon": "a_sunset",
 }
 # каталог урезан списком SHOWN в songs.js — обложки скрытых песен в сборку не кладём (файл приложения у предела 1,5 МБ);
