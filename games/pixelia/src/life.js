@@ -1760,7 +1760,7 @@ const Life = (function () {
        в яме): бросает дело, напарник по паре тоже, и 4 с идёт туда, где больше места; с этим напарником пару не затевает минуту */
     if (e.dir !== e.ldir) { e.ldir = e.dir; e.flips = (e.flips || 0) + 1; }
     if ((S.frame + e.id) % 120 === 0) {
-      if ((e.flips || 0) > 10 && e.flX != null && Math.abs(e.x - e.flX) < 2 && !e.fight && !e.sleep && !JITTER_OK.has(e.task)) unstick(e);
+      if ((e.flips || 0) > 10 && e.flX != null && Math.abs(e.x - e.flX) < 2 && !e.fight && !e.sleep && !e.ctl && !JITTER_OK.has(e.task)) unstick(e);
       e.flips = 0; e.flX = e.x;
     }
     if (typeof Combat !== 'undefined' && Combat.think(e, S)) { if (e.doorT > 0) e.doorT--; return; }   /* бой важнее любых дел */
@@ -1773,6 +1773,7 @@ const Life = (function () {
     } else if (e.fem && e.mate != null && e.mst >= 1 && e.age >= 18 && e.age <= 48 && S.tod > .25 && S.tod < .7 && S.ents.length < 90 && rf() < (e.mst === 2 ? 1 / 850 : 1 / 1700)) {   /* мама 18–48 лет; супруги ~вдвое чаще прежнего, пара до свадьбы — вдвое реже супругов; беременность ~23 с */   /* рождаемость выше: зачатие ~вдвое чаще, беременность 30 с */
       const m = byId(e.mate); if (alive(m) && Math.abs(m.x - e.x) < 30) { e.preg = 1; emote(e, 'heart', 120); emote(m, 'heart', 120); if (HAS()) Town.note(e.name + ' ждёт ребёнка', Town.byId(e.soc)); }
     }
+    if (e.ctl && typeof Pilot !== 'undefined' && Pilot.think(e, S)) { if (e.doorT > 0) e.doorT--; return; }   /* под управлением игрока (pilot.js): после боя и беременности */
     { const tod = S.tod === undefined ? .4 : S.tod; if ((tod > .85 || tod < .2) && e.task !== 'sleep' && e.task !== 'camp' && e.task !== 'fire' && e.task !== 'chat' && e.task !== 'serenade') e.tt = 0; }
     if (e.doorT > 0) e.doorT--;
     if (e.snack && ++e.snack.t >= e.snack.n) { e.snack = null; e.fullT = 50; }   /* дожевал */
@@ -1844,5 +1845,5 @@ const Life = (function () {
   /* сохранение игры (saves.js): все люди, когда-либо жившие (REG), и счётчик номеров */
   function exportState() { return { nextId, reg: [...REG.values()] }; }
   function importState(d, people) { REG.clear(); for (const p of people) REG.set(p.id, p); nextId = Math.max(d && d.nextId || 1, ...people.map((p) => (p.id | 0) + 1), 1); oreF = -1e9; }
-  return { nm, snm, infect, exportState, importState, start, lineage, anyById, family, parentsOf, plog, init, think, step, describe, notice, ageScale, stageOf, byId, emote, onDeath, wake, CAUSE, safeFire: (x, y) => { S = S || Sim; return safeFire(x, y); } };
+  return { marry, nm, snm, infect, exportState, importState, start, lineage, anyById, family, parentsOf, plog, init, think, step, describe, notice, ageScale, stageOf, byId, emote, onDeath, wake, CAUSE, safeFire: (x, y) => { S = S || Sim; return safeFire(x, y); } };
 })();

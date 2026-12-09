@@ -65,6 +65,7 @@ const Icons = (function () {
     return cv.toDataURL();
   }
   function fromArt(name) {
+    if (name.charCodeAt(0) === 105 && name[1] === '_' && typeof SHA !== 'undefined' && SHA[name]) return SHA[name];   /* i_… — значки «Убежища» из shelterassets.js */
     if (cache['a' + name]) return cache['a' + name];
     const rows = ART[name] || ART.close; const g = grid(16, 16);
     for (let y = 0; y < 14; y++) { const r = rows[y] || ''; for (let x = 0; x < 14; x++) { const ch = r[x]; if (ch && ch !== '.' && PAL[ch]) g.set(x + 1, y + 1, PAL[ch]); } }

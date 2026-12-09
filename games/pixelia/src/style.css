@@ -1105,9 +1105,6 @@ html.sh-rad .shchip{box-shadow:inset 0 0 0 2px #7ad860,0 4px 0 rgba(0,0,0,.3)}
 .shmat .sz button.on{box-shadow:inset 0 0 0 2px #ffd23c}
 .shchip .shgoal{display:block;font-size:11px;color:#ffd98a;margin-top:2px}
 /* убежище: строка-подсказка под верхней панелью и окошко по нажатию в мире */
-.shhint{position:absolute;z-index:19;left:50%;transform:translateX(-50%);top:calc(var(--hudh,70px) + 8px);max-width:min(640px,46vw);display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border-radius:12px;background:rgba(26,15,32,.86);color:#f6ece2;font-size:12px;line-height:1.3;box-shadow:inset 0 0 0 1px rgba(255,238,215,.22);pointer-events:auto}
-.shhint button{flex:none;width:24px;height:24px;border:0;border-radius:8px;background:#3e2840;color:inherit;font:inherit;font-size:15px;line-height:1;cursor:pointer}
-@media (max-width:760px){.shhint{top:auto;bottom:10px;max-width:calc(100vw - 90px)}}
 .shpop .mh{font-weight:700}
 .shpop.grid{width:min(380px,calc(100vw - 16px));display:none;grid-template-columns:1fr 1fr;gap:5px}
 .shpop.grid.open{display:grid}
@@ -1117,3 +1114,9 @@ html.sh-rad .shchip{box-shadow:inset 0 0 0 2px #7ad860,0 4px 0 rgba(0,0,0,.3)}
 .shpop.grid .mt b{font-size:12px}
 .shpop.grid .mt img{width:22px;height:22px}
 .slot.warn{box-shadow:inset 0 0 0 2px #ff5a4a}
+
+.shpin{position:absolute;left:8px;top:104px;z-index:6;display:none;align-items:center;gap:8px;padding:4px 8px;border-radius:9px;background:rgba(28,18,34,.78);color:#ffe9c2;font-size:12px;line-height:1;pointer-events:none;box-shadow:0 1px 0 rgba(0,0,0,.4)}
+.shpin.on{display:flex}
+.shpin span{display:flex;align-items:center;gap:3px;white-space:nowrap}
+.shpin img{width:16px;height:16px}
+.shpin .bad{color:#ff8a7a}

@@ -1410,13 +1410,16 @@ const People = (function () {
       /* ночью человечек освещён тем же светом, что и мир вокруг: у костра и лампы он виден, в темноте тёмный */
       let a = amb, ak = ambKey;
       if (!day && lightAt) { const L = (typeof Houses !== 'undefined' && Houses.lightFor(e, night)) || lightAt(e.x, e.y - 6), q = (v) => Math.min(1.1, Math.round(v * 10) / 10); a = [q(L[0]), q(L[1]), q(L[2])]; ak = a.join(','); }
-      const st = animate(e, T), spr = sprite(e, st.P, st.burn, (e.task === 'fight' && e.face ? e.face : e.dir) < 0, st.sub, a, ak, st.zk, st.char, sea);
-      const sc = (typeof Life !== 'undefined' && e.age !== undefined) ? Life.ageScale(e.age) : 1, dw = Math.round(SW * sc), dh = Math.round(FH * sc);
+      const st = animate(e, T), fl = (e.task === 'fight' && e.face ? e.face : e.dir) < 0; let spr = sprite(e, st.P, st.burn, fl, st.sub, a, ak, st.zk, st.char, sea);
+      const sc = (typeof Life !== 'undefined' && e.age !== undefined) ? Life.ageScale(e.age) : 1; let dw = Math.round(SW * sc), dh = Math.round(FH * sc);
+      const alt = !st.melt && typeof Shelter !== 'undefined' && Shelter.on && e.npc ? Shelter.entImg(e, fl) : null;   /* «Убежище»: мутанты и роботы — картинками */
+      if (alt) { spr = alt; dw = alt.width; dh = alt.height; }
       e._pal = palette(e, st.zk, a, ak);   /* та же палитра, что у спрайта (с освещением) — для кулака и предметов */
       /* плавная высота: подъём на ступеньку и спуск сглаживаются (падения и двери — сразу) */
       if (e.ry == null || Math.abs(e.y - e.ry) > 3.5 || e.doorT > 0) e.ry = e.y; else e.ry += (e.y - e.ry) * .3;
       let cx = Math.round(e.x * 2), fy = Math.round((e.ry + 1) * 2);
       if (st.ox) cx += st.ox; if (st.oy) fy += st.oy;
+      if (alt && !e.dying) fy -= Math.floor(e.x * 1.5) & 1;   /* картинка без шагов: покачивается на ходу */
       if (st.seat) drawSeat(lctx, st.seat, cx, fy, e.dir < 0 ? -1 : 1, dh / FH);
       if (st.prop === 'table' && !e.dying) drawTable(lctx, cx, fy, dh, e.dir < 0 ? -1 : 1, T, e._meal);   /* стол — позади рук: ложка и кисть видны над ним */
       { const pg = punchGeom(e); if (pg) { cx = pg.ax; e._spr = true; } }   /* удар кулаком: шаг-выпад к противнику */
