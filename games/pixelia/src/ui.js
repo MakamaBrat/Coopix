@@ -1166,7 +1166,7 @@
   /* закреплённые запасы: маленькая строка слева под панелью (включается в меню люка) */
   const shPinEl = h('div', 'shpin'); $('#app').appendChild(shPinEl);
   function shPinDraw() {
-    const sh = typeof Shelter !== 'undefined' && Shelter.on && $('#title').classList.contains('hide'), on = sh && store.get('shPin', false); shInfoB.classList.toggle('on', !!sh); if (sh && !Shelter.st.over) { const a = shAdvice(); shInfoB.classList.toggle('alert', !!(a && a.urg)); } shPinEl.classList.toggle('on', !!on); if (!on) return;
+    const sh = typeof Shelter !== 'undefined' && Shelter.on && $('#title').classList.contains('hide'), on = sh; shInfoB.classList.toggle('on', !!sh); if (sh && !Shelter.st.over) { const a = shAdvice(); shInfoB.classList.toggle('alert', !!(a && a.urg)); } shPinEl.classList.toggle('on', !!on); if (!on) return;
     const S0 = Shelter.st, R0 = S0.res; shPinEl.innerHTML = '';
     for (const k in SH_IC) { const sp = h('span', R0[k] < 10 ? 'bad' : ''); sp.title = Shelter.RES[k]; sp.appendChild(img(Icons.ui(SH_IC[k]))); sp.appendChild(document.createTextNode(Math.floor(R0[k]))); shPinEl.appendChild(sp); }
     shPinEl.appendChild(h('span', S0.raid || (S0.rad && S0.rad.on) ? 'bad' : '', S0.won ? 'тихо' : S0.raid ? 'налёт!' : S0.rad && S0.rad.on ? 'выброс!' : 'налёт ' + Math.ceil(S0.raidT / 60) + ' с'));
@@ -1191,14 +1191,62 @@
     const g = Shelter.goalNow(); return { t: 'Задача: ' + g.n + ' ' + g.have + '/' + g.need + ' · награда +' + g.rw + ' дет.', urg: 0 };
   }
   function shInfo() {
-    const S0 = Shelter.st, R0 = S0.res, pin = store.get('shPin', false), rc = shInfoB.getBoundingClientRect(), ev = { clientX: rc.left + 150, clientY: rc.bottom - 8 }, again = () => setTimeout(shInfo, 0);
+    const S0 = Shelter.st, rc = shInfoB.getBoundingClientRect(), ev = { clientX: rc.left + 150, clientY: rc.bottom - 8 }, again = () => setTimeout(shInfo, 0);
     const adv = shAdvice(), rows = adv ? [shRow(Icons.ui(adv.urg ? 'bolt' : 'star'), 'Что дальше', adv.t, '', false, () => { if (adv.tool && shSlots[adv.tool] && shTb.tool !== adv.tool) shSlots[adv.tool].click(); })] : [];
-    rows.push(shRow(Icons.ui('i_r_parts'), pin ? 'Убрать запасы с экрана' : 'Запасы всегда на экране', 'маленькая строка рядом с этой кнопкой', '', false, () => { store.set('shPin', !pin); shPinDraw(); again(); }),
-      shRow(Icons.ui('lens'), 'Запасы и жители', 'комнаты, снаряжение, дальняя вылазка', '', false, () => openPanel('shelter')));
+    rows.push(shRow(Icons.ui('home'), 'Жители', 'кто есть кто: здоровье, пары и семьи, отношения, летопись', '', false, () => dwWin()),
+      shRow(Icons.ui('lens'), 'Комнаты и снаряжение', 'комнаты, снаряжение, торговец, дальняя вылазка', '', false, () => openPanel('shelter')));
     const L = [...new Set(Shelter.dwellers().concat(Shelter.robots()))].filter((e) => !e.dying && !e.out && !e.wait && !e.arr && (e.npc === 'robot' || Shelter.adult(e)));
     for (const e of L) { const sc = e.post === 'scout'; rows.push(shRow(Icons.ui(sc ? 'globe' : e.npc ? 'gear' : 'hand'), (e.name || 'Робот') + ': ' + shPostName(e.post), (sc ? (e.txt || 'на пустоши') + ' · ' : '') + 'здоровье ' + Math.round(e.hp) + (e.npc ? '' : ' · ' + Shelter.lvlName(e)) + ' · нажми — следующее дело', '', false, () => { shNextPost(e, true); if (e.post !== 'scout' && sc) Shelter.autoAssign(); again(); })); }
-    const top = Object.keys(SH_IC).map((k) => Shelter.RES[k] + ' ' + Math.floor(R0[k])).join(' · ') + ' · ' + (S0.won ? 'радиация ушла' : S0.raid ? 'налёт!' : S0.rad && S0.rad.on ? 'выброс!' : 'налёт через ' + Math.ceil(S0.raidT / 60) + ' с');
-    shPopShow(ev, top + '. Пустошь: железо и тайники, но мутанты, аномалии, мины и радиация — разведчики ходят днём', rows); shPop._info = 1;
+    shPopShow(ev, 'Убежище · жителей ' + Shelter.dwellers().length + ' из ' + Shelter.beds() + ' кроватей' + (S0.calm ? ' · на пустоши тихий день' : '') + '. Пустошь: железо и тайники, но мутанты, аномалии, мины и радиация — разведчики ходят днём', rows); shPop._info = 1;
+  }
+  /* окно «Жители»: карточки, по нажатию — подробно: здоровье, дело, уродства, семья и отношения, личная летопись; вкладка — летопись убежища */
+  let dwEl = null, dwSel = null, dwTab = 'ppl';
+  function dwClose() { if (dwEl) { dwEl.remove(); dwEl = null; } }
+  const relWord = (r) => r >= 4 ? 'любит' : r >= 2 ? 'дружит' : r >= .5 ? 'приятели' : r <= -2 ? 'враждует' : r < 0 ? 'недолюбливает' : 'знакомы';
+  function dwWin() {
+    dwClose(); shPopClose(); const D = Shelter.dwellers(), byId = (id) => D.find((o) => o.id === id);
+    const w = h('div', 'shdw'); w.tabIndex = -1; dwEl = w; $('#app').appendChild(w);
+    w.addEventListener('pointerdown', (ev) => { if (ev.target === w) dwClose(); }); w.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') dwClose(); });
+    const card = h('div', 'dwc'); w.appendChild(card);
+    const hd = h('div', 'dwh'); hd.appendChild(h('b', '', 'Жители убежища')); hd.appendChild(h('small', '', D.length + ' из ' + Shelter.beds() + ' кроватей · пар ' + D.filter((e) => e.fem && e.mate != null && byId(e.mate)).length));
+    const x = h('button', 'dwx', '×'); x.title = 'Закрыть'; x.setAttribute('aria-label', 'Закрыть'); x.onclick = dwClose; hd.appendChild(x); card.appendChild(hd);
+    const tabs = h('div', 'dwt'); for (const [k, t] of [['ppl', 'Жители'], ['log', 'Летопись']]) { const b = h('button', dwTab === k ? 'on' : '', t); b.onclick = () => { dwTab = k; dwSel = null; Snd.sfx('tap'); dwWin(); }; tabs.appendChild(b); } card.appendChild(tabs);
+    const body = h('div', 'dwb'); card.appendChild(body);
+    const bar = (v, cls) => { const b = h('i', 'dwbar ' + (cls || '')); b.style.setProperty('--v', Math.max(0, Math.min(100, v)) + '%'); return b; };
+    if (dwTab === 'log') {
+      const L = (Town.log || []).slice(0, 80); if (!L.length) body.appendChild(h('div', 'dwe', 'Пока ничего не случилось.'));
+      for (const it of L) { const r = h('div', 'dwl' + (it.big ? ' big' : '')); r.appendChild(h('small', '', it.t || '')); r.appendChild(h('span', '', it.txt)); body.appendChild(r); }
+      w.focus(); return;
+    }
+    const e = dwSel != null ? byId(dwSel) : null;
+    if (!e) {
+      if (!D.length) body.appendChild(h('div', 'dwe', 'В убежище никого.'));
+      const grid = h('div', 'dwg'); body.appendChild(grid);
+      for (const o of D.slice().sort((a, b) => (b.age || 0) - (a.age || 0))) {
+        const c = h('button', 'dwp' + (o.hp < 40 ? ' hurt' : '')); c.appendChild(face(o, 'dwf'));
+        const tx = h('div'); tx.appendChild(h('b', '', o.name)); tx.appendChild(h('small', '', Math.floor(o.age || 0) + ' · ' + (Shelter.adult(o) ? shPostName(o.post) : 'ребёнок')));
+        const tg = h('div', 'dwtags'); const mt = byId(o.mate); if (mt) tg.appendChild(h('em', 'love', (o.mst >= 2 ? (o.fem ? 'жена ' : 'муж ') : 'пара: ') + mt.name)); if (o.preg != null) tg.appendChild(h('em', 'love', 'ждёт ребёнка')); if (o.mut && Object.keys(o.mut).length) tg.appendChild(h('em', 'bad', Shelter.mutText(o))); if (o.trance > 0 || o.mad > 0) tg.appendChild(h('em', 'bad', o.trance > 0 ? 'зачарован' + (o.fem ? 'а' : '') : 'не в себе'));
+        tx.appendChild(tg); tx.appendChild(bar(o.hp, o.hp < 40 ? 'bad' : '')); c.appendChild(tx);
+        c.onclick = () => { dwSel = o.id; Snd.sfx('tap'); dwWin(); }; grid.appendChild(c);
+      }
+      w.focus(); return;
+    }
+    const back = h('button', 'dwback', '← Все жители'); back.onclick = () => { dwSel = null; Snd.sfx('tap'); dwWin(); }; body.appendChild(back);
+    const hero = h('div', 'dwhero'); hero.appendChild(face(e, 'dwbig')); const hi = h('div'); hi.appendChild(h('b', '', e.name)); hi.appendChild(h('small', '', (e.fem ? 'женщина' : 'мужчина') + ', ' + Math.floor(e.age || 0) + ' · ' + (e.txt || '')));
+    hi.appendChild(bar(e.hp, e.hp < 40 ? 'bad' : '')); hi.appendChild(h('small', '', 'здоровье ' + Math.round(e.hp))); hero.appendChild(hi); body.appendChild(hero);
+    const st = h('div', 'dwst'), kv = (k, v) => { const r = h('div'); r.appendChild(h('small', '', k)); r.appendChild(h('span', '', v)); st.appendChild(r); };
+    kv('Дело', Shelter.adult(e) ? shPostName(e.post) : 'ребёнок'); if (Shelter.adult(e)) kv('Снаряжение', Shelter.lvlName(e)); kv('Уродства', Shelter.mutText(e) || 'нет'); if (e.preg != null) kv('Ждёт ребёнка', 'скоро роды');
+    body.appendChild(st);
+    body.appendChild(h('div', 'dwlbl', 'Семья и отношения'));
+    const R = []; for (const o of D) { if (o === e) continue; const fam = e.mate === o.id ? (e.mst >= 2 ? (o.fem ? 'жена' : 'муж') : 'пара') : o.id === e.par || o.id === e.par2 ? (o.fem ? 'мать' : 'отец') : o.par === e.id || o.par2 === e.id ? (o.fem ? 'дочь' : 'сын') : e.par != null && o.par === e.par ? (o.fem ? 'сестра' : 'брат') : '', r = Shelter.relOf(e, o); if (fam || Math.abs(r) >= .5) R.push([o, fam, r]); }
+    R.sort((a, b) => (b[1] ? 10 : 0) - (a[1] ? 10 : 0) || b[2] - a[2]);
+    if (!R.length) body.appendChild(h('div', 'dwe', 'Ни с кем не сблизил' + (e.fem ? 'ась' : 'ся') + '. Возьми под управление и поговори — кнопка «Говорить».'));
+    for (const [o, fam, r] of R) { const row = h('button', 'dwr'); row.appendChild(face(o, 'dwf')); const t = h('div'); t.appendChild(h('b', '', o.name)); t.appendChild(h('small', '', fam && Math.abs(r) < .5 ? fam : (fam ? fam + ' · ' : '') + relWord(r))); row.appendChild(t); row.appendChild(bar(50 + r * 10, r < 0 ? 'bad' : 'love')); row.onclick = () => { dwSel = o.id; Snd.sfx('tap'); dwWin(); }; body.appendChild(row); }
+    body.appendChild(h('div', 'dwlbl', 'Летопись'));
+    const L = (e.plog || []).map((q) => ({ t: q.t, txt: q.txt })).concat((Town.log || []).filter((q) => q.txt && q.txt.indexOf(e.name) >= 0)).filter((q, i, A) => A.findIndex((z) => z.txt === q.txt && z.t === q.t) === i).slice(0, 30);
+    if (!L.length) body.appendChild(h('div', 'dwe', 'Пока ничего примечательного.'));
+    for (const it of L) { const r = h('div', 'dwl' + (it.big ? ' big' : '')); r.appendChild(h('small', '', it.t || '')); r.appendChild(h('span', '', it.txt)); body.appendChild(r); }
+    w.focus();
   }
   function shTap(ev, who, mode) {
     const S0 = Shelter.st, TY = Shelter.TYPES, P = S0.res.parts;
@@ -1417,12 +1465,20 @@
     const L = h('div', 'shpl'); L.append(mk('l', tri(180)), mk('r', tri(0)));
     const Rr = h('div', 'shpr'); Rr.append(mk('u', tri(-90)), mk('d', tri(90)), mk('a', 'Действие', 'act'));
     const x = h('button', 'pb shk off', 'Отпустить'); x.onclick = () => { if (pilotOn()) pilotTake(null); else shTake(null); };
-    padEl.append(L, x, Rr); }
+    const tk = h('button', 'pb shk talk', 'Говорить'); tk.title = 'Поговорить с жителем рядом: дружба, любовь, свадьба, дети'; tk.onclick = (ev) => { Snd.sfx('tap'); shTalk(ev); }; padEl._talk = tk;
+    padEl.append(L, x, tk, Rr); }
+  /* «Говорить»: кто рядом — выбрать, потом — что сказать */
+  function shTalk(ev, o) {
+    const me = Shelter.byId && Shelter.st.ctl != null ? Sim.ents.find((q) => q.id === Shelter.st.ctl) : null; if (!me) return;
+    if (!o) { const N = Shelter.talkNear(me); if (!N.length) { toast('Рядом никого — подойди к жителю на том же этаже'); return; } if (N.length > 1) { shPopShow(ev, 'С кем поговорить?', N.slice(0, 5).map((q) => shRow(null, q.name, relWord(Shelter.relOf(q, me)) + (me.mate === q.id ? ' · твоя пара' : ''), '', false, () => setTimeout(() => shTalk(ev, q), 0)))); return; } o = N[0]; }
+    const r = Shelter.relOf(o, me);
+    shPopShow(ev, o.name + ' · ' + Math.floor(o.age || 0) + ' · к тебе: ' + relWord(r) + ' (' + r.toFixed(1) + ')' + (me.mate === o.id ? ' · твоя пара' : ''), Shelter.talkActs(me, o).map(([k, n, hint, ok]) => shRow(null, n, hint, '', !ok, () => { const t = Shelter.talk(me, o, k); if (t) toast(t); setTimeout(() => shTalk(ev, o), 0); })));
+  }
   /* пульт «Прохождения» и песочницы (pilot.js): те же кнопки на экране, «Действие» — меню дел */
   const pilotOn = () => typeof Pilot !== 'undefined' && Pilot.on();
   const padInp = () => pilotOn() ? Pilot.inp : Shelter.inp;
   function pilotTake(e) {
-    Pilot.take(e, Sim); padEl.style.display = e ? '' : 'none'; shPopClose();
+    Pilot.take(e, Sim); padEl.style.display = e ? '' : 'none'; padEl._talk.style.display = 'none'; shPopClose();
     if (e) { G.panMode = true; zoomCtl.style.display = 'flex'; closePicker(); setFollow(e.id); closePanel(); updateHud(); toast('Ты — ' + e.name + '. Стрелки — идти, вверх — прыжок, вниз — копать. Нажми на человека — что с ним сделать; «Действие» (E) — свои дела'); }
     else { setFollow(null); if (openedPanel === 'people') openPanel('people', true); }
   }
@@ -1445,8 +1501,8 @@
   }
   function shTake(e) {
     if (typeof Shelter === 'undefined') return; for (const k in Shelter.inp) Shelter.inp[k] = 0;
-    Shelter.take(e); padEl.style.display = e ? '' : 'none';
-    if (e) { setFollow(e.id); closePanel(); toast('Управляешь: ' + e.name + '. Стрелки — идти и лезть, «Действие» (E) — драка, тайник, гайка в аномалию, железо'); } else setFollow(null);
+    Shelter.take(e); padEl.style.display = e ? '' : 'none'; padEl._talk.style.display = ''; if (!e) shPopClose();
+    if (e) { setFollow(e.id); closePanel(); toast('Управляешь: ' + e.name + '. Стрелки — идти и лезть, «Действие» (E) — драка, охота, тайник, гайка в аномалию, железо; «Говорить» — с жителем рядом'); } else setFollow(null);
     if (openedPanel === 'shelter') openPanel('shelter', true);
   }
   const SHK = { ArrowLeft: 'l', a: 'l', 'ф': 'l', ArrowRight: 'r', d: 'r', 'в': 'r', ArrowUp: 'u', w: 'u', 'ц': 'u', ' ': 'u', ArrowDown: 'd', s: 'd', 'ы': 'd', e: 'a', f: 'a', 'у': 'a', 'а': 'a' };

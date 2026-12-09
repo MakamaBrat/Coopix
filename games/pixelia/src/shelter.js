@@ -70,27 +70,33 @@ const Shelter = (function () {
   const reach = (f) => f === -1 || (f <= st.deep && done(roomAt(f, 0)));
   const isWild = (o) => !!(o.ab && o.ab.wild);
   /* враги и роботы — картинками из листов (people.js спрашивает entImg) и с именами (иначе в карточке «undefined») */
-  const MUT = [['mut_ghoul', 'Упырь'], ['mut_brute', 'Громила'], ['mut_stalker', 'Тощий']];
   /* виды мутантов (mk): 0 упырь, 1 громила, 2 тощий, 3 тварь — зверь из «Плоти», 4 перерождённый житель, 5 тень из «Прокола».
      inf — шанс заразить гнилью укусом, run — ударил и отскочил, lid — во сколько раз сильнее ломает люк */
-  const MK = [{ hp: 100, dmg: 18, sp: 1, inf: .25 }, { hp: 180, dmg: 30, sp: .7, inf: 0, lid: 2 }, { hp: 60, dmg: 12, sp: 1.6, inf: .1, run: 1 }, { hp: 70, dmg: 16, sp: 1.4, inf: .15 }, { hp: 120, dmg: 20, sp: 1, inf: .3 }, { hp: 50, dmg: 22, sp: 1.2, inf: 0 }];
+  /* 6 грибник — укус и споры заражают гнилью, лопается облаком спор; 7 глазастый — взглядом сковывает людей издали. f — образ из people.js */
+  const MK = [{ n: 'Упырь', f: 'mutant', hp: 100, dmg: 18, sp: 1, inf: .25 }, { n: 'Громила', f: 'mbrute', hp: 180, dmg: 30, sp: .7, inf: 0, lid: 2 }, { n: 'Тощий', f: 'mskull', hp: 60, dmg: 12, sp: 1.6, inf: .1, run: 1 }, { n: 'Тварь', f: 'mutant', hp: 70, dmg: 16, sp: 1.4, inf: .15 },
+    { n: 'Перерождённый', f: 'mreborn', hp: 120, dmg: 20, sp: 1, inf: .3 }, { n: 'Тень', f: 'mshadow', hp: 50, dmg: 22, sp: 1.2, inf: 0 }, { n: 'Грибник', f: 'mshroom', hp: 90, dmg: 10, sp: .8, inf: .6, spore: 1 }, { n: 'Глазастый', f: 'meyes', hp: 80, dmg: 16, sp: 1.1, inf: .1, gaze: 1 }];
   const mkOf = (e) => e.mk != null ? e.mk : e.id % 3;
-  function mutInit(e) { if (e.mki) return; e.mki = 1; const K = MK[mkOf(e)]; e.hp = K.hp; e.ab = Object.assign({}, e.ab || {}, { speed: K.sp }); }
+  function mutInit(e) {
+    if (e.mki) { if (!e.form || e.form === 'mutant') { const f = MK[mkOf(e)].f; if (mkOf(e) !== 3) e.form = f; } return; } e.mki = 1;   /* старые сохранения: вид — по роду */
+    if (e.mk == null) { const P = [0, 0, 0, 1, 2, 2, 6].concat(year() > 40 ? [7, 7, 6] : []); e.mk = P[(rnd() * P.length) | 0]; }   /* на ночной пустоши: чаще упыри, позже — глазастые */
+    const K = MK[mkOf(e)], F = People.FORMS[K.f]; if (mkOf(e) !== 3) e.form = K.f; e.hp = K.hp; e.ab = Object.assign({}, e.ab || {}, { speed: K.sp, tough: (F && F.abil.tough) || 1.3 });
+  }
   function npcName(e) {
-    if (e.npc === 'mutant') { const k = mkOf(e); return k === 3 ? 'Тварь' : k === 4 ? (e.was ? (e.wasF ? 'Бывшая ' : 'Бывший ') + e.was : 'Перерождённый') : k === 5 ? 'Тень' + (e.was ? ' (' + e.was + ')' : '') : MUT[k][1]; }
-    return isWild(e) ? 'Дикий робот' : e.npc === 'robot' ? 'Робот' : null; }
+    if (e.npc === 'mutant') { const k = mkOf(e); return k === 4 ? (e.was ? (e.wasF ? 'Бывшая ' : 'Бывший ') + e.was : 'Перерождённый') : k === 5 ? 'Тень' + (e.was ? ' (' + e.was + ')' : '') : MK[k].n; }
+    return e.npc === 'robot' ? ((People.FORMS[e.form] || {}).name || (isWild(e) ? 'Дикий робот' : 'Робот')) : null; }
+  /* роботы разных видов: свои — робот, телик, мозг в банке; дикие — дикий, пильщик, громобой */
+  const botF = (w) => { const L = w ? ['wildbot', 'wildbot', 'wild_saw', 'wild_heavy'] : ['robot', 'robot_tv', 'robot_dome'], f = L[(rnd() * L.length) | 0]; return [f, People.FORMS[f].abil]; };
   const flipC = {};
   function entImg(e, flip) {
     if (!on) return null; if (!e.name && e.npc) e.name = npcName(e) || undefined;
-    let k = null, im = null;
-    if (e.npc === 'mutant') { const m = mkOf(e); if (m === 3) { k = 'beast_' + (e.bk || 'dog'); im = beastC(e.bk || 'dog'); } else if (m === 5) { k = 'shadow'; im = tinted(k, spr('mut_stalker'), '#0a0612', .9); } else if (m === 4) { k = 'reborn'; im = tinted(k, spr('mut_ghoul'), '#d0a8a0', .3); } else { k = MUT[m][0]; im = spr(k); } }
-    else { k = isWild(e) ? 'bot_wild' : e.npc === 'robot' ? 'bot_ally' : st.trader && st.trader.id === e.id ? 'trader' : null; im = k && spr(k); }
+    let k = null, im = null;   /* роботы и мутанты — живые пиксельные человечки из people.js; картинка только у твари (зверь) и торговца */
+    if (e.npc === 'mutant' && mkOf(e) === 3) { k = 'beast_' + (e.bk || 'dog'); im = beastC(e.bk || 'dog'); }
+    else if (st.trader && st.trader.id === e.id) { k = 'trader'; im = spr(k); }
     if (!im) return null; if (!flip) return im;
     let c = flipC[k]; if (!c) { c = flipC[k] = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.translate(im.width, 0); g.scale(-1, 1); g.drawImage(im, 0, 0); }
     return c;
   }
   const tintC = {};
-  function tinted(key, src, col, a) { if (tintC[key]) return tintC[key]; if (!src || !src.width) return null; const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = a; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); return (tintC[key] = c); }
   /* тварь: зверь из fauna.js вдвое крупнее, позеленевший, с красными глазами */
   function beastC(bk) {
     const key = 'beast_' + bk; if (tintC[key]) return tintC[key]; const f = typeof Fauna !== 'undefined' && Fauna.FR[bk]; if (!f || !f.idle) return null;
@@ -115,7 +121,7 @@ const Shelter = (function () {
   function reborn(e, why) {
     if (e.dying) return; const x = e.x, y = e.y, nm = e.name, fem = e.fem;
     S.die(e, 'slain', gn(e, 'переродился', 'переродилась') + ' в мутанта: ' + why); e.gone = 1;
-    S.spawnEnt(x, y, false, 'mutant', People.FORMS.mutant.abil); const m = S.ents[S.ents.length - 1]; m.mk = 4; m.was = nm; m.wasF = fem; m.name = undefined;
+    S.spawnEnt(x, y, false, 'mutant', People.FORMS.mutant.abil); const m = S.ents[S.ents.length - 1]; m.mk = 4; m.was = nm; m.wasF = fem; m.name = undefined; afx('reborn', x, y - 8, 0, 0, 70);
     note(nm + ' ' + (fem ? 'переродилась' : 'переродился') + ': теперь это мутант. ' + (fem ? 'Она' : 'Он') + ' ещё помнит дорогу домой', true); if (S.sfx) S.sfx('crack', .8);
   }
   const MADT = ['Бормочет чужим голосом', 'Смеётся в пустоту', 'Считает тех, кого нет', 'Шепчет: «оно зовёт»', 'Смотрит в стену', 'Разговаривает с тенью'];
@@ -256,7 +262,7 @@ const Shelter = (function () {
 
   function hooks() {
     S.shOn = true; S.shThink = think; S.npcThink = npc;
-    S.onNpcDeath = (e) => { if (e.npc === 'mutant') { st.killed++; if (mkOf(e) === 5) e.gone = 1; } if (isWild(e)) { st.bots++; scrap(e.x, e.y - 3, 7); } if (st.trader && st.trader.id === e.id) { st.trader = null; note('Торговца убили у самого люка', true); } };
+    S.onNpcDeath = (e) => { if (e.npc === 'mutant') { st.killed++; if (mkOf(e) === 5) e.gone = 1; if (MK[mkOf(e)].spore) spores(e); } if (isWild(e)) { st.bots++; scrap(e.x, e.y - 3, 7); } if (st.trader && st.trader.id === e.id) { st.trader = null; note('Торговца убили у самого люка', true); } };
     if (Sky.Y) { Sky.Y.shel = 1; Sky.Y.waste = st.rad && st.rad.on ? 2 : 1; if (st.won || year() >= 650) clearSky(); }
   }
   function start(sim) {
@@ -279,7 +285,7 @@ const Shelter = (function () {
     autoAssign();
   }
   /* сохранение (saves.js): всё состояние режима — простые данные; ушедшие в вылазку жители лежат в st.away целиком */
-  const FX = ['bombs', 'planes', 'shells', 'puffs', 'far', 'sparks', 'tracers'];
+  const FX = ['bombs', 'planes', 'shells', 'puffs', 'far', 'sparks', 'tracers', 'afx'];
   function fx() { for (const k of FX) st[k] = []; st.farT = 600; }   /* летящее и дым — не сохраняются */
   function exportState() { return JSON.parse(JSON.stringify(st, (k, v) => (FX.indexOf(k) >= 0 || k.charCodeAt(0) === 95 ? undefined : v))); }
   function resume(sim, d) {
@@ -565,6 +571,7 @@ const Shelter = (function () {
     for (const c of st.caches) if (!c.open) L.push({ k: 'cache', c, x: c.x, pr: 1.5 });
     for (const a of st.arts) L.push({ k: 'art', a, x: a.x, pr: 1.6 });
     for (const w of st.springs || []) if (w.w >= 1 && !(e.bag && e.bag.water >= 6 + 3 * (e.ga | 0))) L.push({ k: 'spring', w, x: w.x, pr: st.res.water < 25 ? 3 : 1.3 });
+    if (typeof Fauna !== 'undefined' && !(e.bag && e.bag.food >= 8 + 4 * (e.ga | 0))) for (const b of Fauna.list) if (!b.baby && (Fauna.KINDS[b.k] || {}).meat && !Fauna.KINDS[b.k].beast) L.push({ k: 'hunt', b, x: b.x, pr: st.res.food < 25 ? 2.5 : 1.2 });   /* дичь на пустоши — в еду убежища */
     for (let x = 3; x < S.W - 3; x += 2) { if (Math.abs(x - st.wx) < 3) continue; for (let y = st.surf - 14; y < st.top0 - 2; y++) { const i = idx(x, y); if (S.A.type[i] === E.METAL && !prot.has(i) && !st.own[i]) { L.push({ k: 'metal', c: i, x: x + .5, pr: 1 }); break; } } }
     let best = null, bs = 1e9; for (const t of L) { const d = Math.abs(t.x - e.x) / t.pr + (t.x > st.safeR ? 10 : 0); if (d < bs) { bs = d; best = t; } }
     return best;
@@ -597,6 +604,7 @@ const Shelter = (function () {
     const an = st.anoms.find((a) => a.cd <= 0 && Math.abs(a.x - e.x) < ANOM[a.k].r + 5 && Math.sign(a.x - e.x) === Math.sign(tx - e.x) && Math.abs(tx - e.x) > Math.abs(a.x - e.x) - 2);
     if (an) { e.idle = 1; e.goal = null; e.dir = an.x > e.x ? 1 : -1; e.txt = 'Бросает гайку в «' + ANOM[an.k].n + '»'; if ((e.nutT = (e.nutT | 0) - 1) <= 0) { e.nutT = 50; nut(an); e.act = 'dig'; e.at = 10; } return true; }
     if (!t) { e.txt = 'Обходит пустошь'; goTo(e, -1, tx); return true; }
+    if (t.k === 'hunt') { if (Fauna.list.indexOf(t.b) < 0) e.sct = null; else hunt(e, t.b, bag); return true; }
     e.txt = { help: 'Бежит на помощь', cache: 'Идёт к тайнику', art: 'Идёт за находкой', metal: 'Ищет железо', spring: 'Идёт к роднику за водой' }[t.k];
     if (!goTo(e, -1, t.x)) return true;
     e.act = 'dig'; e.at = 10; e.wt = (e.wt | 0) + 1; if (e.wt < (t.k === 'metal' ? 10 : 20)) return true; e.wt = 0; e.sct = null;
@@ -606,6 +614,16 @@ const Shelter = (function () {
     else if (t.k === 'art') { const k = st.arts.indexOf(t.a); if (k >= 0) { st.arts.splice(k, 1); bag.art.push(t.a.k); emo(e, 'spark'); note(e.name + ' ' + gn(e, 'нашёл', 'нашла') + ' на пустоши: ' + ART[t.a.k].n, false); } }
     else if (S.A.type[t.c] === E.METAL && !prot.has(t.c)) { S.put(t.c, E.AIR); bag.parts++; }
     return true;
+  }
+  /* охота: догнать и забить (с ружьём — издали), тушу разделать — мясо в сумку, дома станет едой */
+  function hunt(e, b, bag) {
+    if (b.dead) { const n = Fauna.butcher(b) * 4; bag.food += n; e.sct = null; emo(e, 'up', 40); note(e.name + ' ' + gn(e, 'добыл', 'добыла') + ' ' + Fauna.KINDS[b.k].va + ': +' + n + ' еды в сумке', false); return; }
+    const d = Math.abs(b.x - e.x), rg = [3, 3, 16, 26][e.gw | 0]; e.txt = 'Охотится на ' + Fauna.KINDS[b.k].va;
+    if (d > rg - 1 || Math.abs(b.y - e.y) > 8) { goTo(e, -1, b.x); return; }
+    e.idle = 1; e.goal = null; e.dir = b.x > e.x ? 1 : -1;
+    if ((e.hnt = (e.hnt | 0) - 1) > 0) return; e.hnt = rg > 3 ? 60 : 24;
+    if (rg > 3) { const hit = rnd() < .65; st.tracers.push({ x0: e.x + e.dir * 2, y0: e.y - 5, x1: b.x + (hit ? 0 : (rnd() - .5) * 8), y1: b.y - 2, t: 0 }); if (S.sfx) S.sfx('pop', .4); if (hit) Fauna.hurt(b, 40, e.id); }
+    else { e.act = 'dig'; e.at = 10; Fauna.hurt(b, hdmg(e), e.id); }
   }
   function unload(e) {
     const b = e.bag, g = []; e.bag = null; st.trips = (st.trips | 0) + 1;
@@ -625,7 +643,7 @@ const Shelter = (function () {
     const e = sc[(rnd() * sc.length) | 0], side = e.x < S.W / 2 ? 1 : (rnd() < .5 ? 1 : -1), at = (d) => Math.max(4, Math.min(S.W - 5, Math.round(e.x + side * d))), y = year(), r = rnd();
     if (r < .38) {
       const bot = y >= 25 && rnd() < .35, n = bot ? 1 : 1 + (rnd() < .4 + y / 600 ? 1 : 0);
-      for (let k = 0; k < n; k++) { const x = at(40 + k * 6); if (bot) S.spawnEnt(x, groundY(x) - 1, false, 'wildbot', People.FORMS.wildbot.abil); else S.spawnEnt(x, groundY(x) - 1, false, 'mutant', People.FORMS.mutant.abil); }
+      for (let k = 0; k < n; k++) { const x = at(40 + k * 6); if (bot) S.spawnEnt(x, groundY(x) - 1, false, ...botF(true)); else S.spawnEnt(x, groundY(x) - 1, false, 'mutant', People.FORMS.mutant.abil); }
       emo(e, 'alert', 90); note('Засада на пустоши: ' + (bot ? 'дикий робот' : n > 1 ? 'мутанты' : 'мутант') + ' рядом с ' + e.name, true);
     } else if (r < .62) {
       const x = at(25 + rnd() * 40); st.drops = st.drops || []; st.drops.push({ x, y: st.surf - 70, sw: rnd() * 6 }); note('С неба на парашюте спускается ящик — старый автоматический сброс', true);
@@ -721,8 +739,12 @@ const Shelter = (function () {
   function hunter(e) {
     if (e.lad) { climb(e); return true; }
     if (e.back > 0) { e.back--; e.idle = 0; e.goal = null; e.txt = 'Отскакивает'; return true; }   /* тощий: ударил — отскочил */
+    if (e.npc === 'mutant' && MK[mkOf(e)].gaze && (e.gz = (e.gz | 0) - 1) <= 0) {   /* глазастый: взгляд издали — человек цепенеет */
+      const v = S.ents.find((o) => !o.dying && !o.npc && !o.lad && floorOf(o) === floorOf(e) && Math.abs(o.x - e.x) < 18 && Math.abs(o.x - e.x) > 3);
+      if (v) { e.gz = 240; v.stun = Math.max(v.stun || 0, 60); v.txt = 'Оцепенел под взглядом'; emo(v, 'alert', 60); afx('gaze', e.x, e.y - 9, v.x, v.y - 9, 40); } else e.gz = 30;
+    }
     const prey = S.ents.filter((o) => !o.dying && !o.z && o.npc !== 'mutant' && !isWild(o) && !o.out).sort((a, b) => Math.abs(a.x - e.x) + Math.abs(a.y - e.y) * 2 - Math.abs(b.x - e.x) - Math.abs(b.y - e.y) * 2);
-    const mf = floorOf(e), same = prey.find((o) => floorOf(o) === mf && Math.abs(o.x - e.x) < 120), dmg = isWild(e) ? 20 : MK[mkOf(e)].dmg;
+    const mf = floorOf(e), same = prey.find((o) => floorOf(o) === mf && Math.abs(o.x - e.x) < 120), dmg = isWild(e) ? ({ wild_saw: 28, wild_heavy: 24 }[e.form] || 20) : MK[mkOf(e)].dmg;
     if (same) { fightTo(e, same, dmg); return true; }
     if (mf === -1 && prey.some((o) => inside(o)) && !st.won) {
       /* к люку: закрыт — ломает, открыт или сорван — лезет вниз */
@@ -749,6 +771,12 @@ const Shelter = (function () {
     else { e.idle = 0; e.goal = t.x; }
   }
 
+  /* грибник лопается облаком спор: кто рядом — может подхватить гниль */
+  function spores(e) {
+    afx('spore', e.x, e.y - 6, 0, 0, 90); let n = 0;
+    for (const o of S.ents) if (!o.dying && !o.npc && Math.abs(o.x - e.x) < 7 && Math.abs(o.y - e.y) < 9 && rnd() < .35 * (1 - .2 * (o.ga | 0))) { if (addMut(o, 'rot', true)) n++; }
+    note('Грибник лопнул облаком спор' + (n ? ': гниль подхватили ' + n : ''), n > 0);
+  }
   function afterHit(e, t) {
     if (e.npc === 'mutant') { const K = MK[mkOf(e)]; if (K.run) e.back = 40; if (!t.npc && !t.dying && K.inf && rnd() < K.inf * (1 - .2 * (t.ga | 0))) addMut(t, 'rot'); }
     killNote(e, t);
@@ -786,6 +814,37 @@ const Shelter = (function () {
     if (cf === -1) for (let k = st.arts.length - 1; k >= 0; k--) { const a = st.arts[k]; if (Math.abs(a.x - e.x) < 1.6 && Math.abs(a.gy - 1 - e.y) < 8) { st.arts.splice(k, 1); st.items.art[a.k]++; note(e.name + ' ' + gn(e, 'подобрал', 'подобрала') + ' находку: ' + ART[a.k].n, true); if (S.sfx) S.sfx('pop', .8); } }
     if (inp.a && !(e.atk > 0)) { e.atk = 14; act(e, fy); }
   }
+  /* разговор со своими (кнопка «Говорить» на пульте): дружба и вражда, признание, свадьба, ребёнок. Каждый разговор с тем же человеком — не чаще раза в ~10 с */
+  const relOf = (e, o) => (e.rel && e.rel[o.id]) || 0;
+  function relAdd(e, o, v) { (e.rel || (e.rel = {}))[o.id] = relOf(e, o) + v; (o.rel || (o.rel = {}))[e.id] = relOf(o, e) + v * .8; }
+  const freeMate = (e) => e.mate == null || !dwellers().some((o) => o.id === e.mate);
+  function talkActs(e, o) {
+    const r = relOf(o, e), mate = e.mate === o.id, grown = adult(e) && adult(o) && e.age >= 18 && o.age >= 18, w = e.fem ? e : o, kin = e.par === o.id || o.par === e.id || (e.par != null && e.par === o.par);
+    return [
+      ['chat', 'Поболтать', 'о жизни под землёй · дружба растёт понемногу', true],
+      ['joke', 'Пошутить', 'смешно — сблизит, неудачно — обидит', true],
+      ['hug', 'Обнять, поддержать', r >= 1 ? 'снимает тоску и страх' : 'сначала подружитесь', r >= 1],
+      ['love', 'Признаться в чувствах', mate ? 'вы уже пара' : !grown || e.fem === o.fem || kin ? 'не для этого человека' : !freeMate(e) || !freeMate(o) ? 'у кого-то из вас уже есть пара' : r < 2.5 ? 'пока рано: сначала сблизьтесь (' + Math.max(0, r).toFixed(1) + ' из 2.5)' : 'может ответить взаимностью', grown && e.fem !== o.fem && !kin && freeMate(e) && freeMate(o) && r >= 2.5],
+      ['wed', 'Сделать предложение', !mate ? 'сначала станьте парой' : e.mst >= 2 ? 'вы уже женаты' : r < 4 ? 'нужно больше любви (' + r.toFixed(1) + ' из 4)' : 'свадьба в убежище', mate && e.mst < 2 && r >= 4],
+      ['baby', 'Завести ребёнка', !mate ? 'нужна пара' : w.preg != null ? 'уже ждёте ребёнка' : w.age > 44 ? 'поздно' : dwellers().length >= beds() ? 'нет свободной кровати — нужен жилой отсек' : st.res.food < 20 || st.res.water < 20 ? 'мало еды и воды' : r < 3 ? 'нужно больше любви' : 'появится через полгода', mate && w.preg == null && w.age <= 44 && dwellers().length < beds() && st.res.food >= 20 && st.res.water >= 20 && r >= 3],
+      ['rude', 'Нагрубить', 'испортит отношения', true],
+    ];
+  }
+  function talk(e, o, k) {
+    const a = talkActs(e, o).find((q) => q[0] === k); if (!a || !a[3] || o.dying || e.dying) return '';
+    const tk = e.tk || (e.tk = {}), soon = S.frame - (tk[o.id] || -1e9) < 600; tk[o.id] = S.frame;
+    e.dir = o.x > e.x ? 1 : -1; o.dir = -e.dir; o.idle = 1; o.goal = null; o.tt = Math.max(o.tt | 0, 60);
+    let t = '';
+    if (k === 'chat') { relAdd(e, o, soon ? .1 : .6); emo(e, 'talk', 60); emo(o, 'talk', 60); t = soon ? o.name + ' уже наговорил' + gn(o, 'ся', 'ась') + ' с тобой' : e.name + ' и ' + o.name + ' поболтали'; }
+    else if (k === 'joke') { const ok = rnd() < .6 + .08 * relOf(o, e); relAdd(e, o, ok ? (soon ? .2 : .9) : -.7); emo(o, ok ? 'note' : 'angry', 70); t = ok ? o.name + ' смеётся' : o.name + ' не оценил' + gn(o, '', 'а') + ' шутку'; }
+    else if (k === 'hug') { relAdd(e, o, soon ? .1 : .5); emo(e, 'heart', 70); emo(o, 'heart', 70); if (o.mad > 0) o.mad = Math.max(0, o.mad - 600); t = e.name + ' обнимает ' + o.name; }
+    else if (k === 'love') { if (rnd() < .45 + .12 * (relOf(o, e) - 2.5)) { e.mate = o.id; o.mate = e.id; e.mst = o.mst = 1; relAdd(e, o, 1); emo(e, 'heart', 170); emo(o, 'heart', 170); note(e.name + ' и ' + o.name + ' теперь пара', true); t = o.name + ': «Я тоже»'; } else { relAdd(e, o, -.6); emo(e, 'broken', 150); t = o.name + ' пока не готов' + gn(o, '', 'а') + ' — нужно больше тепла'; } }
+    else if (k === 'wed') { e.mst = o.mst = 2; relAdd(e, o, 1); emo(e, 'heart', 280); emo(o, 'heart', 280); for (const q of dwellers()) if (q !== e && q !== o && Math.abs(floorOf(q) - floorOf(e)) < 1) emo(q, 'note', 150); note(e.name + ' и ' + o.name + ' поженились — праздник в убежище', true); t = 'Свадьба!'; }
+    else if (k === 'baby') { const w = e.fem ? e : o; w.preg = Math.round(.75 * YEAR / 60); emo(e, 'heart', 120); emo(o, 'heart', 120); note(w.name + ' ждёт ребёнка', true); t = 'Скоро в убежище будет ребёнок'; }
+    else if (k === 'rude') { relAdd(e, o, -1.2); emo(o, 'angry', 90); t = o.name + ' ' + gn(o, 'обиделся', 'обиделась'); if (e.mate === o.id && relOf(o, e) < 0) { e.mate = o.mate = null; e.mst = o.mst = 0; emo(o, 'broken', 200); note(e.name + ' и ' + o.name + ' расстались', true); } }
+    return t;
+  }
+  const talkNear = (e) => dwellers().filter((o) => o !== e && !o.out && floorOf(o) === floorOf(e) && Math.abs(o.x - e.x) < 10).sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x));
   /* «Действие» (E): драка, тайник, радиовышка, гайка в аномалию, иначе — копать и собирать железо перед собой */
   function act(e, fy) {
     e.act = 'dig'; e.at = 10;
@@ -796,6 +855,8 @@ const Shelter = (function () {
     if (floorOf(e) === -1) {
       const sp = (st.springs || []).find((q) => Math.abs(q.x - e.x) < 3);
       if (sp) { const b = e.bag || (e.bag = { parts: 0, food: 0, water: 0, med: 0, art: [] }), n = Math.floor(Math.min(sp.w, 6 + 3 * (e.ga | 0) - b.water)); if (n > 0) { sp.w -= n; b.water += n; note(e.name + ' ' + gn(e, 'набрал', 'набрала') + ' воды: ' + b.water + ' фляг — неси вниз', false); if (S.sfx) S.sfx('pop', .6); } else note(b.water ? 'Фляги полны — неси вниз' : 'Родник пересох, наполнится через минуту', false); return; }
+      const bst = typeof Fauna !== 'undefined' && Fauna.list.find((b) => (Fauna.KINDS[b.k] || {}).meat && !Fauna.KINDS[b.k].beast && Math.abs(b.x - e.x) < 4 && Math.abs(b.y - e.y) < 8);
+      if (bst) { const b = e.bag || (e.bag = { parts: 0, food: 0, water: 0, med: 0, art: [] }); if (bst.dead) hunt(e, bst, b); else { Fauna.hurt(bst, hdmg(e), e.id); if (bst.dead) hunt(e, bst, b); } return; }
       const c = st.caches.find((q) => !q.open && Math.abs(q.x - e.x) < 2.8);
       if (c) { openCache(e, c); return; }
       if (!st.tower.fixed && Math.abs(st.tower.x + 1.5 - e.x) < 3.5) { if (spend(TOWER_COST)) { st.tower.fixed = true; st.radio = 1; ver++; note('Радиовышка работает: торговцы и выжившие найдут убежище чаще, ловятся сигналы', true); if (S.sfx) S.sfx('ok', .8); } else note('Чтобы починить вышку, нужно ' + TOWER_COST + ' деталей', false); return; }
@@ -812,14 +873,22 @@ const Shelter = (function () {
   }
 
   /* ---------- пустошь: аномалии, находки, тайники, радиация на поверхности ---------- */
+  /* вспышки воздействий (щупальца, перенос, циферблат, дуга тока…): живут d кадров, не сохраняются */
+  function afx(k, x, y, x2, y2, d) { if (st.afx && st.afx.length < 40) st.afx.push({ k, x, y, x2, y2, t: 0, d }); }
   function nut(a) { a.cd = a.k === 'vortex' ? 260 : 220; a.zap = a.k === 'spark' ? 14 : 0; if (a.k === 'heat') flames(a, 8); if (S.sfx) S.sfx(a.k === 'spark' ? 'zap' : 'crack', .6); }
   function flames(a, n) { for (let k = 0; k < n; k++) { const xx = Math.round(a.x + (rnd() - .5) * 5), yy = a.gy - 1 - ((rnd() * 7) | 0); if (xx > 1 && xx < S.W - 2 && T(xx, yy) === E.AIR) S.put(idx(xx, yy), E.FIRE); } }
   /* пустошь обновляется сама: аномалия живёт 2–4 минуты, гаснет (последние 10 с не бьёт) и через минуту-полторы возникает в другом месте;
      вскрытые тайники через 3 минуты пропадают (новые приносят сбросы и выброс) */
   function wasteRenew() {
+    const dd = Math.floor(Sky.day); if (st.anDay == null) st.anDay = dd;
+    if (dd !== st.anDay) {   /* каждый новый день аномалии рассеиваются; иногда выпадает тихий день-два без них */
+      st.anDay = dd; const n = st.anoms.length; st.anoms.length = 0; st.anomT = 300 + rnd() * 900;
+      if (st.calm > 0) st.calm--; else if (rnd() < .22) st.calm = 1 + ((rnd() * 2) | 0);
+      if (st.calm) note('Тихий день: аномалий на пустоши нет', true); else if (n) note('Новый день: аномалии рассеялись, к вечеру возникнут новые', false);
+    }
     for (let k = st.anoms.length - 1; k >= 0; k--) { const a = st.anoms[k]; if (a.life == null) a.life = 7200 + rnd() * 7200; a.life -= 60; if (a.life <= 0) { st.anoms.splice(k, 1); note('Аномалия «' + ANOM[a.k].n + '» рассеялась', false); } }
     st.anomT = (st.anomT == null ? 3600 : st.anomT) - 60;
-    if (st.anoms.length < 4 && st.anomT <= 0) {
+    if (!st.calm && st.anoms.length < 4 && st.anomT <= 0) {
       st.anomT = 3600 + rnd() * 2400; const ks = Object.keys(ANOM);
       for (let g = 0; g < 30; g++) {
         const x = Math.round(30 + rnd() * (S.W - 40)); if (Math.abs(x - st.wx) < 30 || st.anoms.some((q) => Math.abs(q.x - x) < 20)) continue;
@@ -830,9 +899,10 @@ const Shelter = (function () {
     for (let k = st.caches.length - 1; k >= 0; k--) { const q = st.caches[k]; if (!q.open) continue; q.ot = (q.ot | 0) + 60; if (q.ot > 10800) st.caches.splice(k, 1); }
     for (const w of st.springs || []) w.w = Math.min(8, w.w + .1);
     /* по пустоши бродят звери — им тоже достаётся от аномалий */
-    if (typeof Fauna !== 'undefined' && Fauna.ready && Fauna.list.filter((b) => !b.dead).length < 4 && rnd() < .2) { const x = Math.round(8 + rnd() * (S.W - 16)); if (Math.abs(x - st.wx) > 30) Fauna.spawn(['dog', 'fox', 'rabbit', 'cat', 'chick'][(rnd() * 5) | 0], x, groundY(x) - 1); }
+    if (typeof Fauna !== 'undefined' && Fauna.ready && Fauna.list.filter((b) => !b.dead).length < 4 && rnd() < .2) { const x = Math.round(8 + rnd() * (S.W - 16)); if (Math.abs(x - st.wx) > 30) Fauna.spawn(['dog', 'fox', 'rabbit', 'rabbit', 'cat', 'chick', 'chick'][(rnd() * 7) | 0], x, groundY(x) - 1); }
   }
   function anomalies() {
+    for (let k = (st.afx || []).length - 1; k >= 0; k--) if (++st.afx[k].t >= st.afx[k].d) st.afx.splice(k, 1);
     if (S.frame % 60 === 0) wasteRenew();
     for (const a of st.anoms) {
       if (a.cd > 0) a.cd--; if (a.zap > 0) a.zap--;
@@ -843,15 +913,17 @@ const Shelter = (function () {
       for (const e of S.ents) {
         if (e.dying || e.safe || e.lad || e.z) continue;
         const dx = a.x - e.x, ad = Math.abs(dx);
-        if (a.k === 'whisper' && !e.npc && floorOf(e) === -1) { if (ad < ANOM.whisper.lure && !e.ctl && !(e.trance > 0) && !(e.mad > 0) && rnd() < .006) { e.trance = 900; note(e.name + ' ' + gn(e, 'услышал', 'услышала') + ' шёпот и идёт к нему', true); emo(e, 'alert', 60); } if (ad < 1.6) { a.cd = 600; whisper(e); break; } continue; }
+        if (a.k === 'whisper' && !e.npc && floorOf(e) === -1) { if (ad < ANOM.whisper.lure && !e.ctl && !(e.trance > 0) && !(e.mad > 0) && rnd() < .006) { e.trance = 900; note(e.name + ' ' + gn(e, 'услышал', 'услышала') + ' шёпот и идёт к нему', true); emo(e, 'alert', 60); } if (ad < 1.6) { a.cd = 600; afx('whisperIn', e.x, e.y - 9, 0, 0, 80); whisper(e); break; } continue; }
         if (ad > R + 1 || Math.abs(e.y - (a.gy - 1)) > 9) continue;
         if (a.k === 'blink' && ad < R) { a.cd = 300; a.zap = 12; blink(a, e); break; }
+        if (a.k === 'flesh' && ad < R) afx('flesh', a.x, a.gy - 3, e.x, e.y - 8, 50);
+        if (a.k === 'time' && ad < R) afx('time', e.x, e.y - 8, 0, 0, 70);
         if (a.k === 'flesh' && ad < R) { a.cd = 400; e.hurt = 10; if (S.sfx) S.sfx('crack', .5); if (e.npc === 'mutant') { e.hp = Math.max(e.hp, MK[mkOf(e)].hp); emo(e, 'alert', 40); } else if (e.npc) { e.hp -= 15; if (e.hp <= 0) S.die(e, 'slain', 'оплавлен «Плотью»'); } else flesh(e); break; }
         if (a.k === 'time' && ad < R) { a.cd = 500; timeHit(e); break; }
-        if (a.k === 'vortex' && ad < 1.5 && !e.npc && rnd() < .004 && !(e.mut && e.mut.noarm)) { a.cd = 260; e.hp -= 30; e.hurt = 14; e.vy = -2; e.kx = (e.kx || 0) + (rnd() < .5 ? -1.5 : 1.5); if (e.hp > 0) { addMut(e, 'noarm', true); note('«Воронка» оторвала руку: ' + e.name + ' ' + gn(e, 'выжил', 'выжила'), true); } else S.die(e, 'slain', 'разорван «Воронкой»'); break; }
+        if (a.k === 'vortex' && ad < 1.5 && !e.npc && rnd() < .004 && !(e.mut && e.mut.noarm)) { a.cd = 260; e.hp -= 30; e.hurt = 14; e.vy = -2; e.kx = (e.kx || 0) + (rnd() < .5 ? -1.5 : 1.5); afx('blood', e.x, e.y - 10, 0, 0, 34); if (e.hp > 0) { addMut(e, 'noarm', true); note('«Воронка» оторвала руку: ' + e.name + ' ' + gn(e, 'выжил', 'выжила'), true); } else S.die(e, 'slain', 'разорван «Воронкой»'); break; }
         if (a.k === 'vortex') { e.kx = (e.kx || 0) + Math.sign(dx) * .045; if (ad < 1.5) { e.hp -= e.npc === 'robot' ? .7 : 1.4; e.hurt = 6; e.vy = Math.min(e.vy, -.2); if (e.hp <= 0) S.die(e, 'slain', 'разорван «Воронкой»'); } }
-        else if (a.k === 'heat' && ad < R) { a.cd = 220; flames(a, 12); e.hp -= e.npc === 'robot' ? 10 : 24; e.hurt = 12; if (S.sfx) S.sfx('crack', .6); if (e.hp <= 0) S.die(e, 'fire', 'сгорел в «Пекле»'); else if (!e.npc && rnd() < .4) addMut(e, 'burn'); break; }
-        else if (a.k === 'spark' && ad < R) { a.cd = 160; a.zap = 14; e.hp -= e.npc === 'robot' ? 14 : 30; e.hurt = 12; e.stun = Math.max(e.stun || 0, 20); if (S.sfx) S.sfx('zap', .9); if (e.hp <= 0) S.die(e, 'slain', 'убит разрядом «Разрядника»'); else if (!e.npc && rnd() < .25) addMut(e, 'glow'); break; }
+        else if (a.k === 'heat' && ad < R) { a.cd = 220; flames(a, 12); afx('heat', e.x, e.y - 4, 0, 0, 40); e.hp -= e.npc === 'robot' ? 10 : 24; e.hurt = 12; if (S.sfx) S.sfx('crack', .6); if (e.hp <= 0) S.die(e, 'fire', 'сгорел в «Пекле»'); else if (!e.npc && rnd() < .4) addMut(e, 'burn'); break; }
+        else if (a.k === 'spark' && ad < R) { a.cd = 160; a.zap = 14; afx('arc', a.x, a.gy - 14, e.x, e.y - 8, 18); e.hp -= e.npc === 'robot' ? 14 : 30; e.hurt = 12; e.stun = Math.max(e.stun || 0, 20); if (S.sfx) S.sfx('zap', .9); if (e.hp <= 0) S.die(e, 'slain', 'убит разрядом «Разрядника»'); else if (!e.npc && rnd() < .25) addMut(e, 'glow'); break; }
       }
     }
   }
@@ -860,11 +932,12 @@ const Shelter = (function () {
     if (S.sfx) S.sfx('zap', .7); const r = rnd(), nm = e.name || npcName(e) || 'Кто-то';
     if (!e.npc && r < .08) { S.die(e, 'slain', 'разорван «Проколом» пополам'); return; }
     if (!e.npc && r < .18) { S.spawnEnt(a.x, a.gy - 1, false, 'mutant', People.FORMS.mutant.abil); const m = S.ents[S.ents.length - 1]; m.mk = 5; m.was = e.name; note('Из «Прокола» за ' + (e.fem ? 'ней' : 'ним') + ' вышла Тень: ' + e.name + ', только чёрная', true); }
+    afx('blinkOut', e.x, e.y - 8, a.x, a.gy - 14, 40);
     const rooms = st.rooms.filter((q) => done(q)), q = rnd() < .35 && rooms.length ? rooms[(rnd() * rooms.length) | 0] : null; let where;
     if (q) { e.x = q.x0 + 3 + rnd() * (RW - 6); e.y = standY(q.f); where = 'дома, прямо в комнате «' + TYPES[q.type].n + '»'; }
     else if (rnd() < .75) { const x = 8 + rnd() * (S.W - 16); e.x = x; e.y = groundY(x) - 1; where = 'в другом конце пустоши'; }
     else { const x = Math.max(8, Math.min(S.W - 8, e.x + (rnd() - .5) * 40)); e.x = x; e.y = Math.max(8, groundY(x) - 26); e.vy = 0; where = 'высоко в воздухе — и ' + (e.fem ? 'упала' : 'упал'); }
-    e.lad = null; e.goal = null; e.job = null; e.sct = null; e.stun = Math.max(e.stun || 0, 40);
+    e.lad = null; e.goal = null; e.job = null; e.sct = null; e.stun = Math.max(e.stun || 0, 40); afx('blinkIn', e.x, e.y - 8, 0, 0, 50);
     note(nm + ': «Прокол» — и ' + (e.npc ? '' : gn(e, 'очутился ', 'очутилась ')) + where, !e.npc);
   }
   /* «Плоть»: новое уродство; кто уже весь в них — перерождается */
@@ -897,7 +970,7 @@ const Shelter = (function () {
   function faunaHit(a, b) {
     if (a.k === 'whisper') { b.flee = 200; b.dir = b.x > a.x ? 1 : -1; return; }
     if (a.k === 'blink') { a.cd = 300; a.zap = 12; const x = 8 + rnd() * (S.W - 16); b.x = x; b.y = groundY(x) - 1; return; }
-    if (a.k === 'flesh') { a.cd = 400; const i = Fauna.list.indexOf(b); if (i >= 0) Fauna.list.splice(i, 1); S.spawnEnt(b.x, b.y, false, 'mutant', People.FORMS.mutant.abil); const m = S.ents[S.ents.length - 1]; m.mk = 3; m.bk = b.k; note('Зверь забрёл в «Плоть» и вышел тварью', true); if (S.sfx) S.sfx('crack', .6); return; }
+    if (a.k === 'flesh') { a.cd = 400; afx('flesh', a.x, a.gy - 3, b.x, b.y - 3, 50); afx('reborn', b.x, b.y - 6, 0, 0, 60); const i = Fauna.list.indexOf(b); if (i >= 0) Fauna.list.splice(i, 1); S.spawnEnt(b.x, b.y, false, 'mutant', People.FORMS.mutant.abil); const m = S.ents[S.ents.length - 1]; m.mk = 3; m.bk = b.k; note('Зверь забрёл в «Плоть» и вышел тварью', true); if (S.sfx) S.sfx('crack', .6); return; }
     if (a.k === 'time') { a.cd = 500; if (b.baby) b.baby = 0; else Fauna.hurt(b, 999); return; }
     if (a.k === 'vortex' && Math.abs(b.x - a.x) > 1.5) return;
     a.cd = a.k === 'heat' ? 220 : a.k === 'spark' ? 160 : 0; if (a.k === 'heat') flames(a, 8); if (a.k === 'spark') a.zap = 14; Fauna.hurt(b, a.k === 'vortex' ? 2 : 40);
@@ -964,7 +1037,7 @@ const Shelter = (function () {
       else if (q.k === 'cell') { R0.power += 60; g = '+60 энергии'; }
       else if (q.k === 'plate') { R0.parts += 60; g = '60 деталей'; }
       else if (q.k === 'art') { const k = pickArt(); st.items.art[k]++; g = ART[k].n; }
-      else if (q.k === 'bot') { S.spawnEnt(q.x, q.y, false, 'robot', People.FORMS.robot.abil); const b = S.ents[S.ents.length - 1]; b.bunk = 1; b.post = 'build'; g = 'он ожил и идёт работать'; }
+      else if (q.k === 'bot') { S.spawnEnt(q.x, q.y, false, ...botF(false)); const b = S.ents[S.ents.length - 1]; b.bunk = 1; b.post = 'build'; g = 'он ожил и идёт работать'; }
       note('Бур добрался до клада: ' + LOOT[q.k].n.toLowerCase() + ' — ' + g, true); if (S.sfx) S.sfx('ok', .7); ver++;
     }
   }
@@ -1118,6 +1191,7 @@ const Shelter = (function () {
   /* ---------- такт режима (life.js: Life.step → Shelter.step) ---------- */
   function step(sim) {
     if (!on || st.over) return; S = sim;
+    { const now = Sky.day + Sky.time; for (const e of S.ents) if (e.dying && e.npc === 'mutant' && !e.gone) { if (e.deadAt == null) e.deadAt = now; else if (now - e.deadAt > .5) { e.gone = 1; st.puffs.push({ x: e.x, y: e.y - 2, t: 60, d: 1 }); } } }   /* туша мутанта истлевает за полдня */
     for (let k = S.ents.length - 1; k >= 0; k--) { const e = S.ents[k]; if (!e.gone) continue; S.ents.splice(k, 1); e.gone = 0; if (e.out && e.bunk) { e.safe = 0; st.away.push({ e, back: S.frame + e.out.dur }); } }
     lidStep(); drillStep(); lootStep(); hazards(); carryBodies(); wasteEvents(); drops(); incidents();
     if (S.frame % (eve() ? 12 : 40) === 0) socials();
@@ -1141,7 +1215,7 @@ const Shelter = (function () {
       if (T0.res) res[T0.res] = Math.min(cap(T0.res), res[T0.res] + T0.out * here.reduce((a, q) => a + (q.npc ? 1 : mutK(q, 'w')), 0) * k);
       if (r.type !== 'power') res.power -= .05 * r.lvl;
       if (r.type === 'med') for (const e of S.ents) if (e.bunk && !e.dying && !e.npc && floorOf(e) === r.f && e.x > r.x0 && e.x < r.x0 + RW && e.hp < 100) e.hp = Math.min(100, e.hp + (2 + here.length * 1.5) * k);
-      if (r.type === 'shop' && r.robot) { r.robotP += .012 * here.length * k; if (r.robotP >= 1) { r.robot = 0; r.robotP = 0; S.spawnEnt(r.x0 + 10, standY(r.f), false, 'robot', People.FORMS.robot.abil); const b = S.ents[S.ents.length - 1]; b.bunk = 1; b.post = 'build'; note('В мастерской собран робот', true); } }
+      if (r.type === 'shop' && r.robot) { r.robotP += .012 * here.length * k; if (r.robotP >= 1) { r.robot = 0; r.robotP = 0; S.spawnEnt(r.x0 + 10, standY(r.f), false, ...botF(false)); const b = S.ents[S.ents.length - 1]; b.bunk = 1; b.post = 'build'; note('В мастерской собран робот', true); } }
     }
     res.power -= .03 * R.length;
     const eat = D.reduce((a, e) => a + (adult(e) ? 1 : .5), 0);
@@ -1162,7 +1236,7 @@ const Shelter = (function () {
     /* пары: свободные взрослые мужчина и женщина сходятся; ребёнок — если есть кровать и еда с водой */
     const single = (e) => adult(e) && e.age < 50 && (e.mate == null || !D.some((o) => o.id === e.mate));
     for (const w of D) {
-      if (!w.fem || !single(w)) continue; const m = D.find((o) => !o.fem && o !== w && single(o));
+      if (!w.fem || !single(w)) continue; const m = D.filter((o) => !o.fem && o !== w && single(o) && relOf(w, o) >= 0).sort((a, b) => relOf(w, b) - relOf(w, a))[0];
       if (m) { w.mate = m.id; m.mate = w.id; note(w.name + ' и ' + m.name + ' теперь пара', false); }
     }
     if (free <= 0 && !st.bedWarn && D.some((w) => w.fem && w.mate != null && w.age < 44)) { st.bedWarn = 1; note('Паре негде растить ребёнка: нужен ещё жилой отсек', true); }
@@ -1385,7 +1459,7 @@ const Shelter = (function () {
     const blim = y < 30 ? 0 : Math.min(4, 1 + Math.floor(y / 120));
     if (--st.botT <= 0) {
       st.botT = Math.round((50 + rnd() * 50) * 60);
-      if (wilds().length < blim && rnd() < .6) { const [x, yy] = edge(); S.spawnEnt(x, yy, false, 'wildbot', People.FORMS.wildbot.abil); if (!st.botSeen) { st.botSeen = 1; note('На пустоши дикий робот — ржавая машина старой войны. Наши роботы с ним дерутся', true); } }
+      if (wilds().length < blim && rnd() < .6) { const [x, yy] = edge(); S.spawnEnt(x, yy, false, ...botF(true)); if (!st.botSeen) { st.botSeen = 1; note('На пустоши дикий робот — ржавая машина старой войны. Наши роботы с ним дерутся', true); } }
     }
   }
 
@@ -1676,11 +1750,54 @@ const Shelter = (function () {
       if (a.k === 'heat') for (let k = 0; k < 10; k++) { const yy = G - 2 - ((T0 * (live ? .6 : .2) + k * 9) % 22); c.fillStyle = live ? 'rgba(255,140,50,.6)' : 'rgba(255,140,50,.15)'; c.fillRect(Math.round(X - R + ((k * 7 + (T0 >> 4)) % (R * 2))), Math.round(yy), 1, 1); }
       if (a.k === 'spark') { c.fillStyle = live ? 'rgba(140,216,255,.7)' : 'rgba(140,216,255,.2)'; for (let k = 0; k < 6; k++) if (((T0 + k * 13) % 17) < 5) c.fillRect(Math.round(X - R + ((k * 11 + T0) % (R * 2))), G - 4 - (k % 4) * 3, 1, 2); if (a.zap > 0) { c.fillStyle = '#e8f8ff'; let x = X, y = G - 30; while (y < G) { const nx = x + ((Math.random() * 5) | 0) - 2; c.fillRect(Math.min(x, nx), y, Math.abs(nx - x) + 1, 3); x = nx; y += 3; } } }
       const al = (live ? 1 : .35) * (a.life != null ? Math.min(1, a.life / 600) : 1);
+      if (a.k === 'vortex') for (let k = 0; k < 5; k++) { const ang = -T0 * (live ? .07 : .015) + k * 1.26, rr = R * (.4 + .12 * ((T0 * .02 + k) % 4)); px(Math.round(X + Math.cos(ang) * rr), Math.round(G - 12 - k * 3 + Math.sin(ang) * rr * .4), 2, 2, 'rgba(120,110,100,' + al.toFixed(2) + ')'); }   /* камешки по спирали вверх */
+      if (a.k === 'heat') for (let k = 0; k < 4; k++) { const yy = G - 16 - k * 6, sh = Math.sin(T0 * .15 + k) * 3; c.fillStyle = 'rgba(255,220,180,' + (.12 * al).toFixed(2) + ')'; c.fillRect(Math.round(X - R + sh), yy, R * 2, 1); }   /* марево */
+      if (a.k === 'blink' && live && (T0 + a.x) % 300 < 50) { const o = Math.min(1, ((T0 + a.x) % 300) / 8, (50 - (T0 + a.x) % 300) / 8); px(X - 2, G - 16, 4, Math.max(1, Math.round(3 * o)), '#f4eaff'); px(X - 1 + Math.round(Math.sin(T0 * .05)), G - 15, 2, Math.max(1, Math.round(2 * o)), '#5a10a0'); }   /* в разрыве открывается глаз */
+      if (a.k === 'flesh') for (let k = 0; k < 3; k++) { const bx = X - R * .5 + k * R * .5; for (let u = 0; u < 6; u++) px(Math.round(bx + Math.sin(T0 * .06 + k * 2 + u * .7) * u * .6), G - 5 - u * 2, 2, 2, 'rgba(170,50,80,' + (al * (1 - u / 7)).toFixed(2) + ')'); }   /* щупальца лениво колышутся */
+      if (a.k === 'whisper') for (const e of S.ents) { if (!(e.trance > 0) || e.dying) continue; const ex = e.x * 2, ey = e.y * 2 - 20; for (let u = 0; u <= 1; u += .03) { const xx = X + (ex - X) * u, yy = G - 10 + (ey - G + 10) * u + Math.sin(u * 14 - T0 * .2) * 3; if (((u * 33 + T0 * .5) | 0) % 3 === 0) px(Math.round(xx), Math.round(yy), 1, 1, 'rgba(220,220,255,.55)'); } }   /* шёпот тянет нить к зачарованному */
+      if (a.k === 'time') { const ang = T0 * (live ? .03 : .005); for (let u = 2; u < R * 2 + 2; u += 2) px(Math.round(X + Math.cos(ang) * u), Math.round(G - 9 + Math.sin(ang) * u * .6), 1, 1, 'rgba(255,215,120,' + (.6 * al).toFixed(2) + ')'); }   /* стрелка */
       if (a.k === 'blink') { const h = 24 + Math.round(Math.sin(T0 * .07) * 3); c.fillStyle = 'rgba(170,110,255,' + (.55 * al).toFixed(2) + ')'; c.fillRect(X - 3, G - 2 - h, 6, h); c.fillStyle = 'rgba(8,0,18,' + (.95 * al).toFixed(2) + ')'; c.fillRect(X - 1, G - h, 2, h - 3); for (let k = 0; k < 6; k++) { c.fillStyle = 'rgba(220,190,255,' + (.7 * al).toFixed(2) + ')'; c.fillRect(Math.round(X + Math.sin(T0 * .2 + k) * 5), Math.round(G - 2 - ((T0 * .8 + k * 11) % h)), 1, 1); } if (a.zap > 0) { c.fillStyle = 'rgba(255,255,255,' + (a.zap / 14).toFixed(2) + ')'; c.fillRect(X - 6, G - h - 4, 12, h + 4); } }
       if (a.k === 'flesh') { const p = 1 + .12 * Math.sin(T0 * .09); c.fillStyle = 'rgba(120,30,50,' + (.8 * al).toFixed(2) + ')'; disc(c, X, G - 3, R * .55 * p); c.fillStyle = 'rgba(190,80,100,' + (.8 * al).toFixed(2) + ')'; disc(c, X, G - 4, R * .32 * p); c.fillStyle = 'rgba(90,10,30,' + al.toFixed(2) + ')'; for (let k = 0; k < 5; k++) c.fillRect(Math.round(X - R * .5 + k * R * .25), G - 2 - (k & 1), 1, 1); if (((T0 + a.x) % 90) < 10) { c.fillStyle = 'rgba(230,140,150,' + al.toFixed(2) + ')'; c.fillRect(X + 2, G - 8, 2, 2); } }
       if (a.k === 'whisper') { c.fillStyle = 'rgba(20,14,34,' + (.35 * al).toFixed(2) + ')'; disc(c, X, G - 10, 9 + Math.sin(T0 * .05) * 2); for (let k = 0; k < 8; k++) { const ang = T0 * .03 + k * .8, rr = 3 + ((T0 * .2 + k * 5) % 14); c.fillStyle = 'rgba(215,215,255,' + (.5 * al * (1 - rr / 17)).toFixed(2) + ')'; c.fillRect(Math.round(X + Math.cos(ang) * rr), Math.round(G - 10 - Math.abs(Math.sin(ang)) * rr), 1, 1); } if (live && (T0 % 140) < 20) { c.fillStyle = 'rgba(235,235,255,' + (.4 * al).toFixed(2) + ')'; c.fillRect(X - 3, G - 16, 2, 2); c.fillRect(X + 1, G - 16, 2, 2); c.fillRect(X - 1, G - 12, 2, 1); } }   /* изредка в тумане проступает лицо */
       if (a.k === 'time') { for (let k = 0; k < 12; k++) { const ang = T0 * (live ? .02 : .005) * (k & 1 ? 1 : -1) + k * .52, rr = R + 2 + (k % 3) * 2; c.fillStyle = k % 3 ? 'rgba(200,190,160,' + (.5 * al).toFixed(2) + ')' : 'rgba(255,215,120,' + (.7 * al).toFixed(2) + ')'; c.fillRect(Math.round(X + Math.cos(ang) * rr), Math.round(G - 9 + Math.sin(ang) * rr * .6), 1, 1); } c.fillStyle = 'rgba(180,170,150,' + (.4 * al).toFixed(2) + ')'; for (let k = 0; k < 4; k++) c.fillRect(Math.round(X - 3 + k * 2), Math.round(G - 2 - ((T0 * .3 + k * 7) % 16)), 1, 1); }   /* песок течёт вверх */
     }
+  }
+  function ring(c, x, y, r, n) { for (let k = 0; k < n; k++) { const a = k / n * 6.283; c.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * .8), 2, 2); } }
+  /* вспышки воздействий аномалий и мутантов */
+  function drawAfx(c, T0) {
+    const px = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
+    for (const f of st.afx || []) {
+      const p = f.t / f.d, X = f.x * 2, Y = f.y * 2, X2 = f.x2 * 2, Y2 = f.y2 * 2, al = Math.max(0, 1 - p), A = al.toFixed(2);
+      if (f.k === 'blinkOut') { c.fillStyle = 'rgba(190,130,255,' + A + ')'; ring(c, X, Y, 18 * (1 - p), 16); for (let k = 0; k < 8; k++) { const q = (p * 1.4 + k / 8) % 1; px(X + (X2 - X) * q + Math.sin(k * 2 + f.t * .3) * 4, Y + (Y2 - Y) * q, 2, 2, 'rgba(230,200,255,' + A + ')'); } if (f.t < 4) px(X - 10, Y - 18, 20, 34, 'rgba(255,255,255,.85)'); }   /* схлопывается: кольцо в точку, искры летят в разрыв */
+      else if (f.k === 'blinkIn') { c.fillStyle = 'rgba(190,130,255,' + A + ')'; ring(c, X, Y, 4 + 22 * p, 20); c.fillStyle = 'rgba(120,60,200,' + (al * .35).toFixed(2) + ')'; disc(c, X, Y, 10 * al); if (f.t < 5) px(X - 8, Y - 16, 16, 30, 'rgba(240,220,255,.8)'); }   /* выпал из воздуха: кольцо расходится */
+      else if (f.k === 'flesh') { const reach = p < .5 ? p * 2 : (1 - p) * 2; for (let k = 0; k < 3; k++) for (let u = 0; u <= reach; u += .035) px(X + (X2 - X) * u + Math.sin(u * 9 + f.t * .25 + k * 2) * (5 - k) * (1 - u * .5), Y + (Y2 - Y) * u + Math.cos(u * 7 + k) * 3, 2, 2, k ? 'rgba(168,48,80,' + A + ')' : 'rgba(214,100,124,' + A + ')'); }   /* щупальца хватают и втягиваются */
+      else if (f.k === 'whisperIn') for (let k = 0; k < 7; k++) { const ang = f.t * .12 + k * .9, rr = 24 * (1 - p) + 2, xx = X + Math.cos(ang) * rr, yy = Y + Math.sin(ang) * rr * .7, col = 'rgba(230,230,255,' + A + ')'; px(xx - 1, yy, 1, 1, col); px(xx + 1, yy, 1, 1, col); px(xx, yy + 2, 1, 1, col); }   /* бледные лица кружат и входят в голову */
+      else if (f.k === 'time') { c.fillStyle = 'rgba(255,215,120,' + A + ')'; for (let k = 0; k < 12; k++) { const a = k * .5236; c.fillRect(Math.round(X + Math.cos(a) * 15), Math.round(Y + Math.sin(a) * 12), k % 3 ? 1 : 2, k % 3 ? 1 : 2); } const h = f.t * .6; for (let u = 0; u < 12; u++) px(X + Math.cos(h) * u, Y + Math.sin(h) * u * .8, 1, 1, 'rgba(255,240,200,' + A + ')'); for (let k = 0; k < 10; k++) px(X - 8 + k * 2, Y + 8 - ((f.t * 1.3 + k * 7) % 34), 1, 1, 'rgba(190,180,160,' + A + ')'); }   /* циферблат, стрелка бешено крутится, вверх сыплется песок лет */
+      else if (f.k === 'arc') { let x = X, y = Y; c.fillStyle = 'rgba(232,248,255,' + A + ')'; for (let u = 1; u <= 10; u++) { const nx = X + (X2 - X) * u / 10 + (u < 10 ? (Math.random() - .5) * 8 : 0), ny = Y + (Y2 - Y) * u / 10 + (u < 10 ? (Math.random() - .5) * 6 : 0), n = Math.max(Math.abs(nx - x), Math.abs(ny - y)); for (let q = 0; q < n; q++) c.fillRect(Math.round(x + (nx - x) * q / n), Math.round(y + (ny - y) * q / n), 1, 1); x = nx; y = ny; } }   /* дуга тока до жертвы */
+      else if (f.k === 'heat') for (let k = 0; k < 10; k++) { const hh = (6 + (k * 7) % 10) * al; px(X - 10 + k * 2, Y - hh, 2, hh, k & 1 ? 'rgba(255,200,60,' + A + ')' : 'rgba(255,110,30,' + A + ')'); }
+      else if (f.k === 'blood') for (let k = 0; k < 12; k++) { const a = k * .52 + .3, v = .8 + (k % 3) * .4; px(X + Math.cos(a) * v * f.t, Y - Math.abs(Math.sin(a)) * v * f.t + .06 * f.t * f.t, 2, 2, 'rgba(170,20,24,' + A + ')'); }
+      else if (f.k === 'gaze') { for (let u = 0; u <= 1; u += .04) if (((u * 25 + f.t) | 0) % 2 === 0) px(X + (X2 - X) * u, Y + (Y2 - Y) * u + Math.sin(u * 12 + f.t * .4) * 2, 1, 1, 'rgba(255,40,40,' + (al * .8).toFixed(2) + ')'); px(X2 - 2, Y2 - 6, 5, 3, 'rgba(255,240,220,' + A + ')'); px(X2, Y2 - 6, 1, 3, 'rgba(200,20,20,' + A + ')'); }   /* красный взгляд и глаз над жертвой */
+      else if (f.k === 'spore') for (let k = 0; k < 24; k++) { const a = k * .7, rr = 3 + p * (10 + (k % 5) * 3); px(X + Math.cos(a) * rr, Y + Math.sin(a) * rr * .6 - p * 14, 2, 2, 'rgba(210,220,120,' + (al * .8).toFixed(2) + ')'); }
+      else if (f.k === 'reborn') { for (let k = 0; k < 14; k++) { const a = f.t * .1 + k * .45, rr = 14 * (1 - p * .5); px(X + Math.cos(a) * rr, Y + Math.sin(a) * rr * .8 - p * 6, 2, 2, 'rgba(120,200,90,' + (al * .7).toFixed(2) + ')'); } c.fillStyle = 'rgba(20,40,10,' + (al * .4).toFixed(2) + ')'; disc(c, X, Y, 8 * al); }
+    }
+  }
+  /* живые мелочи у роботов и мутантов (точки слоя людей): лампа антенны, экран телика, мозг в банке, пила, дым; слюна, пар, споры, моргающие глаза */
+  function markNpc(c, e, T0) {
+    const X = Math.round(e.x * 2), Y = Math.round(((e.ry != null ? e.ry : e.y) + 1) * 2) - 27, d = e.dir < 0 ? -1 : 1, gx = (k) => d < 0 ? X + 6 - k : X - 7 + k, f = e.form, t = T0 + e.id * 37;
+    const px = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); };
+    if ((f === 'robot' || f === 'wildbot' || f === 'robot_tv' || f === 'wild_heavy') && t % 50 < 22) { const col = f === 'wild_heavy' ? '255,204,51' : isWild(e) ? '255,60,40' : '120,232,255'; px(X - 1, Y - 1, 3, 3, 'rgba(' + col + ',.35)'); px(X, Y, 1, 1, 'rgb(' + col + ')'); }   /* мигает лампа антенны */
+    if (f === 'robot_tv') { if (t % 240 < 8) px(X - 2, Y + 7, 4, 1, '#96ffbe'); else if (t % 600 < 60) { px(X - 1, Y + 8, 2, 1, '#96ffbe'); px(X - 2, Y + 7, 1, 1, '#28a064'); px(X + 1, Y + 7, 1, 1, '#28a064'); } px(X - 2, Y + 6 + ((t >> 2) % 3), 4, 1, 'rgba(255,255,255,.22)'); }   /* моргает, улыбается, бежит строка развёртки */
+    if (f === 'robot_dome') { px(X - 3, Y + 5, 6, 4, 'rgba(255,170,200,' + (.15 + .15 * Math.sin(t * .12)).toFixed(2) + ')'); px(X - 2 + ((t >> 5) % 4), Y + 8 - ((t >> 3) % 5), 1, 1, 'rgba(220,250,255,.8)'); }   /* мозг пульсирует, пузырьки */
+    if (f === 'wild_saw') { const sx = X + d * 7, sy = Y + 17, sp = e.txt === 'Нападает' || e.txt === 'Дерётся' ? .6 : .2; for (let k = 0; k < 8; k++) { const a = t * sp + k * .785; px(sx + Math.cos(a) * 3, sy + Math.sin(a) * 3, 1, 1, '#c8ccd4'); } px(sx, sy, 1, 1, '#5a5e68'); if (sp > .3 && t % 4 < 2) px(sx + d * (3 + (t % 3)), sy - 1 - (t % 2), 1, 1, '#ffe080'); }   /* пила крутится, в бою — искры */
+    if (f === 'wild_heavy') for (let k = 0; k < 3; k++) { const q = ((t * .6 + k * 13) % 40) / 40; px(X - d * (5 + q * 3), Y + 12 - q * 14, 2, 2, 'rgba(90,90,90,' + (.55 * (1 - q)).toFixed(2) + ')'); }   /* дым из-за спины */
+    if (e.npc !== 'mutant') return;
+    if ((f === 'mutant' || f === 'mreborn') && t % 120 < 40) px(X, Y + 11 + ((t % 120) / 5), 1, 2, 'rgba(150,200,90,.8)');   /* слюна */
+    if (f === 'mbrute') { if (t % 90 < 30) { const q = (t % 90) / 30; px(gx(5), Y + 9 - q * 4, 1, 1, 'rgba(220,220,220,' + (.6 * (1 - q)).toFixed(2) + ')'); px(gx(8), Y + 9 - q * 4, 1, 1, 'rgba(220,220,220,' + (.6 * (1 - q)).toFixed(2) + ')'); } if (!e.idle && t % 16 < 3) { px(X - 5, Y + 26, 2, 1, 'rgba(140,120,90,.7)'); px(X + 4, Y + 26, 2, 1, 'rgba(140,120,90,.7)'); } }   /* пар из ноздрей, пыль от шагов */
+    if (f === 'mskull' && (Sky.Y.night || 0) > .3) { px(gx(5) - 1, Y + 5, 3, 2, 'rgba(255,60,40,.35)'); px(gx(8) - 1, Y + 5, 3, 2, 'rgba(255,60,40,.35)'); }   /* глазницы тлеют ночью */
+    if (f === 'mshroom') for (let k = 0; k < 4; k++) px(X + Math.sin(t * .05 + k * 1.6) * 6, Y - ((t * .4 + k * 9) % 16), 1, 1, 'rgba(220,230,140,.7)');   /* споры над шляпкой */
+    if (f === 'meyes') { const E2 = [[1, 3], [1, 6], [2, 5], [3, 1], [3, 8], [4, 3], [4, 5], [6, 1], [6, 8]], q = E2[(((t / 18) | 0)) % E2.length]; px(gx(q[1] + 2), Y + 3 + q[0], 2, 1, '#966eaa'); }   /* глаза моргают по очереди */
+    if (f === 'mshadow' && t % 200 > 6) { px(gx(6), Y + 8, 1, 2, '#ebebff'); px(gx(9), Y + 8, 1, 2, '#ebebff'); }   /* белые глаза на чёрном */
+    if (f === 'mshadow') for (let k = 0; k < 5; k++) px(X - 5 + k * 2.5 + Math.sin(t * .07 + k) * 2, Y + 24 - ((t * .5 + k * 11) % 30), 1, 2, 'rgba(10,6,20,.55)');   /* дымные клочья */
   }
   /* уродства поверх жителя (точки слоя людей: клетка = 2): глаз на лбу, третья рука, чешуя, ожоги, свечение, гниль */
   function markMut(c, e, T0) {
@@ -1713,7 +1830,8 @@ const Shelter = (function () {
   function drawFx(c, T0) {
     if (!on) return;
     drawDrill(c, T0);
-    for (const e of S.ents) if (e.mut && !e.dying && !e.npc && !e.lad) markMut(c, e, T0);
+    for (const e of S.ents) { if (e.dying || e.lad) continue; if (e.npc) markNpc(c, e, T0); else if (e.mut) markMut(c, e, T0); }
+    drawAfx(c, T0);
     for (const r of st.rooms) {
       const bx = r.x0 * 2, fy = (yT(r.f) + IH) * 2, top = yT(r.f) * 2;
       if (r.fire > 0) {   /* языки пламени по полу и дым под потолком; чем дольше горит — тем выше */
@@ -1729,6 +1847,16 @@ const Shelter = (function () {
       c.fillStyle = '#e8e0d0'; c.fillRect(X - 9, Y - 22, 18, 3); c.fillRect(X - 11, Y - 19, 4, 2); c.fillRect(X + 7, Y - 19, 4, 2); c.fillStyle = '#c84a3a'; c.fillRect(X - 3, Y - 22, 6, 3);
       c.fillStyle = '#5a5048'; c.fillRect(X - 9, Y - 19, 1, 13); c.fillRect(X + 8, Y - 19, 1, 13); c.fillRect(X - 1, Y - 19, 1, 13);
       c.fillStyle = '#6a7a4a'; c.fillRect(X - 5, Y - 6, 10, 7); c.fillStyle = '#4a5a32'; c.fillRect(X - 5, Y - 3, 10, 1);
+    }
+    if (slotsOn === 'drill' && st.guns.length < GUN_MAX && !st.won) {   /* с «Буром»: где можно поставить зенитку — призрак на земле, стрелка и «+»; не хватает деталей — красный */
+      const spots = []; for (let x = st.wx + 8; x < S.W - 6 && spots.length < 3; x += 2) { const why = gunWhy(x, groundYc(x) - 1); if ((!why || why === 'детали') && !spots.some((q) => Math.abs(q - x) < 14)) spots.push(x); }
+      const col = st.res.parts < GUN_COST ? '255,110,90,' : '140,255,160,', pl = .7 + .3 * Math.sin(T0 * .12), bob = Math.round(Math.sin(T0 * .1) * 3);
+      for (const x of spots) {
+        const X = x * 2, G = groundYc(x) * 2;
+        c.fillStyle = 'rgba(' + col + (pl * .45).toFixed(2) + ')'; c.fillRect(X - 8, G - 8, 16, 8); c.fillRect(X - 2, G - 22, 4, 14); c.fillRect(X - 4, G - 12, 9, 4);   /* силуэт зенитки */
+        c.fillStyle = 'rgba(' + col + pl.toFixed(2) + ')'; c.fillRect(X - 10, G - 1, 20, 2); c.fillRect(X - 10, G - 10, 2, 9); c.fillRect(X + 8, G - 10, 2, 9); c.fillRect(X - 10, G - 10, 4, 2); c.fillRect(X + 6, G - 10, 4, 2);   /* уголки рамки */
+        const Y = G - 44 + bob; c.fillRect(X - 1, Y, 3, 9); c.fillRect(X - 4, Y + 3, 9, 3); c.fillRect(X - 5, Y + 13, 11, 2); c.fillRect(X - 3, Y + 15, 7, 2); c.fillRect(X - 1, Y + 17, 3, 2);   /* «+» и стрелка вниз */
+      }
     }
     /* свободные места под комнаты — мигающий контур и «+»; под нижним этажом — место колодца со стрелкой вниз */
     if (!st.won && slotsOn) for (let f = 0; f <= Math.min(st.NF - 1, st.deep + 1); f++) for (let k = 0; k < st.K; k++) {
@@ -1795,6 +1923,6 @@ const Shelter = (function () {
     get on() { return on; }, get ver() { return ver; }, st, TYPES, RES, ART, ANOM, GEAR, GEAR_COST, DEALS, UP_COST, ARM_COST, WELL_COST, ROBOT_COST, TOWER_COST, RW, WIN, inp, cb,
     start, stop, resume, exportState, step, think, npc, take, build, upgrade, armor, deepen, robot, raidNow, canBuild, autoAssign, setPost, dwellers, robots, mutants, wilds, staff, slots, cap, beds, days, year, radLvl, adult, floorOf, done, byId, roomAt,
     craft, sendOut, trade, sellArt, traderHere, useMed, useArt, hasShop, lvlName,
-    drawBg, drawFg, drawFx, entImg, mutText, MUTS, flooded, anomAt, lights, mark, placeGun, goalNow, hitAt, drill, drillOff, drillUp, DRL, DRL_COST, showSlots, gunWhy, MATS, GUN_COST, GUN_MAX
+    drawBg, drawFg, drawFx, entImg, talkActs, talk, talkNear, relOf, mutText, MUTS, flooded, anomAt, lights, mark, placeGun, goalNow, hitAt, drill, drillOff, drillUp, DRL, DRL_COST, showSlots, gunWhy, MATS, GUN_COST, GUN_MAX
   };
 })();

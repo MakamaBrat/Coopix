@@ -37,6 +37,13 @@ const People = (function () {
     hood_dino: ['..k.k.k...', '.kYkYkYk..', 'kFFFFFFFFk', 'kFFFFFFFFk', 'kFFSSSSFFk', 'kFSSkSSkFk', 'kFSSkSSkFk', 'kFSSSmmSFk', '.kFSSSSFk.', '..kkFFkk..'],
     hood_uni: ['....kk....', '...kYk....', '.kkFYFkkk.', 'kRFFFFFFFk', 'kRFSSSSFFk', 'kRSSkSSkFk', 'kRSSkSSkFk', 'kRSSSmmSFk', '.kFSSSSFk.', '..kkFFkk..'],
     robot: ['..kkkkkk..', '.kXXXXXXk.', 'kXXXXXXXxk', 'kXkkkkkkxk', 'kXkOOkOOkk', 'kXkOOkOOkk', 'kXkkkkkkxk', 'kXXkxkxXxk', '.kXXXXXxk.', '..kkxxkk..'],   /* робот: короб-голова, щиток с глазами-лампами, решётка динамика */
+    tvhead: ['.kkkkkkkk.', 'kxXXXXXXxk', 'kXkkkkkkXk', 'kXkOOOOkXk', 'kXkNOONkXk', 'kXkOmmOkXk', 'kXkkkkkkXk', 'kxXRxYxXxk', '.kXXXXXXk.', '..kkxxkk..'],   /* робот-телевизор: лицо на экране */
+    dome: ['..kkkkkk..', '.kwwwwwwk.', 'kwFFfFFwwk', 'kwFfFFfFwk', 'kwFFFfFFwk', 'kwwfFFwwwk', 'kXXXXXXXxk', 'kXOkXXkOxk', '.kXXXXXxk.', '..kkxxkk..'],   /* мозг под стеклянным колпаком */
+    cyclops: ['..kkkkkk..', '.kXXXXXXk.', 'kXXxXXxXXk', 'kXkkkkkkXk', 'kXkkOOkkXk', 'kXkOOOOkXk', 'kXkkOOkkXk', 'kXNXNXNXxk', '.kXXXXXxk.', '..kkxxkk..'],   /* дикий: один красный глаз и зубья решётки */
+    mbrute: ['..kkkkkk..', '.kSSSSSSk.', 'kSSDSSDSSk', 'kSDkSSkDSk', 'kSSSSSSSSk', 'kSSDDDDSSk', 'kSWmmmmWSk', 'kSWSSSSWSk', '.kSSSSSSk.', '..kkkkkk..'],   /* громила: глазки-щёлки, клыки */
+    mskull: ['...kkkk...', '..kSSSSk..', '.kSLSSLSk.', '.kNRSSRNk.', '.kSSSSSSk.', '.kSDSSDSk.', '.kSmmmmSk.', '.kSWkWkSk.', '..kSSSSk..', '...kkkk...'],   /* тощий: череп, красные точки в глазницах */
+    mshroom: ['..kkkkkk..', '.kSSSSSSk.', 'kSSLSSLSSk', 'kSDSSSSDSk', 'kSSkSSkSSk', 'kSSSSSSSSk', '.kSmmmmSk.', '.kSSSSSSk.', '..kSSSSk..', '..kkDDkk..'],   /* грибник: лицо под шляпкой */
+    meyes: ['..kkkkkk..', '.kSWNSWNk.', 'kSSSSWNSSk', 'kWNSSSSWNk', 'kSSWNWNSSk', 'kSSSSSSSSk', 'kWNSmmSWNk', '.kSSSSSSk.', '.kSSSSSSk.', '..kkkkkk..'],   /* глазастый: глаза по всей голове */
     mutant: ['..kkkkk...', '.kSSLSSkk.', 'kSLSSDSLSk', 'kSSDSSSSDk', 'kSDDSSDDSk', 'kSSSkSSkDk', 'kDSSkSSkDk', '.kSmmmmSk.', '.kSDSSDSk.', '..kkDDkk..'],   /* мутант: лысый, бугристый, широкий рот */
     granny: ['...kkkk...', '..kbccbk..', '.kkbbbbkk.', 'kbbbbcbbbk', 'kbbSSSSSbk', 'kbSSkSSkDk', 'kDSSkSSkDk', '.kSSSmmSk.', '.kSSSSSSk.', '..kkDDkk..']
   };
@@ -59,6 +66,7 @@ const People = (function () {
     sailor: ['', '', '...kkkkkkkk...', '..kWWWWWWWWk..', '..kNNNNNNNNk..'],
     scrub: ['', '', '...kkkkkkkk...', '..kOOOOOOOOk..', '..kOOOOOOOOk..'],
     halo: ['...kYYYYYYk...', '....kkkkkk....'],
+    shroom: ['....kkkkkk....', '..kkRWRRWRkk..', '.kRRRRRWRRRRk.', 'kRWRRRRRRRWRRk'],   /* шляпка гриба в белых пятнах */
     antenna: ['......kRk.....', '......kxk.....', '......kxk.....'],
     horns: ['', '...k......k...', '..kRk....kRk..', '..kRRk..kRRk..'],
     antlers: ['.k.k......k.k.', '.kMkk....kkMk.', '..kMMk..kMMk..'],
@@ -107,6 +115,8 @@ const People = (function () {
     hidef: ['.kSFFFFSk.', '.kSFfFFSk.', '.kSFEFfSk.', '.kSfFFEfk.', '.khFEFfhk.', '.khFfFEhk.', '.kfFMMMfk.'],      /* шкура у женщин: на обоих плечах */
     furcoat: ['.kEEEEEEk.', '.kFfFFfFk.', '.kFFEFfFk.', '.kfFFfFFk.', '.khFfFFhk.', '.khFFfFhk.', '.kEEEEEEk.'],    /* зимняя меховая накидка */
     robot: ['.kXXXXXXk.', '.kxXOOXxk.', '.kxXXXXxk.', '.kxXYRXxk.', '.kxXXXXxk.', '.kxxxxxxk.', '.kxXkkXxk.'],   /* корпус: индикаторы, кнопки */
+    mbrute: ['kSSSSSSSSk', 'kSDSSSSDSk', 'kSSDDDDSSk', 'kSDSSSSDSk', 'khSSSSSShk', 'khPpPPpPhk', '.kPpkkPpk.'],   /* горбатый широкий торс */
+    mskull: ['..kSSSSk..', '..kSkkSk..', '.hkSkkSkh.', '..kSkkSk..', '.hkSSSSkh.', '..kPpPpk..', '..kPkkPk..'],   /* рёбра наружу, руки-плети */
     mutant: ['.kSSSSSSk.', '.kSDSSDSk.', '.kSSDDSSk.', '.kSDSSSDk.', '.khSSSShk.', '.khPpPphk.', '.kPpkPpPk.'],   /* голый бугристый торс, рваный пояс */
     tunic: ['.kTTnnTTk.', '.kTTTTTTk.', '.kTTTTTtk.', '.kTTTTTtk.', '.khTTTthk.', '.khMMMMhk.', '.kTTTTTtk.']      /* льняная туника с поясом */
   };
@@ -192,6 +202,26 @@ const People = (function () {
       pal: { X: [178, 188, 202], x: [104, 114, 134], O: [120, 232, 255], h: [150, 160, 178], o: [104, 114, 134], S: [150, 160, 178], L: [178, 188, 202], D: [104, 114, 134], eye: [120, 232, 255] }, abil: { npc: 'robot', tough: 2.2, hp: 160, noDrown: 1, fireproof: 1, speed: .85 } },
     wildbot: { name: 'Дикий робот', hint: 'Ржавая машина старой войны: бродит по пустоши и нападает на людей и их роботов.', head: 'robot', body: 'robot', legs: 'robot', hat: 'antenna', noBlink: true,
       pal: { X: [150, 96, 66], x: [92, 58, 42], O: [255, 72, 48], h: [128, 82, 58], o: [92, 58, 42], S: [128, 82, 58], L: [150, 96, 66], D: [92, 58, 42], eye: [255, 72, 48] }, abil: { npc: 'robot', wild: 1, tough: 1.9, hp: 140, noDrown: 1, fireproof: 1, speed: .8 } },
+    robot_tv: { name: 'Телик', hint: 'Робот с экраном вместо лица: улыбается, моргает и хмурится.', head: 'tvhead', body: 'robot', legs: 'robot', hat: 'antenna', noBlink: true,
+      pal: { X: [96, 140, 196], x: [62, 94, 146], O: [150, 255, 190], N: [20, 70, 46], m: [40, 160, 100], R: [230, 80, 70], Y: [246, 210, 80], h: [96, 140, 196], o: [62, 94, 146], S: [96, 140, 196], L: [130, 170, 220], D: [62, 94, 146], eye: [150, 255, 190] }, abil: { npc: 'robot', tough: 2.2, hp: 160, noDrown: 1, fireproof: 1, speed: .85 } },
+    robot_dome: { name: 'Мозг в банке', hint: 'Под стеклом плавает живой мозг. Думает, светится, ходит на латунных ногах.', head: 'dome', body: 'robot', legs: 'robot', noBlink: true,
+      pal: { X: [204, 170, 92], x: [150, 118, 60], w: [170, 224, 236], F: [236, 150, 182], f: [186, 96, 128], O: [255, 222, 120], h: [204, 170, 92], o: [150, 118, 60], S: [204, 170, 92], L: [230, 200, 120], D: [150, 118, 60], eye: [255, 222, 120] }, abil: { npc: 'robot', tough: 2, hp: 150, noDrown: 1, fireproof: 1, speed: .9 } },
+    wild_saw: { name: 'Пильщик', hint: 'Дикий робот с циркулярной пилой вместо руки и одним красным глазом.', head: 'cyclops', body: 'robot', legs: 'robot', noBlink: true,
+      pal: { X: [140, 100, 74], x: [86, 60, 44], O: [255, 50, 30], N: [40, 30, 26], h: [140, 100, 74], o: [86, 60, 44], S: [140, 100, 74], L: [160, 120, 90], D: [86, 60, 44], Y: [220, 170, 60], R: [220, 60, 40], eye: [255, 50, 30] }, abil: { npc: 'robot', wild: 1, tough: 1.8, hp: 130, noDrown: 1, fireproof: 1, speed: .95 } },
+    wild_heavy: { name: 'Громобой', hint: 'Тяжёлый дикий робот старой армии: медленный, толстая броня, дымит.', head: 'cyclops', body: 'robot', legs: 'robot', hat: 'antenna', noBlink: true,
+      pal: { X: [96, 110, 70], x: [60, 70, 44], O: [255, 200, 40], N: [30, 34, 24], h: [96, 110, 70], o: [60, 70, 44], S: [96, 110, 70], L: [120, 134, 90], D: [60, 70, 44], Y: [230, 190, 60], R: [255, 200, 40], eye: [255, 200, 40] }, abil: { npc: 'robot', wild: 1, tough: 2.8, hp: 200, noDrown: 1, fireproof: 1, speed: .6 } },
+    mbrute: { name: 'Громила', hint: 'Огромный горбатый мутант с клыками и рогами.', head: 'mbrute', body: 'mbrute', legs: 'mutant', hat: 'horns', noBlink: true,
+      pal: { S: [122, 130, 152], L: [150, 158, 178], D: [86, 92, 112], h: [122, 130, 152], o: [86, 92, 112], m: [70, 20, 30], W: [236, 226, 200], R: [226, 214, 190], P: [70, 56, 48], p: [46, 36, 30], eye: [255, 200, 60] }, abil: { npc: 'mutant', tough: 1.6, hp: 180, speed: .7 } },
+    mskull: { name: 'Тощий', hint: 'Быстрый мутант-скелет: бьёт и отскакивает.', head: 'mskull', body: 'mskull', legs: 'mutant', noBlink: true,
+      pal: { S: [196, 196, 170], L: [222, 222, 198], D: [150, 150, 124], h: [196, 196, 170], o: [150, 150, 124], N: [20, 10, 14], R: [255, 40, 30], m: [60, 10, 20], W: [230, 220, 190], P: [60, 60, 56], p: [40, 40, 36], eye: [255, 40, 30] }, abil: { npc: 'mutant', tough: 1, hp: 60, speed: 1.6, jump: 1.4 } },
+    mshroom: { name: 'Грибник', hint: 'Мутант, проросший грибницей: пускает споры, от них гниль.', head: 'mshroom', body: 'mutant', legs: 'mutant', hat: 'shroom', noBlink: true,
+      pal: { S: [176, 160, 130], L: [200, 186, 156], D: [140, 124, 98], h: [176, 160, 130], o: [140, 124, 98], m: [80, 40, 40], R: [196, 48, 48], W: [240, 236, 220], P: [90, 80, 60], p: [60, 52, 40], eye: [40, 20, 10] }, abil: { npc: 'mutant', tough: 1.2, hp: 90, speed: .8 } },
+    meyes: { name: 'Глазастый', hint: 'Мутант в глазах: от его взгляда люди цепенеют.', head: 'meyes', body: 'mutant', legs: 'mutant', noBlink: true,
+      pal: { S: [150, 110, 170], L: [176, 136, 196], D: [110, 76, 130], h: [150, 110, 170], o: [110, 76, 130], m: [60, 10, 40], W: [250, 240, 200], N: [200, 20, 20], P: [60, 40, 70], p: [40, 26, 50], eye: [200, 20, 20] }, abil: { npc: 'mutant', tough: 1.1, hp: 80, speed: 1.1 } },
+    mreborn: { name: 'Перерождённый', hint: 'Бывший житель: в старой куртке, но уже не человек.', head: 'mutant', body: 'jacket', legs: 'jeans', noBlink: true,
+      pal: { ...jacketPal([84, 92, 80]), S: [150, 170, 120], L: [174, 192, 140], D: [112, 130, 88], h: [150, 170, 120], o: [112, 130, 88], m: [96, 34, 40], eye: [236, 64, 40], P: [56, 66, 90], p: [36, 44, 64] }, abil: { npc: 'mutant', tough: 1.3, hp: 120, speed: 1 } },
+    mshadow: { name: 'Тень', hint: 'Чёрный двойник из «Прокола». Тает на рассвете.', head: 'crew', body: 'mutant', legs: 'mutant', noBlink: true,
+      pal: { S: [16, 12, 24], L: [30, 24, 40], D: [8, 6, 12], h: [16, 12, 24], o: [8, 6, 12], a: [10, 8, 16], b: [20, 16, 28], c: [30, 24, 40], d: [16, 12, 24], m: [60, 40, 90], P: [12, 10, 18], p: [6, 4, 10], eye: [235, 235, 255] }, abil: { npc: 'mutant', tough: 1, hp: 50, speed: 1.2 } },
     mutant: { name: 'Мутант', hint: 'Злой и живучий житель пустошей. Нападает на людей и роботов.', head: 'mutant', body: 'mutant', legs: 'mutant', noBlink: true,
       pal: { S: [126, 166, 94], L: [150, 190, 112], D: [94, 130, 70], h: [126, 166, 94], o: [94, 130, 70], m: [96, 34, 40], eye: [236, 64, 40], P: [92, 72, 60], p: [60, 46, 40] }, abil: { npc: 'mutant', tough: 1.35, hp: 120, speed: 1.05, jump: 1.15 } }
   };
