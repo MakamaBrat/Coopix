@@ -46,7 +46,8 @@ const Shelter = (function () {
   /* улучшения бура: мощность (быстрее, на пределе берёт и самое твёрдое), размер головки, охлаждение */
   const DRL = { pow: { n: 'Мощность бура', h: ['быстрее грызёт породу', 'ещё быстрее', 'берёт даже самое твёрдое'] }, size: { n: 'Размер головки', h: ['дыра шире на клетку', 'ещё шире', 'огромная головка'] }, cool: { n: 'Охлаждение', h: ['греется меньше', 'ещё меньше', 'почти не греется, меньше энергии'] } }, DRL_COST = [35, 70, 120];
   function drillUp(k) { const D = st.drl, lv = D[k] | 0; if (lv >= 3 || !spend(DRL_COST[lv])) return false; D[k] = lv + 1; note(DRL[k].n + ': уровень ' + (lv + 1) + ' — ' + DRL[k].h[lv], false); return true; }
-  const ANOM = { vortex: { n: 'Воронка', art: 'dew', r: 6 }, heat: { n: 'Пекло', art: 'ember', r: 3 }, spark: { n: 'Разрядник', art: 'core', r: 4 } };
+  const ANOM = { vortex: { n: 'Воронка', art: 'dew', r: 6, d: 'тянет к себе и рвёт; может оторвать руку' }, heat: { n: 'Пекло', art: 'ember', r: 3, d: 'вспыхивает огнём, оставляет ожоги' }, spark: { n: 'Разрядник', art: 'core', r: 4, d: 'бьёт током; выжившие светятся в темноте' },
+    blink: { n: 'Прокол', art: 'core', r: 3, d: 'переносит куда попало, иногда выпускает Тень' }, flesh: { n: 'Плоть', art: 'sap', r: 4, d: 'уродует; кто весь в уродствах — перерождается в мутанта' }, whisper: { n: 'Шёпот', art: 'dew', r: 2, lure: 16, d: 'манит издалека; в центре — безумие, седина или исчезновение' }, time: { n: 'Безвременье', art: 'ember', r: 3, d: 'старит за миг; старики рассыпаются в прах' } };   /* blink — переносит, flesh — уродует и перерождает, whisper — манит и сводит с ума, time — старит */
   let S = null, on = false, ver = 0;
   const st = {};
   const inp = { l: 0, r: 0, u: 0, d: 0, a: 0 };
@@ -70,14 +71,68 @@ const Shelter = (function () {
   const isWild = (o) => !!(o.ab && o.ab.wild);
   /* враги и роботы — картинками из листов (people.js спрашивает entImg) и с именами (иначе в карточке «undefined») */
   const MUT = [['mut_ghoul', 'Упырь'], ['mut_brute', 'Громила'], ['mut_stalker', 'Тощий']];
-  function npcName(e) { return e.npc === 'mutant' ? MUT[e.id % 3][1] : isWild(e) ? 'Дикий робот' : e.npc === 'robot' ? 'Робот' : null; }
+  /* виды мутантов (mk): 0 упырь, 1 громила, 2 тощий, 3 тварь — зверь из «Плоти», 4 перерождённый житель, 5 тень из «Прокола».
+     inf — шанс заразить гнилью укусом, run — ударил и отскочил, lid — во сколько раз сильнее ломает люк */
+  const MK = [{ hp: 100, dmg: 18, sp: 1, inf: .25 }, { hp: 180, dmg: 30, sp: .7, inf: 0, lid: 2 }, { hp: 60, dmg: 12, sp: 1.6, inf: .1, run: 1 }, { hp: 70, dmg: 16, sp: 1.4, inf: .15 }, { hp: 120, dmg: 20, sp: 1, inf: .3 }, { hp: 50, dmg: 22, sp: 1.2, inf: 0 }];
+  const mkOf = (e) => e.mk != null ? e.mk : e.id % 3;
+  function mutInit(e) { if (e.mki) return; e.mki = 1; const K = MK[mkOf(e)]; e.hp = K.hp; e.ab = Object.assign({}, e.ab || {}, { speed: K.sp }); }
+  function npcName(e) {
+    if (e.npc === 'mutant') { const k = mkOf(e); return k === 3 ? 'Тварь' : k === 4 ? (e.was ? (e.wasF ? 'Бывшая ' : 'Бывший ') + e.was : 'Перерождённый') : k === 5 ? 'Тень' + (e.was ? ' (' + e.was + ')' : '') : MUT[k][1]; }
+    return isWild(e) ? 'Дикий робот' : e.npc === 'robot' ? 'Робот' : null; }
   const flipC = {};
   function entImg(e, flip) {
     if (!on) return null; if (!e.name && e.npc) e.name = npcName(e) || undefined;
-    const k = e.npc === 'mutant' ? MUT[e.id % 3][0] : isWild(e) ? 'bot_wild' : e.npc === 'robot' ? 'bot_ally' : st.trader && st.trader.id === e.id ? 'trader' : null;
-    const im = k && spr(k); if (!im) return null; if (!flip) return im;
+    let k = null, im = null;
+    if (e.npc === 'mutant') { const m = mkOf(e); if (m === 3) { k = 'beast_' + (e.bk || 'dog'); im = beastC(e.bk || 'dog'); } else if (m === 5) { k = 'shadow'; im = tinted(k, spr('mut_stalker'), '#0a0612', .9); } else if (m === 4) { k = 'reborn'; im = tinted(k, spr('mut_ghoul'), '#d0a8a0', .3); } else { k = MUT[m][0]; im = spr(k); } }
+    else { k = isWild(e) ? 'bot_wild' : e.npc === 'robot' ? 'bot_ally' : st.trader && st.trader.id === e.id ? 'trader' : null; im = k && spr(k); }
+    if (!im) return null; if (!flip) return im;
     let c = flipC[k]; if (!c) { c = flipC[k] = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.translate(im.width, 0); g.scale(-1, 1); g.drawImage(im, 0, 0); }
     return c;
+  }
+  const tintC = {};
+  function tinted(key, src, col, a) { if (tintC[key]) return tintC[key]; if (!src || !src.width) return null; const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; const g = c.getContext('2d'); g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = a; g.fillStyle = col; g.fillRect(0, 0, c.width, c.height); return (tintC[key] = c); }
+  /* тварь: зверь из fauna.js вдвое крупнее, позеленевший, с красными глазами */
+  function beastC(bk) {
+    const key = 'beast_' + bk; if (tintC[key]) return tintC[key]; const f = typeof Fauna !== 'undefined' && Fauna.FR[bk]; if (!f || !f.idle) return null;
+    const s0 = f.idle, c = document.createElement('canvas'); c.width = s0.width * 2; c.height = s0.height * 2; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(s0, 0, 0, c.width, c.height);
+    g.globalCompositeOperation = 'source-atop'; g.globalAlpha = .5; g.fillStyle = '#4a7a2a'; g.fillRect(0, 0, c.width, c.height); g.globalAlpha = 1; g.fillStyle = '#ff2a1a'; g.fillRect(c.width - 6, Math.round(c.height * .3), 2, 2); return (tintC[key] = c);
+  }
+  /* ---------- уродства: от аномалий и укусов; с ними живут. w — работа, sp — шаг, fight — удар ---------- */
+  const MUTS = { arm3: { n: 'третья рука', w: 1.3 }, noarm: { n: 'нет руки', w: .7, fight: .6 }, eye: { n: 'глаз на лбу' }, scale: { n: 'чешуя' }, hump: { n: 'горб', sp: .8 }, burn: { n: 'ожоги' },
+    glow: { n: 'светится в темноте' }, gray: { n: 'седина' }, wax: { n: 'восковая кожа' }, mouth: { n: 'второй рот на шее' }, rot: { n: 'гниль от укуса' } };
+  const FLESH = ['arm3', 'eye', 'scale', 'hump', 'wax', 'mouth'];
+  function mutK(e, p) { let k = 1; if (e.mut) for (const m in e.mut) { const M = MUTS[m]; if (M && M[p]) k *= M[p]; } return k; }
+  const mutCount = (e) => e.mut ? Object.keys(e.mut).filter((m) => m !== 'gray' && m !== 'rot').length : 0;
+  const mutText = (e) => e && e.mut ? Object.keys(e.mut).map((m) => MUTS[m] ? MUTS[m].n : m).join(', ') : '';
+  const hdmg = (e) => (9 * (e.gw | 0) + 12) * mutK(e, 'fight');
+  function addMut(e, m, quiet) {
+    if (!e || e.npc || e.dying) return false; e.mut = e.mut || {}; if (e.mut[m]) return false; e.mut[m] = 1; if (m === 'rot') e.rot = 0; gearApply(e);
+    if (!quiet) { note(e.name + ': ' + MUTS[m].n + (m === 'rot' ? ' — нужна аптечка или лазарет, иначе переродится' : ''), true); emo(e, 'alert', 90); }
+    if (mutCount(e) >= 4 && rnd() < .5) reborn(e, 'плоть взяла своё');
+    return true;
+  }
+  /* перерождение: житель становится мутантом — тела не остаётся, в летописи «переродился» */
+  function reborn(e, why) {
+    if (e.dying) return; const x = e.x, y = e.y, nm = e.name, fem = e.fem;
+    S.die(e, 'slain', gn(e, 'переродился', 'переродилась') + ' в мутанта: ' + why); e.gone = 1;
+    S.spawnEnt(x, y, false, 'mutant', People.FORMS.mutant.abil); const m = S.ents[S.ents.length - 1]; m.mk = 4; m.was = nm; m.wasF = fem; m.name = undefined;
+    note(nm + ' ' + (fem ? 'переродилась' : 'переродился') + ': теперь это мутант. ' + (fem ? 'Она' : 'Он') + ' ещё помнит дорогу домой', true); if (S.sfx) S.sfx('crack', .8);
+  }
+  const MADT = ['Бормочет чужим голосом', 'Смеётся в пустоту', 'Считает тех, кого нет', 'Шепчет: «оно зовёт»', 'Смотрит в стену', 'Разговаривает с тенью'];
+  /* гниль от укуса: за три года переродит; лазарет и аптечка лечат (аптечку колют сами, если есть) */
+  function plague() {
+    if (S.frame % 60) return;
+    for (const e of S.ents) {
+      if (e.dying || e.npc) continue;
+      if (e.mad > 0) e.mad -= 60;
+      if (!(e.mut && e.mut.rot)) continue;
+      const med = st.rooms.some((q) => done(q) && q.type === 'med' && floorOf(e) === q.f && e.x > q.x0 && e.x < q.x0 + RW);
+      e.rot = (e.rot || 0) + (med ? -3 : 1);
+      if (e.rot > 45 && st.items.med > 0) { st.items.med--; delete e.mut.rot; e.rot = 0; note(e.name + ': ' + gn(e, 'ему', 'ей') + ' вкололи аптечку — гниль остановлена', false); }
+      else if (e.rot <= -20) { delete e.mut.rot; e.rot = 0; note(e.name + ': гниль отступила — вылечили в лазарете', false); }
+      else if (e.rot > 90) reborn(e, 'гниль от укуса');
+      else if (e.rot > 60 && S.frame % 900 === 0) note(e.name + ': кожа сереет от гнили — срочно в лазарет', true);
+    }
   }
   const hostile = (o) => !o.dying && (o.npc === 'mutant' || o.z || isWild(o));
   const dwellers = () => S.ents.filter((e) => e.bunk && !e.dying && !e.npc);
@@ -201,7 +256,7 @@ const Shelter = (function () {
 
   function hooks() {
     S.shOn = true; S.shThink = think; S.npcThink = npc;
-    S.onNpcDeath = (e) => { if (e.npc === 'mutant') st.killed++; if (isWild(e)) { st.bots++; scrap(e.x, e.y - 3, 7); } if (st.trader && st.trader.id === e.id) { st.trader = null; note('Торговца убили у самого люка', true); } };
+    S.onNpcDeath = (e) => { if (e.npc === 'mutant') { st.killed++; if (mkOf(e) === 5) e.gone = 1; } if (isWild(e)) { st.bots++; scrap(e.x, e.y - 3, 7); } if (st.trader && st.trader.id === e.id) { st.trader = null; note('Торговца убили у самого люка', true); } };
     if (Sky.Y) { Sky.Y.shel = 1; Sky.Y.waste = st.rad && st.rad.on ? 2 : 1; if (st.won || year() >= 650) clearSky(); }
   }
   function start(sim) {
@@ -215,7 +270,7 @@ const Shelter = (function () {
     S.clear(); terrain();
     st.deep = Math.min(1, st.NF - 1); carveWell(st.deep); hatch(); st.drl = { pow: 0, size: 0, cool: 0 };
     newRoom(0, 0, 'dorm'); newRoom(0, 1, 'power'); newRoom(0, 2, 'food'); if (st.deep >= 1) newRoom(1, 0, 'water');
-    protect(); buried();
+    protect(); buried(); aquifers(); springs();
     st.day0 = Sky.day;
     hooks();
     const F = People.FORMS, sy = standY(0), forms = ['ref', 'red', 'blond', 'dress'];
@@ -230,7 +285,7 @@ const Shelter = (function () {
   function resume(sim, d) {
     S = sim; on = true; ver++;
     for (const k in st) delete st[k];
-    Object.assign(st, { own: {}, soil: 200, guns: [], downed: 0, quake: null, quakeT: 6 * YEAR, drl: { pow: 0, size: 0, cool: 0 } }, d); if (!st.loot) buried(); st.bombs = []; st.ctl = null; S.ctl = null; fx();
+    Object.assign(st, { own: {}, soil: 200, guns: [], downed: 0, quake: null, quakeT: 6 * YEAR, drl: { pow: 0, size: 0, cool: 0 } }, d); if (!st.loot) buried(); if (!st.aq) aquifers(); if (!st.springs) springs(); st.bombs = []; st.ctl = null; S.ctl = null; fx();
     for (const e of S.ents.concat(st.away.map((a) => a.e))) if (e.bunk) { e.job = null; e.lad = null; e.clm = 0; e.ctl = 0; e.goal = null; }
     jobCache = []; jobF = -99; finishOld(); protect(); hooks();
   }
@@ -425,11 +480,17 @@ const Shelter = (function () {
     if (e.lad) { climb(e); return; }
     /* вылазка: дойти до края пустоши и уйти (возвращение — в step) */
     if (e.out) { e.txt = 'Уходит в вылазку'; e.safe = 1; if (goTo(e, -1, S.W - 5) || (floorOf(e) === -1 && e.x > S.W - 7)) e.gone = 1; return; }
+    if (e.mut) e.spdk = (e.spdk || 1) * mutK(e, 'sp');
+    /* «Шёпот» зовёт: идёт к нему, не слыша ничего */
+    if (e.trance > 0 && floorOf(e) === -1) { e.trance--; const a = st.anoms.find((q) => q.k === 'whisper' && q.life > 600); if (a) { e.job = null; e.sleep = 0; e.txt = 'Идёт на шёпот'; goTo(e, -1, a.x); return; } e.trance = 0; }
+    /* безумие после «Шёпота»: бродит и бормочет, не работает */
+    if (e.mad > 0 && floorOf(e) >= 0 && (S.frame + e.id * 31) % 5400 === 0) { const o = S.ents.find((q) => q !== e && !q.dying && !q.npc && q.bunk && floorOf(q) === floorOf(e) && Math.abs(q.x - e.x) < 20); if (o) { emo(o, 'alert', 50); note(o.name + ' не может уснуть: ' + e.name + ' всю ночь шепчет чужим голосом', false); } }
+    if (e.mad > 0) { e.job = null; e.sleep = 0; if ((S.frame + e.id) % 120 === 0) { e.dir = rnd() < .5 ? -1 : 1; e.idle = rnd() < .4 ? 1 : 0; if (rnd() < .3) emo(e, 'alert', 40); } e.goal = null; e.txt = MADT[(e.id + ((S.frame / 600) | 0)) % MADT.length]; return; }
     /* враг внутри: здоровые взрослые бьются все вместе, раненые и дети бегут на другой этаж */
     const mu = inside(e) ? S.ents.find((o) => hostile(o) && !o.z && inside(o) && Math.abs(o.y - e.y) < 30 && Math.abs(o.x - e.x) < 45) : null;
     if (mu) {
       e.job = null; e.sleep = 0;
-      if (e.hp > 35 && adult(e)) { fightTo(e, mu, 12 + 9 * (e.gw | 0)); e.txt = e.txt === 'Дерётся' ? (isWild(mu) ? 'Дерётся с диким роботом' : 'Дерётся с мутантом') : 'Бежит на врага'; return; }
+      if (e.hp > 35 && adult(e)) { fightTo(e, mu, hdmg(e)); e.txt = e.txt === 'Дерётся' ? (isWild(mu) ? 'Дерётся с диким роботом' : 'Дерётся с мутантом') : 'Бежит на врага'; return; }
       const f = floorOf(e), to = f > 0 ? f - 1 : Math.min(st.deep, 1); e.txt = isWild(mu) ? 'Убегает от дикого робота' : 'Убегает от мутанта'; goTo(e, to, st.wx + 4 + (e.id % 5) * 3); return;
     }
     const night = Sky.Y.night > .55;
@@ -503,13 +564,14 @@ const Shelter = (function () {
     for (const o of S.ents) if (o.wait && !o.dying) L.push({ k: 'help', o, x: o.x, pr: 3 });
     for (const c of st.caches) if (!c.open) L.push({ k: 'cache', c, x: c.x, pr: 1.5 });
     for (const a of st.arts) L.push({ k: 'art', a, x: a.x, pr: 1.6 });
+    for (const w of st.springs || []) if (w.w >= 1 && !(e.bag && e.bag.water >= 6 + 3 * (e.ga | 0))) L.push({ k: 'spring', w, x: w.x, pr: st.res.water < 25 ? 3 : 1.3 });
     for (let x = 3; x < S.W - 3; x += 2) { if (Math.abs(x - st.wx) < 3) continue; for (let y = st.surf - 14; y < st.top0 - 2; y++) { const i = idx(x, y); if (S.A.type[i] === E.METAL && !prot.has(i) && !st.own[i]) { L.push({ k: 'metal', c: i, x: x + .5, pr: 1 }); break; } } }
     let best = null, bs = 1e9; for (const t of L) { const d = Math.abs(t.x - e.x) / t.pr + (t.x > st.safeR ? 10 : 0); if (d < bs) { bs = d; best = t; } }
     return best;
   }
   function scout(e) {
     const bag = e.bag || (e.bag = { parts: 0, food: 0, water: 0, med: 0, art: [] }), f = floorOf(e), nt = Sky.Y.night || 0;
-    const full = bag.parts >= 10 + 5 * (e.ga | 0), hurt = e.hp < 45, late = nt > .3, danger = !!(st.raid || (st.rad && st.rad.on) || st.quake);
+    const full = bag.parts >= 10 + 5 * (e.ga | 0) || bag.water >= 6 + 3 * (e.ga | 0), hurt = e.hp < 45, late = nt > .3, danger = !!(st.raid || (st.rad && st.rad.on) || st.quake);
     if (full || hurt || late || danger || st.won) {
       if (f === -1) { e.sct = null; e.scWait = S.frame + 600; e.txt = hurt ? 'Ранен — ковыляет к люку' : danger ? 'Бежит в укрытие' : full ? 'Несёт добычу домой' : 'Темнеет — идёт домой'; goTo(e, 0, st.wx + 4); return true; }
       if (bagHas(bag)) unload(e);
@@ -524,7 +586,7 @@ const Shelter = (function () {
     const foe = S.ents.filter((o) => hostile(o) && floorOf(o) === -1 && Math.abs(o.x - e.x) < 34).sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x))[0];
     if (foe) {
       const close = Math.abs(foe.x - e.x) < 4;
-      if (close || ((e.gw | 0) >= 1 && e.hp > 55)) { fightTo(e, foe, 12 + 9 * (e.gw | 0)); e.txt = isWild(foe) ? 'Бьётся с диким роботом' : 'Бьётся с мутантом'; if (!e.foeSeen) { e.foeSeen = 1; emo(e, 'alert', 60); } return true; }
+      if (close || ((e.gw | 0) >= 1 && e.hp > 55)) { fightTo(e, foe, hdmg(e)); e.txt = isWild(foe) ? 'Бьётся с диким роботом' : 'Бьётся с мутантом'; if (!e.foeSeen) { e.foeSeen = 1; emo(e, 'alert', 60); } return true; }
       e.txt = isWild(foe) ? 'Убегает от дикого робота' : 'Убегает от мутанта'; emo(e, 'alert', 30); e.scWait = S.frame + 1800; goTo(e, 0, st.wx + 4); return true;
     }
     e.foeSeen = 0;
@@ -535,11 +597,12 @@ const Shelter = (function () {
     const an = st.anoms.find((a) => a.cd <= 0 && Math.abs(a.x - e.x) < ANOM[a.k].r + 5 && Math.sign(a.x - e.x) === Math.sign(tx - e.x) && Math.abs(tx - e.x) > Math.abs(a.x - e.x) - 2);
     if (an) { e.idle = 1; e.goal = null; e.dir = an.x > e.x ? 1 : -1; e.txt = 'Бросает гайку в «' + ANOM[an.k].n + '»'; if ((e.nutT = (e.nutT | 0) - 1) <= 0) { e.nutT = 50; nut(an); e.act = 'dig'; e.at = 10; } return true; }
     if (!t) { e.txt = 'Обходит пустошь'; goTo(e, -1, tx); return true; }
-    e.txt = { help: 'Бежит на помощь', cache: 'Идёт к тайнику', art: 'Идёт за находкой', metal: 'Ищет железо' }[t.k];
+    e.txt = { help: 'Бежит на помощь', cache: 'Идёт к тайнику', art: 'Идёт за находкой', metal: 'Ищет железо', spring: 'Идёт к роднику за водой' }[t.k];
     if (!goTo(e, -1, t.x)) return true;
     e.act = 'dig'; e.at = 10; e.wt = (e.wt | 0) + 1; if (e.wt < (t.k === 'metal' ? 10 : 20)) return true; e.wt = 0; e.sct = null;
     if (t.k === 'help') { const o = t.o; o.wait = 0; o.arr = 1; o.safe = 1; emo(o, 'heart'); emo(e, 'up'); note(e.name + ' ' + gn(e, 'спас', 'спасла') + ' выжившего: ' + o.name + ' идёт в убежище', true); }
     else if (t.k === 'cache') { if (!t.c.open) openCache(e, t.c); }
+    else if (t.k === 'spring') { const n = Math.floor(Math.min(t.w.w, 6 + 3 * (e.ga | 0) - bag.water)); if (n > 0) { t.w.w -= n; bag.water += n; emo(e, 'up', 40); } }
     else if (t.k === 'art') { const k = st.arts.indexOf(t.a); if (k >= 0) { st.arts.splice(k, 1); bag.art.push(t.a.k); emo(e, 'spark'); note(e.name + ' ' + gn(e, 'нашёл', 'нашла') + ' на пустоши: ' + ART[t.a.k].n, false); } }
     else if (S.A.type[t.c] === E.METAL && !prot.has(t.c)) { S.put(t.c, E.AIR); bag.parts++; }
     return true;
@@ -547,6 +610,9 @@ const Shelter = (function () {
   function unload(e) {
     const b = e.bag, g = []; e.bag = null; st.trips = (st.trips | 0) + 1;
     if (b.parts) { gainParts(b.parts); g.push('детали +' + b.parts); }
+    if (b.water) { addRes('water', b.water * 2); g.push('вода +' + b.water * 2); }
+    if (b.food) { addRes('food', b.food); g.push('еда +' + b.food); }
+    if (b.med) { st.items.med += b.med; g.push('аптечки +' + b.med); }
     for (const k of b.art) { st.items.art[k]++; g.push(ART[k].n.toLowerCase()); }
     emo(e, 'money', 70); note(e.name + ' ' + gn(e, 'вернулся', 'вернулась') + ' с пустоши: ' + g.join(', '), false);
   }
@@ -647,20 +713,22 @@ const Shelter = (function () {
       if (floorOf(e) === -1 && !(e.job && e.job.f === -1)) { e.txt = 'Возвращается'; goTo(e, 0, st.wx + 4); return true; }
       doJobs(e); return true;
     }
+    if (e.npc === 'mutant') { mutInit(e); if (mkOf(e) === 5 && Sky.Y.night < .3 && floorOf(e) === -1) { e.gone = 1; return true; } }   /* тень тает с рассветом */
     if (e.npc === 'mutant' || isWild(e)) return hunter(e);
     return false;
   }
   /* мутант и дикий робот: бьют людей и их роботов; если все внизу — ломают люк и лезут */
   function hunter(e) {
     if (e.lad) { climb(e); return true; }
+    if (e.back > 0) { e.back--; e.idle = 0; e.goal = null; e.txt = 'Отскакивает'; return true; }   /* тощий: ударил — отскочил */
     const prey = S.ents.filter((o) => !o.dying && !o.z && o.npc !== 'mutant' && !isWild(o) && !o.out).sort((a, b) => Math.abs(a.x - e.x) + Math.abs(a.y - e.y) * 2 - Math.abs(b.x - e.x) - Math.abs(b.y - e.y) * 2);
-    const mf = floorOf(e), same = prey.find((o) => floorOf(o) === mf && Math.abs(o.x - e.x) < 120), dmg = isWild(e) ? 20 : 18;
+    const mf = floorOf(e), same = prey.find((o) => floorOf(o) === mf && Math.abs(o.x - e.x) < 120), dmg = isWild(e) ? 20 : MK[mkOf(e)].dmg;
     if (same) { fightTo(e, same, dmg); return true; }
     if (mf === -1 && prey.some((o) => inside(o)) && !st.won) {
       /* к люку: закрыт — ломает, открыт или сорван — лезет вниз */
       const hx = st.wx + 2.5;
       if (Math.abs(e.x - hx) > 1.5) { e.dir = hx > e.x ? 1 : -1; e.idle = 0; e.goal = hx; e.txt = 'Идёт к люку'; return true; }
-      if (!st.lid.broken && st.lid.open <= 0) { e.idle = 1; e.dir = -1; e.txt = 'Ломает люк'; if (e.atk <= 0 && rnd() < .04) { e.atk = 16; st.lid.hp -= isWild(e) ? 11 : 8; if (S.sfx) S.sfx('crack', .5); if (st.lid.hp <= 0) { for (const i of lidCells()) S.put(i, E.AIR); st.lid.broken = true; note((isWild(e) ? 'Дикий робот сорвал' : 'Мутанты сорвали') + ' люк!', true); } } return true; }
+      if (!st.lid.broken && st.lid.open <= 0) { e.idle = 1; e.dir = -1; e.txt = 'Ломает люк'; if (e.atk <= 0 && rnd() < .04) { e.atk = 16; st.lid.hp -= isWild(e) ? 11 : 8 * (MK[mkOf(e)].lid || 1); if (S.sfx) S.sfx('crack', .5); if (st.lid.hp <= 0) { for (const i of lidCells()) S.put(i, E.AIR); st.lid.broken = true; note((isWild(e) ? 'Дикий робот сорвал' : 'Мутанты сорвали') + ' люк!', true); } } return true; }
       const tgt = prey.find((o) => inside(o)); goTo(e, Math.min(floorOf(tgt), st.deep), tgt.x); e.txt = 'Лезет в убежище'; return true;
     }
     if (mf >= 0 && prey.length) { const t = prey.find((o) => inside(o)) || prey[0]; goTo(e, floorOf(t), t.x); e.txt = 'Охотится'; return true; }
@@ -670,10 +738,22 @@ const Shelter = (function () {
     const tf = floorOf(t), how = e.npc === 'robot' ? (isWild(e) ? (t.npc ? 'разбит диким роботом' : 'убит диким роботом') : t.npc === 'robot' ? 'сломан роботом' : 'убит роботом') : e.npc === 'mutant' ? 'убит мутантом' : 'погиб в драке';
     if (floorOf(e) !== tf || e.lad) { goTo(e, Math.max(-1, Math.min(tf, st.deep)), t.x); e.txt = e.npc === 'mutant' ? 'Охотится' : 'Бежит на врага'; return; }
     const dx = t.x - e.x; e.dir = dx > 0 ? 1 : -1;
-    if (Math.abs(dx) < 3.2 && Math.abs(t.y - e.y) < 9) { e.idle = 1; e.goal = null; e.txt = e.npc === 'mutant' ? 'Нападает' : 'Дерётся'; if (e.atk <= 0 && rnd() < .06) S.hitEnt(e, t, dmg, how); }
+    /* самострел и винтовка бьют издали: встал, прицелился, выстрел (видна трасса); промах — мимо */
+    const rng = e.npc ? 0 : [0, 0, 16, 26][e.gw | 0];
+    if (rng && Math.abs(dx) > 3 && Math.abs(dx) < rng && Math.abs(t.y - e.y) < 9) {
+      e.idle = 1; e.goal = null; e.txt = (e.gw | 0) === 3 ? 'Стреляет из винтовки' : 'Стреляет из самострела';
+      if ((e.sht = (e.sht | 0) - 1) <= 0) { e.sht = (e.gw | 0) === 3 ? 50 : 75; const hit = rnd() < .7 + (e.mut && e.mut.eye ? .15 : 0); st.tracers.push({ x0: e.x + e.dir * 2, y0: e.y - 5, x1: t.x + (hit ? 0 : (rnd() - .5) * 8), y1: t.y - 4 + (hit ? 0 : (rnd() - .5) * 6), t: 0 }); if (S.sfx) S.sfx('crack', .45); if (hit) { S.hitEnt(e, t, dmg * .8, how); killNote(e, t); } }
+      return;
+    }
+    if (Math.abs(dx) < 3.2 && Math.abs(t.y - e.y) < 9) { e.idle = 1; e.goal = null; e.txt = e.npc === 'mutant' ? 'Нападает' : 'Дерётся'; if (e.atk <= 0 && rnd() < .06) { S.hitEnt(e, t, dmg, how); afterHit(e, t); } }
     else { e.idle = 0; e.goal = t.x; }
   }
 
+  function afterHit(e, t) {
+    if (e.npc === 'mutant') { const K = MK[mkOf(e)]; if (K.run) e.back = 40; if (!t.npc && !t.dying && K.inf && rnd() < K.inf * (1 - .2 * (t.ga | 0))) addMut(t, 'rot'); }
+    killNote(e, t);
+  }
+  function killNote(e, t) { if (!e.npc && t.dying && t.npc === 'mutant' && !t.kn) { t.kn = 1; note(e.name + ' ' + gn(e, 'убил', 'убила') + ': ' + (t.name || 'мутант'), false); emo(e, 'up', 60); } }
   /* ---------- пульт: житель под управлением игрока ---------- */
   function take(e) {
     const o = st.ctl != null ? Life.byId(st.ctl) : null; if (o) { o.ctl = 0; o.clm = 0; o.lad = null; }
@@ -682,6 +762,7 @@ const Shelter = (function () {
   }
   function control(e) {
     e.txt = 'Под управлением'; e.goal = null; e.sleep = 0;
+    if (bagHas(e.bag) && floorOf(e) >= 0 && !e.lad) unload(e);
     const atWell = Math.abs(e.x - (st.wx + .5)) < 2.2, fy = Math.round(e.y), cf = floorOf(e);
     if (e.lad) {
       e.x = st.wx + .5; e.idle = 1;
@@ -709,8 +790,12 @@ const Shelter = (function () {
   function act(e, fy) {
     e.act = 'dig'; e.at = 10;
     const foe = S.ents.find((o) => hostile(o) && Math.abs(o.x - e.x) < 3.6 && Math.abs(o.y - e.y) < 9);
-    if (foe) { S.hitEnt(e, foe, 22 + 12 * (e.gw | 0), 'убит в драке'); return; }
+    if (foe) { S.hitEnt(e, foe, (22 + 12 * (e.gw | 0)) * mutK(e, 'fight'), 'убит в драке'); killNote(e, foe); return; }
+    const lost = S.ents.find((o) => o !== e && !o.dying && !o.npc && (o.trance > 0 || o.mad > 0) && Math.abs(o.x - e.x) < 4 && Math.abs(o.y - e.y) < 9);
+    if (lost) { const tr = lost.trance > 0; lost.trance = 0; lost.mad = tr ? 0 : Math.max(0, lost.mad - 1800); lost.stun = 30; emo(lost, 'heart', 60); note(e.name + ' ' + gn(e, 'встряхнул', 'встряхнула') + ' ' + lost.name + (tr ? ': шёпот отпустил' : lost.mad > 0 ? ': немного пришёл в себя' : ': снова в своём уме'), false); return; }
     if (floorOf(e) === -1) {
+      const sp = (st.springs || []).find((q) => Math.abs(q.x - e.x) < 3);
+      if (sp) { const b = e.bag || (e.bag = { parts: 0, food: 0, water: 0, med: 0, art: [] }), n = Math.floor(Math.min(sp.w, 6 + 3 * (e.ga | 0) - b.water)); if (n > 0) { sp.w -= n; b.water += n; note(e.name + ' ' + gn(e, 'набрал', 'набрала') + ' воды: ' + b.water + ' фляг — неси вниз', false); if (S.sfx) S.sfx('pop', .6); } else note(b.water ? 'Фляги полны — неси вниз' : 'Родник пересох, наполнится через минуту', false); return; }
       const c = st.caches.find((q) => !q.open && Math.abs(q.x - e.x) < 2.8);
       if (c) { openCache(e, c); return; }
       if (!st.tower.fixed && Math.abs(st.tower.x + 1.5 - e.x) < 3.5) { if (spend(TOWER_COST)) { st.tower.fixed = true; st.radio = 1; ver++; note('Радиовышка работает: торговцы и выжившие найдут убежище чаще, ловятся сигналы', true); if (S.sfx) S.sfx('ok', .8); } else note('Чтобы починить вышку, нужно ' + TOWER_COST + ' деталей', false); return; }
@@ -734,15 +819,18 @@ const Shelter = (function () {
   function wasteRenew() {
     for (let k = st.anoms.length - 1; k >= 0; k--) { const a = st.anoms[k]; if (a.life == null) a.life = 7200 + rnd() * 7200; a.life -= 60; if (a.life <= 0) { st.anoms.splice(k, 1); note('Аномалия «' + ANOM[a.k].n + '» рассеялась', false); } }
     st.anomT = (st.anomT == null ? 3600 : st.anomT) - 60;
-    if (st.anoms.length < 3 && st.anomT <= 0) {
+    if (st.anoms.length < 4 && st.anomT <= 0) {
       st.anomT = 3600 + rnd() * 2400; const ks = Object.keys(ANOM);
       for (let g = 0; g < 30; g++) {
         const x = Math.round(30 + rnd() * (S.W - 40)); if (Math.abs(x - st.wx) < 30 || st.anoms.some((q) => Math.abs(q.x - x) < 20)) continue;
-        const a = { k: ks.find((q) => !st.anoms.some((o) => o.k === q)) || ks[(rnd() * 3) | 0], x, cd: 0, life: 7200 + rnd() * 7200 }; a.gy = groundY(x); st.anoms.push(a);
+        const a = { k: ks.find((q) => !st.anoms.some((o) => o.k === q)) || ks[(rnd() * ks.length) | 0], x, cd: 0, life: 7200 + rnd() * 7200 }; a.gy = groundY(x); st.anoms.push(a);
         note('На пустоши возникла аномалия «' + ANOM[a.k].n + '»', false); break;
       }
     }
     for (let k = st.caches.length - 1; k >= 0; k--) { const q = st.caches[k]; if (!q.open) continue; q.ot = (q.ot | 0) + 60; if (q.ot > 10800) st.caches.splice(k, 1); }
+    for (const w of st.springs || []) w.w = Math.min(8, w.w + .1);
+    /* по пустоши бродят звери — им тоже достаётся от аномалий */
+    if (typeof Fauna !== 'undefined' && Fauna.ready && Fauna.list.filter((b) => !b.dead).length < 4 && rnd() < .2) { const x = Math.round(8 + rnd() * (S.W - 16)); if (Math.abs(x - st.wx) > 30) Fauna.spawn(['dog', 'fox', 'rabbit', 'cat', 'chick'][(rnd() * 5) | 0], x, groundY(x) - 1); }
   }
   function anomalies() {
     if (S.frame % 60 === 0) wasteRenew();
@@ -750,14 +838,69 @@ const Shelter = (function () {
       if (a.cd > 0) a.cd--; if (a.zap > 0) a.zap--;
       if (a.cd > 0 || a.life < 600) continue;
       const R = ANOM[a.k].r;
+      if (typeof Fauna !== 'undefined') for (const b of Fauna.list) { if (b.dead || Math.abs(b.y - (a.gy - 1)) > 8) continue; const bd = Math.abs(b.x - a.x); if (a.k === 'whisper' ? bd < ANOM.whisper.lure : bd < R) { faunaHit(a, b); if (a.cd > 0) break; } }
+      if (a.cd > 0) continue;
       for (const e of S.ents) {
         if (e.dying || e.safe || e.lad || e.z) continue;
-        const dx = a.x - e.x, ad = Math.abs(dx); if (ad > R + 1 || Math.abs(e.y - (a.gy - 1)) > 9) continue;
+        const dx = a.x - e.x, ad = Math.abs(dx);
+        if (a.k === 'whisper' && !e.npc && floorOf(e) === -1) { if (ad < ANOM.whisper.lure && !e.ctl && !(e.trance > 0) && !(e.mad > 0) && rnd() < .006) { e.trance = 900; note(e.name + ' ' + gn(e, 'услышал', 'услышала') + ' шёпот и идёт к нему', true); emo(e, 'alert', 60); } if (ad < 1.6) { a.cd = 600; whisper(e); break; } continue; }
+        if (ad > R + 1 || Math.abs(e.y - (a.gy - 1)) > 9) continue;
+        if (a.k === 'blink' && ad < R) { a.cd = 300; a.zap = 12; blink(a, e); break; }
+        if (a.k === 'flesh' && ad < R) { a.cd = 400; e.hurt = 10; if (S.sfx) S.sfx('crack', .5); if (e.npc === 'mutant') { e.hp = Math.max(e.hp, MK[mkOf(e)].hp); emo(e, 'alert', 40); } else if (e.npc) { e.hp -= 15; if (e.hp <= 0) S.die(e, 'slain', 'оплавлен «Плотью»'); } else flesh(e); break; }
+        if (a.k === 'time' && ad < R) { a.cd = 500; timeHit(e); break; }
+        if (a.k === 'vortex' && ad < 1.5 && !e.npc && rnd() < .004 && !(e.mut && e.mut.noarm)) { a.cd = 260; e.hp -= 30; e.hurt = 14; e.vy = -2; e.kx = (e.kx || 0) + (rnd() < .5 ? -1.5 : 1.5); if (e.hp > 0) { addMut(e, 'noarm', true); note('«Воронка» оторвала руку: ' + e.name + ' ' + gn(e, 'выжил', 'выжила'), true); } else S.die(e, 'slain', 'разорван «Воронкой»'); break; }
         if (a.k === 'vortex') { e.kx = (e.kx || 0) + Math.sign(dx) * .045; if (ad < 1.5) { e.hp -= e.npc === 'robot' ? .7 : 1.4; e.hurt = 6; e.vy = Math.min(e.vy, -.2); if (e.hp <= 0) S.die(e, 'slain', 'разорван «Воронкой»'); } }
-        else if (a.k === 'heat' && ad < R) { a.cd = 220; flames(a, 12); e.hp -= e.npc === 'robot' ? 10 : 24; e.hurt = 12; if (S.sfx) S.sfx('crack', .6); if (e.hp <= 0) S.die(e, 'fire', 'сгорел в «Пекле»'); break; }
-        else if (a.k === 'spark' && ad < R) { a.cd = 160; a.zap = 14; e.hp -= e.npc === 'robot' ? 14 : 30; e.hurt = 12; e.stun = Math.max(e.stun || 0, 20); if (S.sfx) S.sfx('zap', .9); if (e.hp <= 0) S.die(e, 'slain', 'убит разрядом «Разрядника»'); break; }
+        else if (a.k === 'heat' && ad < R) { a.cd = 220; flames(a, 12); e.hp -= e.npc === 'robot' ? 10 : 24; e.hurt = 12; if (S.sfx) S.sfx('crack', .6); if (e.hp <= 0) S.die(e, 'fire', 'сгорел в «Пекле»'); else if (!e.npc && rnd() < .4) addMut(e, 'burn'); break; }
+        else if (a.k === 'spark' && ad < R) { a.cd = 160; a.zap = 14; e.hp -= e.npc === 'robot' ? 14 : 30; e.hurt = 12; e.stun = Math.max(e.stun || 0, 20); if (S.sfx) S.sfx('zap', .9); if (e.hp <= 0) S.die(e, 'slain', 'убит разрядом «Разрядника»'); else if (!e.npc && rnd() < .25) addMut(e, 'glow'); break; }
       }
     }
+  }
+  /* «Прокол»: переносит куда попало; изредка смыкается на полпути, изредка за человеком выходит его Тень */
+  function blink(a, e) {
+    if (S.sfx) S.sfx('zap', .7); const r = rnd(), nm = e.name || npcName(e) || 'Кто-то';
+    if (!e.npc && r < .08) { S.die(e, 'slain', 'разорван «Проколом» пополам'); return; }
+    if (!e.npc && r < .18) { S.spawnEnt(a.x, a.gy - 1, false, 'mutant', People.FORMS.mutant.abil); const m = S.ents[S.ents.length - 1]; m.mk = 5; m.was = e.name; note('Из «Прокола» за ' + (e.fem ? 'ней' : 'ним') + ' вышла Тень: ' + e.name + ', только чёрная', true); }
+    const rooms = st.rooms.filter((q) => done(q)), q = rnd() < .35 && rooms.length ? rooms[(rnd() * rooms.length) | 0] : null; let where;
+    if (q) { e.x = q.x0 + 3 + rnd() * (RW - 6); e.y = standY(q.f); where = 'дома, прямо в комнате «' + TYPES[q.type].n + '»'; }
+    else if (rnd() < .75) { const x = 8 + rnd() * (S.W - 16); e.x = x; e.y = groundY(x) - 1; where = 'в другом конце пустоши'; }
+    else { const x = Math.max(8, Math.min(S.W - 8, e.x + (rnd() - .5) * 40)); e.x = x; e.y = Math.max(8, groundY(x) - 26); e.vy = 0; where = 'высоко в воздухе — и ' + (e.fem ? 'упала' : 'упал'); }
+    e.lad = null; e.goal = null; e.job = null; e.sct = null; e.stun = Math.max(e.stun || 0, 40);
+    note(nm + ': «Прокол» — и ' + (e.npc ? '' : gn(e, 'очутился ', 'очутилась ')) + where, !e.npc);
+  }
+  /* «Плоть»: новое уродство; кто уже весь в них — перерождается */
+  function flesh(e) {
+    e.hp -= 10; const free = FLESH.filter((m) => !(e.mut && e.mut[m]));
+    if (!free.length || (mutCount(e) >= 3 && rnd() < .5)) { reborn(e, '«Плоть»'); return; }
+    const m = free[(rnd() * free.length) | 0]; addMut(e, m, true);
+    if (!e.dying) note(e.name + ' ' + gn(e, 'вышел', 'вышла') + ' из «Плоти» ' + gn(e, 'не таким, как был', 'не такой, как была') + ': ' + MUTS[m].n, true);
+  }
+  /* «Шёпот»: безумие, седина и годы, забытое имя, перенос — или человек исчезает совсем */
+  function whisper(e) {
+    e.trance = 0; if (S.sfx) S.sfx('zap', .4); const r = rnd(), nm = e.name;
+    if (r < .35) { e.mad = 3600 + rnd() * 3600; note(nm + ' ' + gn(e, 'вернулся', 'вернулась') + ' из шёпота ' + gn(e, 'другим', 'другой') + ': бормочет чужим голосом', true); }
+    else if (r < .55) { addMut(e, 'gray', true); e.age = (e.age || 20) + 10 + rnd() * 15; note(nm + ' ' + gn(e, 'поседел', 'поседела') + ' за секунду: шёпот забрал годы', true); }
+    else if (r < .7) { e.name = e.fem ? 'Безымянная' : 'Безымянный'; note(nm + ' ' + gn(e, 'забыл', 'забыла') + ' своё имя. Теперь — «' + e.name + '»', true); e.mad = 900; }
+    else if (r < .85) blink({ x: e.x, gy: groundY(e.x) }, e);
+    else { note(nm + ' ' + gn(e, 'шагнул', 'шагнула') + ' в шёпот — и ' + gn(e, 'исчез', 'исчезла') + '. Больше ' + (e.fem ? 'её' : 'его') + ' никто не видел', true); S.die(e, 'slain', gn(e, 'исчез', 'исчезла') + ' в «Шёпоте»'); e.gone = 1; }
+  }
+  /* «Безвременье»: годы проходят за миг; редко — наоборот; старик рассыпается в прах (тела нет) */
+  function timeHit(e) {
+    if (S.sfx) S.sfx('zap', .5);
+    if (e.npc) { e.hp -= 35; e.hurt = 10; if (e.hp <= 0) { S.die(e, 'old', 'истлел в «Безвременье»'); e.gone = 1; } return; }
+    if (rnd() < .15 && e.age > 12) { const d = 5 + ((rnd() * 10) | 0); e.age = Math.max(6, e.age - d); note(e.name + ' ' + gn(e, 'помолодел', 'помолодела') + ' на ' + d + ' лет — «Безвременье» отдало чужие годы', true); return; }
+    const d = 8 + ((rnd() * 20) | 0); e.age = (e.age || 20) + d; if (e.age > 50) addMut(e, 'gray', true);
+    if (e.age > 88) { note(e.name + ' ' + gn(e, 'постарел', 'постарела') + ' на ' + d + ' лет за миг — и ' + gn(e, 'рассыпался', 'рассыпалась') + ' в прах', true); S.die(e, 'old', gn(e, 'рассыпался', 'рассыпалась') + ' в прах в «Безвременье»'); e.gone = 1; }
+    else note(e.name + ' ' + gn(e, 'постарел', 'постарела') + ' на ' + d + ' лет за миг', true);
+  }
+  const anomAt = (x, y) => y < st.top0 ? st.anoms.find((a) => Math.abs(a.x - x) < ANOM[a.k].r + 3) || null : null;
+  /* звери в аномалиях: «Плоть» делает из них тварей */
+  function faunaHit(a, b) {
+    if (a.k === 'whisper') { b.flee = 200; b.dir = b.x > a.x ? 1 : -1; return; }
+    if (a.k === 'blink') { a.cd = 300; a.zap = 12; const x = 8 + rnd() * (S.W - 16); b.x = x; b.y = groundY(x) - 1; return; }
+    if (a.k === 'flesh') { a.cd = 400; const i = Fauna.list.indexOf(b); if (i >= 0) Fauna.list.splice(i, 1); S.spawnEnt(b.x, b.y, false, 'mutant', People.FORMS.mutant.abil); const m = S.ents[S.ents.length - 1]; m.mk = 3; m.bk = b.k; note('Зверь забрёл в «Плоть» и вышел тварью', true); if (S.sfx) S.sfx('crack', .6); return; }
+    if (a.k === 'time') { a.cd = 500; if (b.baby) b.baby = 0; else Fauna.hurt(b, 999); return; }
+    if (a.k === 'vortex' && Math.abs(b.x - a.x) > 1.5) return;
+    a.cd = a.k === 'heat' ? 220 : a.k === 'spark' ? 160 : 0; if (a.k === 'heat') flames(a, 8); if (a.k === 'spark') a.zap = 14; Fauna.hurt(b, a.k === 'vortex' ? 2 : 40);
   }
   /* после выброса у аномалий появляются находки, часть тайников наполняется снова (выброс перетряхивает пустошь) */
   function afterEmission() {
@@ -788,6 +931,22 @@ const Shelter = (function () {
   }
 
   /* клады в породе: раскладываются при начале игры по свободной земле (не в комнатах и не у колодца) */
+  /* водоносные линзы: вода в каменной скорлупе; бур или насос качают её в запас, а вскрытая неосторожно — заливает ходы */
+  function aquifers() {
+    st.aq = 1; let n = 0;
+    for (let g = 0; g < 500 && n < 7; g++) {
+      const cx = 6 + Math.floor(rnd() * (S.W - 12)), cy = st.top0 + 4 + Math.floor(rnd() * Math.max(1, S.H - 12 - st.top0)), rx = 3 + ((rnd() * 4) | 0), ry = 2 + ((rnd() * 2) | 0);
+      if (Math.abs(cx - st.wx) < rx + 6 || st.rooms.some((r) => cx > r.x0 - rx - 3 && cx < r.x0 + RW + rx + 3 && cy > yT(r.f) - ry - 3 && cy < yT(r.f) + IH + ry + 3)) continue;
+      if ((st.loot || []).some((q) => Math.abs(q.x - cx) < rx + 3 && Math.abs(q.y - cy) < ry + 3)) continue;
+      let ok = true; const L = [];
+      for (let y = cy - ry - 2; y <= cy + ry + 2 && ok; y++) for (let x = cx - rx - 2; x <= cx + rx + 2; x++) { if (x < 2 || x > S.W - 3 || y > S.H - 3) { ok = false; break; } const i = idx(x, y); if (soft(S.A.type[i]) || prot.has(i)) { ok = false; break; } if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1) L.push(i); }
+      if (!ok || !L.length) continue;
+      for (let y = cy - ry - 1; y <= cy + ry + 1; y++) for (let x = cx - rx - 1; x <= cx + rx + 1; x++) { const i = idx(x, y); if (S.A.type[i] !== E.STONE && ((x - cx) / (rx + 1)) ** 2 + ((y - cy) / (ry + 1)) ** 2 <= 1) S.put(i, E.STONE); }
+      for (const i of L) S.put(i, E.WATER); n++;
+    }
+  }
+  /* родники на пустоши: разведчики набирают воду и несут вниз; родник наполняется сам */
+  function springs() { st.springs = []; for (const d of [30 + rnd() * 30, 90 + rnd() * 60]) { const x = Math.round(Math.min(S.W - 8, st.wx + d)); st.springs.push({ x, w: 8 }); } }
   function buried() {
     st.loot = []; const ks = ['crate', 'cell', 'art', 'crate', 'plate', 'art', 'cell', 'crate', 'bot', 'art', 'plate', 'crate'];
     for (let n = 0, g = 0; n < ks.length && g < 600; g++) {
@@ -827,7 +986,7 @@ const Shelter = (function () {
   }
 
   /* ---------- снаряжение, вылазки, торговец, события ---------- */
-  function gearApply(e) { e.ab = Object.assign({}, e.ab || {}, { tough: 1 + .3 * (e.ga | 0) }); }   /* броня: держит удар (sim.js: hitEnt делит урон на tough) */
+  function gearApply(e) { e.ab = Object.assign({}, e.ab || {}, { tough: 1 + .3 * (e.ga | 0) + (e.mut && e.mut.scale ? .4 : 0) }); }   /* броня: держит удар (sim.js: hitEnt делит урон на tough) */
   function craft(e, k) { const lv = (e[k] | 0) + 1; if (!e || e.npc || lv > 3 || !hasShop() || !spend(GEAR_COST[lv])) return false; e[k] = lv; gearApply(e); note('Мастерская: ' + e.name + ' получает ' + (k === 'gw' ? GEAR.w : GEAR.a)[lv].toLowerCase(), false); return true; }
   function sendOut(e) {
     if (!e || e.npc || !adult(e) || e.hp < 50 || e.out || e.arr || st.won || st.res.food < 8 || st.res.water < 8) return false;
@@ -965,7 +1124,7 @@ const Shelter = (function () {
     if (S.frame % 60 === 0) { economy(); life(); goals(); }
     if (!st.won) { raids(); radiation(); visitors(); events(); quakes(); }
     attacks(); if (S.frame % 90 === 0) settle();
-    anomalies(); surfaceRad(); away(); traders(); eras();
+    anomalies(); plague(); surfaceRad(); away(); traders(); eras();
     if (st.ally && S.frame >= st.ally) { st.ally = 0; addRes('food', 40); addRes('water', 40); gainParts(30); note('Соседи вернули долг: еда +40, вода +40, детали +30', true); }
     /* бомбы налёта: где упала — разлетаются куски корпуса (железо, его можно собрать) */
     for (let k = st.bombs.length - 1; k >= 0; k--) { const o = st.bombs[k]; if (Arms.list.indexOf(o) >= 0) continue; st.bombs.splice(k, 1); scrap(o.x, o.y, 4); }
@@ -979,7 +1138,7 @@ const Shelter = (function () {
       if (!done(r)) continue; const T0 = TYPES[r.type];
       const intact = fitList(r).filter((i) => vault(S.A.type[i])).length / fitList(r).length, k = (r.fire > 0 || r.broken ? 0 : 1) * (dark && r.type !== 'power' ? .5 : 1) * (intact < .7 ? .5 : 1) * (1 + .5 * (r.lvl - 1));
       const here = staff(r).filter((e) => floorOf(e) === r.f && e.x > r.x0 - 1 && e.x < r.x0 + RW + 1 && !e.lad && !e.sleep);
-      if (T0.res) res[T0.res] = Math.min(cap(T0.res), res[T0.res] + T0.out * here.length * k);
+      if (T0.res) res[T0.res] = Math.min(cap(T0.res), res[T0.res] + T0.out * here.reduce((a, q) => a + (q.npc ? 1 : mutK(q, 'w')), 0) * k);
       if (r.type !== 'power') res.power -= .05 * r.lvl;
       if (r.type === 'med') for (const e of S.ents) if (e.bunk && !e.dying && !e.npc && floorOf(e) === r.f && e.x > r.x0 && e.x < r.x0 + RW && e.hp < 100) e.hp = Math.min(100, e.hp + (2 + here.length * 1.5) * k);
       if (r.type === 'shop' && r.robot) { r.robotP += .012 * here.length * k; if (r.robotP >= 1) { r.robot = 0; r.robotP = 0; S.spawnEnt(r.x0 + 10, standY(r.f), false, 'robot', People.FORMS.robot.abil); const b = S.ents[S.ents.length - 1]; b.bunk = 1; b.post = 'build'; note('В мастерской собран робот', true); } }
@@ -1260,7 +1419,7 @@ const Shelter = (function () {
     return reach;
   }
   function canDrill(x, y) { const m = reachMap(); for (let yy = y - 3; yy <= y + 3; yy++) for (let xx = x - 3; xx <= x + 3; xx++) if (xx > 0 && xx < S.W - 1 && yy > st.surf && yy < S.H - 1 && m[idx(xx, yy)]) return true; return false; }
-  function drill(x, y, r) { if (!on) return false; if (!dr.on) { if (!canDrill(Math.round(x), Math.round(y))) return false; dr.x = x; dr.y = y; dr.dmg.clear(); } dr.on = 1; dr.fade = 40; dr.tx = x; dr.ty = y; dr.r = (r || 2) + (st.drl ? st.drl.size | 0 : 0); return true; }
+  function drill(x, y, r, pump) { if (!on) return false; dr.pump = !!pump; if (!dr.on) { if (!canDrill(Math.round(x), Math.round(y))) return false; dr.x = x; dr.y = y; dr.dmg.clear(); } dr.on = 1; dr.fade = 40; dr.tx = x; dr.ty = y; dr.r = (r || 2) + (st.drl ? st.drl.size | 0 : 0); return true; }
   function drillOff() { dr.on = 0; }
   const drOk = (x, y) => x >= 2 && x <= S.W - 3 && y >= st.surf - 30 && y <= S.H - 6;
   const drHard = (i, x, y, t) => (x === st.wx && y >= st.surf - 1) || (prot.has(i) && !st.own[i]) || (t === E.WALL && !st.own[i]) || HARD[t] >= (st.drl && st.drl.pow >= 3 ? 9 : 2);
@@ -1274,6 +1433,19 @@ const Shelter = (function () {
     if (dr.chips.length < 140) for (let q = 0; q < 2; q++) { const a = dr.a + Math.PI + (rnd() - .5) * 2.2, v = .35 + rnd() * .5; dr.chips.push({ x: x + .5, y: y + .5, vx: Math.cos(a) * v, vy: Math.sin(a) * v - .35, t: 22 + rnd() * 18, c: CHIP[t] || '#888' }); }
     if (h >= .5 && rnd() < .5) spark(i);
   }
+  /* насос: стены не трогает — тянет воду вокруг головки и гонит по шлангу в запас (затопленные комнаты, вскрытые линзы) */
+  function pumpStep(r) {
+    const R2 = r + 4; let got = 0;
+    for (let y = Math.floor(dr.y - R2); y <= dr.y + R2 && got < 8; y++) for (let x = Math.floor(dr.x - R2); x <= dr.x + R2 && got < 8; x++) {
+      if (!drOk(x, y) || (x + .5 - dr.x) * (x + .5 - dr.x) + (y + .5 - dr.y) * (y + .5 - dr.y) > R2 * R2) continue; const i = idx(x, y); if (S.A.type[i] !== E.WATER) continue;
+      S.put(i, E.AIR); addRes('water', .3); got++; if (dr.chips.length < 140 && rnd() < .5) dr.chips.push({ x: x + .5, y: y + .5, vx: (dr.x - x) * .12, vy: (dr.y - y) * .12, t: 8, c: '#5ab4ff' });
+    }
+    if (got) { st.res.power = Math.max(0, st.res.power - .008 * got); if (S.sfx && S.frame - dr.snd > 12) { dr.snd = S.frame; S.sfx('pop', .12); } }
+    dr.grind = 0; dr.suck = got;
+  }
+  /* затопленные комнаты: больше 12 клеток воды внутри */
+  const flC = { t: -99, v: [] };
+  function flooded() { if (S.frame - flC.t < 60) return flC.v; flC.t = S.frame; flC.v = st.rooms.filter((r) => { if (!done(r)) return false; let n = 0; for (let y = yT(r.f); y <= standY(r.f); y++) for (let x = r.x0; x < r.x0 + RW; x++) if (S.A.type[idx(x, y)] === E.WATER) n++; return n > 12; }); return flC.v; }
   function drillStep() {
     for (let k = dr.chips.length - 1; k >= 0; k--) { const c = dr.chips[k]; c.x += c.vx; c.y += c.vy; c.vy += .05; c.vx *= .98; if (--c.t <= 0 || c.x < 1 || c.x > S.W - 2 || c.y < 1 || c.y > S.H - 2 || !soft(T(c.x | 0, c.y | 0))) dr.chips.splice(k, 1); }
     if (dr.fade > 0 && !dr.on) dr.fade--;
@@ -1283,16 +1455,18 @@ const Shelter = (function () {
     const r = dr.r, hot = dr.heat > 1, dx = dr.tx - dr.x, dy = dr.ty - dr.y, d = Math.hypot(dx, dy);
     if (d > .4) dr.a = Math.atan2(dy, dx);
     const fx = dr.x + (d > .4 ? Math.cos(dr.a) : 0), fy = dr.y + (d > .4 ? Math.sin(dr.a) : 0);
+    if (dr.pump) pumpStep(r); else {
     let hard = 0, n = 0;
     for (let y = Math.floor(fy - r - 1); y <= fy + r + 1; y++) for (let x = Math.floor(fx - r - 1); x <= fx + r + 1; x++) {
       if (!drOk(x, y)) continue; const q = (x + .5 - fx) * (x + .5 - fx) + (y + .5 - fy) * (y + .5 - fy), i = idx(x, y), t = S.A.type[i];
-      if (t === E.OIL || t === E.WATER) { if (q <= (r + 1.5) * (r + 1.5)) { S.put(i, E.AIR); if (t === E.OIL) { addRes('power', .6); if (!st.oilSeen) { st.oilSeen = 1; note('Нефть! Бур качает её в генераторы — это энергия', true); } } else addRes('water', .3); if (dr.chips.length < 140 && rnd() < .3) dr.chips.push({ x: x + .5, y: y + .5, vx: (dr.x - x) * .08, vy: (dr.y - y) * .08, t: 12, c: CHIP[t] }); } continue; }
+      if (t === E.OIL || t === E.WATER) { if (q <= (r + 1.5) * (r + 1.5)) { S.put(i, E.AIR); if (t === E.OIL) { addRes('power', .6); if (!st.oilSeen) { st.oilSeen = 1; note('Нефть! Бур качает её в генераторы — это энергия', true); } } else { addRes('water', .3); if (!st.aqSeen) { st.aqSeen = 1; note('Вода в породе! Бур качает её в запас. Остальное выкачает насос: ещё раз нажми на «Бур» → «Насос»', true); } } if (dr.chips.length < 140 && rnd() < .3) dr.chips.push({ x: x + .5, y: y + .5, vx: (dr.x - x) * .08, vy: (dr.y - y) * .08, t: 12, c: CHIP[t] }); } continue; }
       if (q > r * r + .5 || soft(t) || drHard(i, x, y, t)) continue;
       const h = HARD[t] || .1, v = (dr.dmg.get(i) || 0) + .022 / (h + .035) * (hot ? .35 : 1) * (1 + .6 * (D.pow | 0)); hard = Math.max(hard, h); n++;
       if (v >= 1) drBreak(i, t, x, y); else dr.dmg.set(i, v);
     }
     dr.grind = n ? hard : 0;
     if (n) { st.res.power = Math.max(0, st.res.power - (.004 + hard * .008)); dr.heat = Math.min(1.6, dr.heat + hard * .006 * (1 - .25 * (D.cool | 0))); if (S.sfx && S.frame - dr.snd > (hard > .4 ? 5 : 9)) { dr.snd = S.frame; S.sfx('crack', .12 + hard * .2); } }
+    }
     if (d > .4) {   /* вперёд — если сердцевина головки уже в пустоте */
       const s = Math.min(d, .55), nx = dr.x + dx / d * s, ny = dr.y + dy / d * s, rc = Math.max(.6, r - 1); let free = true;
       for (let y = Math.floor(ny - rc); y <= ny + rc && free; y++) for (let x = Math.floor(nx - rc); x <= nx + rc; x++) { if ((x + .5 - nx) * (x + .5 - nx) + (y + .5 - ny) * (y + .5 - ny) > rc * rc) continue; if (!drOk(x, y)) { free = false; break; } const t = T(x, y); if (!soft(t)) { free = false; break; } }
@@ -1306,6 +1480,15 @@ const Shelter = (function () {
     const al = dr.on ? 1 : dr.fade / 40, r = dr.r, sh = dr.grind ? (T0 & 1 ? 1 : -1) * (dr.grind > .4 ? 1 : .5) : 0, X = dr.x * 2 + sh, Y = dr.y * 2 - sh * .5, ca = Math.cos(dr.a), sa = Math.sin(dr.a);
     c.globalAlpha = al;
     c.save(); c.translate(X, Y); c.rotate(dr.a);
+    if (dr.pump) {   /* насос: шланг к колодцу и раструб; когда тянет — раструб дрожит */
+      c.restore(); const hx = st.wx * 2 + 1, sy = st.surf * 2, Yh = Math.round(Y);
+      c.fillStyle = '#2f5a3a'; c.fillRect(Math.min(X, hx), Yh - 1, Math.abs(X - hx), 2); c.fillRect(hx - 1, sy, 2, Math.max(0, Yh - sy));
+      c.save(); c.translate(X, Y); c.rotate(dr.a); const v = dr.suck ? (T0 & 1) : 0;
+      c.fillStyle = '#2a2228'; c.fillRect(-9, -5, 14, 10); c.fillStyle = '#4a8ab8'; c.fillRect(-8, -4, 12, 8); c.fillStyle = '#7ac0e8'; c.fillRect(-8, -4, 12, 2);
+      c.fillStyle = '#3a4048'; c.fillRect(4 + v, -7, 4, 14); c.fillStyle = '#1a1e24'; c.fillRect(6 + v, -5, 2, 10);
+      if (dr.suck) { c.fillStyle = '#8ad0ff'; for (let k = 0; k < 3; k++) c.fillRect(10 + ((T0 * 2 + k * 5) % 12), -4 + k * 3, 2, 1); }
+      c.restore(); c.globalAlpha = 1; return;
+    }
     const u = r * 2 + 1;   /* единица — радиус головки в точках: чуть больше дырки */
     c.fillStyle = '#2a2228'; c.fillRect(-u * 2.6, -u * .85, u * 1.9, u * 1.7);
     c.fillStyle = '#d8a43a'; c.fillRect(-u * 2.5, -u * .75, u * 1.7, u * 1.5);
@@ -1346,7 +1529,7 @@ const Shelter = (function () {
   function deepen() { if (st.deep >= st.NF - 1 || !spend(WELL_COST)) return false; st.deep++; carveWell(st.deep); protect(); ver++; note('Колодец углублён до этажа ' + (st.deep + 1), false); return true; }
   function robot(r) { if (!done(r) || r.type !== 'shop' || r.robot) return false; if (!spend(ROBOT_COST)) return false; r.robot = 1; r.robotP = 0; return true; }
   function raidNow() { if (!st.raid) st.raidT = 1; }
-  function useMed(e) { if (!e || st.items.med < 1 || e.hp >= 100) return false; st.items.med--; e.hp = Math.min(100, e.hp + 60); return true; }
+  function useMed(e) { const rot = !!(e && e.mut && e.mut.rot); if (!e || st.items.med < 1 || (e.hp >= 100 && !rot)) return false; st.items.med--; e.hp = Math.min(100, e.hp + 60); if (rot) { delete e.mut.rot; e.rot = 0; } return true; }
   function useArt(k) {
     if (!(st.items.art[k] > 0)) return false; st.items.art[k]--;
     if (k === 'ember') addRes('power', 50); else if (k === 'dew') addRes('water', 50); else if (k === 'core') gainParts(25);
@@ -1483,6 +1666,7 @@ const Shelter = (function () {
     if (st.tower && st.tower.fixed && (T0 >> 5) & 1) px(st.tower.x * 2 + 2, (st.sites[0].gy - 33) * 2 - 10, 2, 2, '#ff3020');
     const lv = radLvl();
     for (const h of st.hot || []) { const X = Math.round((h.x - 4) * 2), G = groundYc(h.x) * 2, a = .35 + .25 * Math.sin(T0 / 20) * lv; c.fillStyle = 'rgba(90,220,60,' + (.4 + .4 * lv).toFixed(2) + ')'; c.fillRect(X, G - 2, 16, 2); c.fillRect(X + 2, G - 3, 12, 1); c.fillStyle = 'rgba(140,255,90,' + Math.max(0, a).toFixed(2) + ')'; for (let k = 0; k < 3; k++) c.fillRect(X + 3 + k * 5, G - 6 - ((T0 / 6 + k * 7) % 10), 1, 1); }
+    for (const w of st.springs || []) { const X = Math.round(w.x * 2), G = groundYc(w.x) * 2; px(X - 7, G - 2, 14, 2, '#3a5a7a'); if (w.w >= 1) px(X - 6, G - 2, Math.max(1, Math.round(12 * Math.min(1, w.w / 8))), 1, '#6ac0ff'); px(X + 4, G - 14, 3, 12, '#6a6e78'); px(X + 1, G - 14, 4, 2, '#6a6e78'); if (w.w >= 1 && (T0 % 40) < 24) px(X + 1, G - 11 + ((T0 >> 2) % 9), 1, 1, '#8ad0ff'); }   /* родник: лужа и колонка, вода капает */
     for (const q of st.caches || []) { const im = spr(q.open ? 'cache_open' : 'cache'); if (im) { c.drawImage(im, Math.round(q.x * 2 - im.width / 2), q.gy * 2 - im.height + 1); continue; } const X = Math.round(q.x * 2) - 4, G = q.gy * 2; px(X, G - 6, 9, 6, q.open ? '#4a3a2a' : '#7a5a3a'); px(X, G - 6, 9, 1, q.open ? '#2a1e16' : '#a07a4a'); px(X + 3, G - 5, 1, 5, '#5a3e26'); px(X + 6, G - 5, 1, 5, '#5a3e26'); if (!q.open && ((T0 >> 5) & 3) === 0) px(X + 4, G - 8, 1, 1, '#ffe08a'); }
     const AK = Object.keys(ART); for (const a of st.arts || []) { const X = Math.round(a.x * 2), G = a.gy * 2, b = (T0 >> 3) & 1, im = spr('art' + AK.indexOf(a.k)); if (im) { c.drawImage(im, X - (im.width >> 1), G - im.height - 1 - ((T0 >> 4) & 1)); continue; } px(X - 1, G - 5, 3, 3, ART[a.k].c); px(X - 2 - b, G - 4, 1, 1, ART[a.k].c); px(X + 2 + b, G - 4, 1, 1, ART[a.k].c); px(X, G - 7 - b, 1, 1, '#ffffff'); }
     for (const a of st.anoms || []) {
@@ -1491,7 +1675,25 @@ const Shelter = (function () {
       if (a.k === 'vortex') for (let k = 0; k < 16; k++) { const ang = T0 * (live ? .09 : .02) + k * .39, rr = 2 + (k % 5) * (R / 5); c.fillStyle = live ? 'rgba(180,170,220,.55)' : 'rgba(180,170,220,.18)'; c.fillRect(Math.round(X + Math.cos(ang) * rr), Math.round(G - 10 + Math.sin(ang) * rr * .45), 1, 1); }
       if (a.k === 'heat') for (let k = 0; k < 10; k++) { const yy = G - 2 - ((T0 * (live ? .6 : .2) + k * 9) % 22); c.fillStyle = live ? 'rgba(255,140,50,.6)' : 'rgba(255,140,50,.15)'; c.fillRect(Math.round(X - R + ((k * 7 + (T0 >> 4)) % (R * 2))), Math.round(yy), 1, 1); }
       if (a.k === 'spark') { c.fillStyle = live ? 'rgba(140,216,255,.7)' : 'rgba(140,216,255,.2)'; for (let k = 0; k < 6; k++) if (((T0 + k * 13) % 17) < 5) c.fillRect(Math.round(X - R + ((k * 11 + T0) % (R * 2))), G - 4 - (k % 4) * 3, 1, 2); if (a.zap > 0) { c.fillStyle = '#e8f8ff'; let x = X, y = G - 30; while (y < G) { const nx = x + ((Math.random() * 5) | 0) - 2; c.fillRect(Math.min(x, nx), y, Math.abs(nx - x) + 1, 3); x = nx; y += 3; } } }
+      const al = (live ? 1 : .35) * (a.life != null ? Math.min(1, a.life / 600) : 1);
+      if (a.k === 'blink') { const h = 24 + Math.round(Math.sin(T0 * .07) * 3); c.fillStyle = 'rgba(170,110,255,' + (.55 * al).toFixed(2) + ')'; c.fillRect(X - 3, G - 2 - h, 6, h); c.fillStyle = 'rgba(8,0,18,' + (.95 * al).toFixed(2) + ')'; c.fillRect(X - 1, G - h, 2, h - 3); for (let k = 0; k < 6; k++) { c.fillStyle = 'rgba(220,190,255,' + (.7 * al).toFixed(2) + ')'; c.fillRect(Math.round(X + Math.sin(T0 * .2 + k) * 5), Math.round(G - 2 - ((T0 * .8 + k * 11) % h)), 1, 1); } if (a.zap > 0) { c.fillStyle = 'rgba(255,255,255,' + (a.zap / 14).toFixed(2) + ')'; c.fillRect(X - 6, G - h - 4, 12, h + 4); } }
+      if (a.k === 'flesh') { const p = 1 + .12 * Math.sin(T0 * .09); c.fillStyle = 'rgba(120,30,50,' + (.8 * al).toFixed(2) + ')'; disc(c, X, G - 3, R * .55 * p); c.fillStyle = 'rgba(190,80,100,' + (.8 * al).toFixed(2) + ')'; disc(c, X, G - 4, R * .32 * p); c.fillStyle = 'rgba(90,10,30,' + al.toFixed(2) + ')'; for (let k = 0; k < 5; k++) c.fillRect(Math.round(X - R * .5 + k * R * .25), G - 2 - (k & 1), 1, 1); if (((T0 + a.x) % 90) < 10) { c.fillStyle = 'rgba(230,140,150,' + al.toFixed(2) + ')'; c.fillRect(X + 2, G - 8, 2, 2); } }
+      if (a.k === 'whisper') { c.fillStyle = 'rgba(20,14,34,' + (.35 * al).toFixed(2) + ')'; disc(c, X, G - 10, 9 + Math.sin(T0 * .05) * 2); for (let k = 0; k < 8; k++) { const ang = T0 * .03 + k * .8, rr = 3 + ((T0 * .2 + k * 5) % 14); c.fillStyle = 'rgba(215,215,255,' + (.5 * al * (1 - rr / 17)).toFixed(2) + ')'; c.fillRect(Math.round(X + Math.cos(ang) * rr), Math.round(G - 10 - Math.abs(Math.sin(ang)) * rr), 1, 1); } if (live && (T0 % 140) < 20) { c.fillStyle = 'rgba(235,235,255,' + (.4 * al).toFixed(2) + ')'; c.fillRect(X - 3, G - 16, 2, 2); c.fillRect(X + 1, G - 16, 2, 2); c.fillRect(X - 1, G - 12, 2, 1); } }   /* изредка в тумане проступает лицо */
+      if (a.k === 'time') { for (let k = 0; k < 12; k++) { const ang = T0 * (live ? .02 : .005) * (k & 1 ? 1 : -1) + k * .52, rr = R + 2 + (k % 3) * 2; c.fillStyle = k % 3 ? 'rgba(200,190,160,' + (.5 * al).toFixed(2) + ')' : 'rgba(255,215,120,' + (.7 * al).toFixed(2) + ')'; c.fillRect(Math.round(X + Math.cos(ang) * rr), Math.round(G - 9 + Math.sin(ang) * rr * .6), 1, 1); } c.fillStyle = 'rgba(180,170,150,' + (.4 * al).toFixed(2) + ')'; for (let k = 0; k < 4; k++) c.fillRect(Math.round(X - 3 + k * 2), Math.round(G - 2 - ((T0 * .3 + k * 7) % 16)), 1, 1); }   /* песок течёт вверх */
     }
+  }
+  /* уродства поверх жителя (точки слоя людей: клетка = 2): глаз на лбу, третья рука, чешуя, ожоги, свечение, гниль */
+  function markMut(c, e, T0) {
+    const X = Math.round(e.x * 2), Y = Math.round(e.y * 2), H = (e.age || 20) < 14 ? 18 : 26, d = e.dir < 0 ? -1 : 1, M = e.mut;
+    if (M.glow && Sky.Y.night > .3) { c.fillStyle = 'rgba(150,255,130,' + (.12 + .05 * Math.sin(T0 * .1)).toFixed(2) + ')'; disc(c, X, Y - H / 2, 12); }
+    if (M.gray) { c.fillStyle = 'rgba(232,232,232,.85)'; c.fillRect(X - 2, Y - H, 5, 1); }
+    if (M.wax) { c.fillStyle = 'rgba(240,235,220,.45)'; c.fillRect(X - 2, Y - H + 2, 5, 6); }
+    if (M.eye) { c.fillStyle = '#f4f0e0'; c.fillRect(X - 1, Y - H + 2, 3, 2); c.fillStyle = (T0 + e.id * 13) % 200 < 6 ? '#d8a080' : '#c02020'; c.fillRect(X, Y - H + 2, 1, 2); }
+    if (M.arm3) { c.fillStyle = '#c89070'; c.fillRect(X - d * 5, Y - H + 11 + ((T0 >> 4) & 1), 2, 7); }
+    if (M.scale) { c.fillStyle = 'rgba(90,150,80,.85)'; c.fillRect(X - 2, Y - H + 12, 1, 1); c.fillRect(X + 1, Y - H + 14, 1, 1); c.fillRect(X - 1, Y - H + 16, 1, 1); }
+    if (M.burn) { c.fillStyle = 'rgba(110,30,20,.8)'; c.fillRect(X - 2, Y - H + 5, 2, 1); c.fillRect(X + 1, Y - H + 13, 2, 2); }
+    if (M.mouth) { c.fillStyle = '#5a1018'; c.fillRect(X - 1, Y - H + 9, 3, 1); }
+    if (M.rot) { c.fillStyle = 'rgba(120,160,90,' + (.4 + .3 * Math.min(1, (e.rot || 0) / 90)).toFixed(2) + ')'; c.fillRect(X - 2, Y - H + 4, 1, 2); c.fillRect(X + 2, Y - H + 15, 1, 2); }
   }
   /* пиксельный круг: полосами по 2 точки */
   function disc(c, x, y, r) { r = Math.max(1, Math.round(r)); for (let dy = -r; dy <= r; dy += 2) { const w = Math.round(Math.sqrt(Math.max(0, r * r - dy * dy))); c.fillRect(Math.round(x - w), Math.round(y + dy), w * 2, 2); } }
@@ -1511,6 +1713,7 @@ const Shelter = (function () {
   function drawFx(c, T0) {
     if (!on) return;
     drawDrill(c, T0);
+    for (const e of S.ents) if (e.mut && !e.dying && !e.npc && !e.lad) markMut(c, e, T0);
     for (const r of st.rooms) {
       const bx = r.x0 * 2, fy = (yT(r.f) + IH) * 2, top = yT(r.f) * 2;
       if (r.fire > 0) {   /* языки пламени по полу и дым под потолком; чем дольше горит — тем выше */
@@ -1592,6 +1795,6 @@ const Shelter = (function () {
     get on() { return on; }, get ver() { return ver; }, st, TYPES, RES, ART, ANOM, GEAR, GEAR_COST, DEALS, UP_COST, ARM_COST, WELL_COST, ROBOT_COST, TOWER_COST, RW, WIN, inp, cb,
     start, stop, resume, exportState, step, think, npc, take, build, upgrade, armor, deepen, robot, raidNow, canBuild, autoAssign, setPost, dwellers, robots, mutants, wilds, staff, slots, cap, beds, days, year, radLvl, adult, floorOf, done, byId, roomAt,
     craft, sendOut, trade, sellArt, traderHere, useMed, useArt, hasShop, lvlName,
-    drawBg, drawFg, drawFx, entImg, lights, mark, placeGun, goalNow, hitAt, drill, drillOff, drillUp, DRL, DRL_COST, showSlots, gunWhy, MATS, GUN_COST, GUN_MAX
+    drawBg, drawFg, drawFx, entImg, mutText, MUTS, flooded, anomAt, lights, mark, placeGun, goalNow, hitAt, drill, drillOff, drillUp, DRL, DRL_COST, showSlots, gunWhy, MATS, GUN_COST, GUN_MAX
   };
 })();

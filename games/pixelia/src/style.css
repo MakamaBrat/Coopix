@@ -1120,3 +1120,26 @@ html.sh-rad .shchip{box-shadow:inset 0 0 0 2px #7ad860,0 4px 0 rgba(0,0,0,.3)}
 .shpin span{display:flex;align-items:center;gap:3px;white-space:nowrap}
 .shpin img{width:16px;height:16px}
 .shpin .bad{color:#ff8a7a}
+.shinfo{position:absolute;left:8px;top:100px;z-index:6;display:none;width:36px;height:36px;padding:3px;border-radius:10px}
+.shinfo.on{display:flex;align-items:center;justify-content:center}
+.shinfo img{width:28px;height:28px}
+.shpin{left:50px;top:104px}
+.shinfo.alert{box-shadow:inset 0 0 0 2px var(--line),0 0 0 3px #ff5a4a;animation:shalert 1s ease-in-out infinite alternate}
+@keyframes shalert{from{box-shadow:inset 0 0 0 2px var(--line),0 0 0 2px rgba(255,90,74,.5)}to{box-shadow:inset 0 0 0 2px var(--line),0 0 0 4px #ff5a4a}}
+#modal .hint{flex-shrink:0}
+.follow{top:calc(var(--hudh,74px) + 8px)}
+.shpad .shk.off{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);height:34px;font-size:13px;opacity:.9}
+.shk.act{font-size:12px;padding:0}
+@media (max-width:430px){.shpl,.shpr{gap:8px}.shpad{padding:0 10px}}
+/* окна: содержимое длиннее окна прокручивается, абзацы не сжимаются и не наезжают друг на друга (раньше flex сжимал их в кашу) */
+#modal .box>div{overflow-y:auto;overscroll-behavior:contain}
+#modal .box>div>*:not(.pbody):not(.svlist){flex-shrink:0}
+/* заголовки-ленты: длинный текст переносится внутри ленты, не вылезает за края и под крестик */
+.phead>span{max-width:calc(100% - 96px);text-align:center;line-height:1.2;overflow-wrap:anywhere}
+.phead:has(.x)>span{max-width:calc(100% - 110px)}
+.svtabs{flex-wrap:nowrap}
+.svtabs .btn{flex:1 1 0;min-width:0;justify-content:center;white-space:normal;line-height:1.1;text-align:center}
+@media (max-width:430px){.svtabs .btn{padding:4px 6px;font-size:12px;gap:4px}.svtabs .btn .ic{width:16px;height:16px}}
+/* телефон: имя жителя — на всю ширину, кнопки дел — второй строкой справа */
+@media (max-width:430px){.shppl{flex-wrap:wrap;row-gap:4px}.shppl>div{flex:1 1 calc(100% - 40px)}.shppl>.btn{margin-left:auto}.shppl>.btn+.btn{margin-left:0}}
+@media (max-width:430px){.svtabs .btn .ic{display:none}.svtabs .btn{font-size:11px;padding:4px 3px}}
