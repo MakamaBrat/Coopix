@@ -9,7 +9,7 @@
    Слоты: в магазине — облако (сообщения маркету {coopix:"slots"}; по три слота в режиме, все
    бесплатные); вне магазина — память браузера, все слоты открыты. */
 const SaveKit = (function () {
-  const V = 1, MODES = ['camp', 'free'], MAXN = 3;
+  const V = 1, MODES = ['camp', 'free', 'shel'], MAXN = 3;   /* shel — «Убежище» (режим выживания) */
   /* поля человека, где лежат ссылки на объекты или текущее дело — не сохраняются */
   const PDROP = new Set(['flj', 'fin', 'fl', 'site', 'sh', 'nav', 'goal', 'fight', 'trick', 'rps', 'greet', 'emo', 'job', 'bc', 'gaze', 'gazeX', 'carry', 'carriedBy', 'heldBy', 'rideOn', 'kidId',
     'hugWith', 'chatWith', 'lover', 'grave', 'bt', 'bird', 'tellTo', 'pid', 'gf', 'aimAt', 'badGraves', 'hitBy', 'ry', 'hold', 'tgt', 'foe']);
@@ -24,7 +24,7 @@ const SaveKit = (function () {
     else { out = {}; for (const k in v) { if (k.charCodeAt(0) === 95) continue; const y = plain(v[k], foreign, path); if (y !== undefined) out[k] = y; } }
     path.pop(); return out;
   }
-  const mode = () => (typeof Era !== 'undefined' && Era.on) ? 'camp' : 'free';
+  const mode = () => (typeof Shelter !== 'undefined' && Shelter.on) ? 'shel' : (typeof Era !== 'undefined' && Era.on) ? 'camp' : 'free';
 
   function snapshot() {
     if (Sim.settleChunks) Sim.settleChunks();   /* глыбы в полёте ложатся, чтобы не пропасть из сохранения */

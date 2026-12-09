@@ -20,7 +20,8 @@ test("слоты: разбор имени и список", () => {
   for (const bad of ["camp4", "free5", "camp0", "zzz1", "camp", "", "camp1x", "CAMP1"]) assert.equal(parseSlot("pixelia", bad), null, bad);
   assert.equal(parseSlot("noomicbot", "camp1"), null, "у игры без правил слотов нет");
   const L = slotsWire("pixelia", { camp1: { name: "Мой род", info: "Новое время", at: 5, size: 10 } }, []);
-  assert.equal(L.length, 6);
+  assert.equal(L.length, 9);
+  assert.equal(parseSlot("pixelia", "shel1").mode, "shel", "слоты «Убежища»");
   assert.equal(L.find((s) => s.slot === "camp1").name, "Мой род");
   assert.ok(L.every((s) => s.open && s.item === null), "открыты все, без покупки");
 });

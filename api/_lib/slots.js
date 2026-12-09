@@ -8,7 +8,7 @@
 export const SLOT_BUCKET = "game-saves";
 /** правила по играм: какие режимы, сколько слотов в режиме, сколько из них бесплатно */
 export const SLOT_RULES = {
-  pixelia: { modes: ["camp", "free"], max: 3, free: 3 },   // по три слота в режиме, все бесплатные
+  pixelia: { modes: ["camp", "free", "shel"], max: 3, free: 3 },   // по три слота в режиме (shel — «Убежище»), все бесплатные
 };
 export const SLOT_DATA_MAX = 1500000;   // символов в одном сохранении (сжатый мир Пикселии ~100–400 КБ)
 export const SLOT_PUTS_PER_MIN = 8;     // записей в минуту от одного игрока

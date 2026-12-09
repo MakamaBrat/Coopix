@@ -1230,6 +1230,10 @@
   async function shLoad() {
     let d; try { d = await SaveKit.loadShelter(); } catch (e) { toast('Сохранение убежища не читается'); shDrop(); startShelter(true); return; }
     if (!d.shelter) { startShelter(true); return; }
+    shApply(d);
+  }
+  /* загрузка убежища — из быстрого сохранения («Продолжить») или из слота «Убежище» */
+  function shApply(d) {
     if (typeof Era !== 'undefined' && Era.on) Era.stop();
     hideModal(); closePanel(); shStop();
     try { SaveKit.restore(d); } catch (e) { toast('Не удалось загрузить: ' + slotErr(e)); return; }
@@ -1675,9 +1679,9 @@
   const slotErr = (e) => SLOT_ERR[(e && e.message) || e] || 'Не получилось';
   const whenStr = (t) => { const d = new Date(t), z = (n) => (n < 10 ? '0' : '') + n; return z(d.getDate()) + '.' + z(d.getMonth() + 1) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); };
   function slotMetaNow() {
-    const cm = SaveKit.mode() === 'camp', live = Sim.ents.filter((e) => !e.dying && !e.z && e.name).length, sc = typeof Town !== 'undefined' && Town.socs.find((s) => !s.barb);
-    const name = cm ? 'Прохождение: ' + Era.LIST[Era.idx].n : sc ? '«' + sc.name + '»' : 'Мой мир';
-    const info = 'Год ' + Sky.Y.year + ' · жителей ' + live + (cm ? ' · поколение ' + Era.gen : '');
+    const md = SaveKit.mode(), cm = md === 'camp', live = Sim.ents.filter((e) => !e.dying && !e.z && e.name).length, sc = typeof Town !== 'undefined' && Town.socs.find((s) => !s.barb);
+    const name = md === 'shel' ? 'Убежище' : cm ? 'Прохождение: ' + Era.LIST[Era.idx].n : sc ? '«' + sc.name + '»' : 'Мой мир';
+    const info = md === 'shel' ? 'Год ' + Math.floor(Shelter.year()) + ' · жителей ' + Shelter.dwellers().length + ' · комнат ' + Shelter.st.rooms.length + ' · этажей ' + (Shelter.st.deep + 1) : 'Год ' + Sky.Y.year + ' · жителей ' + live + (cm ? ' · поколение ' + Era.gen : '');
     let thumb = ''; try { thumb = Render.snapshot(96, Math.max(32, Math.round(96 * H / W))).toDataURL('image/jpeg', .72); if (thumb.length > 19000) thumb = ''; } catch (e) { /* без картинки */ }
     return { name, info, thumb };
   }
@@ -1692,7 +1696,7 @@
     const sure = (b, label, f) => () => { if (busy) return; if (!b.dataset.sure) { b.dataset.sure = '1'; b.lastChild.textContent = label; setTimeout(() => { if (b.isConnected) { delete b.dataset.sure; b.lastChild.textContent = b.dataset.t; } }, 3000); return; } f(); };
     function draw() {
       tabs.innerHTML = '';
-      for (const m of SaveKit.MODES) { const b = btn(m === 'camp' ? 'Прохождение' : 'Свободная игра', tab === m, '', m === 'camp' ? 'flame' : 'pencil'); b.onclick = () => { tab = slotTab = m; draw(); }; tabs.appendChild(b); }
+      for (const m of SaveKit.MODES) { const b = btn(m === 'camp' ? 'Прохождение' : m === 'shel' ? 'Убежище' : 'Свободная игра', tab === m, '', m === 'camp' ? 'flame' : m === 'shel' ? 'home' : 'pencil'); b.onclick = () => { tab = slotTab = m; draw(); }; tabs.appendChild(b); }
       body.innerHTML = '';
       if (!L) { body.appendChild(h('div', 'hint', 'Загружаем список…')); return; }
       for (const s of L.filter((q) => q.mode === tab)) {
@@ -1714,7 +1718,7 @@
         el.appendChild(acts); body.appendChild(el);
       }
       say((SaveKit.cloud ? 'Сохранения хранятся на сервере магазина — их видно с любого устройства.' : 'Сохранения хранятся в этом браузере.') +
-        (saving && tab !== cur ? ' Сюда можно сохранить только ' + (tab === 'camp' ? 'прохождение' : 'свободную игру') + '.' : ''));
+        (saving && tab !== cur ? ' Сюда можно сохранить только ' + (tab === 'camp' ? 'прохождение' : tab === 'shel' ? 'убежище' : 'свободную игру') + '.' : ''));
     }
     function refresh() { SaveKit.list().then((r) => { L = r; busy = false; draw(); }, (e) => { L = []; busy = false; draw(); say('Не удалось получить сохранения: ' + slotErr(e)); }); }
     function doSave(s) {
@@ -1731,7 +1735,7 @@
     }
     function buySlot(s) {
       if (busy) return; busy = true; say('Открываем оплату в Telegram…');
-      SaveKit.buy(s.item, 'Слот сохранения ' + (s.mode === 'camp' ? 'прохождения' : 'свободной игры') + ' №' + s.n).then((r) => {
+      SaveKit.buy(s.item, 'Слот сохранения ' + (s.mode === 'camp' ? 'прохождения' : s.mode === 'shel' ? 'убежища' : 'свободной игры') + ' №' + s.n).then((r) => {
         busy = false; if (r.ok) { toast('Слот открыт', true); Snd.sfx('ok'); L = null; draw(); refresh(); } else say(slotErr(r.err));
       });
     }
@@ -1739,6 +1743,7 @@
   }
   /* загрузить сохранённую игру: мир, люди, общества, кампания; режим берётся из сохранения */
   function applySave(d) {
+    if (d.shelter && typeof Shelter !== 'undefined') { shApply(d); return; }   /* слот «Убежища» */
     hideModal(); closePanel(); shStop();
     try { SaveKit.restore(d); } catch (e) { toast('Не удалось загрузить: ' + slotErr(e)); return; }
     title.classList.add('hide'); $('#app').classList.remove('intitle');
@@ -1976,7 +1981,7 @@
      Если в слоте 1 лежит старое ручное сохранение — сначала переносится в свободный слот 2–3 (нет свободного — не трогаем) */
   let autoBusy = false, autoLast = 0; const autoChecked = {};
   async function autoSlot(force) {
-    if (typeof SaveKit === 'undefined' || autoBusy || !title.classList.contains('hide') || (typeof Shelter !== 'undefined' && Shelter.on)) return;   /* «Убежище» в слоты не пишется */
+    if (typeof SaveKit === 'undefined' || autoBusy || !title.classList.contains('hide') || (typeof Shelter !== 'undefined' && Shelter.on && (Shelter.st.over || Shelter.st.won))) return;   /* «Убежище» — в свои слоты shel1–3 */
     if (!force && performance.now() - autoLast < 90000) return;
     autoBusy = true; autoLast = performance.now();
     try {
