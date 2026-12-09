@@ -1457,9 +1457,9 @@ html.ultra #view>*,html.ultra .stg,html.ultra .sheet,html.ultra .sheet>*,html.ul
 html.vt-on #view{view-transition-name:page}
 html.vt-on #bot.top{view-transition-name:topbar}
 html.vt-on #tabs{view-transition-name:tabbar}
-html.vt-on #fx{view-transition-name:fx}
-html.vt-on .cc.on .cc-ic,html.vt-on .ginfo .g3big,html.vt-on .su-hero .g3big{view-transition-name:hero}
-html.vt-on .cc.on .cc-nm,html.vt-on .ginfo h1{view-transition-name:hero-nm}
+html.vt-on:not(.lite) #fx{view-transition-name:fx}
+html.vt-on:not(.lite) .cc.on .cc-ic,html.vt-on:not(.lite) .ginfo .g3big,html.vt-on:not(.lite) .su-hero .g3big{view-transition-name:hero}
+html.vt-on:not(.lite) .cc.on .cc-nm,html.vt-on:not(.lite) .ginfo h1{view-transition-name:hero-nm}
 ::view-transition-group(*){animation-duration:.5s;animation-timing-function:var(--e-out)}
 ::view-transition-old(root){animation:w4fadeout .42s ease both}
 ::view-transition-new(root){animation:w4fade .42s ease both}
@@ -1629,6 +1629,31 @@ button.mrow:active{transform:scale(.975);transition-duration:.08s}
 @media (prefers-reduced-motion:reduce){
   .tpill,.sw>i,#toast,.btn{transition:none!important}
   .sheet,.sheet>*,.mghost,.mghost .sheet,.stg,.pod,.agt,.ginfo .steps li,.slist .prow{animation:none!important}}
+/*PERF: телефоны (html.lite).
+  1) вечные украшения (покачивание, мерцание, вращение) стоят: в покое телефон не рисует ни одного кадра;
+  2) при свайпе карусели двигаются только сами карточки — внутренний параллакс заставлял перерисовывать каждую карточку каждый кадр;
+  3) без размытия под стеклом (backdrop-filter) и без перекраски фона во весь экран во время перехода. */
+html.lite .plank .gi,html.lite .rank svg,html.lite .hero,html.lite .laurel,html.lite .card3d,html.lite .emb,html.lite .role .big .bdg,html.lite .itemrow .bdg,html.lite .spk,html.lite .seat .burst,html.lite .timerbox .tg,html.lite #decor .lanw::before,html.lite #decor .lanw svg,html.lite .tw .lights,html.lite .seat .crw,html.lite .seat.me .av,html.lite .sad,html.lite .emo,html.lite .cc.on .cc-ic,html.lite .g3big,html.lite .pcrown,html.lite .wl-spark,html.lite .trophy svg,html.lite .gbig .gic,html.lite .gbig::before,html.lite .hc-sun,html.lite .ring::after,html.lite .sil2,html.lite .noir .sil,html.lite .hero2 .rings,html.lite .hero2::before,html.lite .wscene .rings,html.lite .gl::before,html.lite .gtile .gic::before,html.lite .bm .b1,html.lite .bm .b2,html.lite #scene #stars{animation:none!important}
+html.lite .hlogo{animation:logoIn 1s cubic-bezier(.2,.9,.3,1.1) both!important}
+html.lite #scene #stars{opacity:.8}
+html.lite .cc-ic{translate:none!important}
+html.lite .cc-in{will-change:transform}
+html.lite .cc-nm{will-change:scale}
+html.lite *,html.lite *::before,html.lite *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.lite #scene,html.lite #scene .base,html.lite #scene .tint{transition:none!important}
+html.lite .btn::after{animation:none!important}
+/* телефон: экран въезжает одним слоем (дёшево для видеокарты); элементы внутри и строки шторки не анимируются по отдельности */
+html.lite #view>*,html.lite #view .stg,html.lite .ginfo .steps li,html.lite .sheet>*{animation:none!important}
+html.lite #view.pg-fwd{animation:p4in .36s var(--e-out) both}
+html.lite #view.pg-back{animation:p4inB .36s var(--e-out) both}
+html.lite #view.pg-phase{animation:p4ph .32s var(--e-out) both}
+@keyframes p4in{from{opacity:0;transform:translate3d(26px,0,0)}}
+@keyframes p4inB{from{opacity:0;transform:translate3d(-26px,0,0)}}
+@keyframes p4ph{from{opacity:0;transform:scale(.975)}}
+/* затемнение под шторкой: прозрачность слоя вместо перекраски всего экрана каждый кадр */
+html.lite #modal.show{animation:w4fade .28s ease both!important}
+html.lite .mghost{animation:w4fadeout .3s ease forwards!important}
+#scene #aur{inset:0;width:100%;height:100%;opacity:.62;pointer-events:none}
 </style>
 </head>
 <body>
@@ -1875,8 +1900,41 @@ function boomSound() {
 /* ================= СЦЕНА: неоновый фон (только transform/opacity — рисуется на GPU, без перерисовок) ================= */
 {
   /* по макету «Искра» фон спокойный: градиент цвета игры, мягкая подсветка, редкие звёзды и виньетка (без пятен, бегущей сетки и частиц) */
-  $('#scene').innerHTML = '<div class="base"></div><div class="tint"></div><canvas id="stars"></canvas><div class="vig"></div>';
+  $('#scene').innerHTML = '<div class="base"></div><canvas id="aur"></canvas><div class="tint"></div><canvas id="stars"></canvas><div class="vig"></div>';
 }
+
+/* ================= Подсветка фона: разноцветные пятна света медленно текут и переливаются, как вода.
+   Рисуются на крошечном холсте 72×128 (30 раз в секунду) и растягиваются на весь экран — плавно и почти бесплатно для телефона.
+   У каждой игры своя палитра; при смене игры цвета перетекают примерно за секунду. */
+(() => {
+  const cv = document.getElementById('aur'); if (!cv) return;
+  const ctx = cv.getContext('2d'), W = 72, H = 128; cv.width = W; cv.height = H;
+  const PAL = {
+    home:   [[140, 80, 255], [255, 80, 200], [40, 200, 255], [90, 60, 220]],
+    bottle: [[255, 80, 190], [170, 90, 255], [255, 140, 210], [120, 60, 255]],
+    spy:    [[30, 210, 230], [40, 110, 255], [90, 255, 210], [20, 80, 200]],
+    mafia:  [[255, 50, 100], [150, 30, 200], [255, 120, 60], [200, 20, 80]],
+    bomb:   [[255, 130, 40], [255, 60, 80], [255, 200, 60], [200, 70, 20]],
+    elias:  [[40, 230, 140], [30, 170, 255], [160, 255, 90], [20, 140, 110]],
+    croc:   [[255, 190, 50], [255, 110, 70], [255, 80, 170], [200, 140, 30]] };
+  const cur = PAL.home.map(c => c.slice()), t0 = performance.now(), rm = matchMedia('(prefers-reduced-motion: reduce)');
+  let last = 0;
+  const draw = t => {
+    const tgt = PAL[document.body.dataset.game] || PAL.home, s = rm.matches ? 0 : (t - t0) / 1000;
+    cur.forEach((c, i) => { for (let j = 0; j < 3; j++) c[j] += (tgt[i][j] - c[j]) * .07; });
+    ctx.globalCompositeOperation = 'source-over'; ctx.clearRect(0, 0, W, H); ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 4; i++) {
+      const x = W * (.5 + .45 * Math.sin(s * (.11 + i * .037) + i * 1.7)),
+            y = H * (.5 + .42 * Math.sin(s * (.083 + i * .029) + i * 2.3) * Math.cos(s * .05 + i)),
+            r = W * (.62 + .2 * Math.sin(s * .13 + i * 2.1)), c = cur[i].map(Math.round).join(','),
+            g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, `rgba(${c},.5)`); g.addColorStop(.45, `rgba(${c},.2)`); g.addColorStop(1, `rgba(${c},0)`);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+  };
+  const loop = t => { requestAnimationFrame(loop); if (document.hidden || t - last < (ULTRA || rm.matches ? 250 : 33)) return; last = t; draw(t); };
+  draw(t0); requestAnimationFrame(loop);
+})();
 
 /* ================= FX: звёзды (рисуются один раз), неоновые частицы, конфетти, взрыв ================= */
 const NEON = ['#c9b6ff', '#ff9ee0', '#a688ff', '#ffe08a', '#ffffff'];
@@ -1884,7 +1942,7 @@ const FX = (() => {
   const cv = $('#fx'), ctx = cv.getContext('2d'), cvS = $('#stars'), ctxS = cvS.getContext('2d');
   let W = 0, H = 0, P = [], last = 0, em = {}, mouseAt = 0, running = false;
   const HEART = new Path2D('M0 5C-5 1-8-2-8-5a4.2 4.2 0 0 1 8-1.6A4.2 4.2 0 0 1 8-5c0 3-3 6-8 10z'); /* сердечко — фигурой, а не символом шрифта: на телефонах символ превращался в эмодзи */
-  const d0 = () => Math.min(ULTRA ? 1 : 2, devicePixelRatio || 1); /* чёткие искры и на телефоне; 1× — только на совсем слабом */
+  const d0 = () => Math.min(ULTRA ? 1 : LITE ? 1.5 : 2, devicePixelRatio || 1); /* чёткие искры и на телефоне; 1× — только на совсем слабом */
   /* звёзды рисуем один раз: мерцание — CSS-анимацией прозрачности слоя */
   const stars = () => { const d = d0(); cvS.width = W * d; cvS.height = H * d; ctxS.setTransform(d, 0, 0, d, 0, 0); const n = Math.round(W * H / (LITE ? 14000 : 7000)), cs = ['#ffffff', '#cfe9ff', '#ffd6f6', '#d9ccff']; for (let i = 0; i < n; i++) { ctxS.globalAlpha = rr(.3, .95); ctxS.fillStyle = pick(cs); ctxS.beginPath(); ctxS.arc(Math.random() * W, Math.random() * H * .8, rr(.4, 1.3), 0, 6.28); ctxS.fill(); } };
   const size = () => { const d = d0(); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
@@ -1968,7 +2026,8 @@ function go(r, g) {
 let PAINTED = [], TOP = false, VT_PEND = false, VT_N = 0, SHOWN = '', TI = -1;
 const RM = matchMedia('(prefers-reduced-motion: reduce)');
 const viewKey = () => route + ':' + (G.phase || '') + ':' + (G.di || 0) + ':' + (G.rev ? 1 : 0) + ':' + (G.si || 0) + ':' + (G.round || 0) + (G.res ? 'r' : '') + (G.acc || '');
-const vtOK = () => !!document.startViewTransition && !ULTRA && !RM.matches && document.visibilityState === 'visible' && !!$('#view') && !$('#modal').classList.contains('show');
+let NOVT = false, VT_SLOW = 0;
+const vtOK = () => !LITE && !!document.startViewTransition && !ULTRA && !NOVT && !RM.matches && document.visibilityState === 'visible' && !!$('#view') && !$('#modal').classList.contains('show');
 const vtDepth = r => r === 'welcome' ? 0 : TABS[r] ? 1 : r === 'info' ? 2 : 3;
 function vtDir(a, b) {
   if (a === b) return 'vt-phase';
@@ -1999,7 +2058,11 @@ function render() {
     try {
       const t = document.startViewTransition(() => { VT_PEND = false; paint(); });
       t.ready.catch(() => {});
-      t.finished.catch(() => {}).then(() => { if (n === VT_N) h.classList.remove('vt-on', 'vt-fwd', 'vt-back', 'vt-phase'); });
+      /* если переходы на этом телефоне идут медленнее 40 кадров/с (два раза подряд) — дальше экраны меняются без них */
+      let fr = 0, run = true; const t0 = performance.now(), cnt = () => { fr++; if (run) requestAnimationFrame(cnt); }; requestAnimationFrame(cnt);
+      t.finished.catch(() => {}).then(() => { run = false; if (n === VT_N) h.classList.remove('vt-on', 'vt-fwd', 'vt-back', 'vt-phase');
+        const ms = performance.now() - t0, fps = fr * 1000 / ms;
+        if (ms > 250 && fps >= 8 && fps < 40) { if (++VT_SLOW >= 2) { NOVT = true; h.classList.add('novt'); } } else if (fps >= 40) VT_SLOW = 0; });
       return;
     } catch (e) { VT_PEND = false; h.classList.remove('vt-on', dir); }
   }
@@ -2017,6 +2080,7 @@ function paint() {
   [...v.children].forEach((c, i) => c.style.setProperty('--i', i));
   { const bt = document.querySelector('#view #bot'); if (bt) $('#app').appendChild(bt); }
   if (TOP) { TOP = false; window.scrollTo(0, 0); }
+  if (LITE && !v.classList.contains('still') && SHOWN && !ULTRA && !RM.matches) v.classList.add('pg-' + vtDir(SHOWN, route).slice(3));
   SHOWN = route;
   /* подложка активной вкладки переезжает со старой вкладки на новую */
   { const tn = $('#tabs'); if (tn) { const cur = Object.keys(TABS).indexOf(route); if (TI >= 0 && TI !== cur && !RM.matches) { void tn.offsetWidth; tn.style.setProperty('--ti', cur); const b = tn.querySelectorAll('.tab')[cur]; if (b) b.classList.add('pop'); } TI = cur; } }
@@ -2142,7 +2206,7 @@ function carPaint() {
     const el = cards[i], t = el.firstElementChild, d = i - CAR.pos, a = Math.min(Math.abs(d), 2.6), dc = Math.max(-2, Math.min(2, d));
     el.style.setProperty('--d', dc.toFixed(3)); el.style.setProperty('--ad', Math.abs(dc).toFixed(3)); el.style.zIndex = 50 - Math.round(a * 10);
     t.style.transform = `perspective(900px) translate3d(${(carX(d) * w).toFixed(1)}px,0,0) rotateY(${(Math.max(-1.5, Math.min(1.5, d)) * 24).toFixed(2)}deg) scale(${(1 - Math.min(a, 2) * .14).toFixed(4)})`;
-    t.style.opacity = Math.max(0, Math.min(1, (2.3 - a) / .7)).toFixed(3);
+    t.style.opacity = Math.max(0, Math.min(1, (2.3 - a) / .7)).toFixed(3); t.style.visibility = a >= 2.3 ? 'hidden' : '';
   }
 }
 function carHud() {
@@ -2150,7 +2214,8 @@ function carHud() {
   const cards = c.children, N = cards.length, f = Math.max(0, Math.min(N - 1, CAR.pos)), n = Math.round(f);
   /* подсветка под каруселью перетекает в цвет игры, которая сейчас в центре */
   const i0 = Math.floor(f), i1 = Math.min(N - 1, i0 + 1), t = f - i0, amb = c.parentNode.querySelector('.car-amb');
-  if (amb) { const a = GACC[HOME_ORDER[i0]].split(',').map(Number), b = GACC[HOME_ORDER[i1]].split(',').map(Number); amb.style.setProperty('--hc', a.map((v, k) => Math.round(v + (b[k] - v) * t)).join(',')); }
+  if (amb && LITE) { if (n !== CAR.n) amb.style.setProperty('--hc', GACC[HOME_ORDER[n]]); }
+  else if (amb) { const a = GACC[HOME_ORDER[i0]].split(',').map(Number), b = GACC[HOME_ORDER[i1]].split(',').map(Number); amb.style.setProperty('--hc', a.map((v, k) => Math.round(v + (b[k] - v) * t)).join(',')); }
   if (n !== CAR.n) { CAR.n = n; for (let i = 0; i < N; i++) cards[i].classList.toggle('on', i === n); c.parentNode.querySelectorAll('.cdots button').forEach((b, i) => b.classList.toggle('on', i === n)); }
 }
 function carTo(i, now) {
