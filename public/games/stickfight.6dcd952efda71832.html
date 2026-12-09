@@ -1,4 +1,35 @@
 <!DOCTYPE html><html lang="ru"><head>
+<script>/* Coopix: в маркете игра идёт в песочнице без localStorage. Тогда данные лежат в window.__CPX_SAVE (их даёт маркет),
+   а изменения уходят маркету сообщением {coopix:"save"}. Вне маркета работает обычный localStorage. */
+(function () {
+  try { var t = window.localStorage; t.setItem("__cpx_t", "1"); t.removeItem("__cpx_t"); return; } catch (e) { }
+  var D = window.__CPX_SAVE, has = Object.prototype.hasOwnProperty;
+  if (!D || typeof D !== "object") D = {};
+  /* записанное прямо перед перезагрузкой (смена языка) переживает её в window.name */
+  try {
+    if (window.name && window.name.indexOf("cpxs:") === 0) {
+      var w = JSON.parse(window.name.slice(5));
+      for (var k in w) { if (w[k] === null) delete D[k]; else D[k] = String(w[k]); }
+      window.name = "";
+    }
+  } catch (e) { }
+  var tm = 0, dirty = {}, chg = {};
+  function pick(set) { var o = {}, any = false; for (var k in set) { o[k] = has.call(D, k) ? D[k] : null; any = true; } return any ? o : null; }
+  function flush() { clearTimeout(tm); var o = pick(dirty); dirty = {}; if (o) try { parent.postMessage({ coopix: "save", data: o }, "*"); } catch (e) { } }
+  function post(k) { dirty[k] = chg[k] = 1; clearTimeout(tm); tm = setTimeout(flush, 150); }
+  var ls = {
+    getItem: function (k) { k = String(k); return has.call(D, k) ? D[k] : null; },
+    setItem: function (k, v) { k = String(k); v = String(v); if (D[k] === v) return; D[k] = v; post(k); },
+    removeItem: function (k) { k = String(k); if (!has.call(D, k)) return; delete D[k]; post(k); },
+    clear: function () { for (var k in D) { delete D[k]; post(k); } },
+    key: function (i) { return Object.keys(D)[i] || null; }
+  };
+  Object.defineProperty(ls, "length", { get: function () { return Object.keys(D).length; } });
+  try { Object.defineProperty(window, "localStorage", { get: function () { return ls; }, configurable: true }); } catch (e) { }
+  /* всё изменённое за жизнь страницы: иначе после перезагрузки игра увидит устаревший __CPX_SAVE и затрёт им новое */
+  addEventListener("pagehide", function () { var o = pick(chg); if (o) try { window.name = "cpxs:" + JSON.stringify(o); } catch (e) { } flush(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) flush(); });
+})();</script>
 <script>(function () {
   var L = null;
   try { L = localStorage.getItem("gameLang"); } catch (e) { }
@@ -1435,7 +1466,7 @@ const arIdx=sd=>PV.fb?0:(((sd%8)+8)%8)%ARN.length;
 const arSeed=i=>(Math.random()*1e8|0)*8+i;
 /* следующая арена: по очереди (по умолчанию) или случайно — переключатель в настройках */
 function arNext(){const n=ARN.length;if(SET.arq===0){let i;do i=Math.random()*n|0;while(n>1&&i===MAP.i);return i;}
- const i=((+lsGet('sfArena')||0)%n+n)%n;lsSet('sfArena',String((i+1)%n));return i;}
+ const v=lsGet('sfArena'),i=((+(v??arNext.m)||0)%n+n)%n;arNext.m=(i+1)%n;lsSet('sfArena',String(arNext.m));return i;}
 function segSet(s,ax,ay,bx,by){const pd=Math.hypot(bx-ax,by-ay)*.02+1;s.ax=ax;s.ay=ay;s.bx=bx;s.by=by;s.mnx=Math.min(ax,bx)-pd;s.mxx=Math.max(ax,bx)+pd;s.mny=Math.min(ay,by)-pd;s.mxy=Math.max(ay,by)+pd;}
 const lastSeg=()=>SEG[SEG.length-1];
 function arBlk(x0,x1,y){MAP.blk.push({x0,x1,y});seg(x0,y,x1,y);if(x0>12)seg(x0,G+900,x0,y);if(x1<WW-12)seg(x1,y,x1,G+900);}
@@ -2371,9 +2402,9 @@ function draw(){
   ctx.globalAlpha=1;ctx.restore();drawVig();
   if(PCX>0){ /* вертикальный телефон: бока холста обрезаны — интерфейс переносим в видимую часть */
     const vw=W-2*PCX,k=Math.min(1,vw/272),c=Math.max(vw/W,.62);
-    ctx.save();ctx.translate(PCX,0);ctx.scale(k,k);hudBars();if(!PV.on)hudInfo();ctx.restore();
+    ctx.save();ctx.translate(PCX,0);ctx.scale(k,k);hudBars();if(!PV.on)hudInfo();hudHint();ctx.restore();
     if(PV.on){ctx.save();ctx.translate(W/2,66*k);ctx.scale(c,c);ctx.translate(-W/2,0);hudInfo();ctx.restore();}
-    ctx.save();ctx.translate(W/2,H/2);ctx.scale(c,c);ctx.translate(-W/2,-H/2);hudHint();hudWaveBanner();hudArena();drawOver();drawNetHud();ctx.restore();
+    ctx.save();ctx.translate(W/2,H/2);ctx.scale(c,c);ctx.translate(-W/2,-H/2);hudWaveBanner();hudArena();drawOver();drawNetHud();ctx.restore();
   }else{hudBars();hudInfo();hudHint();hudWaveBanner();hudArena();drawOver();drawNetHud();}
   camx=cs;for(const c of ch)for(const q of c.p){q.x=q.sx;q.y=q.sy;}
 }
@@ -2703,17 +2734,19 @@ function btnTop(){const r=cv.getBoundingClientRect();if(!r.height)return H;let t
 function hudHint(){
   if(TOUCH||!SET.hint||pl.dead||t0>=10)return;
   const a=Math.min(1,(10-t0)/1.2,.2+t0);
-  const it=[[['A','D'],'ХОД'],[['W'],'ПРЫЖОК'],[['J'],'УДАР'],[['K'],'ПИНОК'],[['S'],'ПРИСЕД'],[['L'],'БЛОК / ПАРИРОВАНИЕ'],[['ESC'],'МЕНЮ']];
-  ctx.font='700 11px '+UF;
-  const kw=k=>Math.max(22,ctx.measureText(k).width+12);
-  let tw=0;const wd=it.map(([ks,lb])=>{const w=ks.reduce((s,k)=>s+kw(k)+3,0)+ctx.measureText(lb).width+6;tw+=w+16;return w;});
-  tw-=16;let x=(W-tw)/2;const y=Math.min(H-34,btnTop()-34),sc=Math.min(1,(W-24)/(tw+24));
-  ctx.save();ctx.translate(W/2,y);ctx.scale(sc,sc);ctx.translate(-W/2,-y);
-  ctx.globalAlpha=a;hudPanel(x-12,y-8,tw+24,34,'#3a2a70',8);
-  it.forEach(([ks,lb],i)=>{let cx=x;
-    for(const k of ks){const w=kw(k);cutP(cx,y-2,w,22,4);ctx.fillStyle='#2a1a66';ctx.fill();ctx.strokeStyle='#8a5cff';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='700 11px '+UF;ctx.fillText(k,cx+w/2,y+13);cx+=w+3;}
-    ctx.textAlign='left';ctx.fillStyle='#cdbfff';ctx.font='700 11px '+UF;ctx.fillText(lb,cx+3,y+13);x+=wd[i]+16;});
-  ctx.globalAlpha=1;ctx.restore();
+  /* компактная карточка слева под панелями: ряд ходьбы, ряд боя, меню */
+  const rows=[[[['A','D'],'ХОД'],[['W'],'ПРЫЖОК'],[['S'],'ПРИСЕД']],[[['J'],'УДАР'],[['K'],'ПИНОК'],[['L'],'БЛОК']],[[['ESC'],'МЕНЮ']]];
+  ctx.font='700 10px '+UF;
+  const kw=k=>Math.max(15,ctx.measureText(k).width+8),iw=([ks,lb])=>ks.reduce((s,k)=>s+kw(k)+2,0)+3+ctx.measureText(lb).width,cw=[0,0,0];
+  for(const r of rows)r.forEach((it,j)=>{cw[j]=Math.max(cw[j],iw(it));});
+  const x0=12,y0=(PV.on?68:102)+(heldGun(pl)&&!(PV.on&&PCX>0)?38:0),rh=15,gy=4,sw=cw[0]+cw[1]+cw[2],pw=Math.max(252,sw+44),gx=(pw-20-sw)/2;   /* ширина как у панелей над ней */
+  ctx.save();ctx.globalAlpha=a;hudPanel(x0,y0,pw,rows.length*(rh+gy)-gy+14,'#3a2a70',7);
+  ctx.font='700 10px '+UF;ctx.lineWidth=1.5;
+  rows.forEach((r,i)=>{const y=y0+7+i*(rh+gy);let x=x0+10;
+    r.forEach(([ks,lb],j)=>{let cx=x;
+      for(const k of ks){const w=kw(k);cutP(cx,y,w,rh,3);ctx.fillStyle='#2a1a66';ctx.fill();ctx.strokeStyle='#8a5cff';ctx.stroke();ctx.fillStyle='#fff';ctx.textAlign='center';ctx.fillText(k,cx+w/2,y+11);cx+=w+2;}
+      ctx.textAlign='left';ctx.fillStyle='#cdbfff';ctx.fillText(lb,cx+1,y+11);x+=cw[j]+gx;});});
+  ctx.restore();
 }
 function hudWaveBanner(){
   if(PV.on||UI.open)return;

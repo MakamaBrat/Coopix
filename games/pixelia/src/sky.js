@@ -739,6 +739,7 @@ const Sky = (function () {
       xfade = Math.max(0, xfade - .03);
     }
     ctx.putImageData(img, 0, 0);
+    if (Y.shel && Y.waste === 2) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgb(150,255,120)'; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = 'rgba(90,255,60,.10)'; ctx.fillRect(0, 0, W, H); ctx.restore(); }   /* выброс в «Убежище»: зелёное только небо (под землёй — скальный фон убежища поверх) */
   }
   function draw(S, tick) {
     n++;
@@ -753,7 +754,7 @@ const Sky = (function () {
     if (Y.cave) { Y.amb = [.52, .54, .72]; Y.ambKey = 9999; Y.night = .6; return Y; }
     const eb = Math.round(Math.max(-.4, Math.min(.4, e)) * 20), ob = Math.round(Y.ov * 4), am = keyAt(AMB_KEYS, eb / 20), s = 1 - ob / 4 * .2;
     Y.amb = am.map((v) => v * s); Y.ambKey = (eb + 8) + 17 * ob; Y.night = 1 - sstep(-.3, .05, e);
-    if (Y.waste === 2) { Y.amb = [Y.amb[0] * .78, Y.amb[1] * 1.02, Y.amb[2] * .62]; Y.ambKey += 5000; }   /* выброс: мир в ядовито-зелёном свете */
+    if (Y.waste === 2 && !Y.shel) { Y.amb = [Y.amb[0] * .78, Y.amb[1] * 1.02, Y.amb[2] * .62]; Y.ambKey += 5000; }   /* выброс: мир в ядовито-зелёном свете */
     return Y;
   }
   /* ---------- календарь: в сезоне Y.slen дней (выбирается: 3, 6, 12, 24; по умолчанию 12), в году четыре сезона. Весна, лето, осень, зима ---------- */

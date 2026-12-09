@@ -218,7 +218,7 @@
   const hud = $('#hud'), bar = $('#bar'), panel = $('#panel');
   const slotDefs = [
     { id: 'it', tip: 'Предмет: выбрать из всех групп', icon: () => iconOf(spawnSel()), act: () => { if (pkDrag.moved) { pkDrag.moved = false; return; } if (pkHold.openedNow) { pkHold.openedNow = false; return; } toSpawn(); togglePicker(); } },   /* нажал на ячейку предмета — рука выключается, материал сразу в руке */
-    { id: 'mv', tip: 'Рука: двигать и приближать мир', icon: () => Icons.ui('hand'), act: () => { if (typeof Shelter !== 'undefined' && Shelter.on) { shMatOpen(false); shTb.tool = null; setTimeout(shToolsDraw, 0); G.panMode = true; zoomCtl.style.display = 'flex'; shToolsDraw(); updateHud(); return; } G.panMode = !G.panMode; zoomCtl.style.display = G.panMode ? 'flex' : 'none'; if (openedPanel) closePanel(); closePicker(); updateHud(); toast(G.panMode ? 'Рука: двигай мир пальцем, щипок или колесо — приблизить' : 'Рука выключена — снова рисуешь'); } },
+    { id: 'mv', tip: 'Рука: двигать и приближать мир', icon: () => Icons.ui('hand'), act: () => { if (typeof Shelter !== 'undefined' && Shelter.on) { shMatOpen(false); Shelter.drillOff(); shTb.tool = null; setTimeout(shToolsDraw, 0); G.panMode = true; zoomCtl.style.display = 'flex'; shToolsDraw(); updateHud(); return; } G.panMode = !G.panMode; zoomCtl.style.display = G.panMode ? 'flex' : 'none'; if (openedPanel) closePanel(); closePicker(); updateHud(); toast(G.panMode ? 'Рука: двигай мир пальцем, щипок или колесо — приблизить' : 'Рука выключена — снова рисуешь'); } },
     { id: 'er', tip: 'Ластик', icon: () => Icons.ui('eraser'), act: toggleErase },
     { id: 'we', tip: 'Небо и погода', icon: () => Icons.ui('cloud'), act: () => openPanel('weather') },
     { id: 'pe', tip: 'Жители и общества', icon: () => UIA.icon['cat:people'] || (UIA.pi && UIA.pi.crowd) || People.icon('ref'), act: () => { pv.sel = null; openPanel('people'); } },
@@ -973,7 +973,7 @@
       body.appendChild(h('div', 'hint', G.real ? 'Реализм: дерево, камень и еду добывают только из мира (рубят деревья, бьют камень, охотятся, рыбачат, собирают травы, растят огороды). Голод и холод ранят и убивают — греться у очага или костра, запасы общие.' : 'Аркада: жители получают ресурсы с запасом, голод и холод только портят настроение.')); }
     const col = h('div', 'row'); body.appendChild(col);
     const add = (t, ic, f, cls) => { const b = btn(t, false, 'wide ' + (cls || ''), ic); b.onclick = f; col.appendChild(b); };
-    add('Новый мир', 'globe', () => confirmBox((typeof Era !== 'undefined' && Era.on ? 'Прохождение закончится. ' : '') + 'Начать новый пустой мир? Текущий пропадёт (его можно сохранить в галерею).', () => { pushUndo(); newWorld('void'); closePanel(); }));
+    if (!(typeof Era !== 'undefined' && Era.on) && !(typeof Shelter !== 'undefined' && Shelter.on)) add('Новый мир', 'globe', () => confirmBox((typeof Era !== 'undefined' && Era.on ? 'Прохождение закончится. ' : '') + 'Начать новый пустой мир? Текущий пропадёт (его можно сохранить в галерею).', () => { pushUndo(); newWorld('void'); closePanel(); }));
     add('Сохранения', 'save', () => { closePanel(); slotsModal(true); });   /* одно окно: сохранить и загрузить игру целиком (старая галерея снимков мира убрана) */
     add('Настройки', 'gear', () => openPanel('settings', true));
     add('Главное меню', 'home', () => { closePanel(); showTitle(); });
@@ -1075,21 +1075,21 @@
   }
   /* ---------- режим «Убежище» (shelter.js): плашка запасов, окно убежища, пульт жителя ---------- */
   const SH_IC = { power: 'bolt', water: 'drop', food: 'sun', parts: 'gear' };
-  const shChip = h('button', 'erachip shchip pb'); shChip.title = 'Убежище: запасы, комнаты, жители'; shChip.onclick = () => { Snd.sfx('tap'); openPanel('shelter'); };
-  shChip.style.display = 'none'; $('#app').appendChild(shChip);
+  /* плашки убежища больше нет: всё в ячейке «Убежище» на месте «Жителей и обществ» */
   let shLock = null;
   /* кисти убежища: игрок сам копает и строит — сразу. «Строить» — выбранным материалом (окошко под ячейкой), «Зенитка» — на землю наверху */
-  const shTb = { tool: null, r: 1, paint: null, mat: 'metal' };
+  const shTb = { tool: null, r: 1, paint: null, mat: 'metal', dw: false };
+  const drR = () => shTb.dw ? 4 : 2;
   /* кисти — ячейками в верхней панели, справа от «Руки» (обычные ячейки предмета, ластика и погоды в убежище скрыты) */
-  const SH_TOOLS = [['dig', 'Копать: вырыть землю и камень — вырытое идёт в запас грунта (проход для человека — не ниже 12 клеток). Ещё раз — кисть шире или тоньше', () => Icons.ui('eraser')],
-    ['build', 'Строить: выбрать материал и класть кистью — грунт, дерево, камень, металл, броня', () => iconOf(Shelter.MATS[shTb.mat].el)],
-    ['gun', 'Зенитка: нажми на землю наверху — 30 деталей, до трёх. Сбивает самолёты, ракеты и снаряды, тратит энергию', () => Icons.ui('flak')]];
+  const SH_TOOLS = [['dig', 'Бур: держи и веди — головка вгрызается в породу и едет за пальцем. Земля — быстро, камень и металл — медленно, тратит энергию. Нефть в породе высасывает в энергию. Ещё раз — бур шире или уже', () => Icons.ui('drill')],
+    ['build', 'Строить: выбрать материал и класть кистью — грунт, дерево, камень, металл, броня', () => iconOf(Shelter.MATS[shTb.mat].el)]];
   const shSlots = {}, shRef = slotEls.mv.nextSibling;   /* «Рука» — первой слева, кисти — за ней */
   for (const [k, tip, ic] of SH_TOOLS) {
     const b = h('button', 'slot pb'); b.title = tip; b.setAttribute('aria-label', tip); b._ic = ic; b.style.display = 'none';
     b.onclick = () => { Snd.init(); Snd.resume(); Snd.sfx('tap'); closePicker(); if (openedPanel) closePanel();
+      shPopClose();
       if (k === 'build') { if (shTb.tool !== 'build') { shTb.tool = 'build'; G.panMode = false; shMatOpen(true); } else shMatOpen(!shMat.classList.contains('open')); }
-      else { shMatOpen(false); if (shTb.tool === k && k === 'dig') { shTb.r = shTb.r > 1 ? 1 : 3; toast(shTb.r > 1 ? 'Кисть широкая' : 'Кисть тонкая'); } else { shTb.tool = k; G.panMode = false; toast(tip.split('.')[0].split(' — ')[0]); } }
+      else { shMatOpen(false); if (shTb.tool === k && k === 'dig') { shTb.dw = !shTb.dw; toast(shTb.dw ? 'Бур широкий: проход сразу в рост' : 'Бур узкий: быстрее и дешевле'); } else { shTb.tool = k; G.panMode = false; toast(tip.split('.')[0].split(' — ')[0]); } }
       shToolsDraw(); updateHud(); };
     hud.insertBefore(b, shRef); shSlots[k] = b;
   }
@@ -1118,35 +1118,40 @@
     shMat.style.top = (r.bottom - ar.top + 8) + 'px'; shMat.style.left = Math.max(8, Math.min(r.left - ar.left, ar.width - shMat.offsetWidth - 8)) + 'px';
   }
   function shSlotIcons() { for (const k in shSlots) { const b = shSlots[k], o = b.querySelector('img,canvas'); if (o) o.remove(); b.insertBefore(img(b._ic()), b.firstChild); } }
-  function shToolsDraw() { for (const k in shSlots) shSlots[k].classList.toggle('on', shTb.tool === k); if (shMat.classList.contains('open')) shMatLive(); shHintNow(); }
+  function shToolsDraw() { if (typeof Shelter !== 'undefined') Shelter.showSlots(!shTb.tool && G.panMode); for (const k in shSlots) shSlots[k].classList.toggle('on', shTb.tool === k); if (shMat.classList.contains('open')) shMatLive(); shHintNow(); }
+  /* «Зенитка»: проект ездит за пальцем, отпустил — поставлена (если зелёный). Комнаты ставятся «Рукой» через «+» */
+  const GUN_WHY = { место: 'Зенитку — на землю наверху, не у самого люка', много: 'Зениток уже три', тесно: 'Слишком близко к другой зенитке', детали: 'Не хватает деталей' };
   function shMark(x, y) {
     const S0 = Shelter.st; S0._short = null; Shelter.mark(x, y, shTb.r, shTb.tool === 'dig' ? 'dig' : 'build', shTb.mat);
     if (S0._short && !shTb.poor) { shTb.poor = 1; toast(S0._short === 'earth' ? 'Нет грунта: копай — вырытое идёт в запас' : 'Не хватает деталей на ' + Shelter.MATS[S0._short].n.toLowerCase()); }
   }
-  function shGun(x, y) { const r = Shelter.placeGun(x, y); if (!r) { Snd.sfx('ok'); return; } Snd.sfx('nope'); toast({ место: 'Зенитку — на землю наверху, не у самого люка', много: 'Зениток уже три', тесно: 'Слишком близко к другой зенитке', детали: 'Нужно ' + Shelter.GUN_COST + ' деталей' }[r] || 'Сюда нельзя'); }
   /* строка-подсказка под панелью: что сейчас можно сделать (рука, кисть, управление жителем) */
   const shHint = h('div', 'shhint'), shHintT = h('span'), shHintX = h('button', 'pb', '×'); shHint.append(shHintT, shHintX); shHint.style.display = 'none'; $('#app').appendChild(shHint);
   let shHintOff = false; shHintX.title = 'Скрыть подсказку'; shHintX.onclick = () => { shHintOff = true; shHintNow(); };
   function shHintNow() {
-    if (typeof Shelter === 'undefined' || !Shelter.on || !title.classList.contains('hide') || shHintOff) { shHint.style.display = 'none'; return; }
+    if (typeof Shelter === 'undefined' || !Shelter.on || !title.classList.contains('hide')) { shHint.style.display = 'none'; return; }
     const S0 = Shelter.st, M = Shelter.MATS[shTb.mat]; let t;
     if (S0.ctl != null) { const e = Life.byId(S0.ctl); t = 'Управляешь: ' + (e ? e.name : '') + ' · стрелки или WASD — идти и лезть по лестнице · E — действие · «Отпустить» на пульте'; }
-    else if (shTb.tool === 'dig') t = 'Копать: веди по земле — клетки исчезают сразу · вырытое идёт в грунт (' + Math.floor(S0.soil || 0) + ') · проход для человека — 12 клеток в высоту';
+    else if (shTb.tool === 'dig') t = 'Бур' + (shTb.dw ? ' широкий' : '') + ': держи и веди — вгрызается в породу · энергия ' + Math.floor(S0.res.power) + ' · тёмные пятна в камне — нефть, это энергия · ещё раз на «Бур» — ' + (shTb.dw ? 'уже' : 'шире');
     else if (shTb.tool === 'build') t = 'Строить: ' + M.n + ', ' + (M.soil ? '1 грунт' : String(M.cost).replace('.', ',') + ' дет.') + ' за клетку · веди по месту · пробоину в своде латай металлом или бронёй · другой материал — нажми «Строить» ещё раз';
-    else if (shTb.tool === 'gun') t = 'Зенитка: нажми на землю наверху · ' + Shelter.GUN_COST + ' дет. · стоит ' + S0.guns.length + ' из ' + Shelter.GUN_MAX;
-    else t = 'Рука: нажми на «+» под землёй — построить комнату · на комнату — улучшить · на жителя — управлять им или сменить работу';
-    if (shHintT.textContent !== t) shHintT.textContent = t; shHint.style.display = '';
+    else t = 'Рука: люк — послать людей на пустошь за ресурсами · «+» под землёй — комната · комната — улучшить · земля наверху — зенитка · житель — работа';
+    /* запасы — всегда (плашки больше нет); подсказку под ними можно скрыть крестиком */
+    const R0 = S0.res, D = Shelter.dwellers(), sc = D.filter((e) => e.post === 'scout').length;
+    const top = Object.keys(SH_IC).map((k) => Shelter.RES[k] + ' ' + Math.floor(R0[k])).join(' · ') + ' · жителей ' + D.length + '/' + Shelter.beds() + (sc ? ' · на пустоши ' + sc : '') + ' · ' + (S0.won ? 'радиация ушла' : S0.raid ? 'налёт!' : S0.rad && S0.rad.on ? 'выброс!' : 'налёт через ' + Math.ceil(S0.raidT / 60) + ' с');
+    const k = top + '|' + (shHintOff ? '' : t);
+    if (shHint._k !== k) { shHint._k = k; shHintT.textContent = ''; const b = h('b'); b.textContent = top; shHintT.appendChild(b); if (!shHintOff) { shHintT.appendChild(h('br')); shHintT.appendChild(document.createTextNode(t)); } }
+    shHintX.style.display = shHintOff ? 'none' : ''; shHint.style.display = '';
   }
   /* нажатие «Рукой» в мире: место под комнату — что построить, комната — улучшить, житель — управлять или сменить работу */
   const shPop = h('div', 'shmat shpop'); shPop.setAttribute('role', 'dialog'); $('#app').appendChild(shPop);
-  function shPopClose() { shPop.classList.remove('open'); }
+  function shPopClose() { shPop.classList.remove('open'); shPop._plan = 0; }
   function shPopShow(ev, head, rows, grid) {
     shPop.classList.toggle('grid', !!grid); shPop.innerHTML = ''; shPop.appendChild(h('div', 'mh', head)); for (const r of rows) shPop.appendChild(r); shPop.classList.add('open');
     const ar = $('#app').getBoundingClientRect(); shPop.style.left = Math.max(8, Math.min(ev.clientX - ar.left - shPop.offsetWidth / 2, ar.width - shPop.offsetWidth - 8)) + 'px';
     let top = ev.clientY - ar.top + 14; if (top + shPop.offsetHeight > ar.height - 8) top = Math.max(8, ev.clientY - ar.top - shPop.offsetHeight - 14); shPop.style.top = top + 'px';
   }
   function shRow(icon, name, hint, price, dis, fn) { const b = h('button', 'mt pb'); if (icon) b.appendChild(img(icon)); const tx = h('div'); tx.appendChild(h('b', '', name)); if (hint) { tx.appendChild(h('small', '', hint)); b.title = hint; } b.appendChild(tx); if (price) b.appendChild(h('div', 'pr', price)); b.disabled = !!dis; b.onclick = () => { Snd.sfx('ok'); shPopClose(); fn(); }; return b; }
-  const shPostName = (p) => p === 'build' ? 'Ремонт и уборка' : p == null ? 'Без дела' : (Shelter.TYPES[(Shelter.byId(p) || {}).type] || { n: '?' }).n + ' (эт. ' + ((Shelter.byId(p) || { f: 0 }).f + 1) + ')';
+  const shPostName = (p) => p === 'scout' ? 'Разведка на пустоши' : p === 'build' ? 'Ремонт и уборка' : p == null ? 'Без дела' : (Shelter.TYPES[(Shelter.byId(p) || {}).type] || { n: '?' }).n + ' (эт. ' + ((Shelter.byId(p) || { f: 0 }).f + 1) + ')';
   function shNextPost(e) {
     const P = ['build'].concat(Shelter.st.rooms.filter((q) => Shelter.done(q) && Shelter.slots(q)).map((q) => q.id)); let n = P.indexOf(e.post);
     for (let g = 0; g < P.length; g++) { n = (n + 1) % P.length; const r = Shelter.byId(P[n]); if (P[n] === 'build' || Shelter.staff(r).length < Shelter.slots(r)) break; }
@@ -1157,12 +1162,26 @@
     if (who && who.bunk && !who.dying) {
       const ad = !who.npc && Shelter.adult(who), rows = [];
       if (ad) rows.push(shRow(Icons.ui('hand'), S0.ctl === who.id ? 'Отпустить' : 'Управлять', 'стрелки или WASD — идти и лезть, E — действие', '', false, () => shTake(S0.ctl === who.id ? null : who)));
+      if (ad && !who.out && !who.wait && !who.arr) rows.push(shRow(Icons.ui('globe'), who.post === 'scout' ? 'Вернуть с пустоши' : 'На пустошь — разведка', who.post === 'scout' ? 'доделает дело и придёт домой' : 'железо, тайники, находки; опасно: мутанты, аномалии, радиация. Здоровье ' + Math.round(who.hp) + ', ' + Shelter.lvlName(who), '', false, () => { Shelter.setPost(who, who.post === 'scout' ? null : 'scout'); if (who.post !== 'scout') Shelter.autoAssign(); toast(who.name + (who.post === 'scout' ? ' идёт на пустошь' : ': возвращается к работе')); }));
       if (ad || who.npc === 'robot') rows.push(shRow(Icons.ui('gear'), 'Работа: ' + shPostName(who.post), 'нажми — следующая работа', '', false, () => { shNextPost(who); toast((who.name || 'Робот') + ': ' + shPostName(who.post)); }));
       if (!who.npc) rows.push(shRow(Icons.ui('lens'), 'Подробнее', 'снаряжение, аптечка, вылазка', '', false, () => { shv.who = who.id; openPanel('shelter'); }));
       shPopShow(ev, (who.name || 'Робот') + ' · ' + (who.txt || '') + ' · здоровье ' + Math.max(0, Math.round(who.hp)), rows); return true;
     }
     if (who) return false;
-    const [x, y] = cellOf(ev), hit = Shelter.hitAt(x, y); if (!hit) return false;
+    const [x, y] = cellOf(ev), hit = Shelter.hitAt(x, y);
+    if (Math.abs(x - S0.wx) <= 4 && y > S0.surf - 16 && y < S0.top0 + 2) {   /* люк: кого послать на пустошь за ресурсами */
+      const rows = [shRow(Icons.ui('lens'), 'Запасы и жители', 'комнаты, снаряжение, дальняя вылазка', '', false, () => openPanel('shelter'))];
+      for (const e of Shelter.dwellers()) if (Shelter.adult(e) && !e.out && !e.wait && !e.arr) {
+        const on = e.post === 'scout';
+        rows.push(shRow(Icons.ui(on ? 'undo' : 'globe'), e.name + (on ? ' — вернуть домой' : ' — на пустошь'), on ? e.txt || 'на пустоши' : 'здоровье ' + Math.round(e.hp) + ' · ' + Shelter.lvlName(e) + ' · сейчас: ' + shPostName(e.post), '', false, () => { Shelter.setPost(e, on ? null : 'scout'); if (on) Shelter.autoAssign(); toast(e.name + (on ? ': возвращается к работе' : ' идёт на пустошь: железо, тайники, находки')); }));
+      }
+      shPopShow(ev, 'Люк · пустошь: железо и тайники, но там мутанты, аномалии и радиация. Разведчики ходят днём и сами несут добычу домой', rows); return true;
+    }
+    if (!hit && y < S0.top0 - 2) {   /* земля наверху: поставить зенитку здесь */
+      const why = Shelter.gunWhy(x, y); if (why === 'место') return false;
+      shPopShow(ev, 'Наверху · деталей ' + Math.floor(P), [shRow(Icons.ui('flak'), 'Зенитка здесь', why ? GUN_WHY[why] : 'сбивает самолёты и ракеты, тратит энергию · стоит ' + S0.guns.length + ' из ' + Shelter.GUN_MAX, Shelter.GUN_COST + ' дет.', !!why, () => { const r = Shelter.placeGun(x, y); if (r) { Snd.sfx('nope'); toast(GUN_WHY[r] || 'Сюда нельзя'); } })]); return true;
+    }
+    if (!hit) return false;
     if (hit.slot) { const [f, k] = hit.slot, rows = []; for (const t in TY) { const T0 = TY[t]; rows.push(shRow(Icons.ui(T0.ic), T0.n, T0.hint, T0.cost + ' дет.', P < T0.cost, () => { if (Shelter.build(f, k, t)) shHintNow(); })); } shPopShow(ev, 'Построить на этаже ' + (f + 1) + ' · деталей ' + Math.floor(P), rows, true); return true; }
     if (hit.well != null) { shPopShow(ev, 'Колодец · деталей ' + Math.floor(P), [shRow(Icons.ui('gear'), 'Углубить колодец до этажа ' + (hit.well + 1), 'на новом этаже можно строить комнаты', Shelter.WELL_COST + ' дет.', P < Shelter.WELL_COST, () => Shelter.deepen())]); return true; }
     const r = hit.room, T0 = TY[r.type], stf = Shelter.staff(r), rows = [];
@@ -1173,9 +1192,9 @@
   }
   function shRing(e) { showRing(e); const d = (shTb.r * 2 + 1) * cs; ring.style.width = ring.style.height = d + 'px'; ring.style.display = 'block'; }
   function shHud(onIt) {
-    for (const id of ['it', 'er', 'un', 'we']) slotEls[id].style.display = onIt ? 'none' : '';
-    if (onIt) { G.panMode = true; zoomCtl.style.display = 'flex'; closePicker(); }
-    shChip.style.display = onIt ? '' : 'none'; for (const k in shSlots) shSlots[k].style.display = onIt ? '' : 'none'; if (onIt) shSlotIcons(); shMatOpen(false); shPopClose(); shTb.tool = null; shTb.paint = null; shToolsDraw(); if (!onIt) { padEl.style.display = 'none'; document.documentElement.classList.remove('sh-rad'); }
+    for (const id of ['it', 'er', 'un', 'we', 'pe']) slotEls[id].style.display = onIt ? 'none' : '';
+    if (onIt) { G.panMode = true; zoomCtl.style.display = 'flex'; closePicker(); Shelter.showSlots(true); }
+    for (const k in shSlots) shSlots[k].style.display = onIt ? '' : 'none'; if (onIt) shSlotIcons(); shMatOpen(false); shPopClose(); shTb.tool = null; shTb.paint = null; shToolsDraw(); if (!onIt) { padEl.style.display = 'none'; document.documentElement.classList.remove('sh-rad'); }
     updateHud();
   }
   function shStop() { if (typeof Shelter === 'undefined' || !Shelter.on) return; Shelter.take(null); Shelter.stop(); if (shLock != null) { Sky.set({ lock: shLock }); shLock = null; } shHud(false); setFollow(null); }
@@ -1244,19 +1263,7 @@
       showModal(w);
     };
   }
-  function shChipUpdate() {
-    if (typeof Shelter === 'undefined' || !Shelter.on || !title.classList.contains('hide')) { if (shChip.style.display !== 'none' && !(typeof Shelter !== 'undefined' && Shelter.on)) shChip.style.display = 'none'; return; }
-    const S0 = Shelter.st, D = Shelter.dwellers();
-    shChip.innerHTML = ''; shChip.appendChild(img(Icons.ui('home')));
-    const st0 = S0.raid ? 'налёт!' : S0.rad && S0.rad.on ? 'выброс!' : S0.rad ? 'скоро выброс' : 'налёт через ' + Math.ceil(S0.raidT / 60) + ' с';
-    const rl = Math.round(Shelter.radLvl() * 100);
-    shChip.appendChild(h('div', '', '<b>Убежище · год ' + Math.floor(Shelter.year()) + '</b><small>жителей ' + D.length + '/' + Shelter.beds() + ' · ' + (S0.won ? 'радиация ушла' : 'радиация ' + rl + '% · ' + st0) + '</small>'));
-    if (!S0.won) { const g = Shelter.goalNow(); shChip.appendChild(h('small', 'shgoal', 'Задача: ' + g.n + ' ' + g.have + '/' + g.need + ' · +' + g.rw + ' дет.')); }
-    const q = h('div', 'shres'); for (const k in SH_IC) { const s = h('span', S0.res[k] < 10 ? 'low' : ''); s.appendChild(img(Icons.ui(SH_IC[k]))); const b = h('i'); const f = h('em'); f.style.width = Math.round(Math.min(1, S0.res[k] / Shelter.cap(k)) * 100) + '%'; b.appendChild(f); s.appendChild(b); s.title = Shelter.RES[k] + ': ' + Math.floor(S0.res[k]); q.appendChild(s); }
-    shChip.appendChild(q);
-    document.documentElement.classList.toggle('sh-rad', !!(S0.rad && S0.rad.on));
-  }
-  setInterval(() => { if (typeof Shelter !== 'undefined' && Shelter.on) shToolsDraw(); shChipUpdate(); if (openedPanel === 'shelter' && typeof Shelter !== 'undefined' && Shelter.on) { const sc = panel.querySelector('.pbody'), y = sc ? sc.scrollTop : 0; openPanel('shelter', true); const sc2 = panel.querySelector('.pbody'); if (sc2) sc2.scrollTop = y; } }, 1000);
+  function shChipUpdate() { if (typeof Shelter !== 'undefined' && Shelter.on) document.documentElement.classList.toggle('sh-rad', !!(Shelter.st.rad && Shelter.st.rad.on)); }
   const shv = { sel: null, slot: null };
   function pShelter(body) {
     if (typeof Shelter === 'undefined' || !Shelter.on) { body.appendChild(h('div', 'hint', 'Убежище не идёт. Начать его можно в главном меню.')); return; }
@@ -1266,6 +1273,7 @@
     const D = Shelter.dwellers(), R = Shelter.robots();
     { const yr = Shelter.year(), r0 = h('div', 'erabar'); r0.appendChild(h('span', '', S0.won ? 'Радиация ушла: люди наверху' : 'Год ' + Math.floor(yr) + ' из ' + Shelter.WIN + ' · радиация ' + Math.round(Shelter.radLvl() * 100) + '%')); const q = h('i'), f = h('em'); f.style.width = Math.min(100, yr / Shelter.WIN * 100).toFixed(1) + '%'; q.appendChild(f); r0.appendChild(q); body.appendChild(r0); }
     body.appendChild(h('div', 'hint', 'Жителей ' + D.length + ' (кроватей ' + Shelter.beds() + ') · роботов ' + R.length + ' · ' + (S0.raid ? '<b>идёт налёт</b>' : 'налёт через ' + Math.ceil(S0.raidT / 60) + ' с') + (S0.rad ? (S0.rad.on ? ' · <b>выброс</b>' : ' · скоро выброс') : '') + (S0.lid.broken ? ' · <b>люк сорван</b>' : '')));
+    if (!S0.won) { const g = Shelter.goalNow(); body.appendChild(h('div', 'hint shgoal', 'Задача: ' + g.n + ' ' + g.have + '/' + g.need + ' · награда +' + g.rw + ' дет.')); }
     /* разрез: этажи и комнаты */
     body.appendChild(h('div', 'lbl', 'Комнаты'));
     const map = h('div', 'shmap');
@@ -1303,7 +1311,7 @@
     /* жители: пост и пульт */
     body.appendChild(h('div', 'lbl', 'Жители'));
     const posts = () => ['build'].concat(Shelter.st.rooms.filter((q) => Shelter.done(q) && Shelter.slots(q)).map((q) => q.id));
-    const pname = (p) => p === 'build' ? 'Ремонт и уборка' : p == null ? 'Без дела' : (TY[(Shelter.byId(p) || {}).type] || { n: '?' }).n + ' (эт. ' + ((Shelter.byId(p) || { f: 0 }).f + 1) + ')';
+    const pname = (p) => p === 'scout' ? 'Разведка на пустоши' : p === 'build' ? 'Ремонт и уборка' : p == null ? 'Без дела' : (TY[(Shelter.byId(p) || {}).type] || { n: '?' }).n + ' (эт. ' + ((Shelter.byId(p) || { f: 0 }).f + 1) + ')';
     for (const e of D.concat(R)) {
       const row = h('div', 'shppl'); row.appendChild(face(e, 'rf'));
       const t = h('div', e.npc ? '' : 'pick' + (shv.who === e.id ? ' on' : '')); t.appendChild(h('b', '', e.name || 'Робот')); t.appendChild(h('small', '', (e.txt || '') + ' · здоровье ' + Math.max(0, Math.round(e.hp)) + (e.npc ? '' : ' · ' + Math.floor(e.age || 0) + ' л.'))); row.appendChild(t);
@@ -1332,7 +1340,8 @@
         for (const [k, nm, ic] of [['gw', 'Оружие', 'bomb'], ['ga', 'Броня', 'lock']]) { const lv = (e[k] | 0) + 1, L = Shelter.GEAR[k[1]], b = btn(lv > 3 ? nm + ': лучшее' : nm + ': ' + L[lv].toLowerCase() + ' — ' + Shelter.GEAR_COST[lv] + ' дет.', false, '', ic); b.disabled = lv > 3 || !shop || S0.res.parts < (Shelter.GEAR_COST[lv] || 0); b.onclick = () => { if (Shelter.craft(e, k)) ok(); }; r.appendChild(b); }
         body.appendChild(r); if (!shop) body.appendChild(h('div', 'hint', 'Оружие и броню делают в мастерской.'));
         const r2 = h('div', 'row'), m = btn('Аптечка (' + S0.items.med + ')', false, '', 'star'); m.disabled = !S0.items.med || e.hp >= 100; m.onclick = () => { if (Shelter.useMed(e)) ok(); };
-        const o = btn('В вылазку — 8 еды и 8 воды', false, '', 'globe'); o.disabled = e.hp < 50 || !!e.out || S0.won || S0.res.food < 8 || S0.res.water < 8; o.title = 'Уйдёт за край пустоши на 2–5 лет и принесёт что найдёт. Может не вернуться: оружие, броня и починенная вышка помогают.';
+        const sc = btn(e.post === 'scout' ? 'Вернуть с пустоши' : 'На пустошь — разведка', e.post === 'scout', 'gold', 'globe'); sc.title = 'Днём ходит по пустоши у убежища: железо, тайники, находки, спасает выживших. Опасно: мутанты, дикие роботы, аномалии, радиация'; sc.onclick = () => { Shelter.setPost(e, e.post === 'scout' ? null : 'scout'); if (e.post !== 'scout') Shelter.autoAssign(); ok(); }; r2.appendChild(sc);
+        const o = btn('В дальнюю вылазку — 8 еды и 8 воды', false, '', 'globe'); o.disabled = e.hp < 50 || !!e.out || S0.won || S0.res.food < 8 || S0.res.water < 8; o.title = 'Уйдёт за край пустоши на 2–5 лет и принесёт что найдёт. Может не вернуться: оружие, броня и починенная вышка помогают.';
         o.onclick = () => { if (Shelter.sendOut(e)) { shv.who = null; ok(); } }; r2.append(m, o); body.appendChild(r2);
       }
     }
@@ -1373,7 +1382,7 @@
   const SHK = { ArrowLeft: 'l', a: 'l', 'ф': 'l', ArrowRight: 'r', d: 'r', 'в': 'r', ArrowUp: 'u', w: 'u', 'ц': 'u', ' ': 'u', ArrowDown: 'd', s: 'd', 'ы': 'd', e: 'a', f: 'a', 'у': 'a', 'а': 'a' };
   const shKey = (v) => (ev) => { if (typeof Shelter === 'undefined' || !Shelter.on || Shelter.st.ctl == null || (ev.target && ev.target.tagName === 'INPUT')) return; const k = SHK[ev.key.length === 1 ? ev.key.toLowerCase() : ev.key]; if (!k) return; Shelter.inp[k] = v; ev.preventDefault(); ev.stopImmediatePropagation(); };
   window.addEventListener('keydown', shKey(1), true); window.addEventListener('keyup', shKey(0), true);
-  if (typeof Shelter !== 'undefined') setInterval(() => { if (Shelter.on && Shelter.st.ctl != null) { const e = Life.byId(Shelter.st.ctl); if (!e || e.dying) { toast(e ? e.name + ' погиб' + (e.fem ? 'ла' : '') : 'Связь потеряна'); shTake(null); } } }, 500);
+  if (typeof Shelter !== 'undefined') setInterval(() => { if (Shelter.on) { if (Shelter.st._noPow) { Shelter.st._noPow = 0; if (!shTb.np) { shTb.np = 1; toast('Нет энергии — бур стоит. Энергию даёт генератор и нефть из породы'); } } else if (!shTb.paint) shTb.np = 0; if (shTb.tool) shHintNow(); } if (Shelter.on && Shelter.st.ctl != null) { const e = Life.byId(Shelter.st.ctl); if (!e || e.dying) { toast(e ? e.name + ' погиб' + (e.fem ? 'ла' : '') : 'Связь потеряна'); shTake(null); } } }, 500);
   function setReal(v) { G.real = !!v; Sim.realism = G.real; saveSet(); updateHud(); toast(G.real ? 'Реализм: ничего из пустоты, голод и холод опасны' : 'Аркада: ресурсы с запасом, без голода и холода'); }
   function pSettings(body) {
     const mk = (title, opts, cur, set) => { const r = h('div', 'row'); r.appendChild(h('div', 'lbl', title)); opts.forEach((o) => { const b = btn(o[1], cur() === o[0], '', o[2]); b.onclick = () => { set(o[0]); Snd.sfx('tap'); openPanel('settings', true); }; r.appendChild(b); }); body.appendChild(r); };
@@ -1593,7 +1602,7 @@
     a.onclick = () => { hideModal(); yes(); }; b.onclick = hideModal; r.append(a, b); w.appendChild(r); showModal(w);
   }
   /* уведомления — сразу под панелями эпохи и «Мир» слева: их высота меняется (текст переносится), поэтому по факту, а не числом в CSS */
-  function toastTop() { const tb = $('#toast'); let y = 0; for (const el of [$('.erachip'), shChip, worldChip]) if (el && el.offsetParent !== null) y = Math.max(y, el.offsetTop + el.offsetHeight); tb.style.top = y ? (y + 8) + 'px' : ''; }
+  function toastTop() { const tb = $('#toast'); let y = 0; for (const el of [$('.erachip'), worldChip]) if (el && el.offsetParent !== null) y = Math.max(y, el.offsetTop + el.offsetHeight); tb.style.top = y ? (y + 8) + 'px' : ''; }
   function toast(msg, good, at) { toastTop(); const t = h('div', 'toast pb' + (good ? ' good' : ''), msg); $('#toast').appendChild(t);
     if (at) { const b = h('button', 'tshow', 'Показать'); b.onclick = (ev) => { ev.stopPropagation(); showAt(at); t.remove(); }; t.appendChild(b); }   /* событие: камера к месту */
     setTimeout(() => t.remove(), at ? 5500 : 2900); while ($('#toast').children.length > 3) $('#toast').firstChild.remove(); }
@@ -1783,7 +1792,7 @@
     if (title.classList.contains('hide') === false) return;
     if (e.pointerType === 'touch') { tp.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (tp.size === 2) { ptr.down = false; panning = null; if (lp) { clearTimeout(lpT); lp = null; } fxc.clearRect(0, 0, W, H); if (followId != null) setFollow(null); pinch = pinchState(); try { field.setPointerCapture(e.pointerId); } catch (er) { }; e.preventDefault(); return; } }
     if (typeof Shelter !== 'undefined' && Shelter.on) shPopClose();
-    if (shTb.tool && e.button !== 2 && typeof Shelter !== 'undefined' && Shelter.on) { const [x, y] = cellOf(e); shMatOpen(false); if (shTb.tool === 'gun') { shGun(x, y); e.preventDefault(); return; } shTb.paint = { x, y, id: e.pointerId }; shTb.poor = 0; shMark(x, y); try { field.setPointerCapture(e.pointerId); } catch (er) { }; shRing(e); e.preventDefault(); return; }   /* кисть убежища */
+    if (shTb.tool && e.button !== 2 && typeof Shelter !== 'undefined' && Shelter.on) { const [x, y] = cellOf(e); shMatOpen(false); if (G.paused && shTb.tool === 'dig') toast('Пауза: бур стоит, пока мир на паузе'); shTb.paint = { x, y, id: e.pointerId }; shTb.poor = 0; if (shTb.tool === 'dig') Shelter.drill(x, y, drR()); else shMark(x, y); try { field.setPointerCapture(e.pointerId); } catch (er) { }; shRing(e); e.preventDefault(); return; }   /* кисть убежища */
     /* «Рука»: только сдвиг и приближение; короткое нажатие на человечка — его карточка, ничего не ставится */
     if (G.panMode && e.button !== 2) { if (followId != null) setFollow(null); panning = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, who: personAt(e, true) }; try { field.setPointerCapture(e.pointerId); } catch (er) { }; e.preventDefault(); return; }
     /* инструмент «Люди» и нажали прямо на человечка: короткое нажатие ставит нового, долгое (полсекунды) открывает карточку */
@@ -1799,7 +1808,7 @@
   });
   field.addEventListener('pointermove', (e) => {
     if (tp.has(e.pointerId)) { tp.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch && tp.size >= 2) { const n = pinchState(); view.x += n.cx - pinch.cx; view.y += n.cy - pinch.cy; zoomAt(n.cx, n.cy, n.d / pinch.d, true); applyView(); pinch = n; return; } if (tp.size >= 2) return; }   /* два пальца: только щипок */
-    if (shTb.paint && shTb.paint.id === e.pointerId) { const [x, y] = cellOf(e), p = shTb.paint; strokeLine(p.x, p.y, x, y, shMark); p.x = x; p.y = y; shRing(e); return; }
+    if (shTb.paint && shTb.paint.id === e.pointerId) { const [x, y] = cellOf(e), p = shTb.paint; if (shTb.tool === 'dig') Shelter.drill(x, y, drR()); else strokeLine(p.x, p.y, x, y, shMark); p.x = x; p.y = y; shRing(e); return; }
     if (panning) { if (panning.id != null && panning.id !== e.pointerId) return; view.x += e.clientX - panning.x; view.y += e.clientY - panning.y; panning.x = e.clientX; panning.y = e.clientY; applyView(); return; }
     const [x, y] = cellOf(e); ptr.inside = true; ptr.lx = ptr.x; ptr.ly = ptr.y; ptr.x = x; ptr.y = y;
     if (e.pointerType === 'mouse' || ptr.down) showRing(e);
@@ -1811,7 +1820,7 @@
   });
   const endStroke = (e) => {
     const wasPinch = !!pinch && tp.has(e.pointerId); tp.delete(e.pointerId); if (tp.size < 2) pinch = null;
-    if (shTb.paint) { shTb.paint = null; shToolsDraw(); if (e.pointerType !== 'mouse') ring.style.display = 'none'; return; }
+    if (shTb.paint) { if (typeof Shelter !== 'undefined') Shelter.drillOff(); shTb.paint = null; shToolsDraw(); if (e.pointerType !== 'mouse') ring.style.display = 'none'; return; }
     if (wasPinch) { if (tp.size === 1) { const [id, p] = [...tp.entries()][0]; panning = { x: p.x, y: p.y, id }; } return; }   /* конец щипка: ничего не рисуем и не открываем */
     if (panning && e.button !== undefined) { const p = panning; panning = null; const tap = p.sx != null && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 8; if (tap && typeof Shelter !== 'undefined' && Shelter.on && shTap(e, p.who)) { Snd.sfx('pop'); return; } if (p.who && tap) { Snd.sfx('pop'); openPerson(p.who); } if (G.panMode) return; }
     /* короткое нажатие на человечка инструментом «Люди» — просто ставим нового */

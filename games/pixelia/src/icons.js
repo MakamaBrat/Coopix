@@ -47,6 +47,7 @@ const Icons = (function () {
     drop: ['......b', '.....bbb', '.....bbb', '....bbbbb', '...bbbbbbb', '..bcbbbbbbb', '.bcbbbbbbbbB', '.bcbbbbbbbbB', '.bbbbbbbbbbB', '.bbbbbbbbbBB', '..bbbbbbbBB', '...bBBBBBB'],
     sound: ['', '', '.....nN...w', '....nnN....w', 'WnnnnnN..w..w', 'WnnnnnN...w.w', 'WnnnnnN...w.w', 'WnnnnnN..w..w', '....nnN....w', '.....nN...w'],
     mute: ['', '', '.....nN', '....nnN', 'WnnnnnN.r...r', 'WnnnnnN..r.r', 'WnnnnnN...r', 'WnnnnnN..r.r', '....nnN.r...r', '.....nN'],
+    drill: ['', '', '.NN', 'NggN', 'NgGgNnnnn', 'NGgGNWnnnnW', 'NgGgNnWnnnnWn', 'NGgGNnnWnnnnWnn.', 'NgGgNnnnWnnnnWnnww', 'NGgGNnnWnnnnWnn.', 'NgGgNnWnnnnWn', 'NGgGNWnnnnW', 'NgGgNnnnn', 'NggN', '.NN'],
     flak: ['............nW', '...........nW', '..........nW', '.........nW', '........nW', '.......nW', '....NNnW', '...NnnnnN', '..NnnnnnnN', '..NnnrnnnN', '.dddddddddd', '.dDdDdDdDdD', 'dddddddddddd', 'DDDDDDDDDDDD'],
     sun: ['......g', '..g...g...g', '...g.....g', '.....yyy', '....yyggg', 'gg.yyggggG.gg', '...ygggggG', '....ggggG', '.....GGG', '...g.....g', '..g...g...g', '......g']
   };

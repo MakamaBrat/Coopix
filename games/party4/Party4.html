@@ -1637,8 +1637,6 @@ html.lite .plank .gi,html.lite .rank svg,html.lite .hero,html.lite .laurel,html.
 html.lite .hlogo{animation:logoIn 1s cubic-bezier(.2,.9,.3,1.1) both!important}
 html.lite #scene #stars{opacity:.8}
 html.lite .cc-ic{translate:none!important}
-html.lite .cc-in{will-change:transform}
-html.lite .cc-nm{will-change:scale}
 html.lite *,html.lite *::before,html.lite *::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 html.lite #scene,html.lite #scene .base,html.lite #scene .tint{transition:none!important}
 html.lite .btn::after{animation:none!important}
@@ -1663,6 +1661,36 @@ html.lite .mghost{animation:w4fadeout .3s ease forwards!important}
 @property --a3{syntax:'<color>';inherits:true;initial-value:rgb(40 200 255)}
 @property --a4{syntax:'<color>';inherits:true;initial-value:rgb(90 60 220)}
 #scene #aur{inset:0;pointer-events:none;overflow:hidden}
+/*CAR2: карточки выбора игры — фон игры, значки «игроков/жанр», крупная иконка, кнопка «Играть»; ровные, без поворота */
+.car{--cw:clamp(168px,min(calc((var(--vh)*100 - 440px)/1.5),66vw),290px)!important;height:calc(var(--cw)*1.5 + var(--cpad)*2)!important}
+@media (max-height:720px){.car{--cw:clamp(150px,min(calc((var(--vh)*100 - 410px)/1.5),62vw),290px)!important}}
+.cc{height:calc(var(--cw)*1.5)!important}
+.cc-t{transform-origin:50% 56%}
+.cc-t::before,.cc-bg::after,.cc .cc-sil{display:none!important}
+.cc-bg{border-radius:28px!important;border:1.5px solid rgba(var(--ac),.6)!important;
+  background:linear-gradient(180deg,rgba(var(--ac),.30),rgba(8,4,24,.08) 34%,rgba(8,4,24,.55) 62%,rgba(8,4,24,.92)),var(--bgi) 50% 40%/cover,#140a2e!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.38),inset 0 0 0 1px rgba(255,255,255,.06),0 22px 42px -16px rgba(0,0,0,.9)!important}
+.cc-in{transform:none!important;padding:7% 7% 7.5%!important}
+.cc-top{display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%}
+.cc-chip{display:inline-flex;align-items:center;gap:4px;max-width:58%;padding:.42em .75em;border-radius:99px;background:rgba(8,4,24,.5);border:1px solid rgba(255,255,255,.16);
+  font:700 calc(var(--cw)*.047)/1 var(--tf);color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc-chip svg{flex:none;width:1.2em;height:1.2em;color:rgb(var(--ac))}
+.cc-ic{width:60%!important;margin-top:4%;translate:none!important;scale:none!important;filter:drop-shadow(0 14px 18px rgba(0,0,0,.45))!important}
+.cc-nm{scale:none!important;margin-top:auto!important;font-size:calc(var(--cw)*.112)!important;text-shadow:0 2px 14px rgba(0,0,0,.6)!important}
+.cc-sub{opacity:1!important;min-height:0!important;margin-top:4px!important;color:rgba(255,255,255,.8)!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cc-go{width:100%!important;aspect-ratio:auto!important;height:calc(var(--cw)*.165)!important;margin-top:11px!important;border-radius:99px!important;border:0!important;
+  display:flex!important;align-items:center;justify-content:center;gap:.45em;opacity:1!important;
+  font:800 calc(var(--cw)*.064)/1 var(--tf);color:#14072e!important;letter-spacing:.01em;
+  background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0) 58%),rgb(var(--ac))!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 10px 22px -8px rgba(var(--ac),.9)!important}
+.cc-go svg{width:1.05em!important;height:1.05em!important;margin:0!important;filter:none!important}
+.cdots{margin-top:2px!important}
+/* боковые карточки — только картинка, притушены; текст и кнопка проявляются у карточки в центре (смена раз на карточку, не на кадр) */
+.cc-top,.cc-txt{will-change:opacity}
+.cc-txt{margin-top:auto;width:100%;display:flex;flex-direction:column;align-items:center}
+.cc-txt .cc-nm{margin-top:0!important}
+.cdots button.on{background:rgb(var(--hc,255,255,255))!important;box-shadow:0 0 10px rgba(var(--hc,255,255,255),.7)!important}
+.car-amb{background:radial-gradient(closest-side,rgba(var(--hc,183,123,255),.36),rgba(var(--hc,183,123,255),.1) 58%,transparent)!important}
 #aur i{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;will-change:transform;
   background:radial-gradient(circle,color-mix(in srgb,var(--c) 34%,transparent),color-mix(in srgb,var(--c) 13%,transparent) 45%,transparent 70%);
   transition:--a1 1.2s ease,--a2 1.2s ease,--a3 1.2s ease,--a4 1.2s ease;animation:au1 26s ease-in-out infinite alternate}
@@ -2199,7 +2227,7 @@ VIEWS.home = () => {
   return `<div class="homev">
     <header class="hdr hm-hdr"><button class="hm-crew" data-a="players" aria-label="Компания">${crew}</button><div class="brand"><img class="lg-spark" src="${sp('logo_spark')}" alt=""><b>BOARDS</b><i>GAMES</i></div><button class="rb ico" data-a="menu" aria-label="Настройки">${IC.gear}</button></header>
     <div class="hm-head"><h1>Во что играем сегодня?</h1>${on.length ? '<p>Выбери игру или начни быстро</p>' : `<button class="hm-add" data-a="players">${IC.plus}<span>Добавь друзей — имя и фото — и поехали!</span></button>`}</div>
-    <div class="car-wrap"><i class="car-amb"></i><div class="car" id="car">${HOME_ORDER.map((g, i) => `<div class="cc" style="--ac:${GACC[g]};--sil:url('${sp(SIL[g])}')" data-a="cpick" data-i="${i}" data-g="${g}"><div class="cc-t"><div class="cc-bg"><i class="cc-sil"></i><div class="cc-in">${g3(g, 'cc-ic')}<b class="cc-nm">${gname(g)}</b><small class="cc-sub">${GINFO[g].sub}</small><button class="cc-go" data-a="begin" data-g="${g}" aria-label="Играть">${IC.play}</button></div></div></div></div>`).join('')}</div>
+    <div class="car-wrap"><i class="car-amb"></i><div class="car" id="car">${HOME_ORDER.map((g, i) => `<div class="cc" style="--ac:${GACC[g]};--bgi:url('${sp('bg_' + g)}')" data-a="cpick" data-i="${i}" data-g="${g}"><div class="cc-t"><div class="cc-bg"><div class="cc-in"><div class="cc-top"><span class="cc-chip">${IC.users}${GAMES.find(x => x.id === g).min}–${GINFO[g].max}</span><span class="cc-chip">${GINFO[g].tag}</span></div>${g3(g, 'cc-ic')}<div class="cc-txt"><b class="cc-nm">${gname(g)}</b><small class="cc-sub">${GINFO[g].sub}</small><button class="cc-go" data-a="begin" data-g="${g}"><span>Играть</span>${IC.play}</button></div></div></div></div></div>`).join('')}</div>
     <div class="cdots">${HOME_ORDER.map((g, i) => `<button data-a="cdot" data-i="${i}" aria-label="${gname(g)}"></button>`).join('')}</div></div>
     <div class="hm-acts"><button class="btn big hm-quick" data-a="quick">Быстрая игра ${IC.play}</button><button class="btn ghost wide hm-all" data-a="allg">Все игры ${IC.grid}</button></div>
   </div>`;
@@ -2210,27 +2238,34 @@ VIEWS.home = () => {
    в одном кадре — поворот больше не отстаёт от прокрутки. --d — на сколько карточек она от центра, --ad — то же по модулю. */
 const CAR = { pos: 0, vel: 0, to: 0, raf: 0, t: 0, w: 0, drag: null, moved: false, n: -1, wt: 0, wl: 0 };
 const carEl = () => document.getElementById('car');
-const carStep = () => CAR.w * .56; /* на столько пикселей сдвинута соседняя карточка */
+const carStep = () => CAR.w * .96; /* на столько пикселей сдвинута соседняя карточка */
 function carMeasure() { const c = carEl(), k = c && c.querySelector('.cc'); CAR.w = k ? k.offsetWidth : 0; return CAR.w; }
-const carX = d => { const a = Math.abs(d); return Math.sign(d) * (Math.min(a, 1) * .56 + Math.max(0, a - 1) * .3); };
 function carPaint() {
   const c = carEl(); if (!c || !CAR.w) return;
-  const cards = c.children, w = CAR.w;
+  const cards = c.children, w = CAR.w, zr = Math.round(CAR.pos), zs = CAR.zr !== zr; CAR.zr = zr;
   for (let i = 0; i < cards.length; i++) {
-    const el = cards[i], t = el.firstElementChild, d = i - CAR.pos, a = Math.min(Math.abs(d), 2.6), dc = Math.max(-2, Math.min(2, d));
-    el.style.setProperty('--d', dc.toFixed(3)); el.style.setProperty('--ad', Math.abs(dc).toFixed(3)); el.style.zIndex = 50 - Math.round(a * 10);
-    t.style.transform = `perspective(900px) translate3d(${(carX(d) * w).toFixed(1)}px,0,0) rotateY(${(Math.max(-1.5, Math.min(1.5, d)) * 24).toFixed(2)}deg) scale(${(1 - Math.min(a, 2) * .14).toFixed(4)})`;
-    t.style.opacity = Math.max(0, Math.min(1, (2.3 - a) / .7)).toFixed(3); t.style.visibility = a >= 2.3 ? 'hidden' : '';
+    const t = cards[i].firstElementChild, d = i - CAR.pos, a = Math.abs(d);
+    if (zs) cards[i].style.zIndex = 50 - Math.abs(i - zr) * 10;
+    if (a >= 2.2) { if (t.style.visibility !== 'hidden') t.style.visibility = 'hidden'; continue; }
+    if (t.style.visibility) t.style.visibility = '';
+    /* карточки идут с зазором и не перекрываются ни в одной точке свайпа — никто ни через кого не «перепрыгивает»;
+       затемнение, надписи и значки меняются плавно вместе с пальцем, без щелчка в середине */
+    const x = Math.sign(d) * (Math.min(a, 1) * .96 + Math.max(0, a - 1) * .5) * w, sc = 1 - Math.min(a, 1.6) * .14,
+          o = a <= 1 ? 1 - a * .42 : .58 * (2.2 - a) / 1.2, tx = Math.max(0, 1 - a * 1.8).toFixed(3);
+    t.style.transform = `translate3d(${x.toFixed(1)}px,0,0) scale(${sc.toFixed(4)})`; t.style.opacity = o.toFixed(3);
+    const L = t._tx || (t._tx = t.querySelectorAll('.cc-top,.cc-txt'));
+    for (const e of L) if (e.style.opacity !== tx) e.style.opacity = tx;
   }
 }
+/* при перетаскивании пальцем событий бывает больше, чем кадров: рисуем не чаще раза за кадр */
+const carReq = () => { if (!CAR.pr) CAR.pr = requestAnimationFrame(() => { CAR.pr = 0; carPaint(); carHud(); }); };
 function carHud() {
   const c = carEl(); if (!c) return;
-  const cards = c.children, N = cards.length, f = Math.max(0, Math.min(N - 1, CAR.pos)), n = Math.round(f);
-  /* подсветка под каруселью перетекает в цвет игры, которая сейчас в центре */
-  const i0 = Math.floor(f), i1 = Math.min(N - 1, i0 + 1), t = f - i0, amb = c.parentNode.querySelector('.car-amb');
-  if (amb && LITE) { if (n !== CAR.n) amb.style.setProperty('--hc', GACC[HOME_ORDER[n]]); }
-  else if (amb) { const a = GACC[HOME_ORDER[i0]].split(',').map(Number), b = GACC[HOME_ORDER[i1]].split(',').map(Number); amb.style.setProperty('--hc', a.map((v, k) => Math.round(v + (b[k] - v) * t)).join(',')); }
-  if (n !== CAR.n) { CAR.n = n; for (let i = 0; i < N; i++) cards[i].classList.toggle('on', i === n); c.parentNode.querySelectorAll('.cdots button').forEach((b, i) => b.classList.toggle('on', i === n)); }
+  const cards = c.children, N = cards.length, n = Math.round(Math.max(0, Math.min(N - 1, CAR.pos)));
+  if (n === CAR.n) return; CAR.n = n;
+  for (let i = 0; i < N; i++) cards[i].classList.toggle('on', i === n);
+  c.parentNode.querySelectorAll('.cdots button').forEach((b, i) => b.classList.toggle('on', i === n));
+  c.parentNode.style.setProperty('--hc', GACC[HOME_ORDER[n]]); /* подсветка и точка — в цвет игры в центре, один раз при смене */
 }
 function carTo(i, now) {
   const c = carEl(); if (!c) return;
@@ -2269,7 +2304,7 @@ function carBind(c) {
     let p = D.p0 - (e.clientX - D.x0) / carStep();
     if (p < 0) p = -rub(-p); else if (p > N - 1) p = N - 1 + rub(p - N + 1);
     CAR.pos = p; D.pts.push([e.timeStamp, e.clientX]); if (D.pts.length > 8) D.pts.shift();
-    carPaint(); carHud();
+    carReq();
   });
   const up = e => {
     const D = CAR.drag; if (!D || e.pointerId !== D.id) return;
@@ -2290,7 +2325,7 @@ function carBind(c) {
     e.preventDefault();
     if (hx && e.deltaMode === 0) { /* тачпад: карусель едет за пальцами, после паузы — пружина */
       if (CAR.raf) { cancelAnimationFrame(CAR.raf); CAR.raf = 0; }
-      CAR.pos = Math.max(-.35, Math.min(N - .65, CAR.pos + d / carStep())); CAR.vel = 0; carPaint(); carHud();
+      CAR.pos = Math.max(-.35, Math.min(N - .65, CAR.pos + d / carStep())); CAR.vel = 0; carReq();
       clearTimeout(CAR.wt); CAR.wt = setTimeout(() => carTo(Math.round(CAR.pos)), 120);
     } else { const t = performance.now(); if (t - CAR.wl < 280) return; CAR.wl = t; carTo(CAR_I + Math.sign(d)); }
   }, { passive: false });
@@ -2302,10 +2337,10 @@ AFTER.home = () => {
   const c = carEl(); if (!c) return;
   if (CAR_I < 0) CAR_I = Math.max(0, HOME_ORDER.indexOf(cv('homeG', 'bottle')));
   if (CAR.raf) { cancelAnimationFrame(CAR.raf); CAR.raf = 0; }
-  CAR.drag = null; CAR.n = -1; CAR.pos = CAR.to = CAR_I; CAR.vel = 0;
+  CAR.drag = null; CAR.n = -1; CAR.zr = null; CAR.pos = CAR.to = CAR_I; CAR.vel = 0;
   carMeasure(); carBind(c); carPaint(); carHud();
 };
-addEventListener('resize', () => { if (route === 'home' && carEl()) { carMeasure(); carPaint(); fitNm(); } });
+addEventListener('resize', () => { if (route === 'home' && carEl()) { carMeasure(); CAR.zr = null; carPaint(); fitNm(); } });
 document.addEventListener('keydown', e => {
   if (route !== 'home' || !carEl() || $('#modal').classList.contains('show')) return;
   if (e.key === 'ArrowRight') carTo(CAR_I + 1); else if (e.key === 'ArrowLeft') carTo(CAR_I - 1);

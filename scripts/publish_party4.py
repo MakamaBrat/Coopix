@@ -79,7 +79,7 @@ if __name__ == "__main__":
     row = {
         "id": "party4", "title": "Boards Games", "tags": ["Party", "Board"],
         "description": "Вечеринка на одном телефоне: Шпион, Мафия, Бутылочка, Бомбочка, Элиас и Крокодил.\nДобавь друзей, выбирай игру и передавай телефон по кругу: роли, таймер, голосование и общий счёт очков.",
-        "changes": "Новые картинки: фоны каждой игры, роли мафии, локации шпиона, иконки в правилах. Игра стала плавнее на телефонах: подсветка фона и цвета интерфейса больше не нагружают телефон", "version": "1.4", "author_name": "Coopix",
+        "changes": "Карусель выбора игр листается плавно: карточки не наезжают друг на друга, надписи и кнопка проявляются вместе с движением пальца", "version": "1.6", "author_name": "Coopix",
         "item": "floppy", "cover": "img:" + hashlib.sha256(cover.encode()).hexdigest()[:12], "cover_img": cover,
         "shot_img": jpg("shot.jpg"), "access": "public", "sort": 7,
         "play_kind": "auto", "play_html": tv, "file_html": html, "dl_off": True, "price": 0,
