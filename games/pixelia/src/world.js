@@ -34,7 +34,7 @@ const World = (function () {
   fresh();
   const landOf = (id) => st.lands.find((l) => l.id === id) || null;
   const defOf = (l) => LANDS.find((L) => L.k === l.k) || LANDS[0];
-  const alive = (e) => e && !e.dying && !e.z && !e.dead;
+  const alive = (e) => e && !e.dying && !e.z && !e.dead && !e.npc;
   const g = (e, m, f) => (e && e.fem ? f : m);
   const has = (e, t) => !!(e && e.tr && e.tr.indexOf(t) >= 0);
   const soc = (exp) => (typeof Town !== 'undefined' ? Town.byId(exp.soc) : null);

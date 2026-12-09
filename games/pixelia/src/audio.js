@@ -94,7 +94,7 @@ const Snd = (function () {
   }
   function mPlay(key) {
     const go = (buf) => {
-      if (mGroup === null || !key.startsWith(mGroup)) return;
+      if (mGroup === null || !key.replace(/^sh/, '').startsWith(mGroup)) return;   /* shday — бонусный дневной трек «Убежища» */
       const g = ctx.createGain(), t0 = ctx.currentTime + .05, XF = .06, segs = mSegs(key, buf.duration), list = [];
       g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(MVOL, t0 + 3); g.connect(master);
       let tEnd = t0, s = null;
@@ -115,10 +115,11 @@ const Snd = (function () {
   function music(group) {
     if (!ctx || !ready || typeof SFXA === 'undefined') return;
     if (!on) group = null;
+    if (group === 'night' && typeof Shelter !== 'undefined' && Shelter.on) group = 'day';   /* в «Убежище» ночных треков нет: под землёй всегда свои, дневные */
     if (group !== mGroup) { mGroup = group; mStop(4); mNext = performance.now() + (group === 'day' ? 3000 : 2000); }   /* рассвет: ночная гаснет, дневная входит чуть погодя */
     if (mLoading && performance.now() - mLoading > 10000) mLoading = false;
     if (!group || mSrc || mLoading || performance.now() < mNext) return;
-    const L = Object.keys(SFXA).filter((k) => k.startsWith(group) && /\d$/.test(k)); if (!L.length) return;
+    const L = Object.keys(SFXA).filter((k) => (k.startsWith(group) || (group === 'day' && k.startsWith('shday') && typeof Shelter !== 'undefined' && Shelter.on)) && /\d$/.test(k));   /* в «Убежище» днём к обычным трекам добавляется свой */ if (!L.length) return;
     const pick = L.length > 1 ? L.filter((k) => k !== mLast) : L;
     mPlay(pick[(Math.random() * pick.length) | 0]);
   }

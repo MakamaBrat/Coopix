@@ -14,6 +14,7 @@ const Arms = (function () {
     CLUSTER: { name: 'Осколочная', hint: 'Взрывается и разбрасывает горсть мелких бомбочек.', aim: 'arc' },
     GASGREN: { name: 'Газовая граната', hint: 'Выпускает ядовитый газ: люди в нём кашляют и слабеют. Газ горит!', aim: 'arc' },
     SMOKE: { name: 'Дымовуха', hint: 'Выпускает облако дыма.', aim: 'arc' },
+    ABOMB: { name: 'Авиабомба', hint: 'Падает с неба носом вниз и рвётся от удара: тяжёлый фугас, колет камень и рвёт металл.' },
     FLASH: { name: 'Светошумовая', hint: 'Вспышка и грохот: все рядом ослеплены и оглушены, но целы.', aim: 'arc' }
   };
   const list = [], booms = [], sparks = [], puffs = [], frags = []; let S = null, flash = 0;   /* puffs — дым и огоньки следа; frags — осколки гранат */
@@ -27,6 +28,7 @@ const Arms = (function () {
     switch (kind) {
       case 'BOMB': add({ k: kind, x, y, vx: vx || 0, vy: vy || 0, fuse: 180 }); break;
       case 'MINE': add({ k: kind, x, y, arm: 60 }); break;
+      case 'ABOMB': add({ k: kind, x, y: Math.min(y, 2), vx: vx || (Math.random() - .5) * .3, vy: .4, tx: x }); if (S.sfx) S.sfx('whoosh', .4); break;
       case 'DRONE': add({ k: kind, x, y: Math.min(y, S.H * .45), fly: 300 + ((Math.random() * 360) | 0), ph: Math.random() * 6.28, hx: x }); break;
       case 'ROCKET': {
         let arm = 22, a;
@@ -41,7 +43,8 @@ const Arms = (function () {
     }
     if (S.sfx) S.sfx('tap', .4);
   }
-  function boom(o, R, power) { Sim.blast(Math.round(o.x), Math.round(o.y), R, power); o.dead = true; }
+  /* br — бризантность (дробит крепкое), fire — сколько огня: у каждого заряда свой характер (sim.js: blast) */
+  function boom(o, R, power, br, fire) { Sim.blast(Math.round(o.x), Math.round(o.y), R, power, { br: br || 1, fire: fire == null ? 1 : fire }); o.dead = true; }
   /* картинка взрыва (поверх мира, слой людей): вспышка, огненный шар, ударная волна, искры и обломки, дым поднимается и тает */
   function fx(x, y, R, power) {
     if (booms.length > 24) booms.shift();
@@ -116,10 +119,10 @@ const Arms = (function () {
     for (const o of list) {
       if (o.dead) continue; o.t++;
       switch (o.k) {
-        case 'BOMB': move(o, .35); if (--o.fuse <= 0) boom(o, 7, 1.1); break;
+        case 'BOMB': move(o, .35); if (--o.fuse <= 0) boom(o, 7, 1.1, 1, 1); break;   /* фугас: ровная воронка */
         case 'MINE':
           if (!o.landed) { move(o, .1); if (o.vy === 0 && solidAt(o.x, o.y + 1)) o.landed = true; }
-          if (o.arm > 0) o.arm--; else if (near(o, 2.8, 7).length || o.trip) { o.fuse = o.fuse == null ? 8 : o.fuse - 1; if (o.fuse <= 0) boom(o, 6, 1.05); }
+          if (o.arm > 0) o.arm--; else if (near(o, 2.8, 7).length || o.trip) { o.fuse = o.fuse == null ? 8 : o.fuse - 1; if (o.fuse <= 0) boom(o, 6, 1.05, 1.25, .7); }   /* мина: резкий удар, мало огня */
           break;
         case 'DRONE': {
           if (o.fly > 0) {   /* кружит: волна по высоте, плавный дрейф */
@@ -130,7 +133,7 @@ const Arms = (function () {
           } else {   /* пикирует с разгоном */
             o.v = Math.min(4.2, o.v * 1.07 + .03); const dx = o.tx - o.x, dy = o.ty - o.y, d = Math.hypot(dx, dy) || 1;
             o.vx = dx / d * o.v; o.vy = dy / d * o.v; o.x += o.vx; o.y += o.vy;
-            if (d < 1.5 || solidAt(o.x, o.y) || near(o, 2, 4).length) boom(o, 6, 1.1);
+            if (d < 1.5 || solidAt(o.x, o.y) || near(o, 2, 4).length) boom(o, 6, 1.1, 1.1, 1);
           }
           break;
         }
@@ -157,21 +160,27 @@ const Arms = (function () {
             if (o.t % 2 === 0) puffs.push({ x: bx, y: by, vx: (Math.random() - .5) * .15, vy: (Math.random() - .5) * .15, r: .9 + Math.random() * .6, l: 60 + ((Math.random() * 40) | 0), L: 100 });
             if (o.t % 9 === 0) { const i = Math.round(by) * S.W + Math.round(bx); if (i > 0 && i < S.A.type.length && S.A.type[i] === E.AIR) S.put(i, E.SMOKE); } }
           if (hit || --o.life <= 0) {
-            const x0 = Math.round(o.x), y0 = Math.round(o.y); boom(o, 8, 1.35);
+            const x0 = Math.round(o.x), y0 = Math.round(o.y); boom(o, 8, 1.35, 1.35, 1.3);   /* кумулятивная головка: пробивает камень и металл */
             /* зажигательная начинка: горючее вокруг загорается, разлетаются горящие брызги */
             for (let dy = -6; dy <= 6; dy++) for (let dx = -6; dx <= 6; dx++) { if (dx * dx + dy * dy > 36) continue; const xx = x0 + dx, yy = y0 + dy; if (xx < 1 || xx >= S.W - 1 || yy < 1 || yy >= S.H - 1) continue; const j = yy * S.W + xx; if (S.ignite && S.A.type[j] !== E.AIR && Math.random() < .5) S.ignite(j); }
             for (let q = 0; q < 14; q++) { const a = -Math.PI / 2 + (Math.random() - .5) * 3, xx = x0 + Math.round(Math.cos(a) * 2), yy = y0 - 1 + Math.round(Math.sin(a) * 2); if (xx < 1 || xx >= S.W - 1 || yy < 1 || yy >= S.H - 1) continue; const j = yy * S.W + xx; if (S.A.type[j] === E.AIR) { S.put(j, E.FIRE); if (S.launch) S.launch(j, Math.cos(a) * (1.5 + Math.random() * 2.5), -1.5 - Math.random() * 2.5); } }
           }
           break;
         }
-        case 'CLUSTER': move(o, .35); if (--o.fuse <= 0) { const x0 = o.x, y0 = o.y; boom(o, 5, 1); for (let q = 0; q < 8; q++) { const a = -Math.PI / 2 + (q / 7 - .5) * 2.6 + (Math.random() - .5) * .3, v = 1.3 + Math.random() * 1.1; add({ k: 'BOMBLET', x: x0, y: y0 - 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v - .5, safe: 10 }); } } break;
-        case 'BOMBLET': { const hit = move(o, .25); if (o.safe > 0) o.safe--; else if (hit || o.t > 160) boom(o, 4, .9); break; }
+        case 'CLUSTER': move(o, .35); if (--o.fuse <= 0) { const x0 = o.x, y0 = o.y; boom(o, 5, 1, .9, 1); for (let q = 0; q < 8; q++) { const a = -Math.PI / 2 + (q / 7 - .5) * 2.6 + (Math.random() - .5) * .3, v = 1.3 + Math.random() * 1.1; add({ k: 'BOMBLET', x: x0, y: y0 - 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v - .5, safe: 10 }); } } break;
+        case 'ABOMB': {   /* падает с ускорением, носом по ходу; рвётся от удара о твёрдое, сыпучее, воду или человека */
+          o.vy = Math.min(3.4, o.vy + G); o.vx *= .995; const n = Math.max(1, Math.ceil(Math.hypot(o.vx, o.vy) / .5)); let hit = false;
+          for (let q = 0; q < n && !hit; q++) { o.x += o.vx / n; o.y += o.vy / n; if (o.y < 1) continue; if (o.x < 1.5 || o.x > S.W - 2.5 || solidAt(o.x, o.y + 1) || liquidAt(o.x, o.y) || (o.t > 6 && near(o, 1.6, 6).length)) hit = true; }
+          if (hit) boom(o, 8, 1.3, 1.2, 1.1);
+          break;
+        }
+        case 'BOMBLET': { const hit = move(o, .25); if (o.safe > 0) o.safe--; else if (hit || o.t > 160) boom(o, 4, .9, .8, .9); break; }
         case 'GRENADE': {
           const hit = move(o, .4); if (hit && S.sfx && Math.hypot(o.vx, o.vy) > .4) S.sfx('tap', .2);   /* стук о землю */
           if (o.vy === 0) o.vx *= .94;   /* катится и останавливается */
           if ((o.t % 3) === 0 && sparks.length < 400) sparks.push({ x: o.x + Math.sin(o.spin) * .8, y: o.y - 1.6, vx: (Math.random() - .5) * .5, vy: -.3 - Math.random() * .4, l: 7 + ((Math.random() * 6) | 0), hot: true });   /* запал искрит */
           if ((o.t % 6) === 0) puffs.push({ x: o.x, y: o.y - 1.8, vx: (Math.random() - .5) * .1, vy: -.15, r: .6, l: 26, L: 26 });
-          if (--o.fuse <= 0) { const x0 = o.x, y0 = o.y; boom(o, 5.5, 1.1); shrapnel(x0, y0, 22); }
+          if (--o.fuse <= 0) { const x0 = o.x, y0 = o.y; boom(o, 5.5, 1.1, .75, .8); shrapnel(x0, y0, 22);   /* осколочная: бьёт людей, камень почти не колет */ }
           break;
         }
         case 'GASGREN': case 'SMOKE': {
@@ -227,6 +236,12 @@ const Arms = (function () {
           const tx = Math.round(o.tx * 2), ty = Math.round(o.ty * 2), cc = (T >> 3) & 1 ? '#ff3a3a' : '#ffffff';
           px(c, tx - 6, ty, 4, 1, cc); px(c, tx + 3, ty, 4, 1, cc); px(c, tx, ty - 6, 1, 4, cc); px(c, tx, ty + 3, 1, 4, cc);
           break;
+        }
+        case 'ABOMB': {   /* авиабомба: тёмный корпус, светлая полоса, стабилизатор сверху */
+          const a = Math.atan2(o.vy, o.vx); c.save(); c.translate(X, Y); c.rotate(a);
+          px(c, -9, -2, 4, 5, '#1a1218'); px(c, -10, -3, 2, 7, '#1a1218'); px(c, -9, -2, 2, 1, '#6a7080'); px(c, -9, 2, 2, 1, '#6a7080');
+          px(c, -6, -3, 11, 7, '#1a1218'); px(c, 5, -2, 2, 5, '#1a1218'); px(c, -5, -2, 10, 5, '#4a5240'); px(c, -5, -2, 10, 1, '#6e7860'); px(c, -1, -2, 2, 5, '#c8b44a'); px(c, 5, -1, 1, 3, '#3a4232');
+          c.restore(); break;
         }
         case 'BOMBLET': px(c, X - 2, Y - 2, 5, 5, '#1a1218'); px(c, X - 1, Y - 1, 3, 3, '#6a4a2a'); px(c, X, Y - 1, 1, 1, blink ? '#ffb040' : '#c8a060'); break;
         default: {   /* гранаты: тело и чека, цвет по виду */

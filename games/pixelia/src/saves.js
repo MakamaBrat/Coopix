@@ -41,7 +41,8 @@ const SaveKit = (function () {
       sim: S.pack(), ents: S.ents.filter((e) => e.id != null && !e.barbDead).map((e) => e.id), people, life: { nextId: L.nextId },
       camps: plain(S.camps, null, []), homes: plain(S.homes, null, []), graves: plain(S.graves, null, []),
       town: plain(Town.exportState(), foreignT, []), houses: plain(Houses.exportState(), null, []), works: plain(Works.exportState(), null, []),
-      era: plain(Era.exportState(), null, []), flight: plain(Flight.exportState(), null, []), world: typeof World !== 'undefined' ? plain(World.exportState(), null, []) : null, fauna: typeof Fauna !== 'undefined' ? Fauna.exportState() : null, live
+      era: plain(Era.exportState(), null, []), flight: plain(Flight.exportState(), null, []), world: typeof World !== 'undefined' ? plain(World.exportState(), null, []) : null, fauna: typeof Fauna !== 'undefined' ? Fauna.exportState() : null, live,
+      shelter: typeof Shelter !== 'undefined' && Shelter.on ? Shelter.exportState() : null
     };
   }
   function restore(d) {
@@ -49,7 +50,7 @@ const SaveKit = (function () {
     const S = Sim;
     if (typeof Arms !== 'undefined') Arms.list.length = 0;
     Flight.clear(); Town.clear(); Houses.clear(); Works.clear(); if (typeof World !== 'undefined') World.clear(); if (typeof Era !== 'undefined') Era.stop();
-    S.unpack(d.sim, S.W, S.H);   /* клетки; заодно очищает людей, костры, могилы */
+    S.unpack(d.sim, d.shelter ? d.W : S.W, d.shelter ? d.H : S.H);   /* клетки; заодно очищает людей, костры, могилы. «Убежище» построено по клеткам — его размер не меняем */
     const kx = S.W / (d.W || S.W), ky = S.H / (d.H || S.H), sx = (v) => v * kx, sy = (v) => Math.round(v * ky);
     S.frame = d.frame | 0; S.frame0 = d.frame0 != null ? d.frame0 | 0 : (typeof Era !== 'undefined' && d.era && d.era.t0 != null ? d.era.t0 | 0 : 0); S.realism = !!d.real; S.weather = d.weather | 0; S.wind = d.wind | 0;
     if (typeof Sky !== 'undefined' && Sky.set) Sky.set({ day: d.day | 0, time: +d.time || .3 });
@@ -139,6 +140,11 @@ const SaveKit = (function () {
     ls.del(slot); const idx = localIndex(); delete idx[slot]; ls.set('index', JSON.stringify(idx));
   }
   /* купить слот (только в магазине): счёт в звёздах Telegram; ответ — когда маркет пришлёт список купленного */
+  /* «Убежище»: одно своё сохранение в памяти браузера, отдельно от слотов */
+  async function keepShelter() { const s = await encode(snapshot()); if (!ls.set('shelter', s)) throw new Error('no_space'); ls.set('shelter.meta', JSON.stringify({ year: Math.floor(Shelter.year()), at: Date.now() })); }
+  function shelterMeta() { try { return JSON.parse(ls.get('shelter.meta') || 'null'); } catch (e) { return null; } }
+  async function loadShelter() { const s = ls.get('shelter'); if (!s) throw new Error('empty'); return decode(s); }
+  function dropShelter() { ls.del('shelter'); ls.del('shelter.meta'); }
   function buy(item, label) {
     return new Promise((res) => {
       if (!cloud) { res({ ok: false, err: 'offline' }); return; }
@@ -147,5 +153,5 @@ const SaveKit = (function () {
       setTimeout(() => { if (buyWait) { buyWait = null; res({ ok: false, err: 'timeout' }); } }, 180000);
     });
   }
-  return { AUTO: 'Автосохранение', snapshot, restore, encode, decode, list, put, get, copy, del, buy, mode, cloud, MODES, MAXN, PRICE: 10 };
+  return { AUTO: 'Автосохранение', keepShelter, shelterMeta, loadShelter, dropShelter, snapshot, restore, encode, decode, list, put, get, copy, del, buy, mode, cloud, MODES, MAXN, PRICE: 10 };
 })();

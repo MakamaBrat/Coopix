@@ -36,6 +36,8 @@ const People = (function () {
     hood_shark: ['....kk....', '...kFFk...', '.kkFFFFkk.', 'kFFFFFFFFk', 'kWFWFWFWFk', 'kFSSkSSkFk', 'kFSSkSSkFk', 'kFSSSmmSFk', '.kFSSSSFk.', '..kkFFkk..'],
     hood_dino: ['..k.k.k...', '.kYkYkYk..', 'kFFFFFFFFk', 'kFFFFFFFFk', 'kFFSSSSFFk', 'kFSSkSSkFk', 'kFSSkSSkFk', 'kFSSSmmSFk', '.kFSSSSFk.', '..kkFFkk..'],
     hood_uni: ['....kk....', '...kYk....', '.kkFYFkkk.', 'kRFFFFFFFk', 'kRFSSSSFFk', 'kRSSkSSkFk', 'kRSSkSSkFk', 'kRSSSmmSFk', '.kFSSSSFk.', '..kkFFkk..'],
+    robot: ['..kkkkkk..', '.kXXXXXXk.', 'kXXXXXXXxk', 'kXkkkkkkxk', 'kXkOOkOOkk', 'kXkOOkOOkk', 'kXkkkkkkxk', 'kXXkxkxXxk', '.kXXXXXxk.', '..kkxxkk..'],   /* робот: короб-голова, щиток с глазами-лампами, решётка динамика */
+    mutant: ['..kkkkk...', '.kSSLSSkk.', 'kSLSSDSLSk', 'kSSDSSSSDk', 'kSDDSSDDSk', 'kSSSkSSkDk', 'kDSSkSSkDk', '.kSmmmmSk.', '.kSDSSDSk.', '..kkDDkk..'],   /* мутант: лысый, бугристый, широкий рот */
     granny: ['...kkkk...', '..kbccbk..', '.kkbbbbkk.', 'kbbbbcbbbk', 'kbbSSSSSbk', 'kbSSkSSkDk', 'kDSSkSSkDk', '.kSSSmmSk.', '.kSSSSSSk.', '..kkDDkk..']
   };
   const HATS = {
@@ -57,6 +59,7 @@ const People = (function () {
     sailor: ['', '', '...kkkkkkkk...', '..kWWWWWWWWk..', '..kNNNNNNNNk..'],
     scrub: ['', '', '...kkkkkkkk...', '..kOOOOOOOOk..', '..kOOOOOOOOk..'],
     halo: ['...kYYYYYYk...', '....kkkkkk....'],
+    antenna: ['......kRk.....', '......kxk.....', '......kxk.....'],
     horns: ['', '...k......k...', '..kRk....kRk..', '..kRRk..kRRk..'],
     antlers: ['.k.k......k.k.', '.kMkk....kkMk.', '..kMMk..kMMk..'],
     maidband: ['', '', '', '...kWkWWkWk...', '...kWWWWWWk...']
@@ -103,6 +106,8 @@ const People = (function () {
     hide: ['.kSFFFFFk.', '.kSSFfFFk.', '.kSFFEFfk.', '.kSFfFEFk.', '.khFEFfhk.', '.khFfFEhk.', '.kfFMfMfk.'],       /* каменный век: шкура через плечо */
     hidef: ['.kSFFFFSk.', '.kSFfFFSk.', '.kSFEFfSk.', '.kSfFFEfk.', '.khFEFfhk.', '.khFfFEhk.', '.kfFMMMfk.'],      /* шкура у женщин: на обоих плечах */
     furcoat: ['.kEEEEEEk.', '.kFfFFfFk.', '.kFFEFfFk.', '.kfFFfFFk.', '.khFfFFhk.', '.khFFfFhk.', '.kEEEEEEk.'],    /* зимняя меховая накидка */
+    robot: ['.kXXXXXXk.', '.kxXOOXxk.', '.kxXXXXxk.', '.kxXYRXxk.', '.kxXXXXxk.', '.kxxxxxxk.', '.kxXkkXxk.'],   /* корпус: индикаторы, кнопки */
+    mutant: ['.kSSSSSSk.', '.kSDSSDSk.', '.kSSDDSSk.', '.kSDSSSDk.', '.khSSSShk.', '.khPpPphk.', '.kPpkPpPk.'],   /* голый бугристый торс, рваный пояс */
     tunic: ['.kTTnnTTk.', '.kTTTTTTk.', '.kTTTTTtk.', '.kTTTTTtk.', '.khTTTthk.', '.khMMMMhk.', '.kTTTTTtk.']      /* льняная туника с поясом */
   };
   const LEGS = {
@@ -131,6 +136,8 @@ const People = (function () {
     gi: ['..kNNNNk..', '..kNNNNk..', '..kNNNNk..', '..kNNNNk..', '..kxxxxk..', '..kkkkkk..'],
     hidel: ['.kFfEFfFk.', '.kfkFkfFk.', '..kSDSDk..', '..kSDSDk..', '..kMMMMk..', '..kkkkkk..'],   /* юбка из шкуры с бахромой, босые ноги в обмотках */
     furlegs: ['..kFffFk..', '..kFffFk..', '..kfFFfk..', '..kFffFk..', '..kEEEEk..', '..kkkkkk..'],   /* меховые штаны */
+    robot: ['..kXxXxk..', '..kXxXxk..', '..kxkkxk..', '..kXxXxk..', '..kNNNNk..', '..kkkkkk..'],
+    mutant: ['..kPpPpk..', '..kPkPpk..', '..kSDpPk..', '..kSDSDk..', '..kSSSSk..', '..kkkkkk..'],   /* рваные штаны, босой */
     tunicl: ['..kTttTk..', '..kSDSDk..', '..kSDSDk..', '..kSDSDk..', '..kMBMBk..', '..kkkkkk..']   /* подол туники, сандалии */
   };
   /* предметы поверх: [строка, столбец в 14-сетке, символ] */
@@ -179,7 +186,14 @@ const People = (function () {
     ninja: { name: 'Ниндзя', hint: 'Самый быстрый и прыгучий.', head: 'ninja', body: 'gi', legs: 'gi', props: TAILS, pal: { x: [90, 90, 104], h: [52, 52, 64], o: [34, 34, 44] }, abil: { speed: 1.9, jump: 1.4 } },
     elder: { name: 'Дед с тростью', hint: 'Ходит медленно, опираясь на трость.', head: 'elder', body: 'jacket', legs: 'jeans', props: CANE, pal: { ...hairPal([196, 196, 204]), ...jacketPal([110, 76, 48]), P: [70, 70, 80], p: [40, 40, 48] }, abil: { speed: .55 } },
     belle: { name: 'Красавица', hint: 'Пышные волосы с цветком, короткий топ и мини-юбка.', head: 'wavy', body: 'croptop', legs: 'skirt', pal: { ...hairPal([118, 50, 34]), T: [230, 74, 120], t: [180, 46, 88], R: [252, 208, 96], C: [255, 128, 168], Y: [255, 232, 120], m: [214, 30, 70] } },
-    granny: { name: 'Бабушка', hint: 'Седой пучок и платье. Не торопится.', head: 'granny', body: 'dress', legs: 'dress', pal: { ...hairPal([206, 206, 214]), T: [128, 84, 160], t: [96, 60, 124] }, noBlink: true, abil: { speed: .6 } }
+    granny: { name: 'Бабушка', hint: 'Седой пучок и платье. Не торопится.', head: 'granny', body: 'dress', legs: 'dress', pal: { ...hairPal([206, 206, 214]), T: [128, 84, 160], t: [96, 60, 124] }, noBlink: true, abil: { speed: .6 } },
+    /* не жители (npc в sim.js): робот-помощник и мутант с пустошей. Имени, семьи и общества нет, свой простой ум */
+    robot: { name: 'Робот', hint: 'Железный помощник: не ест и не спит, не тонет и не горит, защищает людей от зомби и мутантов.', head: 'robot', body: 'robot', legs: 'robot', hat: 'antenna', noBlink: true,
+      pal: { X: [178, 188, 202], x: [104, 114, 134], O: [120, 232, 255], h: [150, 160, 178], o: [104, 114, 134], S: [150, 160, 178], L: [178, 188, 202], D: [104, 114, 134], eye: [120, 232, 255] }, abil: { npc: 'robot', tough: 2.2, hp: 160, noDrown: 1, fireproof: 1, speed: .85 } },
+    wildbot: { name: 'Дикий робот', hint: 'Ржавая машина старой войны: бродит по пустоши и нападает на людей и их роботов.', head: 'robot', body: 'robot', legs: 'robot', hat: 'antenna', noBlink: true,
+      pal: { X: [150, 96, 66], x: [92, 58, 42], O: [255, 72, 48], h: [128, 82, 58], o: [92, 58, 42], S: [128, 82, 58], L: [150, 96, 66], D: [92, 58, 42], eye: [255, 72, 48] }, abil: { npc: 'robot', wild: 1, tough: 1.9, hp: 140, noDrown: 1, fireproof: 1, speed: .8 } },
+    mutant: { name: 'Мутант', hint: 'Злой и живучий житель пустошей. Нападает на людей и роботов.', head: 'mutant', body: 'mutant', legs: 'mutant', noBlink: true,
+      pal: { S: [126, 166, 94], L: [150, 190, 112], D: [94, 130, 70], h: [126, 166, 94], o: [94, 130, 70], m: [96, 34, 40], eye: [236, 64, 40], P: [92, 72, 60], p: [60, 46, 40] }, abil: { npc: 'mutant', tough: 1.35, hp: 120, speed: 1.05, jump: 1.15 } }
   };
   const TOWN = Object.keys(FORMS).filter((k) => FORMS[k].town);
   /* ---------- женский вариант любого образа: длинные волосы до плеч, ресницы, у части — юбка вместо джинсов.
@@ -1382,7 +1396,9 @@ const People = (function () {
     /* передний план домов (перекрытия, столбы, крыша, дым) — перед людьми он не нужен, поэтому рисуется первым */
     if (typeof Houses !== 'undefined') Houses.drawFg(lctx, amb, ambKey, T, night);
     if (typeof Works !== 'undefined') Works.drawFg(lctx, T, amb, lightAt);
+    if (typeof Shelter !== 'undefined') Shelter.drawFg(lctx, T);   /* «Убежище»: огни, ростки, прогресс работ */
     if (typeof Arms !== 'undefined') Arms.draw(lctx, T);
+    if (typeof Shelter !== 'undefined') Shelter.drawFx(lctx, T);   /* «Убежище»: самолёты, снаряды, дым, план кистей */
     if (typeof Flight !== 'undefined') Flight.draw(lctx, T, amb, ambKey, night);   /* площадки, корабли, гости, тарелка (за людьми) */
     if (typeof Fauna !== 'undefined') Fauna.draw(lctx, T, amb);   /* животные — за людьми */
     /* порядок: кто на плечах — позади взрослого, кого несут на руках — впереди */

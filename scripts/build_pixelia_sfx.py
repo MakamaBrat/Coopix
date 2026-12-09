@@ -73,7 +73,7 @@ def main():
     parts, loops = [], {}
     with tempfile.TemporaryDirectory() as td:
         jobs = [(kind, name, -18, 44100, "40k", 0, .5) for kind, name in KINDS.items()]
-        for group in ("night", "day"):
+        for group in ("night", "day", "shday"):   # shday — бонусные дневные треки режима «Убежище» (audio.js)
             for n, name in enumerate(sorted(f for f in os.listdir(SRC) if f.startswith(group)), 1):
                 jobs.append(("%s%d" % (group, n), name, -20, 22050, "32k", 1, 1.5))
         for kind, name, target, rate, kbps, fi, fo in jobs:
@@ -81,7 +81,7 @@ def main():
             dur, gain = encode(os.path.join(SRC, name), dst, target, rate, kbps, fi, fo, td)
             data = open(dst, "rb").read()
             parts.append(' "%s": "data:audio/mpeg;base64,%s"' % (kind, base64.b64encode(data).decode()))
-            if kind[:3] in ("nig", "day"): loops[kind] = find_loop(dst); print("        повтор", loops[kind][0], "→", loops[kind][1], "с, похожесть", loops[kind][2])
+            if kind[:3] in ("nig", "day", "shd"): loops[kind] = find_loop(dst); print("        повтор", loops[kind][0], "→", loops[kind][1], "с, похожесть", loops[kind][2])
             print("%-7s %-26s %5.1f с  усиление %+5.1f дБ  итог %5.1f LUFS  %d КБ" % (kind, name, dur, gain, lufs(dst), len(data) // 1024))
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("'use strict';\n/* СГЕНЕРИРОВАНО scripts/build_pixelia_sfx.py из games/pixelia/art/sfx, руками не править */\nconst SFXA = {\n" + ",\n".join(parts) + "\n};\n/* точки повтора музыки [начало, конец, похожесть] — audio.js повторяет кусок, пока трек не станет вдвое длиннее */\nconst SFXL = " + __import__("json").dumps({k: [v[0], v[1]] for k, v in loops.items()}) + ";\n")

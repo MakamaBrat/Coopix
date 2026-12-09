@@ -32,7 +32,7 @@ const Life = (function () {
   /* повернуться к цели, только если она дальше полклетки: иначе крошечные сдвиги разворачивают туда-сюда каждый кадр (дёрганье на месте) */
   const face = (e, dx) => { if (dx > .5) e.dir = 1; else if (dx < -.5) e.dir = -1; };
   const byId = (id) => { if (id == null) return null; const L = S.ents; for (let i = 0; i < L.length; i++) if (L[i].id === id) return L[i]; return (typeof Flight !== 'undefined' && Flight.crewById(id)) || (typeof World !== 'undefined' ? World.byId(id) : null); };   /* экипаж в полёте — не в мире, но жив: дом и семья за ним */
-  const alive = (o) => o && !o.dying && !o.z;
+  const alive = (o) => o && !o.dying && !o.z && !o.npc;
   const CAUSE = { gas: 'отравлен газом', slain: 'убит в бою', burn: 'сгорел', drown: 'утонул', fall: 'разбился при падении', crush: 'раздавлен', blast: 'погиб от взрыва', shock: 'убит током', melt: 'растворился в кислоте', freeze: 'замёрз', hunger: 'умер от голода', old: 'умер от старости' };
   /* фоновые значки (болтовня, нотки, сон, искорки, монетки) не дублируются у соседей — иначе над толпой сплошные пузыри; сердце, тревога, слёзы и еда — всегда */
   const QUIET_EMO = new Set(['talk', 'note', 'zzz', 'spark', 'money']);
@@ -56,6 +56,7 @@ const Life = (function () {
     e.spdk = 1; e.cha = rf(); e.money = rr(6); e.prof = null; e.soc = null; e.home = null; e.fin = null; e.nav = null; e.doorT = 0;
   }
   function describe(e) {
+    if (e.npc) return [e.dying ? (e.npc === 'robot' ? 'Сломан' : 'Мёртв') : (e.txt || ''), 'Прочность: ' + Math.max(0, Math.round(e.hp)) + ' из ' + Math.round((e.ab && e.ab.hp) || 100)];
     const a = Math.floor(e.age || 0), mate = byId(e.mate), par = byId(e.par);
     if (e.dying && !e.z) {
       const l = [a + ' ' + yearsWord(a) + (e.fem ? ', она' : ', он'), (e.fem ? 'Погибла: ' : 'Погиб: ') + femWhy(e, e.why || CAUSE[e.dying] || '—')];
@@ -1826,17 +1827,18 @@ const Life = (function () {
     if (S.frame % 600 === 37 && REG.size > 40) { const here = new Set(S.ents); for (const o of REG.values()) if (!here.has(o) && o.rel && !o._relGone && !o.away) { o.rel = {}; o._relGone = 1; o._pal = null; o._spr = null; } }
     if (S.frame % 600 === 211 && HAS()) bondScan();
     if (typeof Arms !== 'undefined') Arms.step(S);
+    if (S.shOn && typeof Shelter !== 'undefined') Shelter.step(S);   /* режим «Убежище»: своя жизнь; общества, сцены, полёты и звери не идут */
     if (typeof Works !== 'undefined') Works.step(S);
-    if (typeof Flight !== 'undefined') Flight.step(S);
-    if (typeof World !== 'undefined') World.step(S);   /* походы за край карты */
+    if (typeof Flight !== 'undefined' && !S.shOn) Flight.step(S);
+    if (typeof World !== 'undefined' && !S.shOn) World.step(S);   /* походы за край карты */
     if (typeof Fauna !== 'undefined') Fauna.step(S);   /* животные */
     if (S.frame % 600 === 123 && typeof Works !== 'undefined' && Works.lifts.length) for (const l of Works.lifts.slice()) if (l.b < 1 && !S.ents.some((o) => o.task === 'mklift' && o.liftUse === l.id)) Works.removeLift(l.id);   /* брошенная недостроенная дверь */
-    if (typeof Drama !== 'undefined') Drama.step(S);
-    if (typeof Persona !== 'undefined') Persona.step(S);   /* характер, детство, свидания, серенады, тоска */   /* сцены: сход, поединок, дань, соперники, месть */
+    if (typeof Drama !== 'undefined' && !S.shOn) Drama.step(S);
+    if (typeof Persona !== 'undefined' && !S.shOn) Persona.step(S);   /* характер, детство, свидания, серенады, тоска */   /* сцены: сход, поединок, дань, соперники, месть */
     if (S.frame % 120 === 11) for (const c of S.camps) { const cx = Math.floor(c.x); for (let dy = -3; dy <= 0; dy++) for (let dx = -11; dx <= 11; dx++) { if (Math.abs(dx) < 2) continue; const j = (c.y + dy) * S.W + cx + dx; if (GRASS.has(S.A.type[j])) S.put(j, E.AIR); } }   /* у костра траву вытоптали */
     for (let i = S.camps.length - 1; i >= 0; i--) { const c = S.camps[i]; c.age = (c.age || 0) + 1; if (--c.t <= 0 || (c.age > 60 && (S.frame + i) % 30 === 0 && !campLit(c))) S.camps.splice(i, 1); }
     if (typeof Era !== 'undefined') Era.tick(S);
-    if (HAS()) Town.step(S);
+    if (HAS() && !S.shOn) Town.step(S);
     else if ((S.frame & 255) === 0) for (let i = S.homes.length - 1; i >= 0; i--) { const h = S.homes[i]; if (S.A.type[h.ry * S.W + h.rx] !== E.WOOD) S.homes.splice(i, 1); }
   }
   /* сохранение игры (saves.js): все люди, когда-либо жившие (REG), и счётчик номеров */

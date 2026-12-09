@@ -107,8 +107,8 @@ const Sim = (function () {
     switch (t) {
       case WOOD: if (rnd() < .4) conv(i, ASH); else put(i, AIR); break;
       case LEAF: if (rnd() < .12) conv(i, ASH); else put(i, AIR); break;
-      case GUNP: put(i, AIR); blast(x, y, 3 + rn(2), .85); break;
-      case GAS: put(i, FIRE, 900); if (rnd() < .35) blast(x, y, 2, .45); break;
+      case GUNP: put(i, AIR); blast(x, y, 3 + rn(2), .85, { br: .55, fire: 1.4 }); break;   /* порох — толкает и жжёт, камень почти не колет */
+      case GAS: put(i, FIRE, 900); if (rnd() < .35) blast(x, y, 2, .45, { br: .3, fire: 1.8 }); break;
       default: put(i, AIR);
     }
   }
@@ -119,8 +119,37 @@ const Sim = (function () {
     fl[i] = 1; vy[i] = 0;
     fIdx[nf] = i; fx[nf] = i % W; fy[nf] = (i / W) | 0; fvx[nf] = vx; fvy[nf] = vy_; fttl[nf] = 110; nf++;
   }
-  function blast(cx, cy, R, power) {
-    const R2 = R * R;
+  /* сколько волны погасила толща между центром взрыва и клеткой (саму клетку не считая): сумма ABSORB по пути, по миру до взрыва.
+     Метр земли или камня — уже укрытие, лист металла гасит больше половины, гранит почти всё */
+  function shieldTo(cx, cy, x, y) {
+    const dx = x - cx, dy = y - cy, n = Math.max(Math.abs(dx), Math.abs(dy)); if (n <= 1) return 0;
+    const L = Math.hypot(dx, dy) / n; let a = 0;
+    for (let s = 1; s < n; s++) { a += ABSORB[type[(cy + Math.round(dy * s / n)) * W + cx + Math.round(dx * s / n)]] * L; if (a > 4) break; }
+    return a;
+  }
+  const SHK = 1.3;   /* как быстро толща гасит волну: множитель exp(−SHK·щит) */
+  /* крепкое ломается на обломки своего вещества: гранит — на камень и щебень, камень — на щебень и пыль, стекло — на осколки (песок),
+     лёд — на снег, металл не крошится, а отрывается куском и летит, дерево — щепой (на изломе загорается), батарея искрит */
+  function shatter(i, t, s) {
+    switch (t) {
+      case WALL: conv(i, rnd() < .5 ? STONE : GRAVEL); return true;
+      case STONE: if (rnd() < .3) { put(i, rnd() < .5 ? SMOKE : AIR); return false; } conv(i, GRAVEL); return true;
+      case GLASS: conv(i, SAND); return true;
+      case ICE: if (Tm[i] > 0) { conv(i, WATER); return true; } conv(i, SNOW); return true;
+      case METAL: aux[i] = 0; return true;
+      case WOOD: if (s > .85 && rnd() < .5) { put(i, rnd() < .5 ? FIRE : ASH); return false; } aux[i] = 0; if (rnd() < .2) ignite(i); return true;
+      case LEAF: case SPROUT: put(i, rnd() < .3 ? LITTER : AIR); return false;
+      case BATT: conv(i, METAL); return true;
+      case LAMP: conv(i, SAND); return true;
+      default: put(i, rnd() < .35 ? FIRE : AIR); return false;
+    }
+  }
+  /* взрыв. o — характер заряда: br — бризантность (насколько дробит крепкое: порох и газ толкают и жгут, но камень почти не колют;
+     ракета и мина — наоборот), fire — сколько огня в облаке. Волна идёт от центра и гаснет в толще (shieldTo): за камнем, металлом
+     и толстым слоем земли — укрытие, вещи и люди там целы */
+  function blast(cx, cy, R, power, o) {
+    cx = Math.max(1, Math.min(W - 2, cx | 0)); cy = Math.max(1, Math.min(H - 2, cy | 0));
+    const br = (o && o.br) || 1, fireK = o && o.fire != null ? o.fire : 1, R2 = R * R;
     S.shake = Math.max(S.shake, Math.min(14, power * R * 1.1)); S.stats.blasts++; if (S.ents.length) entBlast(cx, cy, R, power);
     if (typeof Arms !== 'undefined' && Arms.fx) Arms.fx(cx, cy, R, power);   /* огненный шар, искры, дым */
     if (typeof Houses !== 'undefined') Houses.blast(cx, cy, R, power);
@@ -128,17 +157,22 @@ const Sim = (function () {
     if (typeof Fauna !== 'undefined') Fauna.blast(cx, cy, R, power);
     if (typeof Works !== 'undefined' && Works.blastLifts) Works.blastLifts(cx, cy, R);
     sfx('boom', Math.min(1, power * R / 8));
+    /* щит считается по миру до взрыва: сначала для всех клеток, потом разрушение */
+    const Rc = R * (.8 + .4 * Math.min(1.5, power)), Rm = Math.ceil(Math.max(R, Rc)), side = Rm * 2 + 1, sh = new Float32Array(side * side);
+    for (let y = -Rm; y <= Rm; y++) for (let x = -Rm; x <= Rm; x++) { const X = cx + x, Y = cy + y; if (X < 1 || X >= W - 1 || Y < 1 || Y >= H - 1 || x * x + y * y > Rm * Rm) continue; sh[(y + Rm) * side + x + Rm] = shieldTo(cx, cy, X, Y); }
+    const shAt = (x, y) => sh[(y - cy + Rm) * side + x - cx + Rm];
     /* воронка в сыпучем: радиус чуть больше огненного шара (бомба R7 ×1,1 — ~8,7 клетки); в середине грунт выбивает весь,
-       к краю всё реже — рваный край. Выбитое: большей частью распыляется (облако пыли), четверть вылетает комьями */
-    const Rc = R * (.8 + .4 * Math.min(1.5, power)), Rc2 = Rc * Rc, Ri = Math.ceil(Rc);
+       к краю всё реже — рваный край; за укрытием (камень, металл) и в глубине толщи — меньше. Выбитое: большей частью распыляется
+       (облако пыли), четверть вылетает комьями */
+    const Rc2 = Rc * Rc, Ri = Math.ceil(Rc);
     for (let y = cy - Ri; y <= cy + Ri; y++) {
       if (y < 1 || y >= H - 1) continue;
       for (let x = cx - Ri; x <= cx + Ri; x++) {
         if (x < 1 || x >= W - 1) continue;
         const dx = x - cx, dy = y - cy, d2 = dx * dx + dy * dy; if (d2 > Rc2) continue;
         const i = y * W + x; if (KIND[type[i]] !== K.POWDER || fl[i]) continue;
-        const q = Math.sqrt(d2) / Rc; if (rnd() > (1 - Math.pow(q, 2.5)) * 1.15) continue;
-        if (rnd() < .25) { const d = Math.sqrt(d2) || 1, sp = 3 + rnd() * 5 * power; launch(i, dx / d * sp * .7 + (rnd() - .5) * 2, -Math.abs(dy / d) * sp - 1.5 - rnd() * 2); }
+        const q = Math.sqrt(d2) / Rc + shAt(x, y) * .35; if (q >= 1 || rnd() > (1 - Math.pow(q, 2.5)) * 1.15) continue;
+        if (rnd() < .25) { const d = Math.sqrt(d2) || 1, sp = (3 + rnd() * 5 * power) * (1 - q * .6); launch(i, dx / d * sp * .7 + (rnd() - .5) * 2, -Math.abs(dy / d) * sp - 1.5 - rnd() * 2); }
         else put(i, rnd() < .3 ? SMOKE : AIR);
       }
     }
@@ -148,21 +182,17 @@ const Sim = (function () {
         if (x < 1 || x >= W - 1) continue;
         const dx = x - cx, dy = y - cy, d2 = dx * dx + dy * dy;
         if (d2 > R2) continue;
-        const i = y * W + x, t = type[i], d = Math.sqrt(d2), f = 1 - d / R, s = f * power;
-        Tm[i] += s * 520;
-        if (t === AIR) { if (f > .55 && rnd() < s * .6) { put(i, FIRE); Tm[i] = 800; } continue; }
-        if (t === WALL) {   /* гранит крепок: колется только в упор от сильного взрыва (ракета, метеорит, бомба в центре) — в камень и щебень */
-          if (s > .75 && rnd() < (s - .7) * 1.4) { if (rnd() < .55) { conv(i, STONE); continue; } conv(i, SAND); } else continue;
-        } else if (t === SKY || t === VOID || t === CLONE || t === METAL) continue;
+        const i = y * W + x, t = type[i], d = Math.sqrt(d2), att = Math.exp(-SHK * shAt(x, y)), f = (1 - d / R) * att, s = f * power;
+        Tm[i] += s * 520 * (.6 + .4 * fireK);
+        if (t === AIR) { if (f > .55 && rnd() < s * .6 * fireK) { put(i, FIRE); Tm[i] = 800; } continue; }
         const k = KIND[t];
-        if ((k === K.SOLID || k === K.SPEC) && t !== WALL) {   /* расколотый гранит (теперь щебень) сразу летит */
-          if (t === STONE) { if (s > .42 && rnd() < (s - .3) * 1.6) { if (rnd() < .4) { put(i, rnd() < .4 ? SMOKE : AIR); continue; } conv(i, GRAVEL); } else continue; }   /* ядро взрыва дробит камень: часть в пыль, часть в песок и летит */
-          else if (t === GLASS) { if (s > .18) conv(i, SAND); else continue; }
-          else if (t === WOOD) { if (s > .4) { if (rnd() < .5) conv(i, ASH); else { put(i, FIRE); continue; } } else continue; }
-          else if (t === ICE) { if (s > .5) conv(i, SNOW); else continue; }
-          else { if (s > .22) { put(i, rnd() < .35 ? FIRE : AIR); } continue; }
-        } else if (t !== WALL && f > .86 && rnd() < .65) { put(i, FIRE); Tm[i] = 850; continue; }
-        const sp = s * 9 + rnd() * 1.5;
+        if (k === K.SOLID || k === K.SPEC) {
+          const hd = HARD[t], sb = s * br; if (hd >= 2 || sb <= hd || rnd() > (sb - hd) * 2.4) continue;
+          if (!shatter(i, t, sb)) continue;
+        } else if (k !== K.POWDER && f > .86 && rnd() < .65 * fireK) { put(i, FIRE); Tm[i] = 850; continue; }
+        if (KIND[type[i]] === K.GAS) continue;
+        /* обломки разлетаются от центра; тяжёлое (металл, камень) — медленнее */
+        const sp = (s * 9 + rnd() * 1.5) / Math.max(1, Math.sqrt(DENS[type[i]] / 2.4));
         let ux, uy;
         if (d < .8) { const a = rnd() * 6.283; ux = Math.cos(a); uy = Math.sin(a); } else { ux = dx / d; uy = dy / d; }
         launch(i, ux * sp + (rnd() - .5), uy * sp - .6 + (rnd() - .5) * .5);
@@ -253,7 +283,7 @@ const Sim = (function () {
   }
   function impact(x, y) {
     S.stats.meteors++;
-    blast(x, y, 9, 1.15);
+    blast(x, y, 9, 1.15, { br: 1.5, fire: 1.4 });   /* метеорит — самый сильный удар: колет и гранит */
     for (let dy = -5; dy <= 5; dy++) for (let dx = -5; dx <= 5; dx++) {
       if (dx * dx + dy * dy > 25) continue;
       const xx = x + dx, yy = y + dy; if (xx < 1 || xx >= W - 1 || yy < 1 || yy >= H - 1) continue;
@@ -1394,7 +1424,7 @@ const Sim = (function () {
   const ents = []; S.ents = ents;
   const HB = 12;
   const SHIRTS = [[220, 70, 60], [70, 150, 230], [240, 200, 60], [160, 90, 220], [80, 190, 110], [240, 140, 50]];
-  const NOAB = {};
+  const NOAB = {}; let npcN = 1;
   S.ENT_DUR = { fall: 46, blast: 52, crush: 30, burn: 42, drown: 64, shock: 70, melt: 60, freeze: 46, old: 70, slain: 40, gas: 60 };
   S.ENT_KEEP = { fall: 1, blast: 1, crush: 1, drown: 1, shock: 1, old: 1, burn: 1, melt: 1, freeze: 1, slain: 1, gas: 1 };   /* тело остаётся после любой смерти: его можно похоронить или уничтожить */
   function spawnEnt(x, y, z, form, ab, extra) {
@@ -1404,7 +1434,8 @@ const Sim = (function () {
       skin: rn(5), hair: rn(6), hs: rn(4), pc: rn(4), idle: 0, swim: false, air: false, walk: false, jump: false, form: form || null, ab: ab || NOAB,
       land: 0, hurt: 0, stun: 0, turn: 0, atk: 0, fear: 0, act: null, at: 0, tumble: 0, kx: 0, sub: 0, dying: null, dt: 0 });
     if (ab && ab.hp) ents[ents.length - 1].hp = ab.hp;
-    if (typeof Life !== 'undefined') Life.init(ents[ents.length - 1], extra);
+    if (ab && ab.npc) { const e = ents[ents.length - 1]; e.npc = ab.npc; e.id = 900000 + (npcN++); e.age = 30; e.rel = {}; e.txt = ab.npc === 'robot' ? 'Осматривается' : 'Бродит'; if (extra) Object.assign(e, extra); }   /* робот, мутант: не жители — без имени, семьи и общества */
+    else if (typeof Life !== 'undefined') Life.init(ents[ents.length - 1], extra);
     sfx('pop', 1);
   }
   function blockedC(x, y) { if (x < 1 || x >= W - 1 || y < 1 || y >= H - 1) return true; const t = type[y * W + x]; if (t === AIR) return false; const k = KIND[t]; return k === K.SOLID || k === K.POWDER; }
@@ -1427,6 +1458,7 @@ const Sim = (function () {
     if (e.dying) return; if (e.load) scatterLoad(e);
     e.dying = kind; e.why = why || ''; e.dt = 0; e.hp = 0; e.walk = false; e.jump = false; e.fear = 0; e.atk = 0; e.turn = 0; e.stun = 0; e.act = null; e.at = 0; e.idle = 0;
     if (kind !== 'burn') e.burn = 0;
+    if (e.npc) { e.txt = e.npc === 'robot' ? 'Сломан' : 'Мёртв'; if (S.onNpcDeath) S.onNpcDeath(e); return; }
     if (typeof Life !== 'undefined') Life.onDeath(e, S);
     if (typeof Era !== 'undefined') Era.died(e);   /* цели эпохи: смерти от голода и холода */
   }
@@ -1436,7 +1468,10 @@ const Sim = (function () {
   function entBlast(cx, cy, R, power) {
     for (let n = ents.length - 1; n >= 0; n--) {
       const e = ents[n];
-      const d = Math.hypot(e.x - cx, e.y - 6 - cy); if (d > R) continue;
+      const d0 = Math.hypot(e.x - cx, e.y - 6 - cy); if (d0 > R) continue;
+      /* за укрытием (стена, толща земли, металл) волна слабее: считаем, будто взрыв дальше */
+      const att = Math.exp(-SHK * shieldTo(cx, cy, Math.max(1, Math.min(W - 2, Math.floor(e.x))), Math.max(1, Math.min(H - 2, Math.round(e.y - 6))))), d = R - (R - d0) * att;
+      if (att < .12) continue;
       /* тело: вблизи разносит (ледяная статуя раскалывается на лёд), подальше — отбрасывает */
       if (e.dying) {
         if ((e.dead && d < R) || d < R * .35) { const i = Math.round(e.y) * W + Math.floor(e.x); if (e.dying === 'freeze') { for (let q = -2; q <= 2; q++) { const j = i + q; if (type[j] === AIR) put(j, ICE); } } else for (let q = -1; q <= 1; q++) { const j = i + q; if (type[j] === AIR && rnd() < .6) put(j, ASH); } ents.splice(n, 1); continue; }   /* взрыв разносит тела в радиусе, совсем рядом — и только что погибших */
@@ -1464,6 +1499,39 @@ const Sim = (function () {
     }
     if (n) sfx('hiss', .25);
   }
+  /* ---------- не жители: робот и мутант (свой простой ум; в «Убежище» — Shelter.npc) ----------
+     робот защищает людей: идёт на ближайшего зомби или мутанта и бьёт; без врагов держится рядом с людьми.
+     мутант идёт на ближайшего человека или робота и бьёт; людей нет — бродит */
+  function nearNpc(e, kind, r) { let b = null, bd = r; for (const o of ents) { if (o === e || o.dying || o.npc !== kind) continue; const d = Math.abs(o.x - e.x) + Math.abs(o.y - e.y) * .5; if (d < bd) { bd = d; b = o; } } return b; }
+  function hitEnt(e, o, dmg, how) {
+    e.atk = 16; o.hp -= dmg / ((o.ab && o.ab.tough) || 1); o.hurt = 12; o.stun = Math.max(o.stun, 8); o.kx = (o.kx || 0) + (o.x > e.x ? .6 : -.6); sfx('crack', .35);
+    if (o.sleep && typeof Life !== 'undefined') Life.wake(o, 'Проснулся от удара');
+    if (o.hp <= 0 && !o.dying) dieEnt(o, 'slain', how);
+  }
+  function npcThink(e) {
+    if (S.npcThink && S.npcThink(e)) return;   /* «Убежище» ведёт своих */
+    const wild = (o) => !!(o.ab && o.ab.wild);   /* дикий робот: враг людям и их роботам; мутанты и дикие друг друга не трогают */
+    const foe = wild(e) ? (o) => !o.z && o.npc !== 'mutant' && !wild(o) : e.npc === 'robot' ? (o) => o.z || o.npc === 'mutant' || wild(o) : (o) => !o.z && o.npc !== 'mutant' && !wild(o);
+    let t = null, bd = e.npc === 'robot' ? 70 : 95;
+    for (const o of ents) { if (o === e || o.dying || !foe(o)) continue; const d = Math.abs(o.x - e.x) + Math.abs(o.y - e.y) * 1.5; if (d < bd) { bd = d; t = o; } }
+    if (t) { npcFight(e, t); return; }
+    e.goal = null;
+    if (e.npc === 'robot' && !wild(e)) {   /* рядом с людьми, на шаг позади */
+      let h = null, hd = 220; for (const o of ents) { if (o.dying || o.z || o.npc) continue; const d = Math.abs(o.x - e.x); if (d < hd) { hd = d; h = o; } }
+      if (h && hd > 12) { e.dir = h.x > e.x ? 1 : -1; e.idle = 0; e.txt = 'Идёт за людьми'; return; }
+      if (--e.t <= 0) { e.t = 80 + rn(160); e.idle = rnd() < .7 ? 1 : 0; e.dir = rnd() < .5 ? -1 : 1; e.txt = e.idle ? 'Сторожит' : 'Обходит округу'; }
+      return;
+    }
+    if (--e.t <= 0) { e.t = 60 + rn(180); e.idle = rnd() < .3 ? 1 : 0; e.dir = rnd() < .5 ? -1 : 1; e.txt = 'Бродит'; }
+  }
+  function npcFight(e, t) {
+    const dx = t.x - e.x; e.dir = dx > 0 ? 1 : -1; e.goal = t.x;
+    if (Math.abs(dx) < 3.2 && Math.abs(t.y - e.y) < 9) {
+      e.idle = 1; e.txt = e.npc === 'robot' ? 'Дерётся' : 'Нападает';
+      const wd = e.ab && e.ab.wild; if (e.atk <= 0 && rnd() < (e.npc === 'robot' ? .07 : .05)) hitEnt(e, t, wd ? 20 : e.npc === 'robot' ? 26 : 18, wd ? (t.npc ? 'разбит диким роботом' : 'убит диким роботом') : e.npc === 'robot' ? 'сломан роботом' : 'убит мутантом');
+    } else { e.idle = 0; e.txt = e.npc === 'robot' ? 'Бежит на врага' : 'Охотится'; if (e.bump > 6 && rnd() < .1) e.jump = true; }
+  }
+  S.hitEnt = hitEnt;
   function stepEnts() {
     if (typeof Life !== 'undefined') Life.step(S);
     for (let n = ents.length - 1; n >= 0; n--) {
@@ -1551,6 +1619,7 @@ const Sim = (function () {
       }
       if (e.climbOut > 0 && !e.dying) { e.climbOut--; e.vy = -.42; }   /* подтягивается, пока не выберется на берег */
       if (e.hp <= 0 && !e.dying) dieEnt(e, e.tumble > 0 ? 'blast' : 'fall');
+      if (e.clm && !e.dying && !(e.tumble > 0)) { e.vy = e.clm; e.fallTop = null; e.air = false; }   /* лезет по лестнице (shelter.js: e.clm — скорость, клеток за такт) */
       e.fy += e.vy;
       while (e.fy >= 1) { e.fy -= 1; if (!blockedC(cx, fy + 1)) fy++; else { e.vy = 0; e.fy = 0; } }
       while (e.fy <= -1) { e.fy += 1; if (bodyFree(cx, fy - 1)) fy--; else { e.vy = 0; e.fy = 0; } }
@@ -1596,12 +1665,17 @@ const Sim = (function () {
         /* укус: ранит; заражает раненого (здоровье ниже 45) или изредка сразу */
         if (tgt && Math.abs(tgt.x - e.x) < 3.5 && Math.abs(tgt.y - e.y) < 10 && rnd() < .025) {
           e.atk = 16; tgt.hp -= 18; tgt.hurt = 12; tgt.stun = Math.max(tgt.stun, 10); tgt.kx = (tgt.kx || 0) + (tgt.x > e.x ? .5 : -.5);
-          if (tgt.hp < 45 || rnd() < .12) infect(tgt);
+          if (tgt.npc === 'robot') { if (tgt.hp <= 0) dieEnt(tgt, 'slain', 'разломан зомби'); } else if (tgt.hp < 45 || rnd() < .12) infect(tgt);   /* робота не заразить — только сломать */
         }
-      } else {
+      } else if (e.npc) npcThink(e);
+      else {
+        /* от мутанта бегут, как от зомби */
+        if (!(tgt && best < 70)) { const m = nearNpc(e, 'mutant', 45); if (m) { tgt = m; best = Math.abs(m.x - e.x) + Math.abs(m.y - e.y); } }
+        if (!(tgt && best < 70)) for (const o of ents) { if (o.dying || !(o.ab && o.ab.wild)) continue; const d = Math.abs(o.x - e.x) + Math.abs(o.y - e.y); if (d < 45 && d < (best || 1e9)) { tgt = o; best = d; } }   /* и от дикого робота */
         /* от зомби бегут, если не хватает духу драться (Combat.brave: оружие или вооружённый товарищ рядом) */
-        if (tgt && best < 70 && !e.fight && !(typeof Combat !== 'undefined' && Combat.brave(e))) { e.dir = tgt.x > e.x ? -1 : 1; e.idle = 0; e.fear = 10; e.task = null; e.sleep = 0; e.txt = 'Убегает от зомби'; e.chatWith = null; e.goal = null; }
+        if (tgt && best < 70 && !e.fight && !(e.bunk && S.shOn) && !(e.ctl && S.ctl) && !(typeof Combat !== 'undefined' && Combat.brave(e))) { e.dir = tgt.x > e.x ? -1 : 1; e.idle = 0; e.fear = 10; e.task = null; e.sleep = 0; e.txt = tgt.npc ? (tgt.npc === 'robot' ? 'Убегает от дикого робота' : 'Убегает от мутанта') : 'Убегает от зомби'; e.chatWith = null; e.goal = null; }
         else if (e.burn > 0) { e.txt = 'Горит!'; }
+        else if (e.bunk && S.shThink) S.shThink(e);   /* житель убежища: свой распорядок (shelter.js) */
         else if (typeof Life !== 'undefined') Life.think(e, S);
         else if (--e.t <= 0) { e.t = 50 + rn(180); e.dir = rnd() < .5 ? -1 : 1; e.idle = rnd() < .35 ? 1 : 0; }
       }

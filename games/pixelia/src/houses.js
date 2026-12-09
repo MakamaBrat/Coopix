@@ -768,7 +768,7 @@ const Houses = (function () {
   /* фон домов на своём слое: перерисовывается, когда дом изменился или сменилось освещение */
   function drawBg(amb, ambKey, night) {
     if (!cx) return;
-    const key = ambKey + '|' + list.map((b) => b.id + ':' + b.ver).join(',') + '|w' + (typeof Works !== 'undefined' ? Works.ver : 0) + (ready ? 'r' : '');
+    const key = ambKey + '|' + list.map((b) => b.id + ':' + b.ver).join(',') + '|w' + (typeof Works !== 'undefined' ? Works.ver : 0) + '|s' + (typeof Shelter !== 'undefined' ? Shelter.ver + (Shelter.on ? 's' : '') : 0) + (ready ? 'r' : '');
     if (!bgDirty && key === bgKey) return;
     bgDirty = false; bgKey = key;
     cx.clearRect(0, 0, LW, LH);
@@ -780,7 +780,7 @@ const Houses = (function () {
       if (night > .05 && warm) for (const [x, y, w, h, kind] of b.cache.glows) if (kind === 1) { cx.fillStyle = 'rgba(255,196,96,' + (.42 * night).toFixed(2) + ')'; cx.fillRect(b.cache.x + x, b.cache.y + y, w, h); }
     }
     /* шахты и причалы за миром */
-    if (typeof Works !== 'undefined') { const br = (amb[0] + amb[1] + amb[2]) / 3; if (br < .97) cx.filter = 'brightness(' + Math.max(.35, br).toFixed(2) + ')'; Works.drawBg(cx, 0); cx.filter = 'none'; }
+    if (typeof Works !== 'undefined') { const br = (amb[0] + amb[1] + amb[2]) / 3; if (br < .97) cx.filter = 'brightness(' + Math.max(.35, br).toFixed(2) + ')'; Works.drawBg(cx, 0); if (typeof Shelter !== 'undefined') Shelter.drawBg(cx); cx.filter = 'none'; }
   }
   /* передний план на слое людей (перед человечками) */
   function drawFg(c, amb, ambKey, T, night) {

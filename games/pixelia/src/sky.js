@@ -11,7 +11,7 @@ const Sky = (function () {
   const LOCKS = ['auto', 'forest', 'desert', 'snow', 'rock', 'volcano', 'sea', 'beach', 'cave'];
   const HZ = [.62, .62, .62, .62, .82, .62, .62];   /* у скал теперь картинка (art/rock.webp) — горизонт как у других картинок */   /* линия горизонта по сценам: у моря выше */
   const DAY_SEC = 240, SC = 2;
-  const Y = { time: .3, auto: true, lock: 'auto', day: 0, ov: 0, night: 0, ambKey: 0, amb: [1, 1, 1], cave: false, daySec: DAY_SEC, slen: 3, season: 1, dos: 0, year: 1, sp: .25, sblend: 0 };
+  const Y = { waste: 0, time: .3, auto: true, lock: 'auto', day: 0, ov: 0, night: 0, ambKey: 0, amb: [1, 1, 1], cave: false, daySec: DAY_SEC, slen: 3, season: 1, dos: 0, year: 1, sp: .25, sblend: 0 };
   const clamp01 = (v) => v < 0 ? 0 : v > 1 ? 1 : v;
   const c255 = (v) => v < 0 ? 0 : v > 255 ? 255 : v | 0;
   const sstep = (a, b, v) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -159,7 +159,8 @@ const Sky = (function () {
       if (candN >= 5) { switchScene(best, false); cand = -1; candN = 0; }
     } else { cand = -1; candN = 0; }
   }
-  function applyScene() { hzCur = H * HZ[scene]; if (scene === B_VOLC) { volcX = .3 + .4 * hash1(7, SEED % 61); volcFar(); } }
+  const hzF = (b) => Y.waste || Y.shel ? .4 : HZ[b];   /* «Убежище»: горизонт пустоши на линии земли над бункером (shelter.js: surf = 0,4 высоты) */
+  function applyScene() { hzCur = H * hzF(scene); if (scene === B_VOLC) { volcX = .3 + .4 * hash1(7, SEED % 61); volcFar(); } }
   /* плавная смена: старый кадр растворяется в новый */
   function switchScene(b, immediate) {
     if (!immediate && buf) { old.set(buf); xfade = 1; }
@@ -356,7 +357,7 @@ const Sky = (function () {
     }
   }
   /* ---------- нарисованные сцены (PNG/WebP с прозрачным небом) и облака из картинки ---------- */
-  const ART = { plains: B_FOREST, desert: B_DESERT, snow: B_SNOW, sea: B_SEA, beach: B_BEACH, rock: B_ROCK }, HFR = { plains: .66, plains_spring: .66, plains_autumn: .66, plains_winter: .66, desert: .66, snow: .72, sea: .63, beach: .62, rock: .62 };
+  const ART = { plains: B_FOREST, desert: B_DESERT, snow: B_SNOW, sea: B_SEA, beach: B_BEACH, rock: B_ROCK }, HFR = { plains: .66, plains_spring: .66, plains_autumn: .66, plains_winter: .66, desert: .66, snow: .72, sea: .63, beach: .62, rock: .62, wasteland: .93, wasteland_rad: .93 };   /* пустошь «Убежища» (Y.waste: 1 — обычная, 2 — радиационный выброс) */
   /* отдельные нарисованные картинки на сезон (если файла нет, берётся летняя с окраской): луг */
   const SEAS_ART = [['plains_spring'], [], ['plains_autumn'], ['plains_winter']];
   const artImg = {}, artPix = {}; let cloudTex = null;
@@ -420,10 +421,16 @@ const Sky = (function () {
     /* картинка уже на своей пиксельной сетке (scripts/build_pixelia_art.py): рисуем её целым увеличением без сглаживания,
        пиксель картинки = клетка мира (SC точек фона); если не закрывает поле — увеличиваем ещё на целое число клеток.
        Горизонт картинки стоит на горизонте неба, сдвиги кратны клетке — пиксели фона лежат ровно на сетке мира */
-    const iw = im.width, ih = im.height, hf = HFR[name], hzT = H * HZ[b];
-    let k = SC; while (iw * k < W || hf * ih * k < hzT || (1 - hf) * ih * k < H - hzT) k += SC;
+    const iw = im.width, ih = im.height, hf = HFR[name], hzT = H * hzF(b);
+    const low = !(Y.waste || Y.shel);   /* пустошь «Убежища»: ниже горизонта — своя земля, картинке не нужно доставать до низа */
+    let k = SC; while (iw * k < W || (low && (hf * ih * k < hzT || (1 - hf) * ih * k < H - hzT))) k += SC;
     const pw = iw * k, ph = ih * k, ox = Math.round((W - pw) / 2 / SC) * SC;
-    let oy = Math.round((hzT - hf * ih * k) / SC) * SC; oy = Math.min(0, Math.max(H - ph, oy));
+    let oy;
+    if (low) { oy = Math.round((hzT - hf * ph) / SC) * SC; oy = Math.min(0, Math.max(H - ph, oy)); }
+    else {   /* земля пустоши (с 37% высоты картинки) занимает над нашей землёй около 70% — выше видно небо; нижний край уходит под землю */
+      const cut = Math.max(.5, Math.min(hf, .37 + .72 * hzT / ph));
+      oy = Math.round((hzT - cut * ph) / SC) * SC;
+    }
     x.drawImage(im, ox, oy, pw, ph);
     return artPix[key] = x.getImageData(0, 0, W, H).data;
   }
@@ -458,9 +465,9 @@ const Sky = (function () {
     fgTop = 0;
   }
   function rebuildFg() {
-    fgKey = -1; fgBuf.fill(0); fgTop = H;
+    fgKey = -1; fgBuf.fill(0); fgTop = H; hzCur = H * hzF(scene);
     if (Y.cave) { caveFg(); return; }
-    { const pix = scenePix(scene); if (pix) { imageFg(pix, keyAt(LIGHT_KEYS, elev()), 1 - Y.ov * .2); return; } }
+    { const pix = scenePix(scene, Y.waste ? (Y.waste === 2 ? 'wasteland_rad' : 'wasteland') : undefined); if (pix) { imageFg(pix, keyAt(LIGHT_KEYS, elev()), 1 - Y.ov * .2); return; } }
     const e = elev(), lg = keyAt(LIGHT_KEYS, e), ovs = 1 - Y.ov * .2, hz = hzCur, hr = hor[0], hg = hor[1], hb = hor[2], U = Math.max(.6, Math.min(1.5, H / SC / 204)) * SC * .85, b = scene === B_BEACH ? B_SEA : scene;
     const grade = (c, f) => [lerp(Math.min(255, c[0] * lg[0] * ovs + lg[3]), hr, f), lerp(Math.min(255, c[1] * lg[1] * ovs + lg[4]), hg, f), lerp(Math.min(255, c[2] * lg[2] * ovs + lg[5]), hb, f)];
     const dayF = .35 + .65 * sstep(-.05, .3, e), LC = LCOL[b].map((cols, l) => cols.map((c) => grade(c, FOG[l] * dayF)));   /* в сумерках дымки меньше: силуэты тёмные и сочные */
@@ -738,7 +745,7 @@ const Sky = (function () {
     const wt = S.weather | 0, ot = wt === 3 ? 1 : wt === 1 ? .6 : wt === 2 ? .5 : 0; Y.ov += (ot - Y.ov) * .012;
     if (dirty) { sample(S, true); applyScene(); rebuildSky(); rebuildFg(); dirty = 0; compose(S, tick); return; }
     if (n % 24 === 0) sample(S, false);
-    if (n % 30 === 6) rebuildSky(); else if (n % 30 === 18) { const k = Math.round(elev() * 60) + Math.round(Y.ov * 10) * 1000 + scene * 100000 + Math.round(Y.sp * 96) * 1000000; if (k !== fgKey) { rebuildFg(); fgKey = k; } }   /* слои пересобираются, только когда заметно изменился свет */
+    if (n % 30 === 6) rebuildSky(); else if (n % 30 === 18) { const k = Math.round(elev() * 60) + Math.round(Y.ov * 10) * 1000 + scene * 100000 + Math.round(Y.sp * 96) * 1000000 + (Y.waste | 0) * 1e9; if (k !== fgKey) { rebuildFg(); fgKey = k; } }   /* слои пересобираются, только когда заметно изменился свет */
     if (n % 3 === 0) compose(S, tick);
   }
   function ambient() {
@@ -746,6 +753,7 @@ const Sky = (function () {
     if (Y.cave) { Y.amb = [.52, .54, .72]; Y.ambKey = 9999; Y.night = .6; return Y; }
     const eb = Math.round(Math.max(-.4, Math.min(.4, e)) * 20), ob = Math.round(Y.ov * 4), am = keyAt(AMB_KEYS, eb / 20), s = 1 - ob / 4 * .2;
     Y.amb = am.map((v) => v * s); Y.ambKey = (eb + 8) + 17 * ob; Y.night = 1 - sstep(-.3, .05, e);
+    if (Y.waste === 2) { Y.amb = [Y.amb[0] * .78, Y.amb[1] * 1.02, Y.amb[2] * .62]; Y.ambKey += 5000; }   /* выброс: мир в ядовито-зелёном свете */
     return Y;
   }
   /* ---------- календарь: в сезоне Y.slen дней (выбирается: 3, 6, 12, 24; по умолчанию 12), в году четыре сезона. Весна, лето, осень, зима ---------- */
@@ -767,7 +775,7 @@ const Sky = (function () {
     w *= SC; h *= SC;   /* фон рисуется вдвое мельче клеток мира: тонкий дизеринг и детали, как в настоящем пиксель-арте */
     W = w; H = h; cmap = null; canvas.width = w; canvas.height = h; ctx = canvas.getContext('2d');
     img = ctx.createImageData(w, h); buf = new Uint32Array(img.data.buffer); old = new Uint32Array(w * h); skyBuf = new Uint32Array(w * h); fgBuf = new Uint32Array(w * h); xfade = 0;
-    hzCur = h * HZ[scene];
+    hzCur = h * hzF(scene);
     if (!stars.length) {
       const ns = 150, cols = [[255, 255, 255], [190, 214, 255], [255, 236, 190], [255, 190, 230], [160, 240, 255]];
       for (let i = 0; i < ns; i++) stars.push({ x: Math.random(), y: Math.random(), m: Math.random() < .1 ? 2 : Math.random() < .35 ? 1 : 0, ph: Math.random() * 6.28, c: cols[(Math.random() * cols.length) | 0] });

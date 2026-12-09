@@ -9,16 +9,19 @@
 <meta name="apple-mobile-web-app-title" content="Boards Games">
 <title>Boards Games</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500..800&family=Unbounded:wght@500..800&display=swap" rel="stylesheet">
 <script>/*PERF_PATCH*/
 (function(){var q=location.search,l;try{var m=matchMedia('(pointer:coarse)').matches;l=/lite=0/.test(q)?false:/lite=1/.test(q)?true:!!(m||innerWidth<900||(navigator.hardwareConcurrency||8)<=4||(navigator.deviceMemory||8)<=4)}catch(e){l=true}
 window.__LITE=l;document.documentElement.classList.toggle('lite',l)})();
+</script>
+<script>/*FONTS: текст показываем, когда догрузятся Manrope и Unbounded (не дольше 1,1 с) — без мигания шрифтов*/
+(function(){var h=document.documentElement,done=function(){h.classList.remove('fl')};h.classList.add('fl');setTimeout(done,1100);try{var f=document.fonts;Promise.all(['700 20px Unbounded','800 16px Manrope','600 16px Manrope'].map(function(x){return f.load(x,'AaБбЇї')})).then(done,done)}catch(e){done()}})();
 </script>
 <style>
 :root{--vh:1vh;--heat:0}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{background:#04050c}
-html,body{margin:0;color:var(--cream);font-family:"Nunito","Segoe UI",system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+html,body{margin:0;color:var(--cream);font-family:var(--tf);-webkit-font-smoothing:antialiased}
 body{-webkit-user-select:none;user-select:none;overflow-x:hidden;overscroll-behavior:none}
 input{-webkit-user-select:text;user-select:text}
 button{font-family:inherit}
@@ -145,7 +148,7 @@ h1{font-size:30px}h2{font-size:23px}h3{font-size:21px;margin-bottom:10px}
 .hp{position:relative;margin-top:30px;border-radius:22px;border:3px solid #6b4318;padding:36px 12px 12px;animation:popIn .7s .1s cubic-bezier(.2,.9,.3,1.1) backwards;background:var(--wood);
   box-shadow:inset 0 0 0 1px #d7a55a66,inset 0 0 0 4px #140a04,inset 0 0 0 5px #c99a4b33,0 16px 44px #000d}
 .hp .plank{position:absolute;top:-22px;left:50%;transform:translateX(-50%);font-size:20px}
-.hp .plank small{font-size:.65em;color:var(--mut);font-family:"Nunito",sans-serif;font-weight:800}
+.hp .plank small{font-size:.65em;color:var(--mut);font-family:var(--tf);font-weight:800}
 .hp-list{max-height:min(250px,34vh);overflow-y:auto;scrollbar-width:thin;scrollbar-color:#7a4c1d transparent;margin-bottom:8px;padding-right:2px}
 .hrow{display:flex;align-items:center;gap:12px;height:56px;padding:0 10px;margin-bottom:8px;border-radius:14px;background:linear-gradient(#2d1a0c,#1e1209);border:1px solid #4d3014;box-shadow:inset 0 1px 0 #ffd98a1a;cursor:pointer;animation:rise .45s backwards;animation-delay:calc(var(--k,0)*70ms + .3s);transition:opacity .25s,transform .1s,border-color .2s,background .2s}
 .hrow:hover{border-color:#b97b30;background:linear-gradient(#3a2411,#26160a)}.hrow:active{transform:scale(.98)}
@@ -365,9 +368,9 @@ body.is-home #decor{display:none}
 html.lite #view>*{animation:riseL .3s ease-out backwards;animation-delay:calc(var(--i,0)*40ms)}
 html.lite .btn::after{display:none!important}
 html.lite #modal{backdrop-filter:none;-webkit-backdrop-filter:none}
-html.lite .plank .gi,html.lite .rank svg,html.lite .hero,html.lite .hlogo,html.lite .laurel,html.lite .card3d,html.lite .emb,
-html.lite .role .big .bdg,html.lite .itemrow .bdg,html.lite .spk,html.lite .seat .burst,html.lite .timerbox .tg,
-html.lite #decor .lanw::before,html.lite #decor .lanw svg,html.lite .tw .lights,html.lite .seat .crw,html.lite .seat.me .av,html.lite .sad,html.lite .emo{animation:none!important}
+html.ultra .plank .gi,html.ultra .rank svg,html.ultra .hero,html.ultra .hlogo,html.ultra .laurel,html.ultra .card3d,html.ultra .emb,
+html.ultra .role .big .bdg,html.ultra .itemrow .bdg,html.ultra .spk,html.ultra .seat .burst,html.ultra .timerbox .tg,
+html.ultra #decor .lanw::before,html.ultra #decor .lanw svg,html.ultra .tw .lights,html.ultra .seat .crw,html.ultra .seat.me .av,html.ultra .sad,html.ultra .emo{animation:none!important}
 html.lite .hero,html.lite .hlogo,html.lite .laurel,html.lite .card3d,html.lite .emb,html.lite .role .big .bdg,html.lite .spk{filter:none}
 html.lite .bomb{filter:drop-shadow(0 0 14px rgba(255,110,30,.85))}
 html.ultra *,html.ultra *::before,html.ultra *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
@@ -422,8 +425,8 @@ html.lite .gcard{box-shadow:0 3px 8px #000a}
 /* фонарь в углу убран: на телефоне он только закрывал интерфейс */
 /*TYPE3*/
 /* один шрифт на весь интерфейс (Nunito), рукописный Marmelad убран: он и делал всё «нестильным» */
-:root{--hf:"Nunito","Segoe UI",system-ui,sans-serif}
-h1,h2,h3,.btn,.plank,.gi2 b,.tchip b,.team h4,.stepper b.v,.cnt,.timer,.pc-nm,.wcard .w{font-family:"Nunito","Segoe UI",system-ui,sans-serif!important;font-weight:900!important;letter-spacing:-.2px}
+:root{--hf:var(--tf)}
+h1,h2,h3,.btn,.plank,.gi2 b,.tchip b,.team h4,.stepper b.v,.cnt,.timer,.pc-nm,.wcard .w{font-family:var(--tf)!important;font-weight:900!important;letter-spacing:-.2px}
 h1{font-size:26px}h2{font-size:21px}h3{font-size:18px}
 .btn{font-size:17px;letter-spacing:.2px;text-shadow:none}
 .btn.big{font-size:19px!important}
@@ -431,7 +434,7 @@ h1{font-size:26px}h2{font-size:21px}h3{font-size:18px}
 .split .r .win{background:linear-gradient(180deg,#24160c,#170e07);border:1.5px solid #6b4a24;box-shadow:0 10px 26px #000a;border-radius:20px;padding:6px 16px 8px}
 .split .r .win::before{display:none}
 .split .r .win .rules{color:#cdb390;font-size:14px;line-height:1.5;margin:10px 0 2px;font-weight:600}
-.split .r .win .rtog{font-family:"Nunito",sans-serif;font-size:13px;font-weight:900;color:#ff4fd8;margin:0 0 4px}
+.split .r .win .rtog{font-family:var(--tf);font-size:13px;font-weight:900;color:#ff4fd8;margin:0 0 4px}
 .stepper{padding:10px 0;border-top:1px solid #ffffff14;gap:10px}
 .stepper:first-of-type{border-top:0}
 .stepper>div:first-child{min-width:0}
@@ -456,20 +459,20 @@ html,body{overscroll-behavior:none}
 .hrow .nm{font-size:16px!important}
 /*LANGS*/
 .langs{display:flex;justify-content:center;gap:6px;margin:4px auto 2px;padding:4px;width:max-content;border-radius:999px;background:#0e0804cc;border:1px solid #5a3c1c}
-.langs button{min-width:46px;height:30px;padding:0 12px;border:0;border-radius:999px;background:none;color:#c9a774;font:900 13px "Nunito",sans-serif;letter-spacing:.5px;cursor:pointer}
+.langs button{min-width:46px;height:30px;padding:0 12px;border:0;border-radius:999px;background:none;color:#c9a774;font:900 13px var(--tf);letter-spacing:.5px;cursor:pointer}
 .langs button.on{background:linear-gradient(#f6c46a,#d8862a);color:#2b1707}
 /*HLINKS*/
-.hlinks{display:flex;gap:8px;margin-top:8px}.hlinks button{flex:1;height:40px;border-radius:12px;border:1px solid #6b4a24;background:#1a0f07;color:#f2d9ae;font:800 14px "Nunito",sans-serif;cursor:pointer}.hlinks button:active{transform:scale(.97)}
+.hlinks{display:flex;gap:8px;margin-top:8px}.hlinks button{flex:1;height:40px;border-radius:12px;border:1px solid #6b4a24;background:#1a0f07;color:#f2d9ae;font:800 14px var(--tf);cursor:pointer}.hlinks button:active{transform:scale(.97)}
 body.is-home #app{padding-bottom:24px}
 /*BOMB2*/
 #bview.bmrun{display:flex;flex-direction:column;align-items:center;gap:14px;background:none;padding:0;border-radius:0}
 .bm-topic{width:100%;max-width:420px;text-align:center;padding:14px 18px 16px;border-radius:22px;background:linear-gradient(135deg,#ff7a2e,#c8281c);box-shadow:0 12px 30px rgba(255,80,30,.35),inset 0 1px 0 rgba(255,255,255,.35)}
-.bm-topic span{display:block;font:900 12px "Nunito",sans-serif;letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.8)}
-.bm-topic b{display:block;margin-top:4px;font:900 clamp(22px,7vw,30px)/1.15 "Nunito",sans-serif;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.25)}
+.bm-topic span{display:block;font:900 12px var(--tf);letter-spacing:2px;text-transform:uppercase;color:rgba(255,255,255,.8)}
+.bm-topic b{display:block;margin-top:4px;font:900 clamp(22px,7vw,30px)/1.15 var(--tf);color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.25)}
 .bm-stage{position:relative;width:min(74vw,300px);aspect-ratio:1;display:grid;place-items:center}
 .bm-ring{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(255,110,40,calc(.18 + var(--heat,0)*.55)),rgba(255,60,20,0) 66%);border:2px dashed rgba(255,170,90,.35);animation:spinSlow 18s linear infinite}
 .bm-stage .bomb.big{position:relative;width:70%;height:auto;aspect-ratio:200/220;margin:0}
-.bm-tip{color:#ecd5b0;font:700 15px/1.4 "Nunito",sans-serif;text-align:center;max-width:320px}
+.bm-tip{color:#ecd5b0;font:700 15px/1.4 var(--tf);text-align:center;max-width:320px}
 .bm-skip{margin-top:2px}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important}}
 /*NEON*/
@@ -492,7 +495,7 @@ body.is-home #app{padding-bottom:24px}
   --g1:hsl(calc(182 + 148*var(--p)) 100% 60%/.5);
   --g2:hsl(calc(328 - 108*var(--p)) 100% 66%/.42);
   --gold:var(--c1);--gold2:var(--c2);--cream:#f3eeff;--mut:#a99ad8;--ember:var(--c2);--bad:#ff4d7d;--ok:#4dffb0;
-  --hf:"Unbounded","Nunito","Segoe UI",system-ui,sans-serif;
+  --hf:"Unbounded",var(--tf);
   --surf:linear-gradient(165deg,rgba(44,22,100,.74),rgba(15,7,42,.88));
   --wood:var(--surf);
   --edge:rgba(172,142,255,.30);
@@ -644,7 +647,7 @@ html.lite .hero2::before{animation:none}
 .hrow .st{color:#ffe27a;text-shadow:0 0 10px rgba(255,226,122,.5)}
 .dots{border:1px solid var(--edge);background:rgba(255,255,255,.06);color:var(--c1)}
 .dots:hover{border-color:var(--c1)}
-.addb{border:1.5px dashed var(--c1);background:rgba(255,255,255,.03);color:var(--c1);box-shadow:none;letter-spacing:.2px;font-weight:900;font-family:"Nunito",sans-serif}
+.addb{border:1.5px dashed var(--c1);background:rgba(255,255,255,.03);color:var(--c1);box-shadow:none;letter-spacing:.2px;font-weight:900;font-family:var(--tf)}
 .addb:hover{background:rgba(255,255,255,.08)}
 .addb:active{transform:scale(.98);box-shadow:none}
 .hlinks button{border:1px solid var(--edge);background:rgba(255,255,255,.05);color:#e8defd}
@@ -780,7 +783,7 @@ html.ultra{animation:none}
   background:linear-gradient(135deg,rgba(80,36,184,.78),rgba(18,8,48,.9) 72%);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 18px 40px -18px #000,var(--glow)}
 .hc-sun{position:absolute;right:-12%;bottom:-34%;width:78%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(255,170,90,.7),rgba(255,70,170,.4) 45%,transparent 70%);animation:breathe 6s ease-in-out infinite alternate}
 .hc-txt{position:relative;z-index:2;max-width:62%}
-.herocard small{display:block;font:800 10.5px Nunito,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--c1)}
+.herocard small{display:block;font:800 10.5px var(--tf);letter-spacing:.16em;text-transform:uppercase;color:var(--c1)}
 .herocard h2{margin:6px 0 6px;font-size:clamp(17px,5.2vw,21px)}
 .herocard p{margin:0 0 14px;font-size:12.5px;line-height:1.4;color:#cfc4f0;font-weight:600}
 .herocard .btn{min-height:44px;padding:0 18px;font-size:14.5px;border-radius:15px;gap:6px}
@@ -790,11 +793,11 @@ html.ultra{animation:none}
 /* полоска «Игроки» */
 .crewbar{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border-radius:18px;border:1px solid var(--edge);background:rgba(255,255,255,.05);color:#fff;font:inherit;cursor:pointer;text-align:left}
 .crewbar b{font-size:15px;font-weight:900}
-.crewbar .cn{margin-left:auto;font:900 13px Nunito;color:var(--c1)}
+.crewbar .cn{margin-left:auto;font:900 13px var(--tf);color:var(--c1)}
 .crewbar>svg{width:18px;height:18px;color:var(--mut);flex:none}
 .crewbar .empty-t{flex:1;font-size:14px;font-weight:700;color:var(--mut)}
 .avs{display:flex}.avs .av{--s:32px;margin-left:-9px;border-width:2px}.avs .av:first-child{margin-left:0}
-.avs .more{margin-left:-9px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:900 11px Nunito;font-style:normal;background:rgba(255,255,255,.12);color:#fff;border:2px solid rgba(7,3,26,.6)}
+.avs .more{margin-left:-9px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:900 11px var(--tf);font-style:normal;background:rgba(255,255,255,.12);color:#fff;border:2px solid rgba(7,3,26,.6)}
 
 /* плитки игр */
 .gtiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -813,7 +816,7 @@ html.lite .gtile .gic::before{animation:none}
 /* нижняя навигация */
 #tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);z-index:30;width:min(496px,calc(100vw - 24px));display:flex;gap:6px;padding:7px;border-radius:26px;
   background:rgba(18,8,48,.93);border:1px solid var(--edge);box-shadow:0 12px 30px -10px #000,var(--glow);touch-action:manipulation}
-.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 6px;border:1px solid transparent;border-radius:20px;background:none;color:var(--mut);font:800 12px Nunito,sans-serif;cursor:pointer;transition:color .2s,background .2s}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 6px;border:1px solid transparent;border-radius:20px;background:none;color:var(--mut);font:800 12px var(--tf);cursor:pointer;transition:color .2s,background .2s}
 .tab svg{width:24px;height:24px}
 .tab.on{color:#fff;border-color:rgba(255,255,255,.14);background:linear-gradient(135deg,color-mix(in srgb,var(--c3) 55%,#1a0a40),color-mix(in srgb,var(--c2) 45%,#1a0a40));box-shadow:0 0 18px -6px var(--g1)}
 .tab.on svg{filter:drop-shadow(0 0 6px var(--c1))}
@@ -822,7 +825,7 @@ html.lite .gtile .gic::before{animation:none}
 /* «Моя компания» и «История» */
 .pghead h2{font-size:clamp(18px,5.4vw,22px);margin:0 0 14px}
 .sec{display:flex;align-items:center;justify-content:space-between;margin:0 2px 10px;font-weight:900;color:#fff}
-.chip{display:inline-flex;align-items:center;padding:3px 11px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid var(--edge);font:900 12px Nunito,sans-serif;color:var(--c1)}
+.chip{display:inline-flex;align-items:center;padding:3px 11px;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid var(--edge);font:900 12px var(--tf);color:var(--c1)}
 .clist{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
 .crow{display:flex;align-items:center;gap:12px;height:62px;padding:0 10px;border-radius:17px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);cursor:pointer;transition:opacity .2s,border-color .2s,transform .1s}
 .crow:hover{border-color:var(--c1)}.crow:active{transform:scale(.98)}
@@ -843,7 +846,7 @@ html.lite .gtile .gic::before{animation:none}
 #bot.top .rb svg{width:22px;height:22px}
 #bot .tt{flex:1;min-width:0;text-align:center;line-height:1.2;pointer-events:none}
 #bot .tt b{display:block;font:700 15px var(--hf);color:#fff;text-shadow:var(--tglow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#bot .tt small{display:block;font:800 12px Nunito,sans-serif;color:var(--c1);min-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bot .tt small{display:block;font:800 12px var(--tf);color:var(--c1);min-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .inner.tabbed #view{padding-top:calc(18px + env(safe-area-inset-top))!important}
 
 /* ---------- карточка игры ---------- */
@@ -857,13 +860,13 @@ html.lite .gtile .gic::before{animation:none}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);width:100%;border-radius:20px;border:1px solid var(--edge);background:rgba(255,255,255,.05);padding:12px 0}
 .stats>div{display:flex;flex-direction:column;align-items:center;gap:3px;border-left:1px solid rgba(255,255,255,.1);padding:0 4px}.stats>div:first-child{border-left:0}
 .stats svg{width:22px;height:22px;color:rgb(var(--ac));filter:drop-shadow(0 0 5px rgba(var(--ac),.8))}
-.stats b{font:700 15px var(--hf);color:#fff}.stats b.tg2{font:800 13px Nunito,sans-serif;line-height:1.2}
+.stats b{font:700 15px var(--hf);color:#fff}.stats b.tg2{font:800 13px var(--tf);line-height:1.2}
 .stats small{font-size:11.5px;font-weight:800;color:var(--mut)}
 .need{width:100%;padding:9px 12px;border-radius:14px;background:rgba(255,64,110,.13);border:1px solid rgba(255,64,110,.5);color:#ff9ab8;font-size:13px;font-weight:800}
-.ginfo h3{align-self:flex-start;margin:6px 0 0;font-family:"Nunito",sans-serif!important;font-weight:900!important;font-size:16px;text-shadow:none}
+.ginfo h3{align-self:flex-start;margin:6px 0 0;font-family:var(--tf)!important;font-weight:900!important;font-size:16px;text-shadow:none}
 .steps{list-style:none;margin:0;padding:0;display:grid;gap:10px;width:100%;text-align:left}
 .steps li{display:flex;align-items:center;gap:12px;font-weight:700;font-size:15px;line-height:1.3;color:#efe8ff}
-.steps i{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:900 13px Nunito,sans-serif;font-style:normal;color:#10062a;background:linear-gradient(135deg,rgb(var(--ac)),rgba(var(--ac),.5));box-shadow:0 0 12px rgba(var(--ac),.6)}
+.steps i{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:900 13px var(--tf);font-style:normal;color:#10062a;background:linear-gradient(135deg,rgb(var(--ac)),rgba(var(--ac),.5));box-shadow:0 0 12px rgba(var(--ac),.6)}
 .ginfo .btn.big{margin-top:10px}.ginfo .btn.wide{margin-top:0}
 .rules-sheet{text-align:left}.rules-sheet h3{margin:4px 0 12px}
 
@@ -875,7 +878,7 @@ html.lite .gtile .gic::before{animation:none}
 .split .r .btn.big{margin-top:6px}
 .parts{display:flex;align-items:center;gap:10px;width:100%;padding:11px 12px;border-radius:18px;border:1px solid var(--edge);background:rgba(255,255,255,.05);color:#fff;font:inherit;cursor:pointer;text-align:left;margin-bottom:10px}
 .parts b{font-size:15px;font-weight:900}
-.parts .cn{font:900 12px Nunito;padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.1);color:var(--c1)}
+.parts .cn{font:900 12px var(--tf);padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.1);color:var(--c1)}
 .parts .avs{margin-left:auto}
 .parts>svg{width:18px;height:18px;color:var(--mut);flex:none}
 .hero{display:none}
@@ -958,7 +961,7 @@ html.ultra #scene .grid,html.ultra #scene .mote{display:none}
    стеклянные карточки с тонкой светлой кромкой, один округлый шрифт Nunito, фон без бегущей сетки, пятен и частиц. */
 :root{animation:none;--ac:163,132,255;--c1:#b9a2ff;--c2:#ff86da;--c3:#8f6dff;--g1:rgba(143,109,255,.42);--g2:rgba(255,134,218,.3);
   --b1:#a688ff;--b2:#6f4cf0;--bt:#fff;--bg1:#2b1660;--bg2:#0c0720;--gold:var(--c1);--gold2:var(--c2);--ember:var(--c2);
-  --cream:#f5f1ff;--mut:#a79fca;--bad:#ff5d6c;--ok:#3ddc8f;--hf:"Nunito","Segoe UI",system-ui,sans-serif;
+  --cream:#f5f1ff;--mut:#a79fca;--bad:#ff5d6c;--ok:#3ddc8f;--hf:var(--tf);
   --surf:linear-gradient(168deg,rgba(255,255,255,.085),rgba(255,255,255,.03)),rgba(15,9,32,.55);--wood:var(--surf);
   --edge:rgba(255,255,255,.12);--glow:0 0 0 0 transparent;--tglow:0 0 0 transparent}
 html.lite{--tglow:0 0 0 transparent}
@@ -1200,7 +1203,7 @@ html.lite .bm-arc{animation-duration:4s}
 /*HOME3D*/
 /* ================= ГЛАВНАЯ-КАРУСЕЛЬ «ИСКРА» =================
    Объёмные иконки игр (картинки gi_*), стеклянные карточки в цвет игры, белые силуэты снизу (маска sil_*),
-   аватары-бюсты на фиолетовом свечении (--avbg). Наклон боковых карточек задаёт JS через --d / --ad (carSync). */
+   аватары-бюсты на фиолетовом свечении (--avbg). Наклон боковых карточек задаёт JS через --d / --ad (carPaint). */
 :root{--avbg:radial-gradient(circle at 50% 30%,#b98aff 0%,#6c3ad8 45%,#2a1262 100%)}
 .homev{position:relative;gap:0;overflow:hidden;padding:calc(10px + env(safe-area-inset-top)) 0 0;min-height:calc(var(--vh)*100 - var(--tb) - env(safe-area-inset-bottom))}
 .hm-hdr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:0 16px}
@@ -1222,12 +1225,12 @@ html.lite .bm-arc{animation-duration:4s}
 .car-wrap{position:relative;flex:1;display:flex;flex-direction:column;justify-content:center;margin-top:2px}
 .car-amb{position:absolute;left:50%;top:50%;width:min(150%,720px);height:120%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
   background:radial-gradient(closest-side,rgba(var(--hc,183,123,255),.42),rgba(var(--hc,183,123,255),.13) 58%,transparent)}
-.car{--cw:clamp(176px,min(calc((var(--vh)*100 - 430px)/1.56),54vw),250px);position:relative;display:flex;overflow-x:auto;overflow-y:hidden;padding:26px 0;
+.car{--cw:clamp(146px,min(calc((var(--vh)*100 - 456px)/1.62),56vw),250px);position:relative;display:flex;overflow-x:auto;overflow-y:hidden;padding:26px 0;
   scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .car::-webkit-scrollbar{display:none}
 .car::before,.car::after{content:"";flex:0 0 calc(50% - var(--cw)/2)}
 /* .cc — ровная ячейка прокрутки (по ней «прилипает» карусель), .cc-t внутри — повёрнутая карточка: по повёрнутым браузер считал бы точки прилипания неверно */
-.cc{position:relative;flex:0 0 var(--cw);height:calc(var(--cw)*1.56);scroll-snap-align:center;scroll-snap-stop:always;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.cc{position:relative;flex:0 0 var(--cw);height:calc(var(--cw)*1.62);scroll-snap-align:center;scroll-snap-stop:always;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 .cc-t{position:absolute;inset:0;transform:perspective(900px) translateX(calc(var(--d,0)*var(--cw)*-.5)) rotateY(calc(var(--d,0)*24deg)) scale(calc(1 - var(--ad,0)*.14));
   opacity:clamp(0,calc((2 - var(--ad,0))*1.4),1)}
 .cc-t::before{content:"";position:absolute;inset:-7% -14%;border-radius:50%;background:radial-gradient(closest-side,rgba(var(--ac),.6),rgba(var(--ac),.18) 60%,transparent);opacity:calc(1 - var(--ad,0)*1.6);z-index:-1;pointer-events:none}
@@ -1248,7 +1251,7 @@ html.lite .bm-arc{animation-duration:4s}
 .cc-go svg{width:42%;height:42%;margin-left:9%;filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))}
 .cc-go:active{transform:scale(.92)}
 .cc:not(.on) .cc-go{pointer-events:none}
-.cdots{display:flex;justify-content:center;gap:4px;margin-top:-4px}
+.cdots{position:relative;display:flex;justify-content:center;gap:4px;margin-top:-8px}
 .cdots button{position:relative;width:8px;height:8px;margin:6px 3px;padding:0;border:0;border-radius:4px;background:rgba(255,255,255,.3);cursor:pointer;transition:width .25s,background .25s}
 .cdots button::after{content:"";position:absolute;inset:-8px}
 .cdots button.on{width:22px;background:#fff;box-shadow:0 0 10px rgba(255,255,255,.55)}
@@ -1260,11 +1263,12 @@ html.lite .bm-arc{animation-duration:4s}
 .hm-acts .hm-all{min-height:50px;border-radius:25px;border:1.5px solid rgba(214,168,255,.5)!important;background:rgba(255,255,255,.04)!important;color:#efe6ff;font-size:16.5px}
 .hm-all svg{width:20px;height:20px;color:#d9b8ff!important}
 @media (max-height:720px){
-  .car{--cw:clamp(160px,min(calc((var(--vh)*100 - 372px)/1.56),54vw),250px);padding:18px 0}
+  .car{--cw:clamp(140px,min(calc((var(--vh)*100 - 445px)/1.62),54vw),250px);padding:18px 0}
   .hm-head{padding-top:8px}.hm-head h1{font-size:21px}.hm-head p{font-size:13.5px;margin-top:3px}
   .hm-acts{padding:10px 22px 8px;gap:8px}.hm-acts .hm-quick{min-height:50px}.hm-acts .hm-all{min-height:44px}}
-html.lite .cc.on .cc-ic{animation:none}
 @media (prefers-reduced-motion:reduce){.cc.on .cc-ic,.g3big,.wl-spark{animation:none}}
+/* редактор друга: шесть аватаров в один ряд */
+.pics{grid-template-columns:repeat(6,1fr);gap:8px}
 /* «Все игры» — лист с плитками */
 .allg h3{margin-bottom:14px}
 .agrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px}
@@ -1280,11 +1284,342 @@ html.lite .cc.on .cc-ic{animation:none}
 .gbig.sm .g3big{width:78px;height:78px;animation:none}
 .g3pass{width:80px;height:80px;object-fit:contain;filter:drop-shadow(0 6px 10px rgba(0,0,0,.35))}
 .rico.r3d img{width:92px;height:92px;object-fit:contain;filter:drop-shadow(0 8px 14px rgba(0,0,0,.4))}
-html.lite .g3big{animation:none}
 /* приветствие: искра в центре, вокруг — компания из новых аватаров */
 .wl-spark{position:absolute;left:35%;top:33.8%;width:30%;filter:drop-shadow(0 0 22px rgba(255,110,220,.55));animation:floaty 6s ease-in-out infinite}
 .wav{position:absolute;width:23%;aspect-ratio:1;margin:-11.5% 0 0 -11.5%;border-radius:50%;background-size:cover;background-position:center;border:2px solid rgba(255,255,255,.35);
   box-shadow:0 0 0 3px rgba(12,7,32,.6),0 10px 22px -8px rgba(0,0,0,.7),0 0 20px -4px rgba(185,140,255,.6);animation:rise .6s backwards;animation-delay:calc(var(--k)*90ms + .2s)}
+/*W4*/
+/* ================= ВОЛНА 4: ШРИФТЫ, КНОПКИ, ДВИЖЕНИЕ, РАСКЛАДКА =================
+   Шрифты: Manrope — текст и кнопки, Unbounded — заголовки, названия игр, крупные цифры (оба с кириллицей).
+   Кнопки: главная — заливка цвета игры с блеском и светлой кромкой сверху; вторичная — тёмное стекло
+   с переливающимся контуром цвета игры. Нажатие — короткое сжатие и пружинный отскок.
+   Движение: экраны сменяются переходом (View Transitions), шторки выезжают и уезжают, у вкладок едет подложка,
+   карусель — на пружине (JS). Движение работает и на телефонах: html.lite убирает только тяжёлую отрисовку;
+   выключается при html.ultra (телефон реально не тянет) и при «уменьшить движение» в системе. */
+:root{--tf:"Manrope","Segoe UI",system-ui,-apple-system,sans-serif;--hf:var(--tf);--df:"Unbounded","Manrope","Segoe UI",system-ui,sans-serif;
+  --e-out:cubic-bezier(.22,1,.36,1);--e-in:cubic-bezier(.55,0,.9,.4);--e-spring:cubic-bezier(.34,1.56,.64,1);--e-sheet:cubic-bezier(.32,.72,0,1)}
+html,body{font-family:var(--tf)}
+html.fl #app{opacity:0}
+#app{transition:opacity .5s var(--e-out)}
+
+/* ---- шрифты ---- */
+h1,h2,h3,.brand,.hlogo .lg1,.hlogo .lg2,.cc-nm,#bot .tt b,.timer,.stepper b.v,.tchip b,.cnt,.agt b,.gi2 b,.team h4,.pts span,.rank,.adj b,.ttl,.nhero b,.pbase{font-family:var(--df)!important}
+h1{font-weight:700!important;letter-spacing:-.02em!important;line-height:1.16}
+h2{font-weight:700!important;letter-spacing:-.015em!important;line-height:1.18}
+h3{font-weight:600!important;letter-spacing:-.005em!important}
+.btn,.btn *,.tab,.chip,.hint,.mut,input,.inp{font-family:var(--tf)!important}
+.btn{font-weight:800!important;letter-spacing:.005em}
+.hint{font-weight:600}
+p,.mut{font-weight:600}
+.timer{font-weight:700!important;letter-spacing:-.02em}
+.brand{font:700 17px/1 var(--df)!important;letter-spacing:.04em}
+.brand b{font-weight:700}
+.brand i{font-style:normal;font-weight:500;background:linear-gradient(90deg,#ff9ee6,#c7a8ff);-webkit-background-clip:text;background-clip:text;color:transparent!important}
+.hlogo .lg1{font-weight:800!important;letter-spacing:.01em}
+.hlogo .lg2{font-weight:500!important;letter-spacing:.42em}
+
+/* ---- кнопки ---- */
+.btn{border:1px solid transparent!important;border-radius:20px;color:var(--bt);text-shadow:0 1px 1px rgba(0,0,0,.16);overflow:visible;
+  background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 50%) padding-box,linear-gradient(140deg,var(--b1),var(--b2)) padding-box,
+    linear-gradient(180deg,rgba(255,255,255,.8),rgba(255,255,255,.18) 38%,rgba(255,255,255,.07) 70%,rgba(255,255,255,.32)) border-box;
+  box-shadow:inset 0 -12px 20px -14px rgba(0,0,0,.4),0 16px 30px -16px rgba(var(--ac),1),0 3px 8px -3px rgba(0,0,0,.5);
+  transition:transform .55s var(--e-spring),box-shadow .3s var(--e-out),filter .2s,opacity .2s}
+.btn:hover{filter:brightness(1.06)}
+.btn:active{transform:scale(.965);transition-duration:.09s;filter:brightness(.96);box-shadow:inset 0 -12px 20px -14px rgba(0,0,0,.4),0 0 0 4px rgba(var(--ac),.22),0 8px 18px -12px rgba(var(--ac),1)}
+html.lite .btn{box-shadow:inset 0 -12px 20px -14px rgba(0,0,0,.4),0 12px 24px -14px rgba(var(--ac),.95)}
+.btn.big{min-height:60px;border-radius:22px;font-size:18px!important}
+.btn.ok{--b1:#4be39a;--b2:#13935a;--ac:60,220,140}
+.btn.danger{--b1:#ff7682;--b2:#d32e4b;--ac:255,80,104}
+.btn.ok,.btn.danger{color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.2);
+  background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 50%) padding-box,linear-gradient(140deg,var(--b1),var(--b2)) padding-box,
+    linear-gradient(180deg,rgba(255,255,255,.8),rgba(255,255,255,.18) 38%,rgba(255,255,255,.07) 70%,rgba(255,255,255,.32)) border-box;
+  box-shadow:inset 0 -12px 20px -14px rgba(0,0,0,.4),0 16px 30px -16px rgba(var(--ac),1),0 3px 8px -3px rgba(0,0,0,.5)}
+.btn.ghost{color:#fff;text-shadow:none;border-width:1.5px!important;
+  background:linear-gradient(180deg,color-mix(in srgb,rgb(var(--ac)) 14%,#0f0924),color-mix(in srgb,rgb(var(--ac)) 5%,#0a0619)) padding-box,
+    linear-gradient(130deg,rgba(var(--ac),.95),rgba(var(--ac),.3) 36%,rgba(255,255,255,.12) 60%,rgba(var(--ac),.8)) border-box!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 14px 28px -22px rgba(var(--ac),1)}
+html.lite .btn.ghost{box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
+.btn.ghost:active{box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 0 0 4px rgba(var(--ac),.18)}
+.btn.ghost svg{color:color-mix(in srgb,rgb(var(--ac)) 72%,#fff)}
+.btn.ghost.warn{--ac:255,99,120;color:#ffb3bc}
+.btn.ghost.warn svg{color:#ff8d9b}
+.btn[disabled]{opacity:.42;filter:saturate(.45);box-shadow:none;transform:none}
+/* блик пробегает по главной кнопке экрана раз в несколько секунд */
+.btn::after{display:none}
+.btn.big:not(.ghost):not(.hold)::after{display:block!important;content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:1;
+  background:linear-gradient(104deg,transparent 42%,rgba(255,255,255,.36) 50%,transparent 58%) no-repeat;background-size:260% 100%;background-position:130% 0;animation:w4sheen 6s var(--e-out) 1.4s infinite}
+@keyframes w4sheen{0%{background-position:130% 0}26%,100%{background-position:-30% 0}}
+/* круглые кнопки «назад», «меню»: стекло с кромкой */
+.rb,#bot .rb,#bot.top .rb,.hbtns .rb{border:1px solid transparent!important;color:#fff;
+  background:linear-gradient(180deg,color-mix(in srgb,rgb(var(--ac)) 18%,#150d2e),color-mix(in srgb,rgb(var(--ac)) 6%,#0c0720)) padding-box,
+    linear-gradient(180deg,rgba(255,255,255,.36),rgba(255,255,255,.06) 55%,rgba(var(--ac),.5)) border-box!important;
+  box-shadow:0 10px 20px -12px rgba(0,0,0,.95);transition:transform .5s var(--e-spring)}
+.rb:active,#bot .rb:active{transform:scale(.88);transition-duration:.08s}
+/* счётчики и переключатели режимов */
+.stepper .c{border-radius:17px;padding:4px;gap:4px;background:rgba(0,0,0,.3)!important;border:1px solid rgba(255,255,255,.09)!important}
+.stepper button{border-radius:13px;border:1px solid transparent!important;color:#fff!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.05)) padding-box,linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.04)) border-box!important;
+  transition:transform .45s var(--e-spring)}
+.stepper button:active{transform:scale(.86);transition-duration:.08s}
+.stepper b.v{font-weight:600!important;font-size:21px!important}
+.seg,.langs{border-radius:17px!important;padding:4px!important;background:rgba(0,0,0,.3)!important;border:1px solid rgba(255,255,255,.09)!important}
+.seg button,.langs button{border-radius:13px!important;font:700 14px var(--tf)!important;transition:color .25s}
+.seg button.on,.langs button.on{color:var(--bt)!important;border:1px solid transparent;
+  background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,0) 55%) padding-box,linear-gradient(140deg,var(--b1),var(--b2)) padding-box,linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,.1)) border-box!important;
+  box-shadow:0 6px 16px -8px rgba(var(--ac),.95)!important;animation:w4pop .45s var(--e-spring)}
+#view.still .seg button.on,.sheet.stay .langs button.on{animation:none}
+.inp{border-radius:16px!important;font:700 16px var(--tf)!important}
+.chip{font:800 12px var(--tf)!important}
+
+/* ---- нижние вкладки: стеклянная панель, подложка активной вкладки переезжает ---- */
+#tabs{padding:7px!important;border-radius:28px!important;border:1px solid transparent!important;
+  background:linear-gradient(180deg,rgba(40,25,84,.92),rgba(17,10,38,.96)) padding-box,linear-gradient(180deg,rgba(255,255,255,.26),rgba(255,255,255,.04) 60%) border-box!important;
+  box-shadow:0 20px 40px -16px #000,0 0 34px -20px rgba(150,110,255,.7)!important}
+.tab{position:relative;z-index:1;border:0!important;background:none!important;box-shadow:none!important;color:#968dbc!important;font:700 12px var(--tf)!important;transition:color .35s}
+.tab.on{color:#fff!important}
+.tab svg{transition:color .35s}
+.tab.on svg{color:#f1ebff!important;filter:drop-shadow(0 0 8px rgba(190,160,255,.7))!important}
+.tab.pop svg{animation:w4pop .6s var(--e-spring)}
+.tpill{position:absolute;z-index:0;top:7px;bottom:7px;left:7px;width:calc((100% - 26px)/3);border-radius:21px;pointer-events:none;border:1px solid transparent;
+  background:linear-gradient(180deg,rgba(192,162,255,.44),rgba(122,82,246,.3)) padding-box,linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.06)) border-box;
+  box-shadow:0 10px 22px -10px rgba(140,90,255,.95);transform:translateX(calc(var(--ti,0)*(100% + 6px)));transition:transform .62s var(--e-spring)}
+@keyframes w4pop{0%{transform:scale(.72)}55%{transform:scale(1.12)}100%{transform:none}}
+
+/* ---- шапка игрового экрана ---- */
+#bot .tt b{font:600 16px/1.25 var(--df)!important;letter-spacing:-.005em}
+#bot .tt small{font:700 12px/1.3 var(--tf)!important;letter-spacing:.02em;color:color-mix(in srgb,rgb(var(--ac)) 78%,#fff)!important}
+
+/* ---- шторки: выезжают снизу на пружине, при закрытии уезжают (копия шторки, .mghost) ---- */
+#modal{background:rgba(8,4,22,.62)!important}
+html:not(.lite) #modal{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#modal.show{animation:w4bd .34s ease both}
+.sheet{border:1px solid transparent!important;border-bottom:0!important;border-radius:30px 30px 0 0;
+  background:linear-gradient(180deg,#26174f,#130b2b 58%) padding-box,linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,.05) 24%,rgba(255,255,255,0)) border-box!important;
+  box-shadow:0 -18px 60px -22px rgba(130,90,255,.55)!important;animation:w4sheet .62s var(--e-sheet) both}
+.sheet::before{content:"";display:block;width:42px;height:5px;margin:-10px auto 14px;border-radius:3px;background:rgba(255,255,255,.2)}
+.sheet.stay{animation:none}
+.sheet:not(.stay)>*{animation:w4rise .55s var(--e-out) backwards}
+.sheet:not(.stay)>:nth-child(2){animation-delay:.04s}.sheet:not(.stay)>:nth-child(3){animation-delay:.08s}.sheet:not(.stay)>:nth-child(4){animation-delay:.12s}
+.sheet:not(.stay)>:nth-child(5){animation-delay:.16s}.sheet:not(.stay)>:nth-child(6){animation-delay:.2s}.sheet:not(.stay)>:nth-child(n+7){animation-delay:.24s}
+#modal.kb .sheet,#modal.kb .sheet>*{animation:none}
+.mghost{position:fixed;inset:0;z-index:49;display:flex;align-items:flex-end;justify-content:center;pointer-events:none;background:rgba(8,4,22,.62);animation:w4bdout .32s ease forwards}
+.mghost .sheet{animation:w4sheetout .3s var(--e-in) forwards!important}
+.mghost .sheet>*{animation:none!important}
+.mghost.kb{align-items:flex-start;padding:48px 8px 0}
+@keyframes w4sheet{from{transform:translateY(100%)}to{transform:none}}
+@keyframes w4sheetout{from{transform:none}to{transform:translateY(105%)}}
+@keyframes w4fade{from{opacity:0}to{opacity:1}}
+/* затемнение проявляется само по себе, шторка при этом остаётся непрозрачной */
+@keyframes w4bd{from{background-color:rgba(8,4,22,0)}}
+@keyframes w4bdout{to{background-color:rgba(8,4,22,0)}}
+@keyframes w4fadeout{from{opacity:1}to{opacity:0}}
+@keyframes w4zin{from{opacity:0;transform:translateY(26px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes w4zout{from{opacity:1;transform:none}to{opacity:0;transform:translateY(16px) scale(.97)}}
+@media (min-width:900px){
+  .sheet{border-radius:30px;border-bottom:1px solid transparent!important;animation-name:w4zin}
+  .sheet::before{display:none}
+  .mghost{align-items:center}
+  .mghost .sheet{animation-name:w4zout!important;margin-bottom:5vh}}
+
+/* ---- всплывашка ---- */
+#toast{padding:11px 18px!important;border-radius:18px!important;font:700 14px/1.3 var(--tf)!important;color:#fff!important;border:1px solid transparent!important;
+  background:linear-gradient(180deg,rgba(46,31,95,.97),rgba(24,15,54,.97)) padding-box,linear-gradient(180deg,rgba(255,255,255,.36),rgba(255,255,255,.06)) border-box!important;
+  box-shadow:0 18px 36px -14px #000,0 0 30px -16px rgba(150,110,255,.85)!important;
+  transform:translateX(-50%) translateY(-34px) scale(.92)!important;transition:transform .28s var(--e-in),opacity .22s!important}
+#toast.show{transform:translateX(-50%) translateY(0) scale(1)!important;transition:transform .6s var(--e-spring),opacity .2s!important}
+
+/* ---- появление содержимого экрана: по очереди, мягко снизу (без размытия) ---- */
+#view>*,html.lite #view>*{animation:w4rise .62s var(--e-out) backwards;animation-delay:calc(var(--i,0)*60ms + 30ms)}
+#view.still>*,html.lite #view.still>*{animation:none}
+.stg{animation:w4rise .6s var(--e-out) backwards;animation-delay:calc(var(--k,0)*45ms + 140ms)}
+#view.still .stg,.sheet.stay .stg{animation:none}
+@keyframes w4rise{from{opacity:0;transform:translate3d(0,18px,0)}to{opacity:1;transform:none}}
+/* живые украшения снова двигаются и на телефоне; отключаются только на совсем слабом (html.ultra) */
+html.lite .cc.on .cc-ic{animation:floaty 5s ease-in-out infinite}
+html.lite .g3big{animation:floaty 5s ease-in-out infinite}
+.gbig.sm .g3big{animation:none}
+html.ultra #view>*,html.ultra .stg,html.ultra .sheet,html.ultra .sheet>*,html.ultra .cc.on .cc-ic,html.ultra .g3big{animation:none!important}
+/* фон перетекает в цвет игры */
+@property --bg1{syntax:'<color>';inherits:true;initial-value:#2b1660}
+@property --bg2{syntax:'<color>';inherits:true;initial-value:#0c0720}
+#scene,#scene .base{transition:--bg1 .7s ease,--bg2 .7s ease}
+
+/* ---- переходы между экранами (View Transitions): имена даются только на время перехода (html.vt-on) ---- */
+html.vt-on #view{view-transition-name:page}
+html.vt-on #bot.top{view-transition-name:topbar}
+html.vt-on #tabs{view-transition-name:tabbar}
+html.vt-on #fx{view-transition-name:fx}
+html.vt-on .cc.on .cc-ic,html.vt-on .ginfo .g3big,html.vt-on .su-hero .g3big{view-transition-name:hero}
+html.vt-on .cc.on .cc-nm,html.vt-on .ginfo h1{view-transition-name:hero-nm}
+::view-transition-group(*){animation-duration:.5s;animation-timing-function:var(--e-out)}
+::view-transition-old(root){animation:w4fadeout .42s ease both}
+::view-transition-new(root){animation:w4fade .42s ease both}
+::view-transition-old(page),::view-transition-new(page){mix-blend-mode:normal}
+::view-transition-old(page){animation:w4pgOut .19s linear both}
+::view-transition-new(page){animation:w4pgIn .52s var(--e-out) .06s both}
+html.vt-back::view-transition-old(page){animation-name:w4pgOutR}
+html.vt-back::view-transition-new(page){animation-name:w4pgInL}
+html.vt-phase::view-transition-old(page){animation:w4phOut .2s linear both}
+html.vt-phase::view-transition-new(page){animation:w4phIn .52s var(--e-out) .05s both}
+@keyframes w4pgOut{to{opacity:0;transform:translateX(-26px) scale(.985)}}
+@keyframes w4pgIn{from{opacity:0;transform:translateX(44px)}}
+@keyframes w4pgOutR{to{opacity:0;transform:translateX(26px) scale(.985)}}
+@keyframes w4pgInL{from{opacity:0;transform:translateX(-44px)}}
+@keyframes w4phOut{to{opacity:0;transform:scale(.965)}}
+@keyframes w4phIn{from{opacity:0;transform:scale(1.035)}}
+::view-transition-old(topbar):only-child{animation:w4fadeout .16s linear both}
+::view-transition-new(topbar):only-child{animation:w4topIn .5s var(--e-out) both}
+@keyframes w4topIn{from{opacity:0;transform:translateY(-16px)}}
+::view-transition-old(tabbar){animation:none;opacity:0}
+::view-transition-new(tabbar){animation:none}
+::view-transition-old(tabbar):only-child{opacity:1;animation:w4tbOut .32s var(--e-in) both}
+::view-transition-new(tabbar):only-child{animation:w4tbIn .6s var(--e-out) both}
+@keyframes w4tbOut{to{opacity:0;transform:translateY(46px)}}
+@keyframes w4tbIn{from{opacity:0;transform:translateY(46px)}}
+::view-transition-old(fx){display:none}
+/* шторка и её закрывающаяся копия рисуются поверх страницы и вкладок, а не под ними */
+html.vt-on #modal.show{view-transition-name:sheet}
+html.vt-on .mghost{view-transition-name:sheetghost}
+::view-transition-group(sheet),::view-transition-group(sheetghost),::view-transition-new(sheet),::view-transition-new(sheetghost){animation:none}
+::view-transition-old(sheet),::view-transition-old(sheetghost){display:none}
+::view-transition-new(fx){animation:none}
+/* иконка и название игры перелетают из карусели в карточку игры и обратно */
+::view-transition-group(hero),::view-transition-group(hero-nm){animation-duration:.6s;animation-timing-function:cubic-bezier(.3,1.18,.45,1)}
+::view-transition-old(hero):only-child,::view-transition-old(hero-nm):only-child{animation:w4pgOut .19s linear both}
+::view-transition-new(hero):only-child,::view-transition-new(hero-nm):only-child{animation:w4pgIn .52s var(--e-out) .06s both}
+html.vt-back::view-transition-old(hero):only-child,html.vt-back::view-transition-old(hero-nm):only-child{animation-name:w4pgOutR}
+html.vt-back::view-transition-new(hero):only-child,html.vt-back::view-transition-new(hero-nm):only-child{animation-name:w4pgInL}
+
+/* ---- карусель на пружине: карточки стоят в центре, сдвиг/наклон считает JS (carPaint) ---- */
+.car{--cpad:26px;display:block!important;overflow:visible!important;height:calc(var(--cw)*1.62 + var(--cpad)*2);padding:0!important;scroll-snap-type:none!important;touch-action:pan-y;cursor:grab}
+.car.drag{cursor:grabbing}
+.car::before,.car::after{display:none!important}
+.cc{position:absolute!important;left:50%;top:var(--cpad);width:var(--cw);height:calc(var(--cw)*1.62);margin-left:calc(var(--cw)/-2);flex:none}
+.cc-t{transform:none;will-change:transform,opacity;opacity:1}
+.cc-ic{translate:calc(var(--d,0)*-7%) 0}
+.cc-in{transform:translateX(calc(var(--d,0)*var(--cw)*.2))!important}
+.cc-nm{scale:calc(1 - var(--ad,0)*.42)!important;white-space:nowrap}
+.cc-nm{font:700 calc(var(--cw)*.108)/1.12 var(--df)!important;letter-spacing:-.02em!important}
+.cc-sub{font:600 calc(var(--cw)*.06)/1.3 var(--tf)!important}
+.cc-go{transition:transform .5s var(--e-spring)}
+.cc-go:active{transform:scale(.86);transition-duration:.08s}
+.cdots button{transition:width .45s var(--e-spring),background .3s}
+@media (max-height:720px){.car{--cpad:18px}}
+
+/* ---- главная ---- */
+.hm-head h1{font-size:clamp(19px,5.5vw,23px)!important}
+.hm-head p{font:600 14.5px/1.35 var(--tf)!important}
+.hm-crew{font:800 15px var(--tf)!important;border:1px solid transparent!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.04)) padding-box,linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.06)) border-box!important;transition:transform .5s var(--e-spring)}
+.hm-crew:active{transform:scale(.94);transition-duration:.08s}
+.hm-add{font:700 13.5px/1.25 var(--tf)!important}
+.hm-acts .hm-quick{color:#2a0d57;text-shadow:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,0) 52%) padding-box,linear-gradient(90deg,#ffc4ec,#dcaaff 55%,#b68cff) padding-box,linear-gradient(180deg,#fff,rgba(255,255,255,.35)) border-box;
+  box-shadow:inset 0 -10px 18px -12px rgba(90,30,160,.35),0 16px 34px -14px rgba(255,130,220,.85),0 3px 8px -3px rgba(0,0,0,.45)}
+.hm-acts .hm-all{min-height:52px;border-radius:26px}
+.hm-acts .hm-quick{border-radius:29px}
+
+/* ---- карточка игры: шапка-витрина в цвет игры с силуэтом, как карточка карусели ---- */
+.ihero{position:relative;overflow:hidden;width:100%;margin:2px 0 4px;padding:14px 16px 18px;border-radius:30px;border:1px solid transparent;display:flex;flex-direction:column;align-items:center;text-align:center;
+  background:radial-gradient(120% 70% at 30% 0%,rgba(255,255,255,.18),transparent 62%) padding-box,linear-gradient(172deg,rgba(var(--ac),.62),rgba(var(--ac),.26) 56%,rgba(var(--ac),.1)) padding-box,linear-gradient(#170b33,#170b33) padding-box,
+    linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,.06) 50%,rgba(var(--ac),.5)) border-box;
+  box-shadow:inset 0 -40px 60px -40px rgba(0,0,0,.5),0 24px 44px -24px rgba(var(--ac),.9)}
+.ihero .cc-sil{height:46%}
+.ihero>:not(.cc-sil){position:relative}
+.ihero .gbig{margin:0 auto -4px}
+.ihero h1{position:relative;margin:2px 0 0!important;font-size:clamp(24px,7.4vw,32px)!important;text-shadow:0 2px 16px rgba(0,0,0,.35)!important}
+.ihero .gsub{position:relative;margin:6px 0 0!important;font:600 14.5px/1.35 var(--tf);color:rgba(255,255,255,.86)}
+.ginfo .steps li{animation:w4rise .55s var(--e-out) backwards;animation-delay:calc(var(--k,0)*70ms + 260ms)}
+#view.still .ginfo .steps li{animation:none}
+
+/* ---- настройка игры: сверху «сцена» с крупной иконкой, настройки и кнопка — внизу, под большим пальцем ---- */
+.su-hero{position:relative;display:grid;place-items:center;height:160px;margin:-4px 0 6px}
+.su-hero .g3big{position:absolute!important;inset:0;margin:auto;width:auto!important;height:min(150px,94%)!important;aspect-ratio:1}
+.su-glow{position:absolute;left:50%;top:50%;width:min(300px,86%);aspect-ratio:1;max-height:150%;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(var(--ac),.5),rgba(var(--ac),.14) 58%,transparent)}
+.su-hero .cc-sil{left:12%;right:12%;height:62%;bottom:0;opacity:.75}
+@media (max-width:899px){
+  .inner #view>.split{display:flex!important;flex-direction:column}
+  .inner #view>.split>.l{display:contents!important}
+  .inner #view>.split>.l>.su-hero{order:0;flex:1 1 0;height:auto;min-height:104px;max-height:300px}
+  .inner #view>.split>.l>.su-hero .g3big{height:min(200px,88%)!important}
+  .inner #view>.split>.l>:not(.su-hero){order:1}
+  .inner #view>.split>.r{order:2;flex:none!important}
+  .inner #view>.split>.l>.su-hero:not(:only-child){margin-top:auto;margin-bottom:auto}
+  .inner #view>.split>.l>.parts{margin-bottom:12px}
+  .inner #view>.split>.r>.btn.big{margin-top:16px!important}
+  #view.fm>.split>.l>.su-hero{flex:none;height:104px}}
+
+/* ---- компания: переключатель «играет / не играет» вместо галочки ---- */
+.crow{height:64px;border-radius:19px;border:1px solid transparent!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.025)) padding-box,linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.04)) border-box!important;
+  transition:transform .45s var(--e-spring),opacity .3s}
+.crow:active{transform:scale(.975);transition-duration:.08s}
+.crow .nm{font:800 16.5px var(--tf)!important}
+.crow .chk{display:none!important}
+.crow.off{opacity:1!important}
+.crow.off .nm{color:#8f86b3}
+.crow.off .av{filter:grayscale(1) brightness(.8)}
+.sw{position:relative;flex:none;display:block;width:48px;height:28px;border-radius:15px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);transition:background .3s,border-color .3s}
+.sw>i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.45);transition:transform .45s var(--e-spring)}
+.crow:not(.off) .sw,.sw.on{border-color:rgba(255,255,255,.32);background:linear-gradient(140deg,var(--b1),var(--b2));box-shadow:0 4px 14px -6px rgba(var(--ac),.9)}
+.crow:not(.off) .sw>i,.sw.on>i{transform:translateX(20px)}
+.sw.jt>i{animation:w4swOn .5s var(--e-spring)}
+.crow.off .sw.jt>i,.mrow .sw.jt:not(.on)>i{animation-name:w4swOff}
+@keyframes w4swOn{from{transform:none}}
+@keyframes w4swOff{from{transform:translateX(20px)}}
+.crow .dots{border-radius:12px}
+.pghead h2{font-size:clamp(22px,6.4vw,27px)!important}
+
+/* ---- история: пьедестал для тройки лидеров ---- */
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:8px 0 16px}
+.pod{position:relative;flex:1;max-width:124px;display:flex;flex-direction:column;align-items:center;gap:5px;padding:0;border:0;background:none;color:#fff;cursor:pointer;font:inherit;
+  animation:w4podIn .8s var(--e-spring) backwards;animation-delay:calc(var(--k,0)*110ms + 120ms);-webkit-tap-highlight-color:transparent}
+#view.still .pod{animation:none}
+@keyframes w4podIn{from{opacity:0;transform:translateY(46px) scale(.9)}}
+.pod:active .pbase{transform:scale(.96)}
+.pod .av{box-shadow:0 0 0 3px rgba(10,6,26,.92),0 0 0 5px var(--pc),0 12px 26px -8px var(--pc)!important}
+.pcrown{display:block;width:34px;height:26px;margin-bottom:-6px;color:#ffd66e;filter:drop-shadow(0 0 10px rgba(255,214,110,.75));animation:floaty 3.2s ease-in-out infinite}
+.pcrown svg{width:100%;height:100%}
+.pnm{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:800 14px var(--tf)}
+.pod .pts{justify-content:center;font-size:15px}
+.pod .pts span{font-weight:700}
+.pbase{display:grid;place-items:center;width:100%;border-radius:20px 20px 10px 10px;border:1px solid transparent;font-style:normal;font-weight:700!important;font-size:24px;color:#fff;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--pc) 42%,#1c1040),rgba(22,13,48,.92)) padding-box,linear-gradient(180deg,var(--pc),rgba(255,255,255,.04)) border-box;
+  box-shadow:0 18px 30px -18px var(--pc);transition:transform .45s var(--e-spring)}
+.p1{--pc:#ffcf4a}.p2{--pc:#c9d4ff}.p3{--pc:#ff9a5c}
+.p1 .pbase{height:98px}.p2 .pbase{height:72px}.p3 .pbase{height:56px}
+.slist .prow{animation:w4rise .55s var(--e-out) backwards;animation-delay:calc(var(--k,0)*45ms + 300ms)}
+#view.still .slist .prow{animation:none}
+
+/* ---- меню и пауза: строки настроек ---- */
+.mlist{display:flex;flex-direction:column;gap:8px;margin:4px 0 6px}
+.mrow{display:flex;align-items:center;gap:13px;width:100%;min-height:58px;padding:8px 12px 8px 14px;border-radius:18px;color:#fff;font:700 16px var(--tf);text-align:left;cursor:pointer;border:1px solid transparent;
+  background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.03)) padding-box,linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.04)) border-box;transition:transform .45s var(--e-spring)}
+button.mrow:active{transform:scale(.975);transition-duration:.08s}
+.mrow>svg:first-child,.mrow>.mic{flex:none;width:34px;height:34px;padding:7px;border-radius:11px;background:rgba(var(--ac),.16);color:color-mix(in srgb,rgb(var(--ac)) 70%,#fff)}
+.mrow>span{flex:1;min-width:0}
+.mrow>svg:last-child:not(:first-child){flex:none;width:18px;height:18px;color:#8f86b3}
+.mrow .langs{margin:0!important;flex:none}
+.mrow.warn{color:#ffb3bc}
+.mrow.warn>svg:first-child{background:rgba(255,99,120,.14);color:#ff8d9b}
+.sheet.pause .btn.ghost{justify-content:flex-start;gap:14px;min-height:56px;padding:0 16px;border-radius:18px;font-weight:700!important}
+.sheet.pause .btn.ghost svg{width:20px!important;height:20px!important}
+.sheet.pause .btn:not(.ghost){justify-content:center}
+.sheet.pause{animation-name:w4zin!important;animation-duration:.46s!important}
+.sheet.pause::before{display:none}
+.mghost .sheet.pause{animation-name:w4zout!important}
+.pause-ico{border-radius:24px!important;animation:w4pop .7s var(--e-spring) .1s backwards}
+
+/* ---- все игры ---- */
+.agt{animation:w4rise .55s var(--e-out) backwards;animation-delay:calc(var(--k,0)*45ms + 120ms);transition:transform .45s var(--e-spring)}
+.agt:active{transform:scale(.95);transition-duration:.08s}
+.agt b{font-weight:600!important;font-size:14.5px!important;letter-spacing:-.01em}
+.agt small{font:600 12px var(--tf)!important}
+
+@media (prefers-reduced-motion:reduce){
+  .tpill,.sw>i,#toast,.btn{transition:none!important}
+  .sheet,.sheet>*,.mghost,.mghost .sheet,.stg,.pod,.agt,.ginfo .steps li,.slist .prow{animation:none!important}}
 </style>
 </head>
 <body>
@@ -1400,6 +1735,7 @@ const IC = {
     skull: L('<path d="M12 3a8 8 0 0 0-8 8c0 2.7 1.3 4.5 3 5.5V20h10v-3.5c1.7-1 3-2.8 3-5.5a8 8 0 0 0-8-8z"/><circle cx="9" cy="11.5" r="1.7" fill="currentColor"/><circle cx="15" cy="11.5" r="1.7" fill="currentColor"/><path d="M10.5 20v-2.5M13.5 20v-2.5"/>'),
     target: L('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1" fill="currentColor"/>'),
     flag: L('<path d="M5.5 21V4M5.5 4.5h11l-2.3 4 2.3 4h-11"/>'),
+    globe: L('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.4 2.5 3.7 5.6 3.7 9s-1.3 6.5-3.7 9c-2.4-2.5-3.7-5.6-3.7-9s1.3-6.5 3.7-9z"/>'),
     med: L('<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><path d="M12 8v8M8 12h8"/>'),
     hat: L('<path d="M6 12.5C6 8 7.6 4.5 12 4.5s6 3.5 6 8"/><path d="M2.5 13c4.6 2.2 14.4 2.2 19 0"/><circle cx="8" cy="18.2" r="2.4"/><circle cx="16" cy="18.2" r="2.4"/><path d="M10.4 18.2h3.2"/>'),
     starf: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3L2.9 9.5l6.3-.9z"/></svg>'
@@ -1420,7 +1756,7 @@ function badge(kind, s = 120) {
 const gi = (id, s = 30) => `<img class="gi" src="${sp('gi_' + id)}" style="width:${s}px;height:${s}px" alt="">`; /* объёмная иконка игры (картинка gi_*) */
 function medal(i) {
   const g = ['gAu', 'gSilver', 'gCu'][i];
-  return `<svg viewBox="0 0 40 44"><circle cx="20" cy="26" r="15" fill="url(#${g})" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/><circle cx="20" cy="26" r="11" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.4"/><text x="20" y="31.5" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="900" font-size="15" fill="#2a1606">${i + 1}</text>${i === 0 ? '<path d="M11.5 3.5l4 3.2 4.5-5 4.5 5 4-3.2-1.6 7.8H13.1z" fill="url(#gAu)" stroke="rgba(0,0,0,.35)" stroke-width="1" stroke-linejoin="round"/>' : ''}</svg>`;
+  return `<svg viewBox="0 0 40 44"><circle cx="20" cy="26" r="15" fill="url(#${g})" stroke="rgba(0,0,0,.35)" stroke-width="1.5"/><circle cx="20" cy="26" r="11" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.4"/><text x="20" y="31.5" text-anchor="middle" font-family="Unbounded,Manrope,sans-serif" font-weight="700" font-size="15" fill="#2a1606">${i + 1}</text>${i === 0 ? '<path d="M11.5 3.5l4 3.2 4.5-5 4.5 5 4-3.2-1.6 7.8H13.1z" fill="url(#gAu)" stroke="rgba(0,0,0,.35)" stroke-width="1" stroke-linejoin="round"/>' : ''}</svg>`;
 }
 function laurel() {
   let L = '';
@@ -1538,7 +1874,7 @@ const FX = (() => {
   const cv = $('#fx'), ctx = cv.getContext('2d'), cvS = $('#stars'), ctxS = cvS.getContext('2d');
   let W = 0, H = 0, P = [], last = 0, em = {}, mouseAt = 0, running = false;
   const HEART = new Path2D('M0 5C-5 1-8-2-8-5a4.2 4.2 0 0 1 8-1.6A4.2 4.2 0 0 1 8-5c0 3-3 6-8 10z'); /* сердечко — фигурой, а не символом шрифта: на телефонах символ превращался в эмодзи */
-  const d0 = () => Math.min(LITE ? 1 : 2, devicePixelRatio || 1);
+  const d0 = () => Math.min(ULTRA ? 1 : 2, devicePixelRatio || 1); /* чёткие искры и на телефоне; 1× — только на совсем слабом */
   /* звёзды рисуем один раз: мерцание — CSS-анимацией прозрачности слоя */
   const stars = () => { const d = d0(); cvS.width = W * d; cvS.height = H * d; ctxS.setTransform(d, 0, 0, d, 0, 0); const n = Math.round(W * H / (LITE ? 14000 : 7000)), cs = ['#ffffff', '#cfe9ff', '#ffd6f6', '#d9ccff']; for (let i = 0; i < n; i++) { ctxS.globalAlpha = rr(.3, .95); ctxS.fillStyle = pick(cs); ctxS.beginPath(); ctxS.arc(Math.random() * W, Math.random() * H * .8, rr(.4, 1.3), 0, 6.28); ctxS.fill(); } };
   const size = () => { const d = d0(); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); };
@@ -1552,10 +1888,10 @@ const FX = (() => {
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && !ULTRA && performance.now() - mouseAt > 50) { mouseAt = performance.now(); add({ x: e.clientX, y: e.clientY, vx: rr(-20, 20), vy: rr(-30, 10), g: 30, life: rr(.5, .9), size: rr(1, 2), color: pick(NEON) }); } }, { passive: true });
   function frame(t) {
     if (document.hidden) { last = t; requestAnimationFrame(frame); return; }
-    if (LITE && t - last < 30) { requestAnimationFrame(frame); return; }
+    if (ULTRA && t - last < 30) { requestAnimationFrame(frame); return; } /* полная частота кадров, кроме совсем слабых телефонов */
     const dt = Math.min(.05, (t - last) / 1000 || .016); last = t;
     ctx.clearRect(0, 0, W, H);
-    ctx.globalCompositeOperation = LITE ? 'source-over' : 'lighter';
+    ctx.globalCompositeOperation = ULTRA ? 'source-over' : 'lighter';
     for (const k in em) em[k](dt, t);
     for (let i = P.length - 1; i >= 0; i--) {
       const p = P[i]; p.life -= dt; if (p.life <= 0) { P.splice(i, 1); continue; }
@@ -1563,9 +1899,9 @@ const FX = (() => {
       const k = p.life / p.max; ctx.globalAlpha = Math.min(1, k * 1.6);
       if (p.type === 'dot') { const r = p.size * (LITE ? 3 : 4); ctx.drawImage(glow(p.color), p.x - r, p.y - r, r * 2, r * 2); }
       else if (p.type === 'ring') { ctx.strokeStyle = p.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(p.x, p.y, p.size + (1 - k) * 46, 0, 6.28); ctx.stroke(); }
-      else if (p.type === 'smoke') { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = k * .3; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (2 - k), 0, 6.28); ctx.fill(); ctx.globalCompositeOperation = LITE ? 'source-over' : 'lighter'; }
-      else if (p.type === 'confetti') { ctx.globalCompositeOperation = 'source-over'; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, Math.cos(p.rot * 2)); ctx.fillStyle = p.color; ctx.fillRect(-p.size, -p.size / 2, p.size * 2, p.size); ctx.restore(); ctx.globalCompositeOperation = LITE ? 'source-over' : 'lighter'; }
-      else if (p.type === 'heart') { ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = p.color; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(p.size * .22, p.size * .22); ctx.fill(HEART); ctx.restore(); ctx.globalCompositeOperation = LITE ? 'source-over' : 'lighter'; }
+      else if (p.type === 'smoke') { ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = k * .3; ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size * (2 - k), 0, 6.28); ctx.fill(); ctx.globalCompositeOperation = ULTRA ? 'source-over' : 'lighter'; }
+      else if (p.type === 'confetti') { ctx.globalCompositeOperation = 'source-over'; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(1, Math.cos(p.rot * 2)); ctx.fillStyle = p.color; ctx.fillRect(-p.size, -p.size / 2, p.size * 2, p.size); ctx.restore(); ctx.globalCompositeOperation = ULTRA ? 'source-over' : 'lighter'; }
+      else if (p.type === 'heart') { ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = p.color; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.scale(p.size * .22, p.size * .22); ctx.fill(HEART); ctx.restore(); ctx.globalCompositeOperation = ULTRA ? 'source-over' : 'lighter'; }
       else if (p.type === 'star') { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); ctx.fillStyle = p.color; ctx.beginPath(); const s = p.size * 2; ctx.moveTo(0, -s); ctx.quadraticCurveTo(0, 0, s, 0); ctx.quadraticCurveTo(0, 0, 0, s); ctx.quadraticCurveTo(0, 0, -s, 0); ctx.quadraticCurveTo(0, 0, 0, -s); ctx.fill(); ctx.restore(); }
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
@@ -1588,7 +1924,8 @@ const FX = (() => {
     smoke(x, y, c = '#8b1a5a') { for (let i = 0; i < (LITE ? 10 : 18); i++) add({ x, y, vx: rr(-40, 40), vy: rr(-80, -20), life: rr(.8, 1.5), size: rr(10, 22), type: 'smoke', color: c, drag: .97 }); }
   };
 })();
-const fxAt = (sel, fn) => { const el = typeof sel === 'string' ? $(sel) : sel; if (!el) return; const [x, y] = FX.center(el); fn(x, y); };
+/* во время плавного перехода новый экран появляется кадром позже — эффект ждёт его */
+const fxAt = (sel, fn) => { if (VT_PEND) { PAINTED.push(() => fxAt(sel, fn)); return; } const el = typeof sel === 'string' ? $(sel) : sel; if (!el) return; const [x, y] = FX.center(el); fn(x, y); };
 /* наклон карточек за курсором (десктоп) */
 document.addEventListener('pointermove', e => {
   if (e.pointerType !== 'mouse') return; const c = e.target.closest && e.target.closest('.gcard'); if (!c) return;
@@ -1612,9 +1949,22 @@ function cleanup() {
 }
 async function lockScreen() { try { if (navigator.wakeLock) wl = await navigator.wakeLock.request('screen'); } catch (e) {} }
 function go(r, g) {
-  cleanup(); route = r; G = g || {}; lastKey = '';
+  cleanup(); route = r; G = g || {}; lastKey = ''; TOP = true;
   if (isGame(r)) lockScreen();
-  render(); window.scrollTo(0, 0);
+  render();
+}
+/* ---- переходы между экранами (View Transitions): старый экран уходит, новый въезжает; вглубь — справа, назад — слева,
+   смена фазы внутри игры — «наезд камеры». DOM меняется внутри перехода; повторные render() до него просто ждут его. ---- */
+let PAINTED = [], TOP = false, VT_PEND = false, VT_N = 0, SHOWN = '', TI = -1;
+const RM = matchMedia('(prefers-reduced-motion: reduce)');
+const viewKey = () => route + ':' + (G.phase || '') + ':' + (G.di || 0) + ':' + (G.rev ? 1 : 0) + ':' + (G.si || 0) + ':' + (G.round || 0) + (G.res ? 'r' : '') + (G.acc || '');
+const vtOK = () => !!document.startViewTransition && !ULTRA && !RM.matches && document.visibilityState === 'visible' && !!$('#view') && !$('#modal').classList.contains('show');
+const vtDepth = r => r === 'welcome' ? 0 : TABS[r] ? 1 : r === 'info' ? 2 : 3;
+function vtDir(a, b) {
+  if (a === b) return 'vt-phase';
+  const k = Object.keys(TABS);
+  if (TABS[a] && TABS[b]) return k.indexOf(b) > k.indexOf(a) ? 'vt-fwd' : 'vt-back';
+  return vtDepth(b) >= vtDepth(a) ? 'vt-fwd' : 'vt-back';
 }
 const PH_SUB = { setup: 'Настройка игры', deal: 'Раздача ролей', play: 'Идёт игра', vote: 'Голосование', result: 'Итоги', over: 'Итоги', boom: 'Бабах!', run: 'Идёт раунд', review: 'Проверка слов', peek: 'Подготовка', res: 'Результат', ready: 'Готовность', dawn: 'Утро', exiled: 'Изгнание' };
 function subtitle() {
@@ -1631,17 +1981,37 @@ function topbar() {
   return `<div id="bot" class="top"><button class="rb ico" data-a="back" aria-label="Назад">${IC.back}</button><div class="tt"><b>${t}</b><small>${subtitle()}</small></div><button class="rb ico" data-a="${route === 'info' ? 'menu' : 'pause'}" aria-label="Меню">${IC.gear}</button></div>`;
 }
 function render() {
+  if (VT_PEND) return; /* переход уже запланирован: он нарисует самое свежее состояние */
+  if (viewKey() !== lastKey && vtOK()) {
+    const h = document.documentElement, n = ++VT_N, dir = vtDir(SHOWN, route);
+    h.classList.remove('vt-fwd', 'vt-back', 'vt-phase'); h.classList.add('vt-on', dir);
+    VT_PEND = true;
+    try {
+      const t = document.startViewTransition(() => { VT_PEND = false; paint(); });
+      t.ready.catch(() => {});
+      t.finished.catch(() => {}).then(() => { if (n === VT_N) h.classList.remove('vt-on', 'vt-fwd', 'vt-back', 'vt-phase'); });
+      return;
+    } catch (e) { VT_PEND = false; h.classList.remove('vt-on', dir); }
+  }
+  paint();
+}
+function paint() {
   const home = route === 'home', tabbed = !!TABS[route], wel = route === 'welcome';
   $('#app').className = home ? 'home' : wel ? 'welcome' : tabbed ? 'inner tabbed' : 'inner' + (route === 'bottle' ? ' wide' : '');
   document.body.classList.toggle('is-home', home);
   const gm = isGame(route) ? route : route === 'info' ? G.g : '';
   if (gm) document.body.dataset.game = gm; else delete document.body.dataset.game;
   $('#app').innerHTML = (home || tabbed || wel ? '' : topbar()) + `<main id="view">${VIEWS[route]()}</main>` + (tabbed || home ? tabbar() : '');
-  const key = route + ':' + (G.phase || '') + ':' + (G.di || 0) + ':' + (G.rev ? 1 : 0) + ':' + (G.si || 0) + ':' + (G.round || 0) + (G.res ? 'r' : '') + (G.acc || '');
-  const v = $('#view'); v.classList.toggle('still', key === lastKey && !home); if (key !== lastKey) FX.clear('confetti'); lastKey = key;
+  const key = viewKey();
+  const v = $('#view'); v.classList.toggle('still', key === lastKey); if (key !== lastKey) FX.clear('confetti'); lastKey = key;
   [...v.children].forEach((c, i) => c.style.setProperty('--i', i));
   { const bt = document.querySelector('#view #bot'); if (bt) $('#app').appendChild(bt); }
+  if (TOP) { TOP = false; window.scrollTo(0, 0); }
+  SHOWN = route;
+  /* подложка активной вкладки переезжает со старой вкладки на новую */
+  { const tn = $('#tabs'); if (tn) { const cur = Object.keys(TABS).indexOf(route); if (TI >= 0 && TI !== cur && !RM.matches) { void tn.offsetWidth; tn.style.setProperty('--ti', cur); const b = tn.querySelectorAll('.tab')[cur]; if (b) b.classList.add('pop'); } TI = cur; } }
   if (AFTER[route]) AFTER[route]();
+  if (PAINTED.length) PAINTED.splice(0).forEach(f => f());
   enhanceRules();
   fitView(); fitLater(160); setTimeout(fitView, 520); /* картинки и шрифты догружаются и меняют высоту — подгоняем ещё раз */
 }
@@ -1666,9 +2036,23 @@ function fitView() {
 }
 let fitT = 0; const fitLater = ms => { clearTimeout(fitT); fitT = setTimeout(fitView, ms); }; addEventListener('resize', () => fitLater(150)); addEventListener('orientationchange', () => fitLater(300));
 /*PERF_PATCH*/
-(() => { let n = 0, t0 = 0, bad = false; document.addEventListener('visibilitychange', () => { bad = true; });
-  const f = t => { if (bad) return; if (!t0) t0 = t; n++; if (t - t0 < 2600) requestAnimationFrame(f); else if (n / ((t - t0) / 1000) < 26) { ULTRA = true; document.documentElement.classList.add('ultra'); } };
-  setTimeout(() => requestAnimationFrame(f), 1500); })();
+/* «совсем слабый телефон» (html.ultra: без переходов и живых украшений) — только если частота кадров дважды подряд низкая.
+   Меньше 8 кадров в секунду — это не телефон, а скрытое/фоновое окно: тогда просто перемеряем позже. */
+(() => { let tries = 0, slow = 0;
+  const probe = () => {
+    if (document.hidden) { setTimeout(probe, 3000); return; }
+    let n = 0, t0 = 0;
+    const f = t => {
+      if (document.hidden) { setTimeout(probe, 3000); return; }
+      if (!t0) t0 = t; n++;
+      if (t - t0 < 2000) { requestAnimationFrame(f); return; }
+      const fps = n / ((t - t0) / 1000);
+      if (fps < 8) { if (++tries < 5) setTimeout(probe, 4000); }
+      else if (fps < 24) { if (++slow >= 2) { ULTRA = true; document.documentElement.classList.add('ultra'); } else setTimeout(probe, 2500); }
+    };
+    requestAnimationFrame(f);
+  };
+  setTimeout(probe, 2000); })();
 /*DESIGN2*/
 function enhanceRules() {
   const p = document.querySelector('#view .split .r .win > p.mut:first-child'); if (!p || p.dataset.r) return;
@@ -1712,8 +2096,10 @@ const GINFO = {
   croc: { sub: 'Покажи слово без слов', max: 20, mins: '15–30', tag: 'Командная', steps: ['Игрок получает слово по секрету', 'Показывает его жестами, без звуков', 'Команда угадывает до конца времени'] }
 };
 const partsStrip = () => { const on = players(); return `<button class="parts" data-a="players"><b>Участники</b><span class="cn">${on.length}</span><span class="avs">${on.slice(0, 5).map(p => avatar(p, 30)).join('')}${on.length > 5 ? `<i class="more">+${on.length - 5}</i>` : ''}</span>${IC.chev}</button>`; };
+/* «сцена» над настройками игры: крупная объёмная иконка на свечении и силуэт игры */
+const suHero = () => `<div class="su-hero" style="--sil:url('${sp(SIL[route])}')"><i class="su-glow"></i><i class="cc-sil"></i>${g3(route, 'g3big')}</div>`;
 const TABS = { home: ['Игры', 'pad'], players: ['Компания', 'users'], score: ['История', 'clock'] };
-const tabbar = () => `<nav id="tabs">${Object.entries(TABS).map(([r, [t, i]]) => `<button class="tab ${route === r ? 'on' : ''}" data-a="tab" data-r="${r}">${IC[i]}<span>${t}</span></button>`).join('')}</nav>`;
+const tabbar = () => { const cur = Object.keys(TABS).indexOf(route); return `<nav id="tabs" style="--ti:${TI >= 0 ? TI : cur}"><i class="tpill"></i>${Object.entries(TABS).map(([r, [t, i]]) => `<button class="tab ${route === r ? 'on' : ''}" data-a="tab" data-r="${r}">${IC[i]}<span>${t}</span></button>`).join('')}</nav>`; };
 /* ---- главная по макету «Искра»: карусель стеклянных карточек игр (в центре крупно, соседние повёрнуты и уходят назад) ---- */
 const HOME_ORDER = ['mafia', 'bottle', 'spy', 'bomb', 'elias', 'croc'];
 const SIL = { bottle: 'sil_hearts', spy: 'sil_spy', mafia: 'sil_city', bomb: 'sil_boom', elias: 'sil_talk', croc: 'sil_stage' };
@@ -1725,36 +2111,117 @@ VIEWS.home = () => {
   return `<div class="homev">
     <header class="hdr hm-hdr"><button class="hm-crew" data-a="players" aria-label="Компания">${crew}</button><div class="brand"><img class="lg-spark" src="${sp('logo_spark')}" alt=""><b>BOARDS</b><i>GAMES</i></div><button class="rb ico" data-a="menu" aria-label="Настройки">${IC.gear}</button></header>
     <div class="hm-head"><h1>Во что играем сегодня?</h1>${on.length ? '<p>Выбери игру или начни быстро</p>' : `<button class="hm-add" data-a="players">${IC.plus}<span>Добавь друзей — имя и фото — и поехали!</span></button>`}</div>
-    <div class="car-wrap"><i class="car-amb"></i><div class="car" id="car">${HOME_ORDER.map((g, i) => `<div class="cc" style="--ac:${GACC[g]};--sil:url('${sp(SIL[g])}')" data-a="cpick" data-i="${i}" data-g="${g}"><div class="cc-t"><div class="cc-bg"><i class="cc-sil"></i><div class="cc-in">${g3(g, 'cc-ic')}<b class="cc-nm">${gname(g)}</b><small class="cc-sub">${GINFO[g].sub}</small><button class="cc-go" data-a="begin" data-g="${g}" aria-label="Играть">${IC.play}</button></div></div></div></div>`).join('')}</div></div>
-    <div class="cdots">${HOME_ORDER.map((g, i) => `<button data-a="cdot" data-i="${i}" aria-label="${gname(g)}"></button>`).join('')}</div>
+    <div class="car-wrap"><i class="car-amb"></i><div class="car" id="car">${HOME_ORDER.map((g, i) => `<div class="cc" style="--ac:${GACC[g]};--sil:url('${sp(SIL[g])}')" data-a="cpick" data-i="${i}" data-g="${g}"><div class="cc-t"><div class="cc-bg"><i class="cc-sil"></i><div class="cc-in">${g3(g, 'cc-ic')}<b class="cc-nm">${gname(g)}</b><small class="cc-sub">${GINFO[g].sub}</small><button class="cc-go" data-a="begin" data-g="${g}" aria-label="Играть">${IC.play}</button></div></div></div></div>`).join('')}</div>
+    <div class="cdots">${HOME_ORDER.map((g, i) => `<button data-a="cdot" data-i="${i}" aria-label="${gname(g)}"></button>`).join('')}</div></div>
     <div class="hm-acts"><button class="btn big hm-quick" data-a="quick">Быстрая игра ${IC.play}</button><button class="btn ghost wide hm-all" data-a="allg">Все игры ${IC.grid}</button></div>
   </div>`;
 };
-/* наклон и сдвиг карточек считаются от прокрутки: --d — на сколько карточек она от центра (−2…2), --ad — то же по модулю */
-function carSync() {
-  const c = $('#car'); if (!c || !c.firstElementChild) return;
-  const cards = [...c.children], w = cards[0].offsetWidth; if (!w) return;
-  const f = c.scrollLeft / w, n = Math.max(0, Math.min(cards.length - 1, Math.round(f)));
-  cards.forEach((el, i) => { const d = Math.max(-2, Math.min(2, i - f)), a = Math.abs(d); el.style.setProperty('--d', d.toFixed(3)); el.style.setProperty('--ad', a.toFixed(3)); el.style.zIndex = 50 - Math.round(a * 10); el.classList.toggle('on', i === n); });
-  /* подсветка под каруселью перетекает в цвет игры, которая сейчас в центре */
-  const i0 = Math.max(0, Math.min(cards.length - 1, Math.floor(f))), i1 = Math.min(cards.length - 1, i0 + 1), t = Math.max(0, Math.min(1, f - i0));
-  const c0 = GACC[HOME_ORDER[i0]].split(',').map(Number), c1 = GACC[HOME_ORDER[i1]].split(',').map(Number), amb = $('.car-amb');
-  if (amb) amb.style.setProperty('--hc', c0.map((v, k) => Math.round(v + (c1[k] - v) * t)).join(','));
-  document.querySelectorAll('.cdots button').forEach((b, i) => b.classList.toggle('on', i === n));
-  if (n !== CAR_I) { CAR_I = n; clearTimeout(carSync.t); carSync.t = setTimeout(() => setcv('homeG', HOME_ORDER[n]), 700); }
+/* ---- карусель на пружине ----
+   CAR.pos — дробный номер карточки в центре. Палец ведёт его напрямую (у краёв — с «резинкой»), после отпускания
+   пружина довозит до ближайшей карточки с учётом скорости броска. Сдвиг, наклон и масштаб всех карточек считаются
+   в одном кадре — поворот больше не отстаёт от прокрутки. --d — на сколько карточек она от центра, --ad — то же по модулю. */
+const CAR = { pos: 0, vel: 0, to: 0, raf: 0, t: 0, w: 0, drag: null, moved: false, n: -1, wt: 0, wl: 0 };
+const carEl = () => document.getElementById('car');
+const carStep = () => CAR.w * .56; /* на столько пикселей сдвинута соседняя карточка */
+function carMeasure() { const c = carEl(), k = c && c.querySelector('.cc'); CAR.w = k ? k.offsetWidth : 0; return CAR.w; }
+const carX = d => { const a = Math.abs(d); return Math.sign(d) * (Math.min(a, 1) * .56 + Math.max(0, a - 1) * .3); };
+function carPaint() {
+  const c = carEl(); if (!c || !CAR.w) return;
+  const cards = c.children, w = CAR.w;
+  for (let i = 0; i < cards.length; i++) {
+    const el = cards[i], t = el.firstElementChild, d = i - CAR.pos, a = Math.min(Math.abs(d), 2.6), dc = Math.max(-2, Math.min(2, d));
+    el.style.setProperty('--d', dc.toFixed(3)); el.style.setProperty('--ad', Math.abs(dc).toFixed(3)); el.style.zIndex = 50 - Math.round(a * 10);
+    t.style.transform = `perspective(900px) translate3d(${(carX(d) * w).toFixed(1)}px,0,0) rotateY(${(Math.max(-1.5, Math.min(1.5, d)) * 24).toFixed(2)}deg) scale(${(1 - Math.min(a, 2) * .14).toFixed(4)})`;
+    t.style.opacity = Math.max(0, Math.min(1, (2.3 - a) / .7)).toFixed(3);
+  }
 }
-function carGo(i) { const c = $('#car'); if (c && c.firstElementChild) c.scrollTo({ left: i * c.firstElementChild.offsetWidth, behavior: LITE ? 'auto' : 'smooth' }); }
+function carHud() {
+  const c = carEl(); if (!c) return;
+  const cards = c.children, N = cards.length, f = Math.max(0, Math.min(N - 1, CAR.pos)), n = Math.round(f);
+  /* подсветка под каруселью перетекает в цвет игры, которая сейчас в центре */
+  const i0 = Math.floor(f), i1 = Math.min(N - 1, i0 + 1), t = f - i0, amb = c.parentNode.querySelector('.car-amb');
+  if (amb) { const a = GACC[HOME_ORDER[i0]].split(',').map(Number), b = GACC[HOME_ORDER[i1]].split(',').map(Number); amb.style.setProperty('--hc', a.map((v, k) => Math.round(v + (b[k] - v) * t)).join(',')); }
+  if (n !== CAR.n) { CAR.n = n; for (let i = 0; i < N; i++) cards[i].classList.toggle('on', i === n); c.parentNode.querySelectorAll('.cdots button').forEach((b, i) => b.classList.toggle('on', i === n)); }
+}
+function carTo(i, now) {
+  const c = carEl(); if (!c) return;
+  i = Math.max(0, Math.min(c.children.length - 1, i));
+  if (i !== CAR_I) { CAR_I = i; clearTimeout(carTo.t); carTo.t = setTimeout(() => setcv('homeG', HOME_ORDER[i]), 600); }
+  CAR.to = i;
+  if (now || RM.matches || ULTRA) { if (CAR.raf) cancelAnimationFrame(CAR.raf); CAR.raf = 0; CAR.pos = i; CAR.vel = 0; carPaint(); carHud(); return; }
+  if (!CAR.raf) { CAR.t = performance.now(); CAR.raf = requestAnimationFrame(carTick); }
+}
+function carTick(now) {
+  CAR.raf = 0; if (!carEl() || CAR.drag && CAR.drag.on) return;
+  const dt = Math.min(.034, Math.max(.001, (now - CAR.t) / 1000)), k = 210, damp = 2 * Math.sqrt(k) * .8; CAR.t = now;
+  for (let s = 0; s < 3; s++) { const h = dt / 3, acc = -k * (CAR.pos - CAR.to) - damp * CAR.vel; CAR.vel += acc * h; CAR.pos += CAR.vel * h; }
+  if (Math.abs(CAR.pos - CAR.to) < .0008 && Math.abs(CAR.vel) < .006) { CAR.pos = CAR.to; CAR.vel = 0; }
+  carPaint(); carHud();
+  if (CAR.pos !== CAR.to || CAR.vel) CAR.raf = requestAnimationFrame(carTick);
+}
+function carGo(i) { carTo(i); }
+function carBind(c) {
+  const N = c.children.length, rub = x => x * .5 / (1 + x * .8);
+  c.addEventListener('pointerdown', e => {
+    if (e.button > 0) return;
+    CAR.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, p0: CAR.pos, on: false, pts: [[e.timeStamp, e.clientX]] };
+    CAR.moved = false;
+  });
+  c.addEventListener('pointermove', e => {
+    const D = CAR.drag; if (!D || e.pointerId !== D.id) return;
+    const dx = e.clientX - D.x0, dy = e.clientY - D.y0;
+    if (!D.on) {
+      if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { CAR.drag = null; return; } /* вертикальный жест — не наш */
+      if (Math.abs(dx) < 7) return;
+      D.on = true; CAR.moved = true; D.x0 = e.clientX; D.p0 = CAR.pos; c.classList.add('drag');
+      try { c.setPointerCapture(e.pointerId); } catch (_) {}
+      if (CAR.raf) { cancelAnimationFrame(CAR.raf); CAR.raf = 0; }
+    }
+    let p = D.p0 - (e.clientX - D.x0) / carStep();
+    if (p < 0) p = -rub(-p); else if (p > N - 1) p = N - 1 + rub(p - N + 1);
+    CAR.pos = p; D.pts.push([e.timeStamp, e.clientX]); if (D.pts.length > 8) D.pts.shift();
+    carPaint(); carHud();
+  });
+  const up = e => {
+    const D = CAR.drag; if (!D || e.pointerId !== D.id) return;
+    CAR.drag = null; c.classList.remove('drag');
+    if (!D.on) return;
+    const pts = D.pts.filter(q => e.timeStamp - q[0] < 120), a = pts[0], b = pts[pts.length - 1];
+    const v = a && b && b[0] - a[0] > 10 ? -((b[1] - a[1]) / (b[0] - a[0]) * 1000) / carStep() : 0; /* карточек в секунду */
+    CAR.vel = Math.max(-10, Math.min(10, v));
+    let to = Math.round(CAR.pos + Math.max(-1.5, Math.min(1.5, CAR.vel * .12))); /* бросок докатывает не дальше полутора карточек */
+    if (to === Math.round(D.p0) && Math.abs(CAR.vel) > 1.2) to += Math.sign(CAR.vel); /* короткий бросок — всё равно к соседней */
+    carTo(to);
+  };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  /* после перетаскивания отпускание пальца не должно открыть карточку */
+  c.addEventListener('click', e => { if (CAR.moved) { e.stopPropagation(); e.preventDefault(); CAR.moved = false; } }, true);
+  c.addEventListener('wheel', e => {
+    const hx = Math.abs(e.deltaX) > Math.abs(e.deltaY), d = hx ? e.deltaX : e.deltaY; if (!d) return;
+    e.preventDefault();
+    if (hx && e.deltaMode === 0) { /* тачпад: карусель едет за пальцами, после паузы — пружина */
+      if (CAR.raf) { cancelAnimationFrame(CAR.raf); CAR.raf = 0; }
+      CAR.pos = Math.max(-.35, Math.min(N - .65, CAR.pos + d / carStep())); CAR.vel = 0; carPaint(); carHud();
+      clearTimeout(CAR.wt); CAR.wt = setTimeout(() => carTo(Math.round(CAR.pos)), 120);
+    } else { const t = performance.now(); if (t - CAR.wl < 280) return; CAR.wl = t; carTo(CAR_I + Math.sign(d)); }
+  }, { passive: false });
+}
+/* длинное название (Spin the Bottle) уменьшаем по ширине карточки; меряем кадром позже — после перевода и загрузки шрифтов */
+const fitNm = () => document.querySelectorAll('.cc-nm').forEach(b => { b.style.removeProperty('font-size'); const w = b.clientWidth * .9, sw = b.scrollWidth; if (w && sw > w) b.style.setProperty('font-size', (parseFloat(getComputedStyle(b).fontSize) * w / sw).toFixed(1) + 'px', 'important'); });
 AFTER.home = () => {
-  const c = $('#car'); if (!c) return;
+  requestAnimationFrame(fitNm); if (document.fonts) document.fonts.ready.then(() => requestAnimationFrame(fitNm));
+  const c = carEl(); if (!c) return;
   if (CAR_I < 0) CAR_I = Math.max(0, HOME_ORDER.indexOf(cv('homeG', 'bottle')));
-  let raf = 0;
-  c.addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; carSync(); }); }, { passive: true });
-  c.addEventListener('scrollend', carSync);
-  c.scrollLeft = CAR_I * c.firstElementChild.offsetWidth;
-  carSync();
+  if (CAR.raf) { cancelAnimationFrame(CAR.raf); CAR.raf = 0; }
+  CAR.drag = null; CAR.n = -1; CAR.pos = CAR.to = CAR_I; CAR.vel = 0;
+  carMeasure(); carBind(c); carPaint(); carHud();
 };
-addEventListener('resize', () => { if (route === 'home') { const c = $('#car'); if (c && c.firstElementChild && CAR_I >= 0) c.scrollLeft = CAR_I * c.firstElementChild.offsetWidth; carSync(); } });
-const allGamesHtml = () => `<div class="sheet allg"><h3 class="center">Все игры</h3><div class="agrid">${HOME_ORDER.map(g => { const x = GAMES.find(q => q.id === g); return `<button class="agt" style="--ac:${GACC[g]}" data-a="ag_open" data-g="${g}">${g3(g, 'agt-ic')}<b>${x.name}</b><small>от ${x.min} игроков</small></button>`; }).join('')}</div><button class="btn ghost wide" data-a="mclose">Закрыть</button></div>`;
+addEventListener('resize', () => { if (route === 'home' && carEl()) { carMeasure(); carPaint(); fitNm(); } });
+document.addEventListener('keydown', e => {
+  if (route !== 'home' || !carEl() || $('#modal').classList.contains('show')) return;
+  if (e.key === 'ArrowRight') carTo(CAR_I + 1); else if (e.key === 'ArrowLeft') carTo(CAR_I - 1);
+});
+const allGamesHtml = () => `<div class="sheet allg"><h3 class="center">Все игры</h3><div class="agrid">${HOME_ORDER.map(g => { const x = GAMES.find(q => q.id === g); return `<button class="agt" style="--ac:${GACC[g]};--k:${HOME_ORDER.indexOf(g)}" data-a="ag_open" data-g="${g}">${g3(g, 'agt-ic')}<b>${x.name}</b><small>от ${x.min} игроков</small></button>`; }).join('')}</div><button class="btn ghost wide" data-a="mclose">Закрыть</button></div>`;
 VIEWS.welcome = () => `<div class="wel">
   <div class="hlogo" role="img" aria-label="Boards Games"><span class="lg1">BOARDS</span><span class="lg2">GAMES</span></div>
   <p class="wtag">Вечер начинается здесь</p>
@@ -1764,25 +2231,27 @@ VIEWS.welcome = () => `<div class="wel">
 </div>`;
 VIEWS.info = () => {
   const g = GAMES.find(x => x.id === G.g), I = GINFO[g.id], n = players().length;
-  return `<div class="ginfo" style="--ac:${GACC[g.id]}">
-    <div class="gbig">${g3(g.id, 'g3big')}</div>
-    <h1>${g.name}</h1><p class="gsub">${I.sub}</p>
+  return `<div class="ginfo" style="--ac:${GACC[g.id]};--sil:url('${sp(SIL[g.id])}')">
+    <div class="ihero"><i class="cc-sil"></i><div class="gbig">${g3(g.id, 'g3big')}</div><h1>${g.name}</h1><p class="gsub">${I.sub}</p></div>
     <div class="stats"><div>${IC.users}<b>${g.min}–${I.max}</b><small>игроков</small></div><div>${IC.clock}<b>${I.mins}</b><small>мин</small></div><div>${IC.star}<b class="tg2">${I.tag}</b></div></div>
     ${n < g.min ? `<div class="need">Нужно минимум ${g.min} игрока — отметь друзей в «Компании»</div>` : ''}
     <h3>Коротко о правилах:</h3>
-    <ol class="steps">${I.steps.map((t, i) => `<li><i>${i + 1}</i>${t}</li>`).join('')}</ol>
+    <ol class="steps">${I.steps.map((t, i) => `<li style="--k:${i}"><i>${i + 1}</i>${t}</li>`).join('')}</ol>
     <button class="btn big" data-a="begin" data-g="${g.id}">Начать игру ${IC.arrow}</button>
     <button class="btn ghost wide" data-a="rules" data-g="${g.id}">${IC.book} Все правила</button>
   </div>`;
 };
 const rulesHtml = g => { const x = GAMES.find(q => q.id === g), I = GINFO[g]; return `<div class="sheet rules-sheet" style="--ac:${GACC[g]}"><div class="gbig sm">${g3(g, 'g3big')}</div><h3 class="center">${x.name}</h3><ol class="steps">${I.steps.map((t, i) => `<li><i>${i + 1}</i>${t}</li>`).join('')}</ol><button class="btn wide" data-a="mclose">Понятно</button></div>`; };
+let SW_JT = false; /* переключатель звука только что щёлкнули — показать, как он переезжает */
 function menuHtml() {
   return `<div class="sheet menu"><h3 class="center">Меню</h3>
-  <div class="langs" role="radiogroup" aria-label="Язык">${Object.entries(LANGS).map(([k, v]) => `<button type="button" data-a="lang" data-l="${k}" class="${LANG === k ? 'on' : ''}">${v}</button>`).join('')}</div>
-  <button class="btn ghost wide" data-a="mui_snd">${S.sound ? IC.spk + ' Звук: включён' : IC.spkoff + ' Звук: выключен'}</button>
-  <button class="btn ghost wide" data-a="mui_players">${IC.users} Все друзья</button>
-  <button class="btn ghost wide warn" data-a="resetscore">${IC.trash} Сбросить все очки</button>
-  <div class="hint center" style="margin-top:14px">Друзья, фото и очки хранятся в памяти этого браузера.</div>
+  <div class="mlist">
+  <div class="mrow">${IC.globe}<span>Язык</span><div class="langs" role="radiogroup" aria-label="Язык">${Object.entries(LANGS).map(([k, v]) => `<button type="button" data-a="lang" data-l="${k}" class="${LANG === k ? 'on' : ''}">${v}</button>`).join('')}</div></div>
+  <button class="mrow" data-a="mui_snd">${S.sound ? IC.spk : IC.spkoff}<span>Звук</span><i class="sw${S.sound ? ' on' : ''}${SW_JT ? ' jt' : ''}"><i></i></i></button>
+  <button class="mrow" data-a="mui_players">${IC.users}<span>Все друзья</span>${IC.chev}</button>
+  <button class="mrow warn" data-a="resetscore">${IC.trash}<span>Сбросить все очки</span></button>
+  </div>
+  <div class="hint center" style="margin-top:12px">Друзья, фото и очки хранятся в памяти этого браузера.</div>
   <button class="btn wide" data-a="mclose">Закрыть</button></div>`;
 }
 function pauseHtml() {
@@ -1795,11 +2264,12 @@ function pauseHtml() {
 }
 
 /* ---- друзья ---- */
+let JT = ''; /* кого только что включили/выключили — его переключатель доезжает с анимацией */
 VIEWS.players = () => {
-  const ps = S.players, on = players().length;
+  const ps = S.players, on = players().length, jt = JT; JT = '';
   return `<div class="pghead"><h2>Моя компания</h2></div>
   <div class="sec"><b>Участники</b><span class="chip">${on}/${ps.length}</span></div>
-  ${ps.length ? `<div class="clist">${ps.map((p, i) => `<div class="crow ${p.on === false ? 'off' : ''}" data-a="toggle" data-id="${p.id}">${avatar(p, 44)}<div class="nm">${esc(p.name)}</div>${i === 0 ? `<span class="crown">${IC.crown}</span>` : ''}<span class="chk">${IC.check}</span><button class="dots" data-a="pedit" data-id="${p.id}" aria-label="Изменить">${IC.dots}</button></div>`).join('')}</div>` : `<div class="empty">Добавь друзей — имя и фото — и поехали!</div>`}
+  ${ps.length ? `<div class="clist">${ps.map((p, i) => `<div class="crow stg ${p.on === false ? 'off' : ''}" style="--k:${i}" data-a="toggle" data-id="${p.id}">${avatar(p, 44)}<div class="nm">${esc(p.name)}</div>${i === 0 ? `<span class="crown">${IC.crown}</span>` : ''}<span class="sw${jt === p.id ? ' jt' : ''}"><i></i></span><button class="dots" data-a="pedit" data-id="${p.id}" aria-label="Изменить">${IC.dots}</button></div>`).join('')}</div>` : `<div class="empty">Добавь друзей — имя и фото — и поехали!</div>`}
   <button class="btn ghost wide add" data-a="padd">${IC.plus} Добавить игрока</button>
   <button class="btn ghost wide" data-a="guests">${IC.users} Создать гостей</button>
   <div class="hint center">Нажми на друга — он сядет за стол или выйдет из игры</div>`;
@@ -1816,10 +2286,25 @@ function editorHtml() {
 }
 let ASK = null;
 function ask(t, fn) { ASK = fn; openModal(`<div class="sheet"><h3 class="center" style="margin:4px 0 16px">${esc(t)}</h3><div class="row gap"><button class="btn ghost" style="flex:1" data-a="ask_no">Отмена</button><button class="btn" style="flex:1" data-a="ask_yes">Да</button></div></div>`); }
-function openModal(h) { $('#modal').innerHTML = h; $('#modal').classList.add('show'); }
+function openModal(h) {
+  const m = $('#modal'), again = m.classList.contains('show');
+  m.innerHTML = h; m.classList.add('show');
+  if (again && m.firstElementChild) m.firstElementChild.classList.add('stay'); /* шторка уже открыта — меняем содержимое без повторного выезда */
+}
 let PAUSE = null;
 function endPause() { if (PAUSE) { clearInterval(PAUSE.id); PAUSE = null; } }
-function closeModal() { endPause(); const m = $('#modal'); m.classList.remove('show', 'kb'); m.style.height = m.style.top = m.style.bottom = ''; m.innerHTML = ''; E = null; }
+function closeModal() {
+  endPause(); const m = $('#modal');
+  /* шторка уезжает вниз: её копия (без id и кнопок) доигрывает уход, а само окно сразу свободно */
+  if (m.classList.contains('show') && m.firstElementChild && !RM.matches && !ULTRA) {
+    const g = document.createElement('div'); g.className = 'mghost' + (m.classList.contains('kb') ? ' kb' : '');
+    if (m.style.top) { g.style.top = m.style.top; g.style.bottom = 'auto'; g.style.height = m.style.height; }
+    while (m.firstChild) g.appendChild(m.firstChild);
+    g.querySelectorAll('[id]').forEach(x => x.removeAttribute('id')); g.querySelectorAll('[data-a]').forEach(x => x.removeAttribute('data-a'));
+    document.body.appendChild(g); setTimeout(() => g.remove(), 360);
+  }
+  m.classList.remove('show', 'kb'); m.style.height = m.style.top = m.style.bottom = ''; m.innerHTML = ''; E = null;
+}
 /*KB*/
 let MODAL_DOWN = false, KB_AT = 0;
 document.addEventListener('pointerdown', e => { MODAL_DOWN = e.target.id === 'modal'; }, true);
@@ -1835,7 +2320,7 @@ function openEditor(id) {
   E = p ? { id: p.id, name: p.name, img: p.img || '', emoji: p.emoji || '', pic: (fixPic(p), p.pic || '') } : { id: '', name: '', img: '', emoji: '', pic: freePic() };
   openModal(editorHtml());
 }
-const refreshEditor = () => { const nm = $('#pname') ? $('#pname').value : E.name; E.name = nm; openModal(editorHtml()); $('.sheet').style.animation = 'none'; };
+const refreshEditor = () => { const nm = $('#pname') ? $('#pname').value : E.name; E.name = nm; openModal(editorHtml()); };
 function fileToAvatar(file) {
   return new Promise((res, rej) => {
     const img = new Image(), url = URL.createObjectURL(file);
@@ -1854,14 +2339,13 @@ VIEWS.score = () => {
   const ps = S.players.slice().sort((a, b) => total(b) - total(a));
   const hd = `<div class="pghead"><h2>Таблица очков</h2></div>`;
   if (!ps.length) return hd + `<section class="win"><p class="mut center">Сначала добавь друзей</p></section><button class="btn wide" data-a="padd">${IC.plus} Добавить игрока</button>`;
-  const medalOf = i => i < 3 ? medal(i) : i + 1;
-  return `${hd}${laurel()}
-  <section class="win">
-    <div class="th"><span style="width:38px;text-align:center">#</span><span style="flex:1">Игрок</span><span style="min-width:60px;text-align:right">Очки</span></div>
-    ${ps.map((p, i) => { const sc = p.scores || {}; return `<div class="prow" style="--k:${i}" data-a="adjust" data-id="${p.id}"><div class="rank">${medalOf(i)}</div>${avatar(p, 48)}<div class="nm">${esc(p.name)}<div class="sub">${GAMES.map(g => `<span>${gi(g.id, 16)}${sc[g.id] || 0}</span>`).join('')}</div></div><div class="pts" data-n="${total(p)}">${IC.starf}<span>${total(p)}</span></div></div>`; }).join('')}
-  </section>
+  /* тройка лидеров — на пьедестале (второе, первое, третье место), остальные — списком */
+  const row = (p, i) => { const sc = p.scores || {}; return `<div class="prow" style="--k:${i - 3}" data-a="adjust" data-id="${p.id}"><div class="rank">${i + 1}</div>${avatar(p, 46)}<div class="nm">${esc(p.name)}<div class="sub">${GAMES.map(g => `<span>${gi(g.id, 16)}${sc[g.id] || 0}</span>`).join('')}</div></div><div class="pts" data-n="${total(p)}">${IC.starf}<span>${total(p)}</span></div></div>`; };
+  const pod = i => { const p = ps[i]; return p ? `<button class="pod p${i + 1}" style="--k:${2 - i}" data-a="adjust" data-id="${p.id}">${i === 0 ? `<span class="pcrown">${IC.crown}</span>` : ''}${avatar(p, i === 0 ? 74 : 58)}<b class="pnm">${esc(p.name)}</b><span class="pts" data-n="${total(p)}">${IC.starf}<span>${total(p)}</span></span><i class="pbase">${i + 1}</i></button>` : ''; };
+  return `${hd}<div class="podium">${pod(1)}${pod(0)}${pod(2)}</div>
+  ${ps.length > 3 ? `<section class="win slist">${ps.slice(3).map((p, j) => row(p, j + 3)).join('')}</section>` : ''}
   <div class="hint center">Нажми на игрока — поправить очки вручную</div>
-  <button class="btn wide" data-a="padd">${IC.plus} Добавить игрока</button>`;
+  <button class="btn ghost wide" data-a="padd">${IC.plus} Добавить игрока</button>`;
 };
 AFTER.score = () => {
   document.querySelectorAll('.pts[data-n]').forEach(el => {
@@ -1869,7 +2353,7 @@ AFTER.score = () => {
     const out = el.querySelector('span') || el, step = t => { const k = Math.min(1, (t - t0) / 900); out.textContent = Math.round(n * (1 - Math.pow(1 - k, 3))); if (k < 1 && route === 'score') requestAnimationFrame(step); };
     requestAnimationFrame(step);
   });
-  const first = document.querySelector('.rank svg'); if (first) fxAt(first, (x, y) => FX.burst(x, y, 14, ['#7df9ff', '#ffffff']));
+  if ($('.pod.p1') && !$('#view').classList.contains('still')) later(() => fxAt('.pod.p1 .av', (x, y) => FX.burst(x, y, 22, ['#ffd66e', '#ffffff', '#ff9ee6'])), 640);
 };
 function adjustHtml(id) {
   const p = P(id), sc = p.scores || {};
@@ -1945,7 +2429,7 @@ VIEWS.spy = () => {
   const n = players().length, ph = G.phase;
   if (ph === 'setup') {
     const min = cv('spyMin', 8), sn = Math.min(cv('spyN', 1), Math.max(1, Math.floor(n / 3)));
-    return `<div class="split"><div class="l">${partsStrip()}<div class="itemrow">${badge('spy', 74)}${badge('civ', 74)}</div></div>
+    return `<div class="split"><div class="l">${suHero()}${partsStrip()}<div class="itemrow">${badge('spy', 74)}${badge('civ', 74)}</div></div>
     <div class="r"><section class="win"><p class="mut" style="margin-top:0">Все получают одну локацию, кроме шпиона. Задавайте друг другу вопросы и вычисли того, кто не знает, где вы. Шпион пытается угадать место.</p>
     ${stepper('Время раунда, мин', min, 'spy_min', '', 'clock')}
     ${stepper('Шпионов', sn, 'spy_n', n < 6 ? 'Два шпиона — от 6 игроков' : '', 'hat')}</section>
@@ -2020,7 +2504,7 @@ VIEWS.mafia = () => {
   const n = players().length, ph = G.phase;
   if (ph === 'setup') {
     const mn = Math.min(cv('mN', 0) || mafiaAuto(n), mafiaMax(n));
-    return `<div class="split"><div class="l">${partsStrip()}<div class="itemrow">${['mafia', 'det', 'doc', 'civ'].map(x => badge(x, 70)).join('')}</div></div>
+    return `<div class="split"><div class="l">${suHero()}${partsStrip()}<div class="itemrow">${['mafia', 'det', 'doc', 'civ'].map(x => badge(x, 70)).join('')}</div></div>
     <div class="r"><section class="win"><p class="mut" style="margin-top:0">Телефон — ведущий. Роли раздаются тайно по кругу, а ночью приложение само «будит» нужных игроков.</p>
     ${stepper('Мафиози', mn, 'mf_n', '', 'mask')}
     <div class="stepper"><b style="font-size:17px;color:var(--cream)"><i class="sic">${IC.med}</i>Доктор</b><div class="seg" style="margin:0;width:140px"><button class="${cv('mDoc', true) ? 'on' : ''}" data-a="mf_doc" data-v="1">Да</button><button class="${!cv('mDoc', true) ? 'on' : ''}" data-a="mf_doc" data-v="0">Нет</button></div></div>
@@ -2104,7 +2588,7 @@ VIEWS.bomb = () => {
   const ph = G.phase;
   if (ph === 'setup') {
     const f = cv('bFuse', 'm');
-    return `<div class="split"><div class="l">${partsStrip()}<div class="bomb" style="width:150px;height:165px;animation:floaty 3s ease-in-out infinite">${bombSVG('e0')}</div></div>
+    return `<div class="split"><div class="l">${suHero()}${partsStrip()}<div class="bomb" style="width:150px;height:165px;animation:floaty 3s ease-in-out infinite">${bombSVG('e0')}</div></div>
     <div class="r"><section class="win"><p class="mut" style="margin-top:0">Бомба тикает и взорвётся в случайный момент. Передавайте телефон из рук в руки и называйте слова на тему — ничего нажимать не нужно. Когда рванёт, укажешь, у кого она взорвалась.</p>
     <b style="color:var(--cream);font-size:17px">Длина фитиля</b><div class="seg">${Object.entries(FUSES).map(([k, v]) => `<button class="${f === k ? 'on' : ''}" data-a="bm_fuse" data-f="${k}">${v[2]}</button>`).join('')}</div></section>
     <button class="btn big" data-a="bm_go">${IC.flame} Поджечь! (${players().length} игр.)</button></div></div>`;
@@ -2233,7 +2717,7 @@ const ELIAS_W = ('кот собака слон жираф пингвин кро�
  'деньги золото алмаз корона замок сокровище карта компас фонарик палатка костёр рюкзак удочка гамак').split(' ');
 VIEWS.elias = () => {
   const ph = G.phase;
-  if (ph === 'setup') return `<div class="split"><div class="l">${partsStrip()}${teamsBox()}</div>
+  if (ph === 'setup') return `<div class="split"><div class="l">${suHero()}${partsStrip()}${teamsBox()}</div>
     <div class="r"><section class="win"><p class="mut" style="margin-top:0">Объясняй слова своей команде, не называя само слово и однокоренные. Угадали — очко. Побеждает команда, первой набравшая нужное число очков.</p>
     ${stepper('Команд', G.teams.length, 't_n', '', 'users')}
     ${stepper('Раунд, сек', cv('eTime', 60), 'e_time', '', 'clock')}
@@ -2265,7 +2749,7 @@ CROC_W.e = ['кошка', 'собака', 'лягушка', 'обезьяна', 
 const CDIFF = { e: 'Лёгкие', m: 'Средние', h: 'Сложные' };
 VIEWS.croc = () => {
   const ph = G.phase;
-  if (ph === 'setup') { const d = cv('cDiff', 'e'); return `<div class="split"><div class="l">${partsStrip()}${teamsBox()}</div>
+  if (ph === 'setup') { const d = cv('cDiff', 'e'); return `<div class="split"><div class="l">${suHero()}${partsStrip()}${teamsBox()}</div>
     <div class="r"><section class="win"><p class="mut" style="margin-top:0">Один игрок показывает слово жестами и мимикой — без слов и звуков. Его команда угадывает. Угадали до конца времени — очко команде.</p>
     ${stepper('Команд', G.teams.length, 't_n', '', 'users')}
     ${stepper('На показ, сек', cv('cTime', 90), 'c_time', '', 'clock')}
@@ -2325,10 +2809,10 @@ const A = {
   p_settings() { closeModal(); go(route, route === 'bottle' ? bottleInit() : isTeam(route) ? { phase: 'setup', teams: G.teams } : { phase: 'setup' }); },
   p_end() { closeModal(); go('home'); },
   mui_snd2() { S.sound = !S.sound; save(); openModal(pauseHtml()); if (S.sound) beep(660, .08); },
-  mui_snd() { S.sound = !S.sound; save(); openModal(menuHtml()); if (S.sound) beep(660, .08); },
+  mui_snd() { S.sound = !S.sound; save(); SW_JT = true; openModal(menuHtml()); SW_JT = false; if (S.sound) beep(660, .08); },
   mui_players() { closeModal(); go('players'); },
   players() { go('players'); }, score() { go('score'); },
-  toggle(d) { const p = S.players.find(x => x.id === d.id); p.on = p.on === false; save(); chime(); render(); },
+  toggle(d) { const p = S.players.find(x => x.id === d.id); p.on = p.on === false; JT = p.id; save(); chime(); render(); },
   start(d) {
     const g = GAMES.find(x => x.id === d.g);
     if (players().length < g.min) { toast(`Для «${g.name}» нужно минимум ${g.min} игрока — отметь друзей на главной`); return; }

@@ -72,6 +72,15 @@ def('VOID', 'Сток', K.SOLID, { dens: 9, cond: .02, color: [24, 14, 40], vari
 def('FLY', 'Светляк', K.SPEC, { color: [214, 255, 110], rxp: .5, flamm: .5, ign: 80, fuel: 4, diss: 1, hint: 'Парит и светится. Боится огня и воды.' });
 
 for (let t = 0; t < NT; t++) { if (t !== E.AIR && t !== E.WALL && t !== E.SKY && t !== E.CLONE && t !== E.VOID && t !== E.SPARK && t !== E.SPROUT && t < ID_LIST.length) CLONABLE[t] = 1; }
+/* взрыв и материалы (sim.js: blast): HARD — сколько ударной волны выдерживает клетка, не ломаясь (0..1; 2 — не ломается);
+   ABSORB — сколько волны гасит клетка на пути к тому, что за ней (толща земли, камня, металла укрывает). Сыпучее и жидкое не «ломается» —
+   его выбивает и разбрасывает; крепкое колется на обломки своего вещества (sim.js: SHATTER) */
+const HARD = new Float32Array(NT), ABSORB = new Float32Array(NT);
+for (const [k, h, a] of [['EARTH', .08, .2], ['SAND', .06, .18], ['SNOW', .02, .08], ['SALT', .06, .18], ['GUNP', .05, .12], ['ASH', .02, .06], ['MUD', .1, .22],
+  ['SEED', .02, .04], ['GRAVEL', .1, .2], ['LITTER', .02, .05], ['CONE', .02, .04], ['FSEED', .02, .04],
+  ['WATER', .05, .14], ['BRINE', .05, .15], ['OIL', .05, .12], ['LAVA', .1, .2], ['ACID', .05, .14],
+  ['WALL', .93, .95], ['SKY', 2, 2], ['STONE', .5, .48], ['METAL', .8, .75], ['GLASS', .1, .12], ['WOOD', .32, .3], ['ICE', .38, .34], ['LEAF', .03, .05],
+  ['SPROUT', .02, .03], ['BATT', .55, .5], ['LAMP', .14, .14], ['CLONE', 2, 2], ['VOID', 2, 2], ['FLY', .01, .01]]) { HARD[E[k]] = h; ABSORB[E[k]] = a; }
 COND[E.AIR] = .03; LOSS[E.AIR] = .03; T0[E.AIR] = AMB; DENS[E.AIR] = .001; NAME[E.AIR] = 'Воздух';
 
 /* таблицы пар: FALL — вытеснение вниз (порошки/жидкости), RISE — всплытие (газы), PAIRK — теплопроводность пары */
@@ -106,10 +115,10 @@ const CATS = [
   { id: 'liquid', name: 'Жидкости', icon: 'drop', els: ['WATER', 'OIL', 'LAVA', 'ACID', 'BRINE'] },
   { id: 'gas', name: 'Газы', icon: 'puff', els: ['FIRE', 'STEAM', 'SMOKE', 'GAS'] },
   { id: 'solid', name: 'Твёрдое', icon: 'block', els: ['STONE', 'WALL', 'METAL', 'GLASS', 'WOOD', 'ICE', 'LEAF'] },
-  { id: 'life', name: 'Жизнь', icon: 'seed', els: ['SEED', 'CONE', 'FSEED', 'FLY', 't:HUMAN', 't:ZOMBIE'] },
+  { id: 'life', name: 'Жизнь', icon: 'seed', els: ['SEED', 'CONE', 'FSEED', 'FLY', 't:HUMAN', 't:ZOMBIE', 't:ROBOT', 't:WILDBOT', 't:MUTANT'] },
   { id: 'fauna', name: 'Животные', icon: 'paw', els: ['t:A_CAT', 't:A_DOG', 't:A_FOX', 't:A_FROG', 't:A_PANDA', 't:A_TURTLE', 't:A_RABBIT', 't:A_CHICK', 't:A_LION', 't:A_BEAR', 't:A_PENGUIN', 't:A_ELEPHANT'] },
   { id: 'tech', name: 'Техника', icon: 'bulb', els: ['SPARK', 'BATT', 'LAMP', 'CLONE', 'VOID'] },
-  { id: 'power', name: 'Силы', icon: 'bolt', els: ['t:LIGHTNING', 't:METEOR', 't:BLAST', 't:BOMB', 't:MINE', 't:DRONE', 't:ROCKET', 't:GRENADE', 't:CLUSTER', 't:GASGREN', 't:SMOKE', 't:FLASH', 't:WIND', 't:HEAT', 't:COLD'] }
+  { id: 'power', name: 'Силы', icon: 'bolt', els: ['t:LIGHTNING', 't:METEOR', 't:BLAST', 't:BOMB', 't:ABOMB', 't:MINE', 't:DRONE', 't:ROCKET', 't:GRENADE', 't:CLUSTER', 't:GASGREN', 't:SMOKE', 't:FLASH', 't:WIND', 't:HEAT', 't:COLD'] }
 ];
 const TOOLS = {
   'ERASE': { name: 'Ластик', hint: 'Стирает всё под кистью.' },
@@ -118,6 +127,9 @@ const TOOLS = {
   'BLAST': { name: 'Взрыв', hint: 'Ударная волна: ломает, швыряет, поджигает.' },
   'HUMAN': { name: 'Человек', hint: 'Ходит, плавает, тонет и горит. Бегает от зомби.' },
   'ZOMBIE': { name: 'Зомби', hint: 'Идёт к людям и заражает их.' },
+  'ROBOT': { name: 'Робот', hint: 'Железный помощник: не ест и не спит, защищает людей от зомби и мутантов.', form: 'robot' },
+  'WILDBOT': { name: 'Дикий робот', hint: 'Ржавая машина старой войны: нападает на людей и их роботов. Робот-помощник с ним дерётся.', form: 'wildbot' },
+  'MUTANT': { name: 'Мутант', hint: 'Злой житель пустошей: нападает на людей и роботов. Люди от него бегут.', form: 'mutant' },
   /* животные (fauna.js): рисуются нажатием, как люди */
   'A_CAT': { name: 'Кошка', hint: 'Гуляет, сидит и умывается. Воды боится.', fauna: 'cat' },
   'A_DOG': { name: 'Пёс', hint: 'Бегает и ходит за людьми.', fauna: 'dog' },
@@ -135,6 +147,7 @@ const TOOLS = {
   'HEAT': { name: 'Жар', hint: 'Нагревает всё под кистью.' },
   'COLD': { name: 'Холод', hint: 'Охлаждает всё под кистью.' },
   'BOMB': { name: 'Бомба', hint: 'Падает, катится и взрывается через 3 секунды.' },
+  'ABOMB': { name: 'Авиабомба', hint: 'Падает с неба и рвётся от удара: тяжёлый фугас, колет камень и рвёт металл.' },
   'MINE': { name: 'Мина', hint: 'Ложится на землю и взрывается, когда кто-то подходит.' },
   'DRONE': { name: 'Дрон', hint: 'Кружит над миром, потом разгоняется и врезается куда-нибудь.' },
   'ROCKET': { name: 'Ракета', hint: 'Потяни от точки пуска к цели — ракета летит на крестик. Нажми — прилетит сверху.' },

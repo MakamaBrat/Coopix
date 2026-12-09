@@ -63,7 +63,7 @@ const Flight = (function () {
   const rf = Math.random, rr = (n) => (rf() * n) | 0, sgn = (v) => v > 0 ? 1 : v < 0 ? -1 : 0;
   const pickW = (L) => { let t = 0; for (const o of L) t += o[1]; let r = rf() * t; for (const o of L) { r -= o[1]; if (r <= 0) return o[0]; } return L[0][0]; };
   const dayF = () => ((typeof Sky !== 'undefined' && Sky.Y && Sky.Y.daySec) || 240) * 60;
-  const alive = (o) => o && !o.dying && !o.z;
+  const alive = (o) => o && !o.dying && !o.z && !o.npc;
   const human = (o) => alive(o) && o.name;
   const tod = () => S.tod === undefined ? .4 : S.tod;
   const isNight = () => { const t = tod(); return t > .84 || t < .2; };

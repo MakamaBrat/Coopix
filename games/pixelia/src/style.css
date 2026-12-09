@@ -1044,3 +1044,44 @@ html.mui #modal .phead>span{padding:0 6px!important;max-width:calc(100% - 46px)}
 .wsay{min-height:40px;font-size:14px;text-align:center;padding:4px 8px}
 @media (max-width:640px){.wmside{left:12px;right:12px;width:auto;top:auto;bottom:12px;max-height:44%}.wmexp{top:64px;bottom:auto}}
 @media (max-width:640px){#toast{top:calc(var(--hudh,74px) + 70px)} .wc-on #toast{top:calc(var(--hudh,74px) + 118px)}}   /* сразу под панелью эпохи; ниже — только когда под ней ещё и панель «Мир» */
+/* ---------- «Убежище»: плашка запасов, окно, пульт ---------- */
+.shchip .shres{grid-column:2;display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.shres span{display:flex;align-items:center;gap:2px}
+.shres span .ic{width:13px;height:13px;grid-row:auto}
+.shres span i{flex:1;grid-column:auto}
+.shres span.low i em,.erabar.bad i em{background:linear-gradient(90deg,#c8402a,#f07a4a)}
+html.sh-rad .shchip{box-shadow:inset 0 0 0 2px #7ad860,0 4px 0 rgba(0,0,0,.3)}
+.shbars{display:grid;grid-template-columns:1fr 1fr;column-gap:12px}
+.shmap{display:flex;flex-direction:column;gap:4px;margin:6px 0 8px;overflow-x:auto}
+.shrow{display:flex;gap:4px;align-items:stretch}
+.shf{width:16px;flex:0 0 auto;font-size:11px;opacity:.7;display:flex;align-items:center}
+.shcell{flex:0 0 58px;height:46px;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:20px;padding:2px}
+.shcell .ic{width:22px;height:22px}
+.shcell small{font-size:10px;line-height:1}
+.shcell.add{opacity:.75;font-weight:bold}
+.shcell.wip{opacity:.65}
+.shcell.on{box-shadow:inset 0 0 0 2px #ffd977}
+.shcell.rock{background:repeating-linear-gradient(45deg,#3a2c34 0 6px,#33262e 6px 12px);opacity:.6}
+.shcell.rock.deep{opacity:.3}
+.shcell.t-power{background:#5a4a22}.shcell.t-water{background:#23485a}.shcell.t-food{background:#2e5a2a}.shcell.t-dorm{background:#4a3550}.shcell.t-shop{background:#4a4a4a}.shcell.t-med{background:#5a2a30}.shcell.t-store{background:#5a4030}
+.pb.goal.shbuild{width:100%;text-align:left;margin:6px 0;cursor:pointer}
+.pb.goal.shbuild:disabled{opacity:.5;cursor:default}
+.shppl{display:flex;align-items:center;gap:8px;margin:6px 0}
+.shppl>div{flex:1;min-width:0}
+.shppl b{display:block;font-size:13px}
+.shppl small{display:block;font-size:11px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shppl .btn{flex:0 0 auto;font-size:11px;padding:4px 8px}
+.shpad{position:absolute;left:0;right:0;bottom:calc(var(--barh,70px) + 12px);z-index:8;display:flex;justify-content:space-between;align-items:flex-end;padding:0 14px;pointer-events:none}
+.shpad>*{pointer-events:auto}
+.shpl,.shpr{display:flex;gap:10px}
+.shk{width:58px;height:58px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#f4ead8;touch-action:none;user-select:none;-webkit-user-select:none;opacity:.85}
+.shk.on{opacity:1;box-shadow:inset 0 0 0 3px #ffd977}
+.shk.act{width:72px;background:linear-gradient(#a8502a,#7a3418)}
+.shk.off{width:auto;height:36px;padding:0 12px;align-self:flex-end}
+@media (max-width:430px){.shk{width:48px;height:48px}.shk.act{width:60px}.shcell{flex-basis:48px;height:40px}}
+.shppl .pick { cursor: pointer; border-radius: 6px; padding: 1px 4px; }
+.shppl .pick:hover, .shppl .pick.on { background: rgba(255, 220, 120, .14); }
+.shppl .shkid { opacity: .7; margin-left: auto; padding: 0 6px; }
+.shart { width: 14px; height: 14px; border-radius: 3px; flex: none; box-shadow: 0 0 6px currentColor; margin: 0 6px; }
+.btn.shsm{width:auto;height:auto;min-height:30px;padding:4px 9px;font-size:12px;line-height:1.15;gap:5px;display:inline-flex;align-items:center;white-space:normal;text-align:left}
+.btn.shsm .ic{width:18px;height:18px;flex:none}

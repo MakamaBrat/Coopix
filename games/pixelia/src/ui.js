@@ -149,7 +149,7 @@
   const card = h('div', 'pb'); card.id = 'pcard'; stage.appendChild(card); let cardEnt = null;
   function cardText() {
     const e = cardEnt, L = Life.describe(e), form = (People.FORMS[e.form] || {}).name || '', bd = !e.dying && UIA.badge[TASK_BADGE[e.task]];
-    card.innerHTML = '<div class="ch"><img class="pt" src="' + People.icon(e.form, e.z) + '"><b>' + e.name + '</b><button class="cx">×</button></div><div class="cr">' + (bd ? '<img class="tb" src="' + bd + '">' : '') + (form ? form + '<br>' : '') + L.join('<br>') + '</div>';
+    card.innerHTML = '<div class="ch"><img class="pt" src="' + People.icon(e.form, e.z) + '"><b>' + (e.name || form) + '</b><button class="cx">×</button></div><div class="cr">' + (bd ? '<img class="tb" src="' + bd + '">' : '') + (form ? form + '<br>' : '') + L.join('<br>') + '</div>';
     card.querySelector('.cx').onclick = closeCard; fixK(card);
   }
   function openCard(e) { cardEnt = e; People.setSel(e.dead ? null : e.id); card.style.display = 'block'; cardText(); placeCard(); }
@@ -174,7 +174,8 @@
   const tp = new Map(); let pinch = null, panning = null, lpT = 0, lp = null;
   function pinchState() { const a = [...tp.values()]; return { cx: (a[0].x + a[1].x) / 2, cy: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1 }; }
   function layout(first) {
-    const g = gridFor();
+    const g = gridFor(), shFix = !first && typeof Shelter !== 'undefined' && Shelter.on;   /* убежище построено по клеткам: сетку не растягиваем, только масштаб */
+    if (shFix) { g.w = W; g.h = H; }
     if (first) Sim.alloc(g.w, g.h); else if (g.w !== W || g.h !== H) {
       /* мир пересобирается под новый размер окна: человечки, дома и костры переезжают вместе с ним */
       const keep = { ents: Sim.ents.slice(), camps: Sim.camps.slice(), homes: Sim.homes.slice(), graves: Sim.graves.slice() }, kx = g.w / W, ky = g.h / H, d = Sim.pack();
@@ -201,6 +202,7 @@
     return c.toDataURL();
   }
   function newWorld(kind) {
+    if (typeof Shelter !== 'undefined' && Shelter.on) shStop();
     if (typeof Era !== 'undefined' && Era.on) { Era.stop(); Sim.realism = !!G.real; }
     if (typeof Arms !== 'undefined') Arms.list.length = 0;
     if (typeof Town !== 'undefined') Town.clear();
@@ -216,7 +218,7 @@
   const hud = $('#hud'), bar = $('#bar'), panel = $('#panel');
   const slotDefs = [
     { id: 'it', tip: 'Предмет: выбрать из всех групп', icon: () => iconOf(spawnSel()), act: () => { if (pkDrag.moved) { pkDrag.moved = false; return; } if (pkHold.openedNow) { pkHold.openedNow = false; return; } toSpawn(); togglePicker(); } },   /* нажал на ячейку предмета — рука выключается, материал сразу в руке */
-    { id: 'mv', tip: 'Рука: двигать и приближать мир', icon: () => Icons.ui('hand'), act: () => { G.panMode = !G.panMode; zoomCtl.style.display = G.panMode ? 'flex' : 'none'; if (openedPanel) closePanel(); closePicker(); updateHud(); toast(G.panMode ? 'Рука: двигай мир пальцем, щипок или колесо — приблизить' : 'Рука выключена — снова рисуешь'); } },
+    { id: 'mv', tip: 'Рука: двигать и приближать мир', icon: () => Icons.ui('hand'), act: () => { if (typeof Shelter !== 'undefined' && Shelter.on) { shTb.tool = null; G.panMode = true; zoomCtl.style.display = 'flex'; shToolsDraw(); updateHud(); return; } G.panMode = !G.panMode; zoomCtl.style.display = G.panMode ? 'flex' : 'none'; if (openedPanel) closePanel(); closePicker(); updateHud(); toast(G.panMode ? 'Рука: двигай мир пальцем, щипок или колесо — приблизить' : 'Рука выключена — снова рисуешь'); } },
     { id: 'er', tip: 'Ластик', icon: () => Icons.ui('eraser'), act: toggleErase },
     { id: 'we', tip: 'Небо и погода', icon: () => Icons.ui('cloud'), act: () => openPanel('weather') },
     { id: 'pe', tip: 'Жители и общества', icon: () => UIA.icon['cat:people'] || (UIA.pi && UIA.pi.crowd) || People.icon('ref'), act: () => { pv.sel = null; openPanel('people'); } },
@@ -865,14 +867,14 @@
     if (G.menuPause && name !== 'world') { G.menuPause = false; G.paused = false; }
     if (openedPanel === 'people' && name !== 'people' && !cardEnt) People.setSel(null);
     closePicker(); openedPanel = name; panel.innerHTML = ''; panel.dataset.kind = name;
-    const titles = { fly: 'Небо и полёты', era: 'Прохождение', elements: 'Элементы', brush: 'Кисть', weather: 'Небо и погода', world: 'Мир', goals: G.camp ? 'Цели дня' : 'Мудрец', settings: 'Настройки', people: 'Жители', chron: 'Летопись' };
+    const titles = { fly: 'Небо и полёты', era: 'Прохождение', elements: 'Элементы', brush: 'Кисть', weather: 'Небо и погода', world: 'Мир', goals: G.camp ? 'Цели дня' : 'Мудрец', settings: 'Настройки', people: 'Жители', chron: 'Летопись', shelter: 'Убежище' };
     const hd = h('div', 'phead'); hd.appendChild(h('span', '', titles[name])); const x = h('button', 'x'); x.title = 'Закрыть'; x.setAttribute('aria-label', 'Закрыть'); x.appendChild(img(Icons.ui('close'))); x.onclick = closePanel; hd.appendChild(x);
     const body = h('div', 'pbody'); panel.append(hd, body);
     /* ручка шторки: потянуть вниз — закрыть (удобно на телефоне) */
     const grip = h('div', 'pgrip'); panel.prepend(grip);
     let sy = null; const down = (ev) => { sy = ev.clientY; }, upf = (ev) => { if (sy != null && ev.clientY - sy > 50) closePanel(); sy = null; };
     for (const el of [grip, hd]) { el.addEventListener('pointerdown', down); el.addEventListener('pointerup', upf); }
-    ({ fly: pFly, era: pEra, elements: pElements, weather: pWeather, world: pWorld, goals: pGoals, settings: pSettings, people: pPeople, chron: pChron })[name](body);
+    ({ fly: pFly, era: pEra, elements: pElements, weather: pWeather, world: pWorld, goals: pGoals, settings: pSettings, people: pPeople, chron: pChron, shelter: pShelter })[name](body);
     panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', titles[name] || '');
     tidyRows(panel);
     if (People.setSocMark) People.setSocMark(name === 'people' && pv.tab === 'soc');   /* метки обществ над людьми — пока смотрим «Общества» */
@@ -1071,6 +1073,235 @@
       r.append(a, c, b); w.appendChild(r); showModal(w);
     };
   }
+  /* ---------- режим «Убежище» (shelter.js): плашка запасов, окно убежища, пульт жителя ---------- */
+  const SH_IC = { power: 'bolt', water: 'drop', food: 'sun', parts: 'gear' };
+  const shChip = h('button', 'erachip shchip pb'); shChip.title = 'Убежище: запасы, комнаты, жители'; shChip.onclick = () => { Snd.sfx('tap'); openPanel('shelter'); };
+  shChip.style.display = 'none'; $('#app').appendChild(shChip);
+  let shLock = null;
+  /* кисти убежища: отметить, что вырыть и где поставить металл; делают жители, по клетке */
+  const shTb = { tool: null, r: 1, paint: null };
+  /* кисти — ячейками в верхней панели, слева от «Руки» (обычные ячейки предмета, ластика и погоды в убежище скрыты) */
+  const SH_TOOLS = [['dig', 'Копать: отметить, что вырыть (проход для человека — не ниже 12 клеток). Ещё раз — кисть шире или тоньше', () => Icons.ui('eraser')],
+    ['metal', 'Металл: отметить, где поставить металл — стены, своды, щиты. Клетка — четверть детали. Ещё раз — кисть шире или тоньше', () => iconOf('METAL')],
+    ['erase', 'Снять отметки. Ещё раз — кисть шире или тоньше', () => Icons.ui('close')]];
+  const shSlots = {};
+  for (const [k, tip, ic] of SH_TOOLS) {
+    const b = h('button', 'slot pb'); b.title = tip; b.setAttribute('aria-label', tip); b.appendChild(img(ic())); b.style.display = 'none';
+    b.onclick = () => { Snd.init(); Snd.resume(); Snd.sfx('tap'); closePicker(); if (openedPanel) closePanel();
+      if (shTb.tool === k) { shTb.r = shTb.r > 1 ? 1 : 3; toast(shTb.r > 1 ? 'Кисть широкая' : 'Кисть тонкая'); } else { shTb.tool = k; G.panMode = false; toast(tip.split('.')[0]); }
+      shToolsDraw(); updateHud(); };
+    hud.insertBefore(b, slotEls.mv); shSlots[k] = b;
+  }
+  let shFarTold = false;
+  function shToolsDraw() {
+    const c = typeof Shelter !== 'undefined' && Shelter.on ? Shelter.planCount() : { d: 0, m: 0, far: 0 }, n = { dig: c.d, metal: c.m };
+    for (const k in shSlots) {
+      const b = shSlots[k]; b.classList.toggle('on', shTb.tool === k);
+      let bd = b.querySelector('.badge'); if (n[k]) { if (!bd) { bd = h('span', 'badge'); b.appendChild(bd); } bd.textContent = n[k] > 999 ? '999+' : n[k]; } else if (bd) bd.remove();
+    }
+    if (c.far && !shFarTold) { shFarTold = true; toast('Красные отметки жителям не достать: рядом нужен пол этажа или земля у люка'); } else if (!c.far) shFarTold = false;
+  }
+  function shRing(e) { showRing(e); const d = (shTb.r * 2 + 1) * cs; ring.style.width = ring.style.height = d + 'px'; ring.style.display = 'block'; }
+  function shHud(onIt) {
+    for (const id of ['it', 'er', 'un', 'we']) slotEls[id].style.display = onIt ? 'none' : '';
+    if (onIt) { G.panMode = true; zoomCtl.style.display = 'flex'; closePicker(); }
+    shChip.style.display = onIt ? '' : 'none'; for (const k in shSlots) shSlots[k].style.display = onIt ? '' : 'none'; shTb.tool = null; shTb.paint = null; shToolsDraw(); if (!onIt) { padEl.style.display = 'none'; document.documentElement.classList.remove('sh-rad'); }
+    updateHud();
+  }
+  function shStop() { if (typeof Shelter === 'undefined' || !Shelter.on) return; Shelter.take(null); Shelter.stop(); if (shLock != null) { Sky.set({ lock: shLock }); shLock = null; } shHud(false); setFollow(null); }
+  /* сохранение убежища: раз в минуту, при сворачивании и выходе в меню; продолжить — из главного меню */
+  let shBusy = false;
+  async function shSave() { if (typeof SaveKit === 'undefined' || shBusy || typeof Shelter === 'undefined' || !Shelter.on || Shelter.st.over || Shelter.st.won) return; shBusy = true; try { await SaveKit.keepShelter(); } catch (e) { /* нет места — попробуем позже */ } finally { shBusy = false; } }
+  function shDrop() { if (typeof SaveKit !== 'undefined') SaveKit.dropShelter(); }
+  setInterval(() => { if (!document.hidden) shSave(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) shSave(); });
+  function shMenu() {
+    const m = typeof SaveKit !== 'undefined' && !(Shelter.on && !Shelter.st.over) ? SaveKit.shelterMeta() : null;
+    if (!m) { startShelter(false); return; }
+    const w = h('div'); w.appendChild(h('div', 'phead', '<span>Убежище</span>')); w.appendChild(h('div', 'hint', 'Есть сохранённое убежище: год ' + m.year + '.'));
+    const r = h('div', 'row'), a = btn('Продолжить: год ' + m.year, false, 'gold', 'play'), b = btn('Новое', false, '', 'undo');
+    a.onclick = () => { hideModal(); shLoad(); }; b.onclick = () => { hideModal(); shDrop(); startShelter(true); }; r.append(a, b); w.appendChild(r); showModal(w);
+  }
+  async function shLoad() {
+    let d; try { d = await SaveKit.loadShelter(); } catch (e) { toast('Сохранение убежища не читается'); shDrop(); startShelter(true); return; }
+    if (!d.shelter) { startShelter(true); return; }
+    if (typeof Era !== 'undefined' && Era.on) Era.stop();
+    hideModal(); closePanel(); shStop();
+    try { SaveKit.restore(d); } catch (e) { toast('Не удалось загрузить: ' + slotErr(e)); return; }
+    title.classList.add('hide'); $('#app').classList.remove('intitle');
+    G.camp = false; lastMode = 'shelter'; G.weather = Sim.weather = 0; Sim.realism = false; undoStack.length = 0; G.paused = false;
+    if (shLock == null) shLock = Sky.lock; Sky.set({ lock: 'rock' });
+    Shelter.resume(Sim, d.shelter);
+    W = Sim.W; H = Sim.H; layout();
+    view.z = 1; view.x = 1e5; view.y = 0; applyView(); shHud(true); renderBar(); toast('Убежище: год ' + Math.floor(Shelter.year()), true); Snd.sfx('ok');
+  }
+  function startShelter(fresh) {
+    if (typeof Era !== 'undefined' && Era.on) { Era.stop(); Sim.realism = !!G.real; }
+    title.classList.add('hide'); $('#app').classList.remove('intitle'); hideModal(); closePanel();
+    if (Shelter.on && !Shelter.st.over && !fresh) { lastMode = 'shelter'; shHud(true); return; }   /* вернулись из главного меню — играем дальше */
+    G.camp = false; lastMode = 'shelter';
+    newWorld('void'); undoStack.length = 0; if (typeof Fauna !== 'undefined') Fauna.clear();
+    G.weather = Sim.weather = 0; Sim.realism = false;
+    if (shLock == null) shLock = Sky.lock; Sky.set({ lock: 'rock', time: .3 }); G.time = .3;
+    Shelter.start(Sim); Sim.frame0 = Sim.frame;
+    view.z = 1; view.x = 1e5; view.y = 0; applyView(); shHud(true); renderBar();   /* узкий экран: мир шире — к левому краю, где люк и комнаты */
+    const w = h('div'); w.appendChild(h('div', 'phead', '<span>Убежище</span>'));
+    w.appendChild(h('div', 'hint', 'Наверху пустошь после войны. Цель — продержаться ' + Shelter.WIN + ' лет: радиация уходит медленно, и только тогда люди выйдут наверх. Год — полминуты: жители стареют, находят пару, рожают детей.'));
+    w.appendChild(h('div', 'hint', 'Строй комнаты: генератор, водоочистку, теплицу, жилые отсеки, мастерскую, лазарет, склад. Жители копают их сами. Всё — в окне убежища (плашка слева вверху). Кисти слева: «Копать» и «Металл» — отметь, что вырыть и где поставить металл; жители сделают по клетке.'));
+    w.appendChild(h('div', 'hint', 'На пустоши: налёты старых бомбардировщиков, выбросы, мутанты по ночам, дикие роботы. Дальше от люка — руины с тайниками и аномалии, у которых после выброса появляются находки. Туда водит игрок: «Управлять» жителем, «Действие» — открыть тайник, бросить гайку в аномалию, починить вышку. Можно отправить жителя в вылазку и торговать с проходящим торговцем.'));
+    const r = h('div', 'row'); const a = btn('Вниз', false, 'gold wide', 'play'); a.onclick = hideModal; r.appendChild(a); w.appendChild(r); showModal(w);
+  }
+  if (typeof Shelter !== 'undefined') {
+    Shelter.cb.over = (o) => {
+      Shelter.take(null); setFollow(null); padEl.style.display = 'none';
+      prog.shYears = Math.max(prog.shYears || 0, o.years); saveProg(); shDrop();
+      const w = h('div'); w.appendChild(h('div', 'phead', '<span>Убежище пало</span>'));
+      w.appendChild(h('div', 'hint', 'Никого не осталось. Продержались лет: ' + o.years + ' из ' + Shelter.WIN + ' (лучший итог: ' + prog.shYears + '). Родилось: ' + o.born + ', комнат: ' + o.rooms + ', налётов: ' + o.raids + ', врагов убито: ' + o.killed + '.'));
+      const r = h('div', 'row'); const a = btn('Заново', false, 'gold', 'undo'); a.onclick = () => startShelter(true);
+      const b = btn('Главное меню', false, '', 'home'); b.onclick = () => { hideModal(); shStop(); showTitle(); }; r.append(a, b); w.appendChild(r); showModal(w);
+    };
+    Shelter.cb.win = (o) => {
+      setFollow(null); padEl.style.display = 'none'; prog.shWin = (prog.shWin | 0) + 1; prog.shYears = Math.max(prog.shYears || 0, o.years); saveProg(); shDrop();
+      const w = h('div'); w.appendChild(h('div', 'phead', '<span>Люди вышли наверх</span>'));
+      w.appendChild(h('div', 'hint', 'Семьсот лет под землёй. Радиация ушла, небо чистое: жители поднимаются на пустошь, где снова можно жить. Наверх вышли: ' + o.people + '. Родилось в убежище: ' + o.born + ', комнат: ' + o.rooms + ', налётов пережито: ' + o.raids + ', врагов убито: ' + o.killed + '.'));
+      const r = h('div', 'row'); const a = btn('Смотреть', false, 'gold', 'play'); a.onclick = hideModal;
+      const b = btn('Главное меню', false, '', 'home'); b.onclick = () => { hideModal(); shStop(); showTitle(); }; r.append(a, b); w.appendChild(r); showModal(w);
+    };
+    /* событие с выбором: кнопки — варианты; закрыть окно — значит ничего не делать */
+    Shelter.cb.ask = (ev) => {
+      Snd.sfx('tap'); const w = h('div'); w.appendChild(h('div', 'phead', '<span>' + ev.t + '</span>')); w.appendChild(h('div', 'hint', ev.text));
+      for (const o of ev.opts) { const r = h('div', 'row'), b = btn(o.t, false, 'wide', null); b.disabled = !!o.dis; b.onclick = () => { hideModal(); o.f(); if (openedPanel === 'shelter') openPanel('shelter', true); }; r.appendChild(b); w.appendChild(r); }
+      showModal(w);
+    };
+  }
+  function shChipUpdate() {
+    if (typeof Shelter === 'undefined' || !Shelter.on || !title.classList.contains('hide')) { if (shChip.style.display !== 'none' && !(typeof Shelter !== 'undefined' && Shelter.on)) shChip.style.display = 'none'; return; }
+    const S0 = Shelter.st, D = Shelter.dwellers();
+    shChip.innerHTML = ''; shChip.appendChild(img(Icons.ui('home')));
+    const st0 = S0.raid ? 'налёт!' : S0.rad && S0.rad.on ? 'выброс!' : S0.rad ? 'скоро выброс' : 'налёт через ' + Math.ceil(S0.raidT / 60) + ' с';
+    const rl = Math.round(Shelter.radLvl() * 100);
+    shChip.appendChild(h('div', '', '<b>Убежище · год ' + Math.floor(Shelter.year()) + '</b><small>жителей ' + D.length + '/' + Shelter.beds() + ' · ' + (S0.won ? 'радиация ушла' : 'радиация ' + rl + '% · ' + st0) + '</small>'));
+    const q = h('div', 'shres'); for (const k in SH_IC) { const s = h('span', S0.res[k] < 10 ? 'low' : ''); s.appendChild(img(Icons.ui(SH_IC[k]))); const b = h('i'); const f = h('em'); f.style.width = Math.round(Math.min(1, S0.res[k] / Shelter.cap(k)) * 100) + '%'; b.appendChild(f); s.appendChild(b); s.title = Shelter.RES[k] + ': ' + Math.floor(S0.res[k]); q.appendChild(s); }
+    shChip.appendChild(q);
+    document.documentElement.classList.toggle('sh-rad', !!(S0.rad && S0.rad.on));
+  }
+  setInterval(() => { if (typeof Shelter !== 'undefined' && Shelter.on) shToolsDraw(); shChipUpdate(); if (openedPanel === 'shelter' && typeof Shelter !== 'undefined' && Shelter.on) { const sc = panel.querySelector('.pbody'), y = sc ? sc.scrollTop : 0; openPanel('shelter', true); const sc2 = panel.querySelector('.pbody'); if (sc2) sc2.scrollTop = y; } }, 1000);
+  const shv = { sel: null, slot: null };
+  function pShelter(body) {
+    if (typeof Shelter === 'undefined' || !Shelter.on) { body.appendChild(h('div', 'hint', 'Убежище не идёт. Начать его можно в главном меню.')); return; }
+    const S0 = Shelter.st, TY = Shelter.TYPES;
+    /* запасы */
+    const rb = h('div', 'shbars'); for (const k in SH_IC) { const r = h('div', 'erabar' + (S0.res[k] < 10 ? ' bad' : '')); r.appendChild(h('span', '', Shelter.RES[k] + ': ' + Math.floor(S0.res[k]) + ' / ' + Shelter.cap(k))); const q = h('i'); const f = h('em'); f.style.width = Math.round(Math.min(1, S0.res[k] / Shelter.cap(k)) * 100) + '%'; q.appendChild(f); r.appendChild(q); rb.appendChild(r); } body.appendChild(rb);
+    const D = Shelter.dwellers(), R = Shelter.robots();
+    { const yr = Shelter.year(), r0 = h('div', 'erabar'); r0.appendChild(h('span', '', S0.won ? 'Радиация ушла: люди наверху' : 'Год ' + Math.floor(yr) + ' из ' + Shelter.WIN + ' · радиация ' + Math.round(Shelter.radLvl() * 100) + '%')); const q = h('i'), f = h('em'); f.style.width = Math.min(100, yr / Shelter.WIN * 100).toFixed(1) + '%'; q.appendChild(f); r0.appendChild(q); body.appendChild(r0); }
+    body.appendChild(h('div', 'hint', 'Жителей ' + D.length + ' (кроватей ' + Shelter.beds() + ') · роботов ' + R.length + ' · ' + (S0.raid ? '<b>идёт налёт</b>' : 'налёт через ' + Math.ceil(S0.raidT / 60) + ' с') + (S0.rad ? (S0.rad.on ? ' · <b>выброс</b>' : ' · скоро выброс') : '') + (S0.lid.broken ? ' · <b>люк сорван</b>' : '')));
+    /* разрез: этажи и комнаты */
+    body.appendChild(h('div', 'lbl', 'Комнаты'));
+    const map = h('div', 'shmap');
+    for (let f = 0; f <= Math.min(S0.NF - 1, S0.deep + 1); f++) {
+      const row = h('div', 'shrow'); row.appendChild(h('span', 'shf', String(f + 1)));
+      for (let k = 0; k < S0.K; k++) {
+        const r = Shelter.roomAt(f, k);
+        if (r) { const c = h('button', 'shcell pb t-' + r.type + (shv.sel === r.id ? ' on' : '') + (Shelter.done(r) ? '' : ' wip')); c.appendChild(img(Icons.ui(TY[r.type].ic))); c.appendChild(h('small', '', Shelter.done(r) ? (r.lvl > 1 ? 'ур.' + r.lvl : '') : Math.round(Shelter.prog(r) * 100) + '%')); c.title = TY[r.type].n; c.onclick = () => { shv.sel = r.id; shv.slot = null; Snd.sfx('tap'); openPanel('shelter', true); }; row.appendChild(c); }
+        else if (Shelter.canBuild(f, k)) { const c = h('button', 'shcell pb add' + (shv.slot && shv.slot[0] === f && shv.slot[1] === k ? ' on' : ''), '+'); c.title = 'Построить здесь'; c.onclick = () => { shv.slot = [f, k]; shv.sel = null; Snd.sfx('tap'); openPanel('shelter', true); }; row.appendChild(c); }
+        else row.appendChild(h('span', 'shcell rock' + (f > S0.deep ? ' deep' : '')));
+      }
+      map.appendChild(row);
+    }
+    body.appendChild(map);
+    if (S0.deep < S0.NF - 1) { const r = h('div', 'row'), going = (S0.wellTo || 0) > S0.deep, b = btn(going ? 'Колодец копают до этажа ' + (S0.deep + 2) : 'Углубить колодец до этажа ' + (S0.deep + 2) + ' — ' + Shelter.WELL_COST + ' дет.', false, 'wide', 'gear'); b.disabled = going || S0.res.parts < Shelter.WELL_COST; b.onclick = () => { if (Shelter.deepen()) { Snd.sfx('ok'); openPanel('shelter', true); } }; r.appendChild(b); body.appendChild(r); }
+    /* выбранное место: что построить */
+    if (shv.slot && Shelter.canBuild(shv.slot[0], shv.slot[1])) {
+      body.appendChild(h('div', 'lbl', 'Построить на этаже ' + (shv.slot[0] + 1)));
+      for (const t in TY) { const T0 = TY[t], b = h('button', 'goal pb shbuild'); b.appendChild(img(Icons.ui(T0.ic))); const tx = h('div'); tx.appendChild(h('b', '', T0.n + ' — ' + T0.cost + ' дет.')); tx.appendChild(h('div', '', T0.hint)); b.appendChild(tx); b.disabled = S0.res.parts < T0.cost; b.onclick = () => { if (Shelter.build(shv.slot[0], shv.slot[1], t)) { Snd.sfx('ok'); shv.slot = null; openPanel('shelter', true); } }; body.appendChild(b); }
+    }
+    /* выбранная комната */
+    const r = shv.sel != null ? Shelter.byId(shv.sel) : null;
+    if (r) {
+      const T0 = TY[r.type], dn = Shelter.done(r), stf = Shelter.staff(r);
+      body.appendChild(h('div', 'lbl', T0.n + ' · этаж ' + (r.f + 1) + (dn ? ' · уровень ' + r.lvl + ' · свод ' + (r.arm + 1) + ' слоя' : ' · ' + (r.state === 'dig' ? 'копают' : 'ставят пол и свод') + ': ' + Math.round(Shelter.prog(r) * 100) + '%')));
+      body.appendChild(h('div', 'hint', T0.hint + (Shelter.slots(r) ? ' Работают: ' + (stf.map((e) => e.name || 'робот').join(', ') || 'никого') + ' (мест ' + Shelter.slots(r) + ').' : '')));
+      if (dn) {
+        const row = h('div', 'row');
+        const up = btn(r.lvl >= 3 ? 'Уровень 3 — предел' : (r.upTo > r.lvl ? 'Модернизируют…' : 'Улучшить — ' + Shelter.UP_COST[r.lvl] + ' дет.'), false, '', 'star'); up.disabled = r.lvl >= 3 || r.upTo > r.lvl || S0.res.parts < (Shelter.UP_COST[r.lvl] || 0); up.onclick = () => { if (Shelter.upgrade(r)) { Snd.sfx('ok'); openPanel('shelter', true); } };
+        const ar = btn(r.arm >= 2 ? 'Свод: 3 слоя' : (r.armTo > r.arm ? 'Укрепляют…' : 'Укрепить свод — ' + Shelter.ARM_COST + ' дет.'), false, '', 'lock'); ar.disabled = r.arm >= 2 || r.armTo > r.arm || S0.res.parts < Shelter.ARM_COST; ar.onclick = () => { if (Shelter.armor(r)) { Snd.sfx('ok'); openPanel('shelter', true); } };
+        row.append(up, ar); body.appendChild(row);
+        if (r.type === 'shop') { const rr = h('div', 'row'), b = btn(r.robot ? 'Собирают робота: ' + Math.round(r.robotP * 100) + '%' : 'Собрать робота — ' + Shelter.ROBOT_COST + ' дет.', false, 'wide gold', 'gear'); b.disabled = !!r.robot || S0.res.parts < Shelter.ROBOT_COST; b.onclick = () => { if (Shelter.robot(r)) { Snd.sfx('ok'); openPanel('shelter', true); } }; rr.appendChild(b); body.appendChild(rr); }
+      }
+    }
+    /* жители: пост и пульт */
+    body.appendChild(h('div', 'lbl', 'Жители'));
+    const posts = () => ['build'].concat(Shelter.st.rooms.filter((q) => Shelter.done(q) && Shelter.slots(q)).map((q) => q.id));
+    const pname = (p) => p === 'build' ? 'Стройка и ремонт' : p == null ? 'Без дела' : (TY[(Shelter.byId(p) || {}).type] || { n: '?' }).n + ' (эт. ' + ((Shelter.byId(p) || { f: 0 }).f + 1) + ')';
+    for (const e of D.concat(R)) {
+      const row = h('div', 'shppl'); row.appendChild(face(e, 'rf'));
+      const t = h('div', e.npc ? '' : 'pick' + (shv.who === e.id ? ' on' : '')); t.appendChild(h('b', '', e.name || 'Робот')); t.appendChild(h('small', '', (e.txt || '') + ' · здоровье ' + Math.max(0, Math.round(e.hp)) + (e.npc ? '' : ' · ' + Math.floor(e.age || 0) + ' л.'))); row.appendChild(t);
+      if (!e.npc) t.onclick = () => { shv.who = shv.who === e.id ? null : e.id; Snd.sfx('tap'); openPanel('shelter', true); };
+      if (!e.npc && !Shelter.adult(e)) { row.appendChild(h('small', 'shkid', 'ребёнок')); body.appendChild(row); continue; }
+      if (e.out) { row.appendChild(h('small', 'shkid', 'уходит в вылазку')); body.appendChild(row); continue; }
+      const pb = btn(pname(e.post), false, 'shsm'); pb.title = 'Сменить работу'; pb.onclick = () => { const P = posts(), i = P.indexOf(e.post); let n = (i + 1) % P.length, guard = 0; while (guard++ < P.length && P[n] !== 'build' && Shelter.staff(Shelter.byId(P[n])).length >= Shelter.slots(Shelter.byId(P[n]))) n = (n + 1) % P.length; Shelter.setPost(e, P[n]); Snd.sfx('tap'); openPanel('shelter', true); };
+      row.appendChild(pb);
+      if (!e.npc) { const cb2 = btn(Shelter.st.ctl === e.id ? 'Отпустить' : 'Управлять', Shelter.st.ctl === e.id, 'shsm gold'); cb2.onclick = () => { shTake(Shelter.st.ctl === e.id ? null : e); }; row.appendChild(cb2); }
+      body.appendChild(row);
+    }
+    const ar = h('div', 'row'), b2 = btn('Распределить работу', false, 'wide', 'check'); b2.onclick = () => { for (const e of D) if (e.post !== 'build') e.post = null; Shelter.autoAssign(); Snd.sfx('ok'); openPanel('shelter', true); }; ar.appendChild(b2); body.appendChild(ar);
+    shExtra(body, D);
+    if (prog.shYears) body.appendChild(h('div', 'hint', 'Лучший итог: ' + prog.shYears + ' лет' + (prog.shWin ? ' · дожили до чистого неба: ' + prog.shWin : '')));
+  }
+  /* окно убежища, вторая половина: выбранный житель, находки, торговец, вылазки, вышка */
+  function shExtra(body, D) {
+    const S0 = Shelter.st, re = () => openPanel('shelter', true), ok = () => { Snd.sfx('ok'); re(); };
+    const e = shv.who != null ? D.find((q) => q.id === shv.who) : null;
+    if (e) {
+      const ad = Shelter.adult(e), mate = e.mate != null ? D.find((q) => q.id === e.mate) : null;
+      body.appendChild(h('div', 'lbl', e.name + ' · ' + Math.floor(e.age || 0) + ' лет'));
+      body.appendChild(h('div', 'hint', 'Здоровье ' + Math.max(0, Math.round(e.hp)) + '. ' + (ad ? 'Снаряжение: ' + Shelter.lvlName(e) + '.' : 'Ребёнок: работать начнёт с 16 лет.') + (mate ? ' Пара: ' + mate.name + '.' : '') + (e.preg != null ? ' Ждёт ребёнка.' : '')));
+      if (ad) {
+        const r = h('div', 'row'), shop = Shelter.hasShop();
+        for (const [k, nm, ic] of [['gw', 'Оружие', 'bomb'], ['ga', 'Броня', 'lock']]) { const lv = (e[k] | 0) + 1, L = Shelter.GEAR[k[1]], b = btn(lv > 3 ? nm + ': лучшее' : nm + ': ' + L[lv].toLowerCase() + ' — ' + Shelter.GEAR_COST[lv] + ' дет.', false, '', ic); b.disabled = lv > 3 || !shop || S0.res.parts < (Shelter.GEAR_COST[lv] || 0); b.onclick = () => { if (Shelter.craft(e, k)) ok(); }; r.appendChild(b); }
+        body.appendChild(r); if (!shop) body.appendChild(h('div', 'hint', 'Оружие и броню делают в мастерской.'));
+        const r2 = h('div', 'row'), m = btn('Аптечка (' + S0.items.med + ')', false, '', 'star'); m.disabled = !S0.items.med || e.hp >= 100; m.onclick = () => { if (Shelter.useMed(e)) ok(); };
+        const o = btn('В вылазку — 8 еды и 8 воды', false, '', 'globe'); o.disabled = e.hp < 50 || !!e.out || S0.won || S0.res.food < 8 || S0.res.water < 8; o.title = 'Уйдёт за край пустоши на 2–5 лет и принесёт что найдёт. Может не вернуться: оружие, броня и починенная вышка помогают.';
+        o.onclick = () => { if (Shelter.sendOut(e)) { shv.who = null; ok(); } }; r2.append(m, o); body.appendChild(r2);
+      }
+    }
+    /* находки */
+    const A = S0.items.art, has = Object.keys(A).filter((k) => A[k] > 0), tr = Shelter.traderHere();
+    body.appendChild(h('div', 'lbl', 'Находки и припасы'));
+    body.appendChild(h('div', 'hint', 'Аптечек: ' + S0.items.med + (has.length ? '' : '. Находок нет: они появляются у аномалий после выброса, попадаются в тайниках и вылазках.')));
+    for (const k of has) {
+      const T0 = Shelter.ART[k], r = h('div', 'shppl'), dot = h('span', 'shart'); dot.style.background = T0.c; r.appendChild(dot);
+      const t = h('div', ''); t.appendChild(h('b', '', T0.n + ' × ' + A[k])); t.appendChild(h('small', '', T0.hint)); r.appendChild(t);
+      const u = btn('В дело', false, 'shsm'); u.onclick = () => { if (Shelter.useArt(k)) ok(); }; r.appendChild(u);
+      if (tr) { const sb = btn('Продать: +' + T0.sell, false, 'shsm gold'); sb.onclick = () => { if (Shelter.sellArt(k)) ok(); }; r.appendChild(sb); }
+      body.appendChild(r);
+    }
+    if (tr) {
+      body.appendChild(h('div', 'lbl', 'Торговец у люка'));
+      const r = h('div', 'row'); for (const d of Shelter.DEALS) { const b = btn(d.n + (d.cost > 0 ? ' — ' + d.cost + ' дет.' : ': +' + (-d.cost) + ' дет.'), false, 'shsm'); b.disabled = !d.ok() || (d.cost > 0 && S0.res.parts < d.cost); b.onclick = () => { if (Shelter.trade(d.id)) ok(); }; r.appendChild(b); } body.appendChild(r);
+    }
+    if (S0.away.length) { body.appendChild(h('div', 'lbl', 'В вылазке')); for (const a of S0.away) body.appendChild(h('div', 'hint', a.e.name + ': вернётся примерно через ' + Math.max(1, Math.ceil((a.back - Sim.frame) / 1800)) + ' г.')); }
+    body.appendChild(h('div', 'hint', S0.tower.fixed ? 'Радиовышка работает: торговцы и выжившие приходят чаще.' : 'Радиовышка у люка сломана: подведи жителя и нажми «Действие» (' + Shelter.TOWER_COST + ' дет.). Торговцы и выжившие будут приходить чаще.'));
+  }
+  /* пульт: стрелки, удар, отпустить; клавиатура — стрелки/WASD, пробел — прыжок, E или F — удар/копать */
+  const padEl = h('div', 'shpad'); padEl.style.display = 'none'; $('#app').appendChild(padEl);
+  { const tri = (r) => '<svg viewBox="0 0 10 10" width="22" height="22"><polygon points="2,1 9,5 2,9" fill="currentColor" transform="rotate(' + r + ' 5 5)"/></svg>';
+    const mk = (k, html, cls) => { const b = h('button', 'pb shk ' + (cls || ''), html); const dn = (ev) => { ev.preventDefault(); Shelter.inp[k] = 1; b.classList.add('on'); }, up = () => { Shelter.inp[k] = 0; b.classList.remove('on'); };
+      b.addEventListener('pointerdown', dn); for (const n of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(n, up); return b; };
+    const L = h('div', 'shpl'); L.append(mk('l', tri(180)), mk('r', tri(0)));
+    const Rr = h('div', 'shpr'); Rr.append(mk('u', tri(-90)), mk('d', tri(90)), mk('a', 'Действие', 'act'));
+    const x = h('button', 'pb shk off', 'Отпустить'); x.onclick = () => shTake(null);
+    padEl.append(L, x, Rr); }
+  function shTake(e) {
+    if (typeof Shelter === 'undefined') return; for (const k in Shelter.inp) Shelter.inp[k] = 0;
+    Shelter.take(e); padEl.style.display = e ? '' : 'none';
+    if (e) { setFollow(e.id); closePanel(); toast('Управляешь: ' + e.name + '. Стрелки — идти и лезть, «Действие» (E) — драка, тайник, гайка в аномалию, железо'); } else setFollow(null);
+    if (openedPanel === 'shelter') openPanel('shelter', true);
+  }
+  const SHK = { ArrowLeft: 'l', a: 'l', 'ф': 'l', ArrowRight: 'r', d: 'r', 'в': 'r', ArrowUp: 'u', w: 'u', 'ц': 'u', ' ': 'u', ArrowDown: 'd', s: 'd', 'ы': 'd', e: 'a', f: 'a', 'у': 'a', 'а': 'a' };
+  const shKey = (v) => (ev) => { if (typeof Shelter === 'undefined' || !Shelter.on || Shelter.st.ctl == null || (ev.target && ev.target.tagName === 'INPUT')) return; const k = SHK[ev.key.length === 1 ? ev.key.toLowerCase() : ev.key]; if (!k) return; Shelter.inp[k] = v; ev.preventDefault(); ev.stopImmediatePropagation(); };
+  window.addEventListener('keydown', shKey(1), true); window.addEventListener('keyup', shKey(0), true);
+  if (typeof Shelter !== 'undefined') setInterval(() => { if (Shelter.on && Shelter.st.ctl != null) { const e = Life.byId(Shelter.st.ctl); if (!e || e.dying) { toast(e ? e.name + ' погиб' + (e.fem ? 'ла' : '') : 'Связь потеряна'); shTake(null); } } }, 500);
   function setReal(v) { G.real = !!v; Sim.realism = G.real; saveSet(); updateHud(); toast(G.real ? 'Реализм: ничего из пустоты, голод и холод опасны' : 'Аркада: ресурсы с запасом, без голода и холода'); }
   function pSettings(body) {
     const mk = (title, opts, cur, set) => { const r = h('div', 'row'); r.appendChild(h('div', 'lbl', title)); opts.forEach((o) => { const b = btn(o[1], cur() === o[0], '', o[2]); b.onclick = () => { set(o[0]); Snd.sfx('tap'); openPanel('settings', true); }; r.appendChild(b); }); body.appendChild(r); };
@@ -1290,7 +1521,7 @@
     a.onclick = () => { hideModal(); yes(); }; b.onclick = hideModal; r.append(a, b); w.appendChild(r); showModal(w);
   }
   /* уведомления — сразу под панелями эпохи и «Мир» слева: их высота меняется (текст переносится), поэтому по факту, а не числом в CSS */
-  function toastTop() { const tb = $('#toast'); let y = 0; for (const el of [$('.erachip'), worldChip]) if (el && el.offsetParent !== null) y = Math.max(y, el.offsetTop + el.offsetHeight); tb.style.top = y ? (y + 8) + 'px' : ''; }
+  function toastTop() { const tb = $('#toast'); let y = 0; for (const el of [$('.erachip'), shChip, worldChip]) if (el && el.offsetParent !== null) y = Math.max(y, el.offsetTop + el.offsetHeight); tb.style.top = y ? (y + 8) + 'px' : ''; }
   function toast(msg, good, at) { toastTop(); const t = h('div', 'toast pb' + (good ? ' good' : ''), msg); $('#toast').appendChild(t);
     if (at) { const b = h('button', 'tshow', 'Показать'); b.onclick = (ev) => { ev.stopPropagation(); showAt(at); t.remove(); }; t.appendChild(b); }   /* событие: камера к месту */
     setTimeout(() => t.remove(), at ? 5500 : 2900); while ($('#toast').children.length > 3) $('#toast').firstChild.remove(); }
@@ -1384,7 +1615,7 @@
   }
   /* загрузить сохранённую игру: мир, люди, общества, кампания; режим берётся из сохранения */
   function applySave(d) {
-    hideModal(); closePanel();
+    hideModal(); closePanel(); shStop();
     try { SaveKit.restore(d); } catch (e) { toast('Не удалось загрузить: ' + slotErr(e)); return; }
     title.classList.add('hide'); $('#app').classList.remove('intitle');
     G.camp = false; lastMode = d.mode === 'camp' ? 'era' : false;
@@ -1479,6 +1710,7 @@
   field.addEventListener('pointerdown', (e) => {
     if (title.classList.contains('hide') === false) return;
     if (e.pointerType === 'touch') { tp.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (tp.size === 2) { ptr.down = false; panning = null; if (lp) { clearTimeout(lpT); lp = null; } fxc.clearRect(0, 0, W, H); if (followId != null) setFollow(null); pinch = pinchState(); try { field.setPointerCapture(e.pointerId); } catch (er) { }; e.preventDefault(); return; } }
+    if (shTb.tool && e.button !== 2 && typeof Shelter !== 'undefined' && Shelter.on) { const [x, y] = cellOf(e); shTb.paint = { x, y, id: e.pointerId }; Shelter.mark(x, y, shTb.r, shTb.tool); try { field.setPointerCapture(e.pointerId); } catch (er) { }; shRing(e); e.preventDefault(); return; }   /* кисть убежища */
     /* «Рука»: только сдвиг и приближение; короткое нажатие на человечка — его карточка, ничего не ставится */
     if (G.panMode && e.button !== 2) { if (followId != null) setFollow(null); panning = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, who: personAt(e, true) }; try { field.setPointerCapture(e.pointerId); } catch (er) { }; e.preventDefault(); return; }
     /* инструмент «Люди» и нажали прямо на человечка: короткое нажатие ставит нового, долгое (полсекунды) открывает карточку */
@@ -1494,6 +1726,7 @@
   });
   field.addEventListener('pointermove', (e) => {
     if (tp.has(e.pointerId)) { tp.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pinch && tp.size >= 2) { const n = pinchState(); view.x += n.cx - pinch.cx; view.y += n.cy - pinch.cy; zoomAt(n.cx, n.cy, n.d / pinch.d, true); applyView(); pinch = n; return; } if (tp.size >= 2) return; }   /* два пальца: только щипок */
+    if (shTb.paint && shTb.paint.id === e.pointerId) { const [x, y] = cellOf(e), p = shTb.paint; strokeLine(p.x, p.y, x, y, (a, b) => Shelter.mark(a, b, shTb.r, shTb.tool)); p.x = x; p.y = y; shRing(e); return; }
     if (panning) { if (panning.id != null && panning.id !== e.pointerId) return; view.x += e.clientX - panning.x; view.y += e.clientY - panning.y; panning.x = e.clientX; panning.y = e.clientY; applyView(); return; }
     const [x, y] = cellOf(e); ptr.inside = true; ptr.lx = ptr.x; ptr.ly = ptr.y; ptr.x = x; ptr.y = y;
     if (e.pointerType === 'mouse' || ptr.down) showRing(e);
@@ -1505,6 +1738,7 @@
   });
   const endStroke = (e) => {
     const wasPinch = !!pinch && tp.has(e.pointerId); tp.delete(e.pointerId); if (tp.size < 2) pinch = null;
+    if (shTb.paint) { shTb.paint = null; shToolsDraw(); if (e.pointerType !== 'mouse') ring.style.display = 'none'; return; }
     if (wasPinch) { if (tp.size === 1) { const [id, p] = [...tp.entries()][0]; panning = { x: p.x, y: p.y, id }; } return; }   /* конец щипка: ничего не рисуем и не открываем */
     if (panning && e.button !== undefined) { const p = panning; panning = null; if (p.who && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 8) { Snd.sfx('pop'); openPerson(p.who); } if (G.panMode) return; }
     /* короткое нажатие на человечка инструментом «Люди» — просто ставим нового */
@@ -1568,6 +1802,7 @@
       b.onclick = () => { Snd.init(); Snd.resume(); Snd.sfx('tap'); f(); }; menu.appendChild(b);
     };
     mb('Прохождение', 'flame', 'i_sword', M ? '' : 'от пещеры до города', () => startCampaign(), 'gold');
+    if (typeof Shelter !== 'undefined') mb('Убежище', 'home', 'el:METAL', M ? '' : 'бункер под пустошью', () => shMenu());
     mb(M ? 'Песочница' : 'Свободный режим', 'pencil', 'el:EARTH', '', () => startGame(false));
     if (typeof SaveKit !== 'undefined') mb(M ? 'Загрузить' : 'Сохранения', 'folder', 'i_chest', M ? '' : 'продолжить игру', () => slotsModal(false));
     if (M) { mb('Настройки', 'gear', 'i_gear', '', () => titleModal('Настройки', pSettings)); mb('Обучение', 'book', 'i_book', '', () => titleModal('Обучение', pHelp)); }
@@ -1595,7 +1830,7 @@
     for (const [ic, t, d] of L) { const r = h('div', 'goal pb'); r.appendChild(img(Icons.ui(ic))); const tx = h('div'); tx.appendChild(h('b', '', t)); tx.appendChild(h('div', '', d)); r.appendChild(tx); body.appendChild(r); }
   }
   let titleTimer = 0;
-  function showTitle() { autoSlot(true); buildTitle(); title.classList.remove('hide'); $('#app').classList.add('intitle'); autosave(); }
+  function showTitle() { shSave(); autoSlot(true); buildTitle(); title.classList.remove('hide'); $('#app').classList.add('intitle'); autosave(); }
   /* игра всегда начинается с пустой карты; из главного меню в тот же режим возвращаемся в тот же мир, смена режима начинает с пустоты */
   let lastMode = null;
   function startGame(camp, keepWorld) {
@@ -1616,7 +1851,7 @@
      Если в слоте 1 лежит старое ручное сохранение — сначала переносится в свободный слот 2–3 (нет свободного — не трогаем) */
   let autoBusy = false, autoLast = 0; const autoChecked = {};
   async function autoSlot(force) {
-    if (typeof SaveKit === 'undefined' || autoBusy || !title.classList.contains('hide')) return;
+    if (typeof SaveKit === 'undefined' || autoBusy || !title.classList.contains('hide') || (typeof Shelter !== 'undefined' && Shelter.on)) return;   /* «Убежище» в слоты не пишется */
     if (!force && performance.now() - autoLast < 90000) return;
     autoBusy = true; autoLast = performance.now();
     try {

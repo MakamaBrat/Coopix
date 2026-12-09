@@ -2,9 +2,9 @@
 // id игры -> f: файл в public/games (отдаётся по /games/<f>), h: sha1 файла (16 знаков), at: updated_at игры в базе на момент выкладки (мс)
 export default /*JSON*/{
  "gravity": {
-  "f": "gravity.159586f74485366f.html",
-  "h": "159586f74485366f",
-  "at": 1795889922017
+  "f": "gravity.e4dacf7999668e03.html",
+  "h": "e4dacf7999668e03",
+  "at": 1796750023417
  },
  "guitartabs": {
   "f": "guitartabs.9a15fb0e48347bcc.html",
@@ -27,9 +27,9 @@ export default /*JSON*/{
   "at": 1795086960487
  },
  "pixelia": {
-  "f": "pixelia.e3e95a704362a3f9.html",
-  "h": "e3e95a704362a3f9",
-  "at": 1796696997532
+  "f": "pixelia.c622598f70b7ab10.html",
+  "h": "c622598f70b7ab10",
+  "at": 1796795301127
  },
  "snowrider": {
   "f": "snowrider.b7f8a482844ca842.html",

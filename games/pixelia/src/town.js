@@ -42,7 +42,7 @@ const Town = (function () {
     return n;
   }
   const rf = () => S.rnd(), rr = (n) => S.rn(n);
-  const alive = (o) => o && !o.dying && !o.z;
+  const alive = (o) => o && !o.dying && !o.z && !o.npc;   /* робот и мутант (npc) — не жители: в общества не вступают */
   const byId = (id) => socs.find((s) => s.id === id) || null;
   const ent = (id) => Life.byId(id);
   const members = (s) => S.ents.filter((e) => alive(e) && e.soc === s.id);

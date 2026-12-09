@@ -11,7 +11,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ART = os.path.join(ROOT, "games", "pixelia", "art")
 OUT = os.path.join(ROOT, "games", "pixelia", "src", "bgassets.js")
-SCENES = ["sea", "plains", "desert", "beach", "snow", "rock"]   # rock — каменная горная пустыня (фон «Скалы»)
+SCENES = ["sea", "plains", "desert", "beach", "snow", "rock", "wasteland", "wasteland_rad"]   # rock — каменная горная пустыня (фон «Скалы»); wasteland — пустошь «Убежища», wasteland_rad — она же в радиационный выброс
 SEASON_SCENES = ["plains_spring", "plains_autumn", "plains_winter"]   # необязательные сезонные версии луга: если файл art/<имя>.webp есть, берётся в своё время года
 
 
