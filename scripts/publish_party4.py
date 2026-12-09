@@ -48,7 +48,7 @@ def build():
     meta = '<meta charset="utf-8">'
     assert html.count(meta) == 1
     html = html.replace(meta, meta + chr(10) + SHIM, 1)
-    left = re.findall(r"img/[A-Za-z0-9_/.\-]+", html.replace("const IM", ""))
+    left = re.findall(r"img/[A-Za-z0-9_/.\-]+", re.sub(r"data:image/[a-z]+;base64,[A-Za-z0-9+/=]+", "", html))  # внутри самих картинок «img/» может встретиться случайно
     assert not left, left
     return html
 
@@ -79,7 +79,7 @@ if __name__ == "__main__":
     row = {
         "id": "party4", "title": "Boards Games", "tags": ["Party", "Board"],
         "description": "Вечеринка на одном телефоне: Шпион, Мафия, Бутылочка, Бомбочка, Элиас и Крокодил.\nДобавь друзей, выбирай игру и передавай телефон по кругу: роли, таймер, голосование и общий счёт очков.",
-        "changes": "Игра летает на телефонах: лёгкие переходы между экранами и быстрая карусель. Новая переливающаяся подсветка фона в цветах каждой игры", "version": "1.3", "author_name": "Coopix",
+        "changes": "Новые картинки: фоны каждой игры, роли мафии, локации шпиона, иконки в правилах. Игра стала плавнее на телефонах: подсветка фона и цвета интерфейса больше не нагружают телефон", "version": "1.4", "author_name": "Coopix",
         "item": "floppy", "cover": "img:" + hashlib.sha256(cover.encode()).hexdigest()[:12], "cover_img": cover,
         "shot_img": jpg("shot.jpg"), "access": "public", "sort": 7,
         "play_kind": "auto", "play_html": tv, "file_html": html, "dl_off": True, "price": 0,

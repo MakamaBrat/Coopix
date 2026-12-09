@@ -52,6 +52,7 @@ const Shelter = (function () {
   const roomAt = (f, k) => st.rooms.find((r) => r.f === f && r.k === k) || null;
   const byId = (id) => st.rooms.find((r) => r.id === id) || null;
   const done = (r) => r && r.state === 'done';
+  const vault = (t) => t === E.METAL || t === E.WALL;   /* пол и свод целы: металл или броня, которой игрок залатал */
   const idx = (x, y) => y * S.W + x;
   const T = (x, y) => S.A.type[idx(x, y)];
   /* на каком этаже стоит: −1 — наверху, на пустоши */
@@ -224,7 +225,7 @@ const Shelter = (function () {
     if (st.lid.broken && !S.ents.some((m) => hostile(m) && floorOf(m) === -1 && Math.abs(m.x - st.wx) < 40) && st.res.parts >= 2 && !(st.rad && st.rad.on) && !(st.raid)) L.push({ k: 'lid', f: -1, x: st.wx + 2.5, pr: 10 });
     for (const r of st.rooms) {
       if (done(r)) {
-        const miss = fitList(r).find((i) => A.type[i] !== E.METAL);
+        const miss = fitList(r).find((i) => !vault(A.type[i]));
         if (miss != null && st.res.parts >= .5) L.push({ k: 'fix', r, f: r.f, x: Math.max(st.wx + 1, Math.min(r.x0 + RW - 1, miss % S.W)) + .5, c: miss, pr: 8 });
         const dirt = digList(r).find((i) => { const t = A.type[i]; return t !== E.AIR && (KIND[t] === K.POWDER || KIND[t] === K.SOLID) && !S.A.fl[i] && !st.own[i]; });
         if (dirt != null) L.push({ k: 'clean', r, f: r.f, x: Math.max(st.wx + 1, Math.min(r.x0 + RW - 1, dirt % S.W)) + .5, c: dirt, pr: 7 });
@@ -250,7 +251,8 @@ const Shelter = (function () {
       if (x < 2 || x > S.W - 3 || y < st.surf - 30 || y > S.H - 6 || (x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r + r) continue;
       const i = idx(x, y), t = S.A.type[i], own = st.own[i];
       if (x === st.wx && y >= st.surf - 1) continue;   /* колодец с лестницей */
-      if (prot.has(i) && !own) continue;   /* пол, своды, люк, зенитки */
+      const hole = prot.has(i) && !own && !vault(t);   /* пробоина в своде или полу: залатать можно металлом или бронёй */
+      if (prot.has(i) && !own && !(hole && M && (M.el === 'METAL' || M.el === 'WALL'))) continue;
       if (!M) {
         if (soft(t) || (t === E.WALL && !own)) continue;
         if (own) { const m0 = matOf(own); if (m0) gainParts(m0.cost * .5); delete st.own[i]; prot.delete(i); }
@@ -262,7 +264,7 @@ const Shelter = (function () {
       if (M.soil ? st.soil < 1 : st.res.parts < M.cost) { st._short = mk; continue; }
       if (M.soil) st.soil--; else st.res.parts -= M.cost;
       if (own) { delete st.own[i]; prot.delete(i); }
-      S.put(i, el); if (!M.soil) { st.own[i] = el; prot.add(i); }
+      S.put(i, el); if (!M.soil && !hole) { st.own[i] = el; prot.add(i); }
       if (el === E.METAL || el === E.WALL) spark(i); else dust(i);
       n++;
     }
@@ -287,7 +289,7 @@ const Shelter = (function () {
     e.wt = (e.wt | 0) + 1; if (e.wt < rate) return; e.wt = 0;
     switch (j.k) {
       case 'scav': if (S.A.type[j.c] === E.METAL && !prot.has(j.c) && Math.abs(Math.floor(j.c / S.W) - e.y) < 9) { S.put(j.c, E.AIR); gainParts(1); } e.job = null; break;
-      case 'fix': if (A.type[j.c] !== E.METAL && spend(.5)) { S.put(j.c, E.METAL); } e.job = null; break;
+      case 'fix': if (!vault(A.type[j.c]) && spend(.5)) { S.put(j.c, E.METAL); } e.job = null; break;
       case 'clean': { const t = A.type[j.c]; if (t === E.METAL) gainParts(1); if (t !== E.AIR) S.put(j.c, E.AIR); e.job = null; break; }
       case 'lid': e.lw = (e.lw | 0) + 1; if (e.lw >= 8 && spend(2)) { for (const i of lidCells()) if (A.type[i] !== E.METAL) S.put(i, E.METAL); st.lid = { hp: 100, open: 0, broken: false }; e.lw = 0; e.job = null; note('Люк починен', false); } break;
     }
@@ -630,6 +632,28 @@ const Shelter = (function () {
     if (cb.win) cb.win({ years: Math.floor(year()), people: dwellers().length, born: st.born, rooms: st.rooms.filter(done).length, raids: st.raids, killed: st.killed + st.bots });
   }
 
+  /* задачи: по одной, по кругу; выполнил — детали. Каждый новый круг — вдвое… нет, в полтора раза больше и щедрее */
+  const GOALS = [
+    { n: 'Поставь зенитку', need: 1, v: () => st.guns.length, rw: 15 },
+    { n: 'Сбей бомбардировщики', need: 2, v: () => st.downed | 0, rel: 1, rw: 25 },
+    { n: 'Переживи налёт без пробоин в сводах', need: 1, v: () => st.clean | 0, rel: 1, rw: 25 },
+    { n: 'Накопи грунт', need: 800, v: () => st.soil | 0, rw: 15 },
+    { n: 'Сбей ракету или снаряд в воздухе', need: 2, v: () => st.shotAir | 0, rel: 1, rw: 25 },
+    { n: 'Положи броню, клеток', need: 40, v: () => { let n = 0; for (const k in st.own) if (st.own[k] === E.WALL) n++; return n; }, rw: 30 },
+    { n: 'Построй новую комнату', need: 1, v: () => st.built | 0, rel: 1, rw: 20 },
+    { n: 'Сбей разведчика', need: 1, v: () => st.spotDown | 0, rel: 1, rw: 30 }
+  ];
+  function goalNow() {
+    const gi = st.gi | 0, G0 = GOALS[gi % GOALS.length], k = 1 + Math.floor(gi / GOALS.length) * .5, need = Math.ceil(G0.need * k);
+    return { n: G0.n, need, have: Math.max(0, Math.min(need, G0.v() - (G0.rel ? st.gb | 0 : 0))), rw: Math.round(G0.rw * k) };
+  }
+  function goals() {
+    if (st.won) return;
+    if (st.gb == null) { st.gi = 0; st.gb = GOALS[0].rel ? GOALS[0].v() : 0; }
+    const g = goalNow(); if (g.have < g.need) return;
+    gainParts(g.rw); note('Задача выполнена: ' + g.n.toLowerCase() + '. +' + g.rw + ' деталей', true); if (S.sfx) S.sfx('chime', .6);
+    st.gi = (st.gi | 0) + 1; const N = GOALS[st.gi % GOALS.length]; st.gb = N.rel ? N.v() : 0;
+  }
   /* небо прояснилось: вместо пустоши — живая равнина (сцена «лес») */
   function clearSky() { if (!Sky.Y) return; Sky.Y.waste = 0; if (Sky.set) Sky.set({ lock: 'forest' }); }
   /* ---------- такт режима (life.js: Life.step → Shelter.step) ---------- */
@@ -637,7 +661,7 @@ const Shelter = (function () {
     if (!on || st.over) return; S = sim;
     for (let k = S.ents.length - 1; k >= 0; k--) { const e = S.ents[k]; if (!e.gone) continue; S.ents.splice(k, 1); e.gone = 0; if (e.out && e.bunk) { e.safe = 0; st.away.push({ e, back: S.frame + e.out.dur }); } }
     lidStep();
-    if (S.frame % 60 === 0) { economy(); life(); }
+    if (S.frame % 60 === 0) { economy(); life(); goals(); }
     if (!st.won) { raids(); radiation(); visitors(); events(); quakes(); }
     attacks(); if (S.frame % 90 === 0) settle();
     anomalies(); surfaceRad(); away(); traders(); eras();
@@ -652,7 +676,7 @@ const Shelter = (function () {
     const D = dwellers(), R = robots(), res = st.res, dark = res.power <= 0;
     for (const r of st.rooms) {
       if (!done(r)) continue; const T0 = TYPES[r.type];
-      const intact = fitList(r).filter((i) => S.A.type[i] === E.METAL).length / fitList(r).length, k = (dark && r.type !== 'power' ? .5 : 1) * (intact < .7 ? .5 : 1) * (1 + .5 * (r.lvl - 1));
+      const intact = fitList(r).filter((i) => vault(S.A.type[i])).length / fitList(r).length, k = (dark && r.type !== 'power' ? .5 : 1) * (intact < .7 ? .5 : 1) * (1 + .5 * (r.lvl - 1));
       const here = staff(r).filter((e) => floorOf(e) === r.f && e.x > r.x0 - 1 && e.x < r.x0 + RW + 1 && !e.lad && !e.sleep);
       if (T0.res) res[T0.res] = Math.min(cap(T0.res), res[T0.res] + T0.out * here.length * k);
       if (r.type !== 'power') res.power -= .05 * r.lvl;
@@ -697,25 +721,28 @@ const Shelter = (function () {
   /* ---------- обстрелы: самолёты-бомбардировщики, артиллерия из-за горизонта, ракеты; далёкие взрывы; землетрясения ---------- */
   const span = () => st.wx + Math.max(1, ...st.rooms.map((r) => r.k + 1)) * (RW + 2);   /* правый край убежища */
   const aimX = () => (rnd() < .6 ? st.wx - 4 + rnd() * (span() - st.wx + 10) : st.wx + rnd() * (S.W - st.wx - 10));
-  const RAID = { bomb: ['Сирена: налёт! Всем вниз', 'Налёт кончился: бомб — '], art: ['Сирена: артобстрел! Всем вниз', 'Обстрел кончился: снарядов — '], rocket: ['Сирена: ракета! Всем вниз', 'Ракетный удар позади: ракет — '] };
+  const RAID = { spot: ['Над пустошью разведчик: уйдёт живым — следующий обстрел будет точным', ''], bomb: ['Сирена: налёт! Всем вниз', 'Налёт кончился: бомб — '], art: ['Сирена: артобстрел! Всем вниз', 'Обстрел кончился: снарядов — '], rocket: ['Сирена: ракета! Всем вниз', 'Ракетный удар позади: ракет — '] };
   function raids() {
     if (st.raid) {
       const R = st.raid, k = R.k || 'bomb'; R.t++;
       if (R.tx == null) Object.assign(R, { d: 1, tx: aimAt(), sc: 26, h0: holesNow(), down: 0, shot: 0 });   /* налёт из старого сохранения */
-      if (R.t === 1) note(RAID[k][0], true);
+      if (R.t === 1) note(RAID[k][0] + (R.b === 'inc' ? '. Зажигательные: дерево загорится' : R.b === 'pen' ? '. Бетонобойные: прошивают грунт, камень и тонкий металл — держат толстые слои металла и брони' : ''), true);
       if (R.t > 300 && R.left > 0 && R.t >= R.next) {
         if (k === 'bomb') { plane(R); R.next = R.t + 100 + ((rnd() * 140) | 0); }
+        else if (k === 'spot') { R.left = 0; st.planes.push({ x: R.d > 0 ? -16 : S.W + 16, y: 10 + rnd() * 4, vx: R.d * .32, T: [], hp: 2, spot: 1 }); if (S.sfx) S.sfx('whoosh', .3); }
         else if (k === 'art') { R.left--; shell(R); if (R.left % 4) R.next = R.t + 18 + ((rnd() * 25) | 0); else { R.next = R.t + 120 + ((rnd() * 90) | 0); if (rnd() < .35) { R.tx = aimAt(); R.sc = 24; } } }   /* залпами по четыре; после залпа батарея может перенести огонь */
         else { R.left--; rocket(R); R.next = R.t + 240; R.tx = aimAt(); }
       }
-      if (R.left <= 0 && !st.planes.length && !st.shells.length && R.t > R.next + 240) { st.raid = null; st.raids++; const holes = holesNow() - R.h0; note(RAID[k][1] + R.n + (R.down ? ', сбито самолётов — ' + R.down : '') + (R.shot ? ', сбито в воздухе — ' + R.shot : '') + (holes > 0 ? ', пробоин в сводах — ' + holes : ', своды целы') + '. Наверху в воронках — железо', holes > 0); st.raidT = Math.round((100 - 50 * war()) * 60 * (.8 + rnd() * .4)); }
+      if (R.left <= 0 && !st.planes.length && !st.shells.length && R.t > R.next + 240) { st.raid = null; st.raids++; const holes = holesNow() - R.h0; if (k !== 'spot' && holes <= 0) st.clean = (st.clean | 0) + 1; if (k !== 'spot') note(RAID[k][1] + R.n + (R.down ? ', сбито самолётов — ' + R.down : '') + (R.shot ? ', сбито в воздухе — ' + R.shot : '') + (holes > 0 ? ', пробоин в сводах — ' + holes : ', своды целы') + '. Наверху в воронках — железо', holes > 0); st.raidT = Math.round((100 - 50 * war()) * 60 * (.8 + rnd() * .4)); }
       return;
     }
     if (--st.raidT <= 0) {
       const w = war(), y = year(); if (w < .15 && rnd() < .5) { st.raidT = 120 * 60; return; }
-      const k = y < 12 ? 'bomb' : y >= 40 && rnd() < .15 ? 'rocket' : rnd() < .45 ? 'art' : 'bomb';
-      const n = k === 'rocket' ? 1 + (rnd() < .35 ? 1 : 0) : Math.max(2, Math.min(26, Math.round(3 + 17 * w)));
-      st.raid = { k, t: 0, n, left: n, next: 300, d: rnd() < .5 ? 1 : -1, tx: aimAt(), sc: 26, h0: holesNow(), down: 0, shot: 0 };
+      const k = st.spotted ? 'art' : y < 12 ? 'bomb' : y >= 20 && rnd() < .14 ? 'spot' : y >= 40 && rnd() < .15 ? 'rocket' : rnd() < .45 ? 'art' : 'bomb';
+      const n = k === 'spot' ? 1 : k === 'rocket' ? 1 + (rnd() < .35 ? 1 : 0) : Math.max(2, Math.min(26, Math.round(3 + 17 * w)));
+      const b = k !== 'bomb' ? null : y >= 60 && rnd() < .25 ? 'pen' : y >= 25 && rnd() < .3 ? 'inc' : 'he';   /* бомбы: фугасные; с 25 года — зажигательные, с 60 — бетонобойные */
+      st.raid = { k, b, t: 0, n, left: n, next: 300, d: rnd() < .5 ? 1 : -1, tx: aimAt(), sc: st.spotted ? 6 : 26, h0: holesNow(), down: 0, shot: 0 };
+      if (st.spotted) { st.spotted = 0; note('Наводят по данным разведчика: первые снаряды лягут близко', true); }
     }
   }
   /* цель наводки: комната (над её серединой), люк или зенитка — по ним и пристреливаются */
@@ -726,7 +753,7 @@ const Shelter = (function () {
     const r = R0[(rnd() * R0.length) | 0]; return r.x0 + RW / 2;
   }
   /* пробоины: сколько клеток пола и свода готовых комнат выбито (для итога налёта) */
-  function holesNow() { let n = 0; for (const r of st.rooms) if (done(r)) for (const i of fitList(r)) if (S.A.type[i] !== E.METAL) n++; return n; }
+  function holesNow() { let n = 0; for (const r of st.rooms) if (done(r)) for (const i of fitList(r)) if (!vault(S.A.type[i])) n++; return n; }
   /* бомбардировщик-автомат пролетает над пустошью и сбрасывает бомбы над целями */
   function plane(R) {
     const d = R.d || 1, n = Math.min(R.left, 3 + ((rnd() * 4) | 0)), T0 = []; R.left -= n;
@@ -759,8 +786,8 @@ const Shelter = (function () {
         if (x > 1 && x < S.W - 2 && y > 1 && (y >= S.H - 3 || !soft(S.A.type[idx(x, y)]))) { st.planes.splice(k, 1); S.blast(x, y, 6 + p.T.length, 1.1 + .1 * p.T.length, { fire: 1.2 }); scrap(x, y, 10); for (let q = 0; q < 8; q++) st.puffs.push({ x: x + (rnd() - .5) * 8, y: y - rnd() * 5, t: rnd() * 20 }); }
         continue;
       }
-      if (p.T.length && (p.vx > 0 ? p.x >= p.T[0] : p.x <= p.T[0])) { p.T.shift(); Arms.spawn('ABOMB', Math.max(4, Math.min(S.W - 5, p.x)), Math.round(p.y + 3), p.vx * .4); st.bombs.push(Arms.list[Arms.list.length - 1]); }
-      if (p.x < -24 || p.x > S.W + 24) st.planes.splice(k, 1);
+      if (p.T.length && (p.vx > 0 ? p.x >= p.T[0] : p.x <= p.T[0])) { p.T.shift(); const b = st.raid && st.raid.b; if (b === 'inc' || b === 'pen') st.shells.push({ k: b, x: p.x, y: p.y + 3, vx: p.vx * .4, vy: 0, g: .03, R: b === 'pen' ? 6 : 3, p: b === 'pen' ? 1.3 : .6, tr: [], dep: 0 }); else { Arms.spawn('ABOMB', Math.max(4, Math.min(S.W - 5, p.x)), Math.round(p.y + 3), p.vx * .4); st.bombs.push(Arms.list[Arms.list.length - 1]); } }
+      if (p.x < -24 || p.x > S.W + 24) { st.planes.splice(k, 1); if (p.spot && !p.down) { st.spotted = 1; st.raidT = Math.min(st.raidT, 45 * 60); note('Разведчик ушёл и засёк убежище: жди точного обстрела', true); } }
     }
     for (let k = st.shells.length - 1; k >= 0; k--) {
       const s = st.shells[k]; let hit = false;
@@ -768,14 +795,17 @@ const Shelter = (function () {
         s.vy += s.g / 3; s.x += s.vx / 3; s.y += s.vy / 3;
         const x = Math.round(s.x), y = Math.round(s.y);
         if (x < 1 || x > S.W - 2 || y > S.H - 2) { hit = 'out'; break; }
-        if (y >= 1) { const t = T(x, y); if (t !== E.AIR && KIND[t] !== K.GAS) hit = true; }
+        if (y >= 1) { const t = T(x, y); if (t !== E.AIR && KIND[t] !== K.GAS) hit = true;
+          if (hit && s.k === 'pen') { const i = idx(x, y), cost = soft(t) ? 0 : t === E.WALL ? 13 : t === E.METAL ? 6 : t === E.STONE ? 2 : 1; if (s.dep + cost <= 26) { if (cost) { S.put(i, E.AIR); s.dep += cost; if (rnd() < .4) dust(i); } hit = false; s.vy = Math.min(s.vy, 1.2); } }   /* бетонобойная: запас пробития 26 — грунт 1, камень 2, металл 6, броня 13; кончился — взрыв */
+        }
         if (!hit) for (const e of S.ents) if (!e.dying && Math.abs(e.x - s.x) < 1 && s.y > e.y - 12 && s.y < e.y + .5) { hit = true; break; }
       }
       s.tr.push(s.x, s.y); if (s.tr.length > 18) s.tr.splice(0, 2);
       if (s.k === 'rocket') st.puffs.push({ x: s.x - s.vx, y: s.y - s.vy, t: 0 });
       if (!hit) continue;
       st.shells.splice(k, 1); if (hit === 'out') continue;
-      S.blast(Math.round(s.x), Math.round(s.y), s.R, s.p, s.k === 'rocket' ? { fire: 1.3 } : null); scrap(s.x, s.y, s.k === 'rocket' ? 5 : 2);
+      S.blast(Math.round(s.x), Math.round(s.y), s.R, s.p, s.k === 'rocket' ? { fire: 1.3 } : s.k === 'inc' ? { fire: 2 } : null); scrap(s.x, s.y, s.k === 'rocket' ? 5 : 2);
+      if (s.k === 'inc') for (let q = 0; q < 30; q++) { const xx = Math.round(s.x + (rnd() - .5) * 16), yy = Math.round(s.y - rnd() * 7); if (xx > 1 && xx < S.W - 2 && yy > 1) { const i = idx(xx, yy), t = S.A.type[i]; if (t === E.AIR) S.put(i, E.FIRE); else if (t === E.WOOD) S.A.Tm[i] = Math.max(S.A.Tm[i], 600); } }   /* зажигательная: огонь вокруг, дерево вспыхивает */
       for (let q = 0; q < (s.k === 'rocket' ? 10 : 4); q++) st.puffs.push({ x: s.x + (rnd() - .5) * s.R, y: s.y - rnd() * s.R * .6, t: rnd() * 20 });
     }
     for (let k = st.sparks.length - 1; k >= 0; k--) if (++st.sparks[k].t > 14) st.sparks.splice(k, 1);
@@ -817,8 +847,8 @@ const Shelter = (function () {
       st.tracers.push({ x0: g.x + Math.cos(g.a) * 6, y0: g.y - 3 + Math.sin(g.a) * 6, x1: tx + (hit ? 0 : (rnd() - .5) * 10), y1: ty + (hit ? 0 : (rnd() - .5) * 10), t: 0 });
       if (S.sfx && S.frame - gunSnd > 5) { gunSnd = S.frame; S.sfx('tap', .4); }
       if (!hit) { if (rnd() < .4) st.puffs.push({ x: tx + (rnd() - .5) * 10, y: ty + (rnd() - .5) * 8, t: 30 }); continue; }
-      if (pl) { best.hp--; st.puffs.push({ x: best.x, y: best.y, t: 10 }); if (best.hp <= 0) { best.down = 1; st.downed++; if (st.raid) st.raid.down++; note('Зенитка сбила бомбардировщик', true); } }
-      else { st.shells.splice(st.shells.indexOf(best), 1); st.far.push({ x: best.x, y: best.y, t: 0, s: best.k === 'rocket' ? .7 : .35, d: 2, air: 1 }); if (st.raid) st.raid.shot++; }
+      if (pl) { best.hp--; st.puffs.push({ x: best.x, y: best.y, t: 10 }); if (best.hp <= 0) { best.down = 1; if (best.spot) { st.spotDown = (st.spotDown | 0) + 1; note('Разведчик сбит: точного обстрела не будет', true); } else { st.downed++; if (st.raid) st.raid.down++; note('Зенитка сбила бомбардировщик', true); } } }
+      else { st.shells.splice(st.shells.indexOf(best), 1); st.far.push({ x: best.x, y: best.y, t: 0, s: best.k === 'rocket' ? .7 : .35, d: 2, air: 1 }); if (st.raid) st.raid.shot++; st.shotAir = (st.shotAir | 0) + 1; }
     }
   }
   /* землетрясение: трясёт; голые грани камня осыпаются, из сводов выпадают куски металла, люди спотыкаются. Потом жители чинят */
@@ -891,6 +921,20 @@ const Shelter = (function () {
 
   /* ---------- действия игрока (ui.js) ---------- */
   /* где можно строить: этаж, до которого дошёл колодец; слот 0 или справа от готовой комнаты */
+  /* что под пальцем (ui.js, «Рука»): готовая комната, свободное место под комнату или место для колодца на следующем этаже */
+  function hitAt(x, y) {
+    for (let f = 0; f < st.NF; f++) {
+      const t = yT(f); if (y < t - 2 || y > t + IH + 1) continue;
+      for (let k = 0; k < st.K; k++) {
+        const x0 = slotX0(k); if (x < x0 - 2 || x > x0 + RW) continue;
+        const r = roomAt(f, k); if (r) return { room: r };
+        if (canBuild(f, k)) return { slot: [f, k] };
+        if (f === st.deep + 1 && k === 0) return { well: f };
+        return null;
+      }
+    }
+    return null;
+  }
   function canBuild(f, k) { if (f > st.deep || k >= st.K || roomAt(f, k)) return false; return k === 0 || done(roomAt(f, k - 1)); }
   function build(f, k, type) {
     const T0 = TYPES[type]; if (!T0 || !canBuild(f, k) || !spend(T0.cost)) return null;
@@ -901,7 +945,7 @@ const Shelter = (function () {
   }
   function r0(f, k) { return { f, k, x0: slotX0(k), arm: 0 }; }
   function upgrade(r) { if (!done(r) || r.lvl >= 3 || !spend(UP_COST[r.lvl])) return false; r.lvl++; ver++; note('Модернизация: ' + TYPES[r.type].n + ' — уровень ' + r.lvl, true); return true; }
-  function armor(r) { if (!done(r) || r.arm >= 2 || !spend(ARM_COST)) return false; r.arm++; for (const i of fitList(r)) if (S.A.type[i] !== E.METAL) { S.put(i, E.METAL); if (rnd() < .3) spark(i); } protect(); ver++; note('Свод укреплён: ' + TYPES[r.type].n + ', слой ' + (r.arm + 1), false); return true; }
+  function armor(r) { if (!done(r) || r.arm >= 2 || !spend(ARM_COST)) return false; r.arm++; for (const i of fitList(r)) if (!vault(S.A.type[i])) { S.put(i, E.METAL); if (rnd() < .3) spark(i); } protect(); ver++; note('Свод укреплён: ' + TYPES[r.type].n + ', слой ' + (r.arm + 1), false); return true; }
   function deepen() { if (st.deep >= st.NF - 1 || !spend(WELL_COST)) return false; st.deep++; carveWell(st.deep); protect(); ver++; note('Колодец углублён до этажа ' + (st.deep + 1), false); return true; }
   function robot(r) { if (!done(r) || r.type !== 'shop' || r.robot) return false; if (!spend(ROBOT_COST)) return false; r.robot = 1; r.robotP = 0; return true; }
   function raidNow() { if (!st.raid) st.raidT = 1; }
@@ -919,6 +963,7 @@ const Shelter = (function () {
     if (!on) return;
     const px = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
     const hsh = (a, b) => { let v = (a * 374761393 + b * 668265263) | 0; v = (v ^ (v >>> 13)) * 1274126177; return ((v ^ (v >>> 16)) >>> 0) / 4294967296; };
+    rockBack(c, hsh);
     for (const s of st.sites || []) drawSite(px, hsh, s);
     /* колодец: тёмная шахта и лестница */
     const wy0 = (st.surf + 2) * 2, wy1 = (standY(st.deep) + 1) * 2, X = st.wx * 2;
@@ -941,6 +986,25 @@ const Shelter = (function () {
         case 'store': for (let n = 0; n < 4; n++) { const x = bx + 6 + n * 12; px(x, fy - 10, 10, 10, '#8a6a3a'); px(x, fy - 10, 10, 1, '#a88a5a'); px(x + 4, fy - 8, 2, 6, '#6a4a2a'); } break;
       }
     }
+  }
+  /* под землёй за вырытым — тёмная скальная стена до самого дна мира (картинка пустоши кончается на полпути — там просвечивало небо).
+     Рисуется один раз на холст и кэшируется по размеру мира */
+  let rockC = null, rockK = '';
+  function rockBack(c, hsh) {
+    const W = S.W, H = S.H, y0 = st.surf + 3, key = W + 'x' + H + ':' + y0;
+    if (rockK !== key) {
+      rockK = key; const w = W * 2, h = (H - y0) * 2; rockC = document.createElement('canvas'); rockC.width = w; rockC.height = h;
+      const g = rockC.getContext('2d'), im = g.createImageData(w, h), d = im.data;
+      for (let cy = 0; cy < H - y0; cy++) for (let cx = 0; cx < W; cx++) {
+        const Y = cy + y0, band = Math.sin(Y * .21 + Math.sin(cx * .045) * 2.2) * .5 + .5, blk = hsh(cx >> 2, (Y / 3) | 0), n = hsh(cx, Y);
+        const sh = 1 - .3 * cy / (H - y0), crack = ((cx + (Y >> 2)) % 23 === 0 && blk > .5) ? -14 : 0;
+        const v = (40 + band * 14 + blk * 10 + n * 6 + crack + (n > .985 ? 16 : 0)) * sh;
+        for (let q = 0; q < 4; q++) { const o = ((cy * 2 + (q >> 1)) * w + cx * 2 + (q & 1)) * 4; d[o] = v * 1.05; d[o + 1] = v * .9; d[o + 2] = v * .92; d[o + 3] = 255; }
+      }
+      g.putImageData(im, 0, 0);
+      g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, w, 3);   /* край у поверхности — тень */
+    }
+    c.drawImage(rockC, 0, y0 * 2);
   }
   /* пиксельные постройки пустоши (за миром): основание — на земле при создании; воронки потом могут подмыть, это фон */
   function drawSite(px, hsh, s) {
@@ -1026,6 +1090,17 @@ const Shelter = (function () {
   /* поверх всего: пыль и искры кисти, самолёты, снаряды с трассой, ракеты с дымом */
   function drawFx(c, T0) {
     if (!on) return;
+    /* свободные места под комнаты — мигающий контур и «+»; под нижним этажом — место колодца со стрелкой вниз */
+    if (!st.won) for (let f = 0; f <= Math.min(st.NF - 1, st.deep + 1); f++) for (let k = 0; k < st.K; k++) {
+      const can = canBuild(f, k), well = f === st.deep + 1 && k === 0; if (!can && !well) continue;
+      const x0 = slotX0(k) * 2, y0 = yT(f) * 2, w = RW * 2, hh = IH * 2, a = .5 + .3 * Math.sin(T0 / 14), cx = x0 + w / 2, cy = y0 + hh / 2, ph = (T0 >> 2) % 6;
+      c.fillStyle = 'rgba(255,214,120,' + (a * .12).toFixed(3) + ')'; c.fillRect(x0, y0, w, hh);
+      c.fillStyle = 'rgba(255,214,120,' + a.toFixed(2) + ')';
+      for (let x = x0 + ph; x < x0 + w - 2; x += 6) { c.fillRect(x, y0, 3, 1); c.fillRect(x, y0 + hh - 1, 3, 1); }
+      for (let y = y0 + ph; y < y0 + hh - 2; y += 6) { c.fillRect(x0, y, 1, 3); c.fillRect(x0 + w - 1, y, 1, 3); }
+      if (can) { c.fillRect(cx - 6, cy - 1, 12, 3); c.fillRect(cx - 1, cy - 6, 3, 12); }
+      else { c.fillRect(cx - 1, cy - 7, 3, 9); for (let q = 0; q < 5; q++) c.fillRect(cx - 5 + q, cy + q - 2, 11 - q * 2, 1); }
+    }
     for (const q of st.tracers || []) { const k0 = q.t / 6, k1 = Math.min(1, k0 + .35); c.fillStyle = 'rgba(255,230,140,' + (1 - k0 * .6).toFixed(2) + ')'; for (let u = k0; u <= k1; u += .04) c.fillRect(Math.round((q.x0 + (q.x1 - q.x0) * u) * 2), Math.round((q.y0 + (q.y1 - q.y0) * u) * 2), 1, 1); }
     const R = st.raid;
     if (R && R.tx != null && (R.k === 'art' || R.k === 'rocket') && R.t > 60) {   /* метка наводки: где ляжет; скобки — разброс, сходятся при пристрелке */
@@ -1043,6 +1118,7 @@ const Shelter = (function () {
     for (const s of st.shells || []) {
       const tr = s.tr; for (let q = 0; q + 1 < tr.length; q += 2) { c.fillStyle = s.k === 'rocket' ? 'rgba(255,170,80,' + (q / tr.length).toFixed(2) + ')' : 'rgba(255,220,140,' + (q / tr.length * .8).toFixed(2) + ')'; c.fillRect(Math.round(tr[q] * 2), Math.round(tr[q + 1] * 2), 1, 1); }
       const X = Math.round(s.x * 2), Y = Math.round(s.y * 2);
+      if (s.k === 'inc' || s.k === 'pen') { c.fillStyle = s.k === 'inc' ? '#8a3a2a' : '#5a5e66'; c.fillRect(X - 1, Y - (s.k === 'pen' ? 4 : 3), 3, s.k === 'pen' ? 7 : 5); if (s.k === 'inc' && (T0 >> 2) & 1) { c.fillStyle = '#ff9030'; c.fillRect(X, Y - 5, 1, 1); } continue; }
       if (s.k === 'rocket') { c.fillStyle = '#6a6e78'; c.fillRect(X - 2, Y - 2, 4, 4); c.fillStyle = (T0 >> 1) & 1 ? '#fff0a0' : '#ff8a30'; c.fillRect(Math.round(X - s.vx * 3) - 1, Math.round(Y - s.vy * 3) - 1, 3, 3); }
       else { c.fillStyle = '#fff4c0'; c.fillRect(X - 1, Y - 1, 2, 2); }
     }
@@ -1067,6 +1143,6 @@ const Shelter = (function () {
     get on() { return on; }, get ver() { return ver; }, st, TYPES, RES, ART, ANOM, GEAR, GEAR_COST, DEALS, UP_COST, ARM_COST, WELL_COST, ROBOT_COST, TOWER_COST, RW, WIN, inp, cb,
     start, stop, resume, exportState, step, think, npc, take, build, upgrade, armor, deepen, robot, raidNow, canBuild, autoAssign, setPost, dwellers, robots, mutants, wilds, staff, slots, cap, beds, days, year, radLvl, adult, floorOf, done, byId, roomAt,
     craft, sendOut, trade, sellArt, traderHere, useMed, useArt, hasShop, lvlName,
-    drawBg, drawFg, drawFx, lights, mark, placeGun, MATS, GUN_COST, GUN_MAX
+    drawBg, drawFg, drawFx, lights, mark, placeGun, goalNow, hitAt, MATS, GUN_COST, GUN_MAX
   };
 })();
