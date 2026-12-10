@@ -1104,6 +1104,10 @@
       shToolsDraw(); updateHud(); };
     hud.insertBefore(b, shRef); shSlots[k] = b;
   }
+  /* «Работа» — ячейка в верхней панели: кто чем занят; нажатие на жителя — подменю, куда его поставить (комнаты, ремонт, пустошь) */
+  { const tip = 'Работа: кто чем занят — поставить в комнату, на ремонт или послать на пустошь', b = h('button', 'slot pb'); b.title = tip; b.setAttribute('aria-label', tip); b._ic = () => Icons.ui('human'); b.style.display = 'none';
+    b.onclick = () => { Snd.init(); Snd.resume(); Snd.sfx('tap'); closePicker(); if (openedPanel) closePanel(); shMatOpen(false); if (shPop.classList.contains('open') && shPop._work) { shPopClose(); return; } shWork(); };
+    hud.insertBefore(b, shRef); shSlots.work = b; }
   /* окошко материалов: у каждого — цена за клетку и прочность (пять делений); внизу — толщина кисти */
   const shMat = h('div', 'shmat'); shMat.setAttribute('role', 'dialog'); shMat.setAttribute('aria-label', 'Материал'); $('#app').appendChild(shMat);
   function shMatFill() {
@@ -1150,7 +1154,7 @@
 
   /* нажатие «Рукой» в мире: место под комнату — что построить, комната — улучшить, житель — управлять или сменить работу */
   const shPop = h('div', 'shmat shpop'); shPop.setAttribute('role', 'dialog'); $('#app').appendChild(shPop);
-  function shPopClose() { shPop.classList.remove('open'); shPop._plan = 0; shPop._info = 0; }
+  function shPopClose() { shPop.classList.remove('open'); shPop._plan = 0; shPop._info = 0; shPop._work = 0; }
   function shPopShow(ev, head, rows, grid) {
     shPop.classList.toggle('grid', !!grid); shPop.innerHTML = ''; shPop.appendChild(h('div', 'mh', head)); for (const r of rows) shPop.appendChild(r); shPop.classList.add('open');
     const ar = $('#app').getBoundingClientRect(); shPop.style.left = Math.max(8, Math.min(ev.clientX - ar.left - shPop.offsetWidth / 2, ar.width - shPop.offsetWidth - 8)) + 'px';
@@ -1180,14 +1184,14 @@
     const S0 = Shelter.st, R0 = S0.res, P = R0.parts, TY = Shelter.TYPES, has = (t) => S0.rooms.some((r) => Shelter.done(r) && r.type === t), D = Shelter.dwellers();
     if (S0.won) return null;
     if (!S0.raid && !S0.guns.length && S0.raidT < 45 * 60) return { t: 'Налёт через ' + Math.ceil(S0.raidT / 60) + ' с, зениток нет. ' + (P >= Shelter.GUN_COST ? '«Бур» → коротко нажми на землю наверху: зенитка за ' + Shelter.GUN_COST + ' дет.' : 'Деталей мало — укрепи свод комнат или уведи людей на нижний этаж'), urg: 1, tool: 'dig' };
-    for (const [k, t] of [['water', 'water'], ['food', 'food'], ['power', 'power']]) if (R0[k] < 12) return { t: 'Кончается: ' + Shelter.RES[k].toLowerCase() + '. ' + (has(t) ? 'Поставь туда работников (ниже — нажми на жителя) или улучши комнату «Буром»' : 'Построй «' + TY[t].n + '»: «Бур» → пробури место → «+»'), urg: 1, tool: has(t) ? null : 'dig' };
+    for (const [k, t] of [['water', 'water'], ['food', 'food'], ['power', 'power']]) if (R0[k] < 12) return { t: 'Кончается: ' + Shelter.RES[k].toLowerCase() + '. ' + (has(t) ? 'Поставь туда работников («Работа» в верхней панели) или улучши комнату «Буром»' : 'Построй «' + TY[t].n + '»: «Бур» → пробури место → «+»'), urg: 1, tool: has(t) ? null : 'dig' };
     const tr = D.find((e) => e.trance > 0); if (tr) return { t: tr.name + ' идёт на «Шёпот»! Возьми другого жителя «Управлять» и «Действием» рядом встряхни', urg: 1 };
     const rt = D.find((e) => e.mut && e.mut.rot && !S0.items.med); if (rt) return { t: rt.name + ': гниль от укуса. Аптечек нет — веди в лазарет (комната «' + TY.med.n + '»), иначе переродится', urg: 1, tool: has('med') ? null : 'dig' };
     const fl = Shelter.flooded(); if (fl.length) return { t: 'Затопило: ' + TY[fl[0].type].n + '. «Бур» → ещё раз на ячейку → «Насос», и веди по воде', urg: 1, tool: 'dig' };
     if (D.length >= Shelter.beds()) return { t: 'Все кровати заняты — дети и новые жители не появятся. Построй ещё «' + TY.dorm.n + '»', urg: 0, tool: 'dig' };
     let can = false; for (let f = 0; f <= S0.deep; f++) for (let k = 0; k < S0.K; k++) { if (Shelter.canBuild(f, k)) can = true; }
     if (!can && P >= 15) return { t: 'Пробури место под новую комнату: «Бур», мигающие контуры показывают где и сколько осталось', urg: 0, tool: 'dig' };
-    if (P < 15) return { t: 'Мало деталей: пошли разведчика на пустошь (ниже), бури к кладам в породе, построй мастерскую', urg: 0 };
+    if (P < 15) return { t: 'Мало деталей: пошли разведчика на пустошь («Работа» → житель → «На пустошь»), бури к кладам в породе, построй мастерскую', urg: 0, tool: 'work' };
     const g = Shelter.goalNow(); return { t: 'Задача: ' + g.n + ' ' + g.have + '/' + g.need + ' · награда +' + g.rw + ' дет.', urg: 0 };
   }
   function shInfo() {
@@ -1195,9 +1199,29 @@
     const adv = shAdvice(), rows = adv ? [shRow(Icons.ui(adv.urg ? 'bolt' : 'star'), 'Что дальше', adv.t, '', false, () => { if (adv.tool && shSlots[adv.tool] && shTb.tool !== adv.tool) shSlots[adv.tool].click(); })] : [];
     rows.push(shRow(Icons.ui('home'), 'Жители', 'кто есть кто: здоровье, пары и семьи, отношения, летопись', '', false, () => dwWin()),
       shRow(Icons.ui('lens'), 'Комнаты и снаряжение', 'комнаты, снаряжение, торговец, дальняя вылазка', '', false, () => openPanel('shelter')));
-    const L = [...new Set(Shelter.dwellers().concat(Shelter.robots()))].filter((e) => !e.dying && !e.out && !e.wait && !e.arr && (e.npc === 'robot' || Shelter.adult(e)));
-    for (const e of L) { const sc = e.post === 'scout'; rows.push(shRow(Icons.ui(sc ? 'globe' : e.npc ? 'gear' : 'hand'), (e.name || 'Робот') + ': ' + shPostName(e.post), (sc ? (e.txt || 'на пустоши') + ' · ' : '') + 'здоровье ' + Math.round(e.hp) + (e.npc ? '' : ' · ' + Shelter.lvlName(e)) + ' · нажми — следующее дело', '', false, () => { shNextPost(e, true); if (e.post !== 'scout' && sc) Shelter.autoAssign(); again(); })); }
+    rows.push(shRow(Icons.ui('human'), 'Работа', 'кто чем занят: поставить в комнату, на ремонт или послать на пустошь', '', false, () => shWork()));
     shPopShow(ev, 'Убежище · жителей ' + Shelter.dwellers().length + ' из ' + Shelter.beds() + ' кроватей' + (S0.calm ? ' · на пустоши тихий день' : '') + '. Пустошь: железо и тайники, но мутанты, аномалии, мины и радиация — разведчики ходят днём', rows); shPop._info = 1;
+  }
+  /* «Работа»: список взрослых и роботов с их делом; нажатие — подменю этого жителя */
+  function shWorkAnchor() { const b = shSlots.work, rc = (b && b.offsetParent ? b : shInfoB).getBoundingClientRect(); return { clientX: rc.left + rc.width / 2, clientY: rc.bottom - 8 }; }
+  function shWorkers() { return [...new Set(Shelter.dwellers().concat(Shelter.robots()))].filter((e) => !e.dying && !e.out && !e.wait && !e.arr && (e.npc === 'robot' || Shelter.adult(e))); }
+  function shWork() {
+    const L = shWorkers(), rows = [], sc = L.filter((e) => e.post === 'scout').length;
+    if (!L.length) rows.push(shRow(Icons.ui('human'), 'Некому работать', 'взрослых жителей и роботов нет', '', true, () => {}));
+    for (const e of L) { const out = e.post === 'scout'; rows.push(shRow(Icons.ui(out ? 'globe' : e.npc ? 'gear' : 'hand'), (e.name || 'Робот') + ': ' + shPostName(e.post), (out ? (e.txt || 'на пустоши') + ' · ' : '') + 'здоровье ' + Math.max(0, Math.round(e.hp)) + (e.npc ? '' : ' · ' + Shelter.lvlName(e)), '', false, () => setTimeout(() => shWorkOf(e), 0))); }
+    shPopShow(shWorkAnchor(), 'Работа · работников ' + L.length + (sc ? ' · на пустоши ' + sc : '') + '. Нажми на жителя — выбрать дело', rows); shPop._work = 1;
+  }
+  function shWorkOf(e) {
+    if (!e || e.dying || e.out) { shWork(); return; }
+    const S0 = Shelter.st, rows = [], back = () => setTimeout(shWork, 0), set = (p, msg) => { const was = e.post; Shelter.setPost(e, p); if (was === 'scout' && p !== 'scout' && p == null) Shelter.autoAssign(); toast((e.name || 'Робот') + ': ' + (msg || shPostName(e.post))); back(); };
+    const cur = (p) => e.post === p;
+    rows.push(shRow(Icons.ui(cur('build') ? 'check' : 'gear'), 'Ремонт и уборка', 'чинит своды и люк, убирает завалы, выносит тела', '', cur('build'), () => set('build')));
+    for (const r of S0.rooms) { if (!Shelter.done(r) || !Shelter.slots(r)) continue; const n = Shelter.staff(r).length, full = n >= Shelter.slots(r) && !cur(r.id), T0 = Shelter.TYPES[r.type];
+      rows.push(shRow(Icons.ui(cur(r.id) ? 'check' : T0.ic), T0.n + ' (эт. ' + (r.f + 1) + ')', 'работников ' + n + ' из ' + Shelter.slots(r) + (full ? ' — мест нет' : ''), '', full || cur(r.id), () => set(r.id))); }
+    if (!e.npc) rows.push(shRow(Icons.ui(cur('scout') ? 'check' : 'globe'), cur('scout') ? 'Вернуть с пустоши' : 'На пустошь — разведка', cur('scout') ? 'доделает дело и придёт домой, потом — на свободное место' : 'железо, тайники, находки; опасно: мутанты, аномалии, радиация. Здоровье ' + Math.round(e.hp) + ', ' + Shelter.lvlName(e), '', false,
+      () => cur('scout') ? set(null, 'возвращается с пустоши') : set('scout', 'идёт на пустошь')));
+    rows.push(shRow(Icons.ui('undo'), 'Назад к списку', '', '', false, back));
+    shPopShow(shWorkAnchor(), (e.name || 'Робот') + ' · сейчас: ' + shPostName(e.post) + (e.txt ? ' · ' + e.txt : ''), rows); shPop._work = 1;
   }
   /* окно «Жители»: карточки, по нажатию — подробно: здоровье, дело, уродства, семья и отношения, личная летопись; вкладка — летопись убежища */
   let dwEl = null, dwSel = null, dwTab = 'ppl';
@@ -1270,7 +1294,7 @@
       shPopShow(ev, 'Наверху · деталей ' + Math.floor(P), [shRow(Icons.ui('i_flak'), 'Зенитка здесь', why ? GUN_WHY[why] : 'сбивает самолёты и ракеты, тратит энергию · стоит ' + S0.guns.length + ' из ' + Shelter.GUN_MAX, Shelter.GUN_COST + ' дет.', !!why, () => { const r = Shelter.placeGun(x, y); if (r) { Snd.sfx('nope'); toast(GUN_WHY[r] || 'Сюда нельзя'); } })]); return true;
     }
     if (!hit) return false;
-    if (hit.dig) { toast('Сначала пробури здесь место буром: вынуто ' + Math.round(hit.frac * 100) + '% из 85%. С выбранным буром видно, где бурить'); return true; }
+    if (hit.dig) { toast('Сначала пробури здесь место буром: вынуто ' + Math.round(hit.frac * 100) + '% из 50%. С выбранным буром видно, где бурить'); return true; }
     if (hit.slot) { const [f, k] = hit.slot, rows = []; for (const t in TY) { const T0 = TY[t]; rows.push(shRow(Icons.ui(T0.ic), T0.n, T0.hint, T0.cost + ' дет.', P < T0.cost, () => Shelter.build(f, k, t))); } shPopShow(ev, 'Построить на этаже ' + (f + 1) + ' · деталей ' + Math.floor(P), rows, true); return true; }
     if (hit.well != null) { shPopShow(ev, 'Колодец · деталей ' + Math.floor(P), [shRow(Icons.ui('gear'), 'Углубить колодец до этажа ' + (hit.well + 1), 'на новом этаже можно строить комнаты', Shelter.WELL_COST + ' дет.', P < Shelter.WELL_COST, () => Shelter.deepen())]); return true; }
     const r = hit.room, T0 = TY[r.type], stf = Shelter.staff(r), rows = [];
@@ -1455,7 +1479,7 @@
       const r = h('div', 'row'); for (const d of Shelter.DEALS) { const b = btn(d.n + (d.cost > 0 ? ' — ' + d.cost + ' дет.' : ': +' + (-d.cost) + ' дет.'), false, 'shsm'); b.disabled = !d.ok() || (d.cost > 0 && S0.res.parts < d.cost); b.onclick = () => { if (Shelter.trade(d.id)) ok(); }; r.appendChild(b); } body.appendChild(r);
     }
     if (S0.away.length) { body.appendChild(h('div', 'lbl', 'В вылазке')); for (const a of S0.away) body.appendChild(h('div', 'hint', a.e.name + ': вернётся примерно через ' + Math.max(1, Math.ceil((a.back - Sim.frame) / 1800)) + ' г.')); }
-    body.appendChild(h('div', 'hint', S0.tower.fixed ? 'Радиовышка работает: торговцы и выжившие приходят чаще.' : 'Радиовышка у люка сломана: подведи жителя и нажми «Действие» (' + Shelter.TOWER_COST + ' дет.). Торговцы и выжившие будут приходить чаще.'));
+    body.appendChild(h('div', 'hint', S0.tower.down ? 'Радиовышку повалило взрывом: её железо лежит на пустоши.' : S0.tower.fixed ? 'Радиовышка работает: торговцы и выжившие приходят чаще.' : 'Радиовышка у люка сломана: подведи жителя и нажми «Действие» (' + Shelter.TOWER_COST + ' дет.). Торговцы и выжившие будут приходить чаще.'));
   }
   /* пульт: стрелки, удар, отпустить; клавиатура — стрелки/WASD, пробел — прыжок, E или F — удар/копать */
   const padEl = h('div', 'shpad'); padEl.style.display = 'none'; $('#app').appendChild(padEl);

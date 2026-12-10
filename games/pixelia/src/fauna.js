@@ -292,6 +292,10 @@ const Fauna = (function () {
         const far = Math.abs(m.x - a.x); if (a.rest ? far > 7 : far > 2.5) { a.rest = false; a.dir = sgn(m.x - a.x); walk(a, Math.max(K.sp, .12) * (m.flee > 0 ? 2.2 : 1.1), 2); a.ft = 1; } else { a.rest = true; a.ft = 0; a.spd = 0; }   /* догнал маму — стоит, пока она не отойдёт */
         break;
       }
+      case 'scav': {   /* падальщик («Убежище»): идёт к телу и ест его (сколько съел — считает shelter.js) */
+        const dx = a.sx - a.x; if (Math.abs(dx) > 1.8) { a.chew = 0; a.dir = sgn(dx) || a.dir; walk(a, K.sp * 1.4, 2); a.ft = 1; } else { a.chew = 1; a.ft = 0; a.spd = 0; a.dir = sgn(dx) || a.dir; }
+        break;
+      }
       case 'idle': if (rf() < .0025 && S.frame - (a.turnF || -999) > 120) { a.dir = -a.dir; a.turnF = S.frame; } break;
     }
   }
@@ -481,7 +485,8 @@ const Fauna = (function () {
       else if (a.crouch > 0 || a.land > 0) im = f.crouch;
       else if (a.st === 'sleep') im = f.sleep;
       else if (a.st === 'swim') im = f.walk[((t / 10) | 0) % 4];
-      else if (a.st === 'eat') im = (t % 40) < 20 ? f.peck : f.sit;
+      else if (a.st === 'eat' || (a.st === 'scav' && a.chew)) im = (t % 40) < 20 ? f.peck : f.sit;
+      else if (a.st === 'scav' && a.ft > 0) im = f.walk[((t / Math.max(3, Math.round(1.2 / K.sp))) | 0) % 4];
       else if ((a.st === 'walk' || a.st === 'follow' || a.st === 'tail' || a.st === 'stalk') && a.ft > 0) im = f.walk[((t / Math.max(3, Math.round(1.6 / (K.sp * (a.flee > 0 ? 2.2 : 1))))) | 0) % 4];
       else if (a.st === 'peck') im = (t % 50) < 12 ? f.peck : (t % 200 < 6 ? f.blink : f.idle);
       else if (a.st === 'sit') im = (t % 240) < 8 ? f.sleep : f.sit;
@@ -542,5 +547,7 @@ const Fauna = (function () {
     for (const o of d.list || []) { if (!KINDS[o.k]) continue; const a = Object.assign({ vx: 0, vy: 0, ft: 0, sub: 0, fall: 0, bur: 0, drown: 0, flee: 0, land: 0, crouch: 0 }, o); if (kx) { a.x *= kx; a.y = Math.round(a.y * ky); if (a.tx != null) a.tx *= kx; if (a.ty != null) a.ty *= ky; } if (!a.t) a.t = 30; if (a.hp == null) a.hp = hpOf(a); if (KINDS[a.k].beast && a.hmax == null) { a.hmax = DAY; a.hunger = 0; } if (a.st === 'stalk' || a.st === 'eat') a.st = 'idle'; list.push(a); }
   }
   init();
-  return { KINDS, FR, list, byId, prey, hurt, hitAt, butcher, threats, size: dims, spawn, step, draw, clear, populate, blast, shock, erase, icon, petPick, pet, exportState, importState, get ready() { return ready; }, set sim(v) { S = v; } };
+  /* «Убежище»: послать зверя к телу (x) — падальщик; null — отпустить */
+  function scav(a, x) { if (x == null) { if (a.st === 'scav') { a.st = 'idle'; a.t = 60; a.chew = 0; } return; } if (a.st !== 'scav') a.chew = 0; a.st = 'scav'; a.sx = x; a.t = 400; }
+  return { KINDS, FR, list, byId, scav, prey, hurt, hitAt, butcher, threats, size: dims, spawn, step, draw, clear, populate, blast, shock, erase, icon, petPick, pet, exportState, importState, get ready() { return ready; }, set sim(v) { S = v; } };
 })();

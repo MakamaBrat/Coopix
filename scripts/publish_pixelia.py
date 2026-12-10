@@ -26,7 +26,7 @@ row = {
     "description": "Пиксельная песочница с живыми жителями: они строят дома, заводят семьи, объединяются в общества, воюют и мирятся.\n"
                    "Прохождение «От пещеры до города»: десять человек каменного века за четыре поколения доходят до Нового времени и строят летательные аппараты.\n"
                    "Сохранения на сервере: по три слота для прохождения, свободной игры и убежища.",
-    "changes": "Убежище: живые роботы и мутанты новых видов, анимированные аномалии (каждый день новые, бывают тихие дни), охота на зверей, кнопка «Говорить» — пары и дети, окно «Жители».", "version": "2.0.37", "author_name": "Coopix",
+    "changes": "Убежище: видно, где и как упали самолёты, редкие пришельцы, второй трек, постройки рушатся от взрывов на материал, перекрытия ставятся сами, жители бьются до конца, новый значок бура.", "version": "2.0.38", "author_name": "Coopix",
     "updated_at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(),   # отметка свежести: по ней сервер решает, отдать файл с CDN или новее из базы (static_games)
     "item": "handheld", "cover": "img:" + hashlib.sha256(cover.encode()).hexdigest()[:12], "cover_img": cover,
     "shot_img": jpg("shot.jpg"), "access": ACCESS, "sort": 9,
@@ -35,9 +35,9 @@ row = {
 }
 print("Размер игры:", round(len(row["file_html"]) / 1024), "КБ")
 url, key = env()
-st, out = req("POST", f"{url}/rest/v1/games", key, row)
-if st == 409:  # уже есть — обновляем
-    st, out = req("PATCH", f"{url}/rest/v1/games?id=eq.pixelia", key, {k: v for k, v in row.items() if k != "id"})
+st, out = req("PATCH", f"{url}/rest/v1/games?id=eq.pixelia", key, {k: v for k, v in row.items() if k != "id"})   # строка уже есть: сразу обновляем (POST большого файла упирался в тайм-аут базы)
+if st not in (200, 201, 204):   # строки ещё нет — создаём
+    st, out = req("POST", f"{url}/rest/v1/games", key, row)
 if st not in (200, 201, 204):
     sys.exit(f"ОШИБКА {st}: {out[:400].decode('utf-8','replace')}")
 st, out = req("GET", f"{url}/rest/v1/games?id=eq.pixelia&select=title,price,dl_off,access,has_play,has_file,has_shot", key)

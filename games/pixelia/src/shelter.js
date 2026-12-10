@@ -30,7 +30,7 @@ const Shelter = (function () {
     metal: { n: 'Металл', el: 'METAL', cost: .25, str: 4, hint: 'держит бомбы и снаряды' },
     armor: { n: 'Броня', el: 'WALL', cost: 1, str: 5, hint: 'почти не пробить' }
   };
-  const SOIL_CAP = 3000, GUN_COST = 30, GUN_MAX = 3, GUN_R = 150;   /* самолёты летят у верха неба — до них ~100 клеток */
+  const SOIL_CAP = 3000, GUN_COST = 30, GUN_MAX = 3, GUN_R = 150, GUN_GR = 75;   /* GUN_GR — по земле: мутанты и роботы у люка */   /* самолёты летят у верха неба — до них ~100 клеток */
   const GEAR = { w: ['Кулаки', 'Труба', 'Самострел', 'Винтовка'], a: ['Тряпьё', 'Кожанка', 'Бронежилет', 'Защитный костюм'] }, GEAR_COST = [0, 15, 30, 50];
   /* находки у аномалий: что дают, если пустить в дело, и почём их берёт торговец */
   const ART = {
@@ -150,7 +150,7 @@ const Shelter = (function () {
   const year = () => (S ? Math.max(0, (S.frame - st.f0) / YEAR) : 0);
   const radLvl = () => (st.won ? 0 : Math.max(0, 1 - year() / WIN));
   /* война: бомбардировщики-автоматы летают первые века и выдыхаются */
-  const war = () => { const y = year(); return st.won ? 0 : y < 250 ? Math.min(1, .25 + y / 80) : Math.max(.1, 1 - (y - 250) / 400); };
+  const war = () => { const y = year(); return st.won ? 0 : y < 250 ? Math.min(1, .05 + y / 120) : Math.max(.1, 1 - (y - 250) / 400); };   /* война разгорается постепенно: первые годы налёты редкие и маленькие */
   const note = (t, big) => { if (cb.note) cb.note(t, big); else if (typeof Town !== 'undefined') Town.note(t, null, big); };
   const cap = (k) => (k === 'parts' ? 100 : 80) + 60 * st.rooms.filter((r) => done(r) && r.type === 'store').reduce((a, r) => a + r.lvl, 0);
   const beds = () => st.rooms.filter((r) => done(r) && r.type === 'dorm').length * 4;
@@ -165,8 +165,10 @@ const Shelter = (function () {
   /* ---------- мир ---------- */
   function terrain() {
     const W = S.W, H = S.H, A = S.A, p1 = rnd() * 6.28, p2 = rnd() * 6.28;
+    /* над бункером — ровная площадка без построек (под зенитки); бугры и руины пустоши начинаются за ней, с плавным переходом */
+    st.safeR = Math.round(Math.min(W * .5, Math.max(st.wx + 46, slotX0(Math.min(st.K, 4)))));
     for (let x = 1; x < W - 1; x++) {
-      const near = Math.abs(x - st.wx) < 9, top = near ? st.surf : st.surf + Math.round(Math.sin(x * .045 + p1) * 1.6 + Math.sin(x * .13 + p2) * .8);
+      const k = Math.max(0, Math.min(1, (x - st.safeR) / 12)), top = st.surf + Math.round(k * (Math.sin(x * .045 + p1) * 1.6 + Math.sin(x * .13 + p2) * .8));
       for (let y = top; y < H - 1; y++) {
         const i = idx(x, y), d = y - top;
         if (y >= H - 4) S.put(i, E.WALL);
@@ -176,7 +178,7 @@ const Shelter = (function () {
       }
     }
     /* хлам у люка: ржавое железо кучками — его жители собирают на детали */
-    for (let n = 0; n < 3; n++) pile(st.wx + 14 + n * 9 + ((rnd() * 4) | 0), 5);
+    for (let n = 0; n < 3; n++) pile(st.safeR + 10 + n * 7 + ((rnd() * 3) | 0), 5);
     st.gtop = []; for (let x = 0; x < W; x++) st.gtop[x] = groundY(x);   /* родная линия земли: от неё вниз — скальный фон */
     wastes(); pockets();
   }
@@ -210,10 +212,10 @@ const Shelter = (function () {
   /* пустошь за люком: у люка — безопасная полоса (вышка, хлам), дальше — руины, машины, бочки с отходами, деревья вперемешку с аномалиями */
   function wastes() {
     const W = S.W; st.sites = []; st.anoms = []; st.caches = []; st.hot = []; st.arts = [];
-    st.safeR = Math.min(W - 30, st.wx + 46);
-    st.tower = { x: st.wx + 30, fixed: false }; st.sites.push({ k: 'tower', x: st.tower.x, gy: groundY(st.tower.x) });
+    if (!st.safeR) st.safeR = Math.min(W - 30, st.wx + 46);
+    st.tower = { x: st.safeR + 3, fixed: false }; st.sites.push({ k: 'tower', x: st.tower.x, gy: groundY(st.tower.x) });
     const bag = [], kinds = () => { if (!bag.length) bag.push(...['ruin', 'car', 'barrels', 'tree', 'ruin'].sort(() => rnd() - .5)); return bag.pop(); }, an = ['heat', 'vortex', 'spark'].sort(() => rnd() - .5);   /* всего понемногу */
-    let x = st.safeR + 4, n = 0, ai = 0;
+    let x = st.safeR + 14, n = 0, ai = 0;
     while (x < W - 14) {
       if (n % 2 === 1 && ai < 3) { const a = { k: an[ai++], x: x + 4, cd: 0 }; a.gy = groundY(a.x); st.anoms.push(a); x += 14 + rnd() * 8; n++; continue; }
       const k = kinds(), w = k === 'ruin' ? 22 : k === 'car' ? 14 : k === 'barrels' ? 11 : 7;
@@ -261,6 +263,7 @@ const Shelter = (function () {
   function protect() { prot = new Set(); for (const r of st.rooms) if (done(r)) for (const i of fitList(r)) prot.add(i); for (let y = st.surf; y <= st.surf + 8; y++) { prot.add(idx(st.wx - 1, y)); prot.add(idx(st.wx + 1, y)); } for (const i of lidCells()) prot.add(i); prot.add(idx(st.wx, slabY(st.deep))); for (const k in st.own) prot.add(+k); }
 
   function hooks() {
+    if (!S.blast0) { S.blast0 = S.blast; S.blast = function (cx, cy, R, p, o) { const r = S.blast0(cx, cy, R, p, o); if (on) siteHit(cx, cy, R, p); return r; }; }   /* взрывы рушат постройки пустоши */
     S.shOn = true; S.shThink = think; S.npcThink = npc;
     S.onNpcDeath = (e) => { if (e.npc === 'mutant') { st.killed++; if (mkOf(e) === 5) e.gone = 1; if (MK[mkOf(e)].spore) spores(e); } if (isWild(e)) { st.bots++; scrap(e.x, e.y - 3, 7); } if (st.trader && st.trader.id === e.id) { st.trader = null; note('Торговца убили у самого люка', true); } };
     if (Sky.Y) { Sky.Y.shel = 1; Sky.Y.waste = st.rad && st.rad.on ? 2 : 1; if (st.won || year() >= 650) clearSky(); }
@@ -269,7 +272,7 @@ const Shelter = (function () {
     S = sim; on = true; ver++;
     const W = S.W, H = S.H;
     for (const k in st) delete st[k];
-    Object.assign(st, { wx: 10, surf: Math.max(30, Math.round(H * .4)), rooms: [], nid: 1, res: { power: 40, water: 40, food: 40, parts: 30 }, raidT: 75 * 60, raid: null,
+    Object.assign(st, { wx: 10, surf: Math.max(30, Math.round(H * .4)), rooms: [], nid: 1, res: { power: 40, water: 40, food: 40, parts: 30 }, raidT: 150 * 60, raid: null,
       radT: 200 * 60, rad: null, arriveT: 50 * 60, mutT: 40 * 60, botT: 0, over: false, ctl: null, bombs: [], lowWarn: {}, built: 0, raids: 0, killed: 0, bots: 0,
       f0: S.frame, items: { med: 2, art: { ember: 0, dew: 0, core: 0, sap: 0 } }, radio: 0, trader: null, traderT: 160 * 60, away: [], evT: 10 * YEAR, born: 0, eraN: 0, won: false, calmT: 0, ally: 0, own: {}, ownV: 1, soil: 200, guns: [], downed: 0, quake: null, quakeT: 6 * YEAR });
     fx(); st.top0 = st.surf + COVER; st.NF = Math.max(2, Math.floor((H - 5 - st.top0) / FH)); st.K = Math.max(2, Math.floor((W - 3 - st.wx) / (RW + 2)));
@@ -285,13 +288,13 @@ const Shelter = (function () {
     autoAssign();
   }
   /* сохранение (saves.js): всё состояние режима — простые данные; ушедшие в вылазку жители лежат в st.away целиком */
-  const FX = ['bombs', 'planes', 'shells', 'puffs', 'far', 'sparks', 'tracers', 'afx'];
+  const FX = ['bombs', 'planes', 'shells', 'puffs', 'far', 'sparks', 'tracers', 'afx', 'debris', 'beams'];
   function fx() { for (const k of FX) st[k] = []; st.farT = 600; }   /* летящее и дым — не сохраняются */
   function exportState() { return JSON.parse(JSON.stringify(st, (k, v) => (FX.indexOf(k) >= 0 || k.charCodeAt(0) === 95 ? undefined : v))); }
   function resume(sim, d) {
     S = sim; on = true; ver++;
     for (const k in st) delete st[k];
-    Object.assign(st, { own: {}, soil: 200, guns: [], downed: 0, quake: null, quakeT: 6 * YEAR, drl: { pow: 0, size: 0, cool: 0 } }, d); if (!st.loot) buried(); if (!st.aq) aquifers(); if (!st.springs) springs(); st.bombs = []; st.ctl = null; S.ctl = null; fx();
+    Object.assign(st, { own: {}, soil: 200, guns: [], downed: 0, quake: null, quakeT: 6 * YEAR, drl: { pow: 0, size: 0, cool: 0 } }, d); if (!st.loot) buried(); if (!st.aq) aquifers(); if (!st.springs) springs(); st.bombs = []; st.ctl = null; S.ctl = null; st.ufo = null; fx();
     for (const e of S.ents.concat(st.away.map((a) => a.e))) if (e.bunk) { e.job = null; e.lad = null; e.clm = 0; e.ctl = 0; e.goal = null; }
     jobCache = []; jobF = -99; finishOld(); protect(); hooks();
   }
@@ -342,8 +345,10 @@ const Shelter = (function () {
     /* наверх сами не ходят: пустошь — только разведчики, которых выбрал игрок (scout) */
     for (const r of st.rooms) if (done(r) && r.broken && st.res.parts >= 2) L.push({ k: 'repair', r, f: r.f, x: r.x0 + 12.5, pr: 9 });
     if (st.leak) { const r = byId(st.leak.r); if (r) L.push({ k: 'leak', r, f: r.f, x: st.leak.x + .5, pr: 11 }); }
-    /* похороны: тело своего — наверх, на кладбище у люка (в налёт и выброс ждут) */
-    if (!st.raid && !(st.rad && st.rad.on)) for (const o of S.ents) if (o.bunk && o.dying && o.npc !== 'robot' && !o.out && S.frame - (o.deadAt || o.diedF || 0) > 240 && !S.ents.some((q) => q.job && q.job.k === 'bury' && q.job.o === o && !q.dying)) L.push({ k: 'bury', o, f: Math.max(-1, floorOf(o)), x: o.x, pr: 7 });
+    /* похороны — только по возможности: тело в убежище выносят, а на пустоши хоронят редко и лишь рядом с люком, когда вокруг тихо.
+       Остальных растаскивают мутанты и звери (eatBodies) */
+    if (!st.raid && !(st.rad && st.rad.on) && !(st.quake) && !S.ents.some((m) => hostile(m) && floorOf(m) === -1 && Math.abs(m.x - st.wx) < 70))
+      for (const o of S.ents) if (buryable(o) && S.frame - (o.deadAt || o.diedF || 0) > 600 && !S.ents.some((q) => q.job && q.job.k === 'bury' && q.job.o === o && !q.dying)) L.push({ k: 'bury', o, f: Math.max(-1, floorOf(o)), x: o.x, pr: inside(o) ? 6 : 2 });
     return L.sort((a, b) => b.pr - a.pr);
   }
   /* кисть (ui.js): игрок сам копает и строит — сразу. «Копать» даёт грунт (из земли и камня); «Строить» кладёт выбранный материал,
@@ -405,8 +410,15 @@ const Shelter = (function () {
     }
   }
   /* похороны: дойти до тела, взять (тащит за собой), подняться наверх, вырыть могилу у люка — холмик и крест (Works рисует S.graves) */
+  /* хоронить ли это тело: своё, не робот; в убежище — всегда (выносят), на пустоши — только у люка и если так выпало при смерти (≈ каждый четвёртый) */
+  function buryable(o) {
+    if (!o || !o.bunk || !o.dying || o.npc === 'robot' || o.out || S.ents.indexOf(o) < 0 || (o.eaten | 0) > 0) return false;
+    if (inside(o) || o.dragBy != null) return true;
+    if (o.bur == null) o.bur = rnd() < .25 ? 1 : 0;
+    return !!o.bur && Math.abs(o.x - st.wx) < Math.min(st.safeR || 60, 70);
+  }
   function bury(e, j) {
-    const o = j.o; if (!o || S.ents.indexOf(o) < 0) { e.job = null; return; }
+    const o = j.o; if (!o || S.ents.indexOf(o) < 0 || (o.eaten | 0) > 0) { if (o && o.dragBy === e.id) o.dragBy = null; e.job = null; return; }
     e.jobF = S.frame;   /* не бросать на полпути (doJobs меняет работу раз в 4 с) */
     if (o.dragBy !== e.id) { if (goTo(e, Math.max(-1, floorOf(o)), o.x)) { o.dragBy = e.id; note(e.name + ' ' + gn(e, 'понёс', 'понесла') + ' хоронить ' + o.name, false); emo(e, 'down', 120); } else e.txt = 'Идёт за телом: ' + o.name; return; }
     const G = S.graves || (S.graves = []), n = G.filter((g) => g.sh).length, x = Math.min(S.W - 6, st.wx + 8 + (n % 10) * 4);   /* кладбище справа от люка */
@@ -482,6 +494,7 @@ const Shelter = (function () {
   /* ---------- житель ---------- */
   function think(e) {
     if (!on) return;
+    if (e.beam) { e.idle = 1; e.goal = null; e.sleep = 0; e.txt = 'Висит в луче тарелки'; if (!st.ufo) e.beam = 0; return; }
     if (e.ctl && st.ctl === e.id) { control(e); return; }
     if (e.lad) { climb(e); return; }
     /* вылазка: дойти до края пустоши и уйти (возвращение — в step) */
@@ -494,10 +507,11 @@ const Shelter = (function () {
     if (e.mad > 0) { e.job = null; e.sleep = 0; if ((S.frame + e.id) % 120 === 0) { e.dir = rnd() < .5 ? -1 : 1; e.idle = rnd() < .4 ? 1 : 0; if (rnd() < .3) emo(e, 'alert', 40); } e.goal = null; e.txt = MADT[(e.id + ((S.frame / 600) | 0)) % MADT.length]; return; }
     /* враг внутри: здоровые взрослые бьются все вместе, раненые и дети бегут на другой этаж */
     const mu = inside(e) ? S.ents.find((o) => hostile(o) && !o.z && inside(o) && Math.abs(o.y - e.y) < 30 && Math.abs(o.x - e.x) < 45) : null;
-    if (mu) {
+    if (mu) {   /* враг внутри: взрослые бьются до конца (никто не бегает по лестнице туда-сюда), дети прячутся там, где стоят */
       e.job = null; e.sleep = 0;
-      if (e.hp > 35 && adult(e)) { fightTo(e, mu, hdmg(e)); e.txt = e.txt === 'Дерётся' ? (isWild(mu) ? 'Дерётся с диким роботом' : 'Дерётся с мутантом') : 'Бежит на врага'; return; }
-      const f = floorOf(e), to = f > 0 ? f - 1 : Math.min(st.deep, 1); e.txt = isWild(mu) ? 'Убегает от дикого робота' : 'Убегает от мутанта'; goTo(e, to, st.wx + 4 + (e.id % 5) * 3); return;
+      if (adult(e)) { fightTo(e, mu, hdmg(e)); e.txt = e.txt === 'Дерётся' ? (isWild(mu) ? 'Дерётся с диким роботом' : 'Дерётся с мутантом') : 'Бежит на врага'; return; }
+      if (e.lad) { climb(e); return; }
+      e.idle = 1; e.goal = null; e.dir = mu.x > e.x ? -1 : 1; e.txt = 'Прячется'; if ((S.frame + e.id * 13) % 90 === 0) emo(e, 'alert', 50); return;
     }
     const night = Sky.Y.night > .55;
     if (e.wait) { e.idle = 1; e.goal = null; e.txt = 'Зовёт на помощь'; if ((S.frame + e.id * 7) % 90 === 0) emo(e, 'alert'); return; }
@@ -537,8 +551,7 @@ const Shelter = (function () {
     /* дети играют у жилого отсека, к 16 годам начинают работать */
     if (!adult(e)) { const r = dorms[0] || roomAt(0, 0); if (r) { const x = r.x0 + 4 + ((((S.frame / 700) | 0) + e.id * 7) % 20); if (goTo(e, r.f, x)) { e.txt = e.age < 3 ? 'Ползает' : 'Играет'; if ((S.frame + e.id * 31) % 200 < 6) e.jump = e.age >= 4; } else e.txt = e.age < 3 ? 'Ползает' : 'Бегает'; } return; }
     /* похороны — дело любого взрослого, не только без работы: кто ближе и свободен, берёт тело */
-    if (e.job && e.job.k === 'bury') { if (st.raid || (st.rad && st.rad.on)) e.job = null; else { bury(e, e.job); return; } }
-    if (!st.raid && !(st.rad && st.rad.on) && e.hp > 40) { const b = S.ents.find((o) => o.bunk && o.dying && o.npc !== 'robot' && !o.out && S.ents.indexOf(o) >= 0 && !S.ents.some((q) => q !== e && !q.dying && q.job && q.job.k === 'bury' && q.job.o === o)); if (b) { e.job = { k: 'bury', o: b, f: Math.max(-1, floorOf(b)), x: b.x, pr: 7 }; e.jobF = S.frame; bury(e, e.job); return; } }
+    if (e.job && e.job.k === 'bury') { if (st.raid || (st.rad && st.rad.on) || !buryable(e.job.o)) e.job = null; else { bury(e, e.job); return; } }
     if (e.post === 'scout') { e.txt = 'Отдыхает после пустоши'; const r = roomAt(Math.max(0, floorOf(e)), 0) || roomAt(0, 0); if (r && goTo(e, r.f, r.x0 + 12 + (e.id % 4) * 3)) e.idle = 1; return; }   /* разведчик дома: работу не сбрасывать */
     if (e.post === 'build' || e.post == null) { doJobs(e); return; }
     const r = byId(e.post);
@@ -564,21 +577,26 @@ const Shelter = (function () {
   const emo = (e, k, t) => { e.emo = { k, t: t || 90 }; };
   const eve = () => { const n = Sky.Y.night || 0; return n > .12 && n <= .55 && !st.raid && !(st.rad && st.rad.on); };   /* сумерки — свободное время */
   /* ---------- разведка: на пустошь ходят только те, кого послал игрок ---------- */
-  const bagHas = (b) => b && (b.parts || b.food || b.water || b.med || b.art.length);
+  const bagHas = (b) => b && (b.parts || b.food || b.water || b.med || b.stone || b.wood || b.art.length);
   function scoutTargets(e) {
     const L = [];
     for (const o of S.ents) if (o.wait && !o.dying) L.push({ k: 'help', o, x: o.x, pr: 3 });
     for (const c of st.caches) if (!c.open) L.push({ k: 'cache', c, x: c.x, pr: 1.5 });
     for (const a of st.arts) L.push({ k: 'art', a, x: a.x, pr: 1.6 });
+    for (const w of st.wrecks || []) if (w.parts > 0 && w.fire <= 0) L.push({ k: 'wreck', w, x: w.x - w.d * 4, pr: 2 });   /* догоревшие обломки — на детали */
     for (const w of st.springs || []) if (w.w >= 1 && !(e.bag && e.bag.water >= 6 + 3 * (e.ga | 0))) L.push({ k: 'spring', w, x: w.x, pr: st.res.water < 25 ? 3 : 1.3 });
     if (typeof Fauna !== 'undefined' && !(e.bag && e.bag.food >= 8 + 4 * (e.ga | 0))) for (const b of Fauna.list) if (!b.baby && (Fauna.KINDS[b.k] || {}).meat && !Fauna.KINDS[b.k].beast) L.push({ k: 'hunt', b, x: b.x, pr: st.res.food < 25 ? 2.5 : 1.2 });   /* дичь на пустоши — в еду убежища */
-    for (let x = 3; x < S.W - 3; x += 2) { if (Math.abs(x - st.wx) < 3) continue; for (let y = st.surf - 14; y < st.top0 - 2; y++) { const i = idx(x, y); if (S.A.type[i] === E.METAL && !prot.has(i) && !st.own[i]) { L.push({ k: 'metal', c: i, x: x + .5, pr: 1 }); break; } } }
+    /* железо и обломки поверх родной земли (развалины, вышки, машины, воронки): собрать на стройку — земля станет чистой */
+    const full2 = e.bag && ((e.bag.stone | 0) + (e.bag.wood | 0)) >= 16 + 6 * (e.ga | 0);
+    for (let x = 3; x < S.W - 3; x++) { if (Math.abs(x - st.wx) < 3) continue; const g0 = st.gtop && st.gtop[x] != null ? st.gtop[x] : st.surf; for (let y = st.surf - 20; y < st.top0 - 2; y++) { const i = idx(x, y), t = S.A.type[i]; if (t === E.AIR || KIND[t] === K.GAS) continue; if (prot.has(i) || st.own[i] || S.A.fl[i]) break; if (t === E.METAL) { L.push({ k: 'metal', c: i, x: x + .5, pr: 1.1 }); break; } if (!full2 && y < g0 && RUB[t]) { L.push({ k: 'rub', c: i, x: x + .5, pr: .9 }); break; } break; } }
     let best = null, bs = 1e9; for (const t of L) { const d = Math.abs(t.x - e.x) / t.pr + (t.x > st.safeR ? 10 : 0); if (d < bs) { bs = d; best = t; } }
     return best;
   }
+  const RUB = {}; RUB[E.STONE] = 'stone'; RUB[E.GRAVEL] = 'stone'; RUB[E.WOOD] = 'wood';
   function scout(e) {
     const bag = e.bag || (e.bag = { parts: 0, food: 0, water: 0, med: 0, art: [] }), f = floorOf(e), nt = Sky.Y.night || 0;
-    const full = bag.parts >= 10 + 5 * (e.ga | 0) || bag.water >= 6 + 3 * (e.ga | 0), hurt = e.hp < 45, late = nt > .3, danger = !!(st.raid || (st.rad && st.rad.on) || st.quake);
+    const full = bag.parts >= 10 + 5 * (e.ga | 0) || bag.water >= 6 + 3 * (e.ga | 0) || (bag.stone | 0) + (bag.wood | 0) >= 16 + 6 * (e.ga | 0), hurt = e.hp < 45, late = nt > .3, danger = !!(st.raid || (st.rad && st.rad.on) || st.quake);
+    if (f === -1 && !e.lad) { const foe0 = S.ents.find((o) => hostile(o) && floorOf(o) === -1 && Math.abs(o.x - e.x) < 14 && Math.abs(o.y - e.y) < 9); if (foe0) { fightTo(e, foe0, hdmg(e)); e.txt = isWild(foe0) ? 'Бьётся с диким роботом до конца' : 'Бьётся с мутантом до конца'; return true; } }   /* враг вплотную — не бежит, бьётся */
     if (full || hurt || late || danger || st.won) {
       if (f === -1) { e.sct = null; e.scWait = S.frame + 600; e.txt = hurt ? 'Ранен — ковыляет к люку' : danger ? 'Бежит в укрытие' : full ? 'Несёт добычу домой' : 'Темнеет — идёт домой'; goTo(e, 0, st.wx + 4); return true; }
       if (bagHas(bag)) unload(e);
@@ -593,7 +611,7 @@ const Shelter = (function () {
     const foe = S.ents.filter((o) => hostile(o) && floorOf(o) === -1 && Math.abs(o.x - e.x) < 34).sort((a, b) => Math.abs(a.x - e.x) - Math.abs(b.x - e.x))[0];
     if (foe) {
       const close = Math.abs(foe.x - e.x) < 4;
-      if (close || ((e.gw | 0) >= 1 && e.hp > 55)) { fightTo(e, foe, hdmg(e)); e.txt = isWild(foe) ? 'Бьётся с диким роботом' : 'Бьётся с мутантом'; if (!e.foeSeen) { e.foeSeen = 1; emo(e, 'alert', 60); } return true; }
+      if (true) { fightTo(e, foe, hdmg(e)); e.txt = isWild(foe) ? 'Бьётся с диким роботом' : 'Бьётся с мутантом'; if (!e.foeSeen) { e.foeSeen = 1; emo(e, 'alert', 60); } return true; }
       e.txt = isWild(foe) ? 'Убегает от дикого робота' : 'Убегает от мутанта'; emo(e, 'alert', 30); e.scWait = S.frame + 1800; goTo(e, 0, st.wx + 4); return true;
     }
     e.foeSeen = 0;
@@ -605,14 +623,20 @@ const Shelter = (function () {
     if (an) { e.idle = 1; e.goal = null; e.dir = an.x > e.x ? 1 : -1; e.txt = 'Бросает гайку в «' + ANOM[an.k].n + '»'; if ((e.nutT = (e.nutT | 0) - 1) <= 0) { e.nutT = 50; nut(an); e.act = 'dig'; e.at = 10; } return true; }
     if (!t) { e.txt = 'Обходит пустошь'; goTo(e, -1, tx); return true; }
     if (t.k === 'hunt') { if (Fauna.list.indexOf(t.b) < 0) e.sct = null; else hunt(e, t.b, bag); return true; }
-    e.txt = { help: 'Бежит на помощь', cache: 'Идёт к тайнику', art: 'Идёт за находкой', metal: 'Ищет железо', spring: 'Идёт к роднику за водой' }[t.k];
+    e.txt = { help: 'Бежит на помощь', cache: 'Идёт к тайнику', art: 'Идёт за находкой', metal: 'Собирает железо', rub: 'Разбирает обломки на стройку', spring: 'Идёт к роднику за водой', wreck: 'Разбирает обломки самолёта' }[t.k];
     if (!goTo(e, -1, t.x)) return true;
     e.act = 'dig'; e.at = 10; e.wt = (e.wt | 0) + 1; if (e.wt < (t.k === 'metal' ? 10 : 20)) return true; e.wt = 0; e.sct = null;
     if (t.k === 'help') { const o = t.o; o.wait = 0; o.arr = 1; o.safe = 1; emo(o, 'heart'); emo(e, 'up'); note(e.name + ' ' + gn(e, 'спас', 'спасла') + ' выжившего: ' + o.name + ' идёт в убежище', true); }
     else if (t.k === 'cache') { if (!t.c.open) openCache(e, t.c); }
+    else if (t.k === 'wreck') { const w = t.w, n = Math.min(w.parts, 3); if (n > 0) { w.parts -= n; bag.parts += n; spark(idx(Math.round(e.x + e.dir), Math.round(e.y) - 3)); if (w.parts <= 0) { if (w.k === 'ufo') bag.art.push('core', 'core'); note(e.name + ' ' + gn(e, 'разобрал', 'разобрала') + ' обломки ' + (w.k === 'ufo' ? 'тарелки: странные детали и два ядрышка' : 'самолёта до последнего винта'), false); } } }
     else if (t.k === 'spring') { const n = Math.floor(Math.min(t.w.w, 6 + 3 * (e.ga | 0) - bag.water)); if (n > 0) { t.w.w -= n; bag.water += n; emo(e, 'up', 40); } }
     else if (t.k === 'art') { const k = st.arts.indexOf(t.a); if (k >= 0) { st.arts.splice(k, 1); bag.art.push(t.a.k); emo(e, 'spark'); note(e.name + ' ' + gn(e, 'нашёл', 'нашла') + ' на пустоши: ' + ART[t.a.k].n, false); } }
-    else if (S.A.type[t.c] === E.METAL && !prot.has(t.c)) { S.put(t.c, E.AIR); bag.parts++; }
+    else if (t.k === 'rub' || t.k === 'metal') {   /* берёт кусок и соседние такие же (до 4 клеток за раз) */
+      const cx = t.c % S.W, cy = (t.c / S.W) | 0; let n = 0;
+      for (let dy = -2; dy <= 1 && n < 4; dy++) for (let dx = -1; dx <= 1 && n < 4; dx++) { const x = cx + dx, y = cy + dy; if (x < 2 || x > S.W - 3) continue; const i = idx(x, y), u = S.A.type[i]; if (prot.has(i) || st.own[i] || S.A.fl[i]) continue;
+        if (u === E.METAL) { S.put(i, E.AIR); bag.parts++; n++; } else if (RUB[u] && y < (st.gtop ? st.gtop[x] : st.surf)) { S.put(i, E.AIR); bag[RUB[u]] = (bag[RUB[u]] | 0) + 1; n++; } }
+      if (n && rnd() < .5) dust(t.c);
+    }
     return true;
   }
   /* охота: догнать и забить (с ружьём — издали), тушу разделать — мясо в сумку, дома станет едой */
@@ -631,6 +655,8 @@ const Shelter = (function () {
     if (b.water) { addRes('water', b.water * 2); g.push('вода +' + b.water * 2); }
     if (b.food) { addRes('food', b.food); g.push('еда +' + b.food); }
     if (b.med) { st.items.med += b.med; g.push('аптечки +' + b.med); }
+    if (b.stone) { st.soil = Math.min(SOIL_CAP, st.soil + b.stone * 2); const p = Math.round(b.stone * .25); if (p) gainParts(p); g.push('камень и щебень: грунт +' + b.stone * 2 + (p ? ', детали +' + p : '')); }
+    if (b.wood) { const p = Math.max(1, Math.round(b.wood * .2)); gainParts(p); g.push('дерево: детали +' + p); }
     for (const k of b.art) { st.items.art[k]++; g.push(ART[k].n.toLowerCase()); }
     emo(e, 'money', 70); note(e.name + ' ' + gn(e, 'вернулся', 'вернулась') + ' с пустоши: ' + g.join(', '), false);
   }
@@ -639,15 +665,16 @@ const Shelter = (function () {
     const sc = S.ents.filter((e) => e.bunk && !e.dying && e.post === 'scout' && floorOf(e) === -1 && !e.lad);
     if (!sc.length || st.won) { st.wxT = Math.max(st.wxT | 0, 600); return; }
     if ((st.wxT = (st.wxT | 0) - 1) > 0) return;
-    st.wxT = Math.round((22 + rnd() * 20) * 60);
-    const e = sc[(rnd() * sc.length) | 0], side = e.x < S.W / 2 ? 1 : (rnd() < .5 ? 1 : -1), at = (d) => Math.max(4, Math.min(S.W - 5, Math.round(e.x + side * d))), y = year(), r = rnd();
-    if (r < .38) {
+    const y = year(), gr = Math.min(1, y / 120);   /* засады чаще с годами */
+    st.wxT = Math.round((34 - 12 * gr + rnd() * 20) * 60);
+    const e = sc[(rnd() * sc.length) | 0], side = e.x < S.W / 2 ? 1 : (rnd() < .5 ? 1 : -1), at = (d) => Math.max(4, Math.min(S.W - 5, Math.round(e.x + side * d))), r = rnd(), amb = .2 + .18 * gr;
+    if (r < amb) {
       const bot = y >= 25 && rnd() < .35, n = bot ? 1 : 1 + (rnd() < .4 + y / 600 ? 1 : 0);
       for (let k = 0; k < n; k++) { const x = at(40 + k * 6); if (bot) S.spawnEnt(x, groundY(x) - 1, false, ...botF(true)); else S.spawnEnt(x, groundY(x) - 1, false, 'mutant', People.FORMS.mutant.abil); }
       emo(e, 'alert', 90); note('Засада на пустоши: ' + (bot ? 'дикий робот' : n > 1 ? 'мутанты' : 'мутант') + ' рядом с ' + e.name, true);
-    } else if (r < .62) {
+    } else if (r < amb + .24) {
       const x = at(25 + rnd() * 40); st.drops = st.drops || []; st.drops.push({ x, y: st.surf - 70, sw: rnd() * 6 }); note('С неба на парашюте спускается ящик — старый автоматический сброс', true);
-    } else if (r < .84) {
+    } else if (r < amb + .46) {
       const x = at(55 + rnd() * 25); S.spawnEnt(x, groundY(x) - 1, false, People.randomForm(), null); const o = S.ents[S.ents.length - 1]; o.bunk = 1; o.wait = 1; o.post = null;
       const mx = Math.max(4, Math.min(S.W - 5, x + side * 14)); S.spawnEnt(mx, groundY(mx) - 1, false, 'mutant', People.FORMS.mutant.abil);
       note('На пустоши кто-то зовёт на помощь: за ' + gn(o, 'ним', 'ней') + ' гонится мутант', true);
@@ -746,6 +773,16 @@ const Shelter = (function () {
     const prey = S.ents.filter((o) => !o.dying && !o.z && o.npc !== 'mutant' && !isWild(o) && !o.out).sort((a, b) => Math.abs(a.x - e.x) + Math.abs(a.y - e.y) * 2 - Math.abs(b.x - e.x) - Math.abs(b.y - e.y) * 2);
     const mf = floorOf(e), same = prey.find((o) => floorOf(o) === mf && Math.abs(o.x - e.x) < 120), dmg = isWild(e) ? ({ wild_saw: 28, wild_heavy: 24 }[e.form] || 20) : MK[mkOf(e)].dmg;
     if (same) { fightTo(e, same, dmg); return true; }
+    /* живых рядом нет — жрёт тело, если оно недалеко на том же уровне */
+    if (e.npc === 'mutant') {
+      const b = e.meal != null && S.ents.find((o) => o.id === e.meal && isBody(o)) || S.ents.filter((o) => isBody(o) && floorOf(o) === mf && Math.abs(o.x - e.x) < 45).sort((p, q) => Math.abs(p.x - e.x) - Math.abs(q.x - e.x))[0];
+      if (b && floorOf(b) === mf) {
+        e.meal = b.id;
+        if (Math.abs(b.x - e.x) > 1.6) { e.dir = b.x > e.x ? 1 : -1; e.idle = 0; e.goal = b.x; e.txt = 'Идёт к телу'; return true; }
+        e.idle = 1; e.goal = null; e.dir = b.x > e.x ? 1 : -1; e.txt = 'Жрёт тело'; e.act = 'dig'; e.at = 10; chew(b, 2.2, e); return true;
+      }
+      e.meal = null;
+    }
     if (mf === -1 && prey.some((o) => inside(o)) && !st.won) {
       /* к люку: закрыт — ломает, открыт или сорван — лезет вниз */
       const hx = st.wx + 2.5;
@@ -755,6 +792,34 @@ const Shelter = (function () {
     }
     if (mf >= 0 && prey.length) { const t = prey.find((o) => inside(o)) || prey[0]; goTo(e, floorOf(t), t.x); e.txt = 'Охотится'; return true; }
     return false;   /* людей нет — бродит, как в песочнице */
+  }
+  /* тела едят мутанты и звери: быстро, за полминуты-минуту. Съеденное — пятно крови и кости (клетки мира не трогаем) */
+  const EAT_FULL = 1500;
+  const isBody = (o) => o && o.dying && !o.npc && !o.z && o.dragBy == null && !o.gone && S.ents.indexOf(o) >= 0;
+  function chew(b, n, who) {
+    b.eaten = (b.eaten || 0) + n; if (S.frame % 20 === 0) st.puffs.push({ x: b.x + (rnd() - .5) * 2, y: b.y - 1, t: 70, d: 1 });
+    if (b.eaten < EAT_FULL) return;
+    b.gone = 1; (st.bones || (st.bones = [])).push({ x: b.x, y: b.y, f: S.frame }); if (st.bones.length > 30) st.bones.shift();
+    if (b.bunk) note((who && who.npc === 'mutant' ? 'Мутанты сожрали тело' : 'Звери растащили тело') + (floorOf(b) === -1 ? ' на пустоши' : '') + ': ' + (b.name || 'житель'), false);
+  }
+  function eatBodies() {
+    if (typeof Fauna === 'undefined' || !Fauna.ready) return;
+    const B = S.ents.filter((o) => isBody(o) && floorOf(o) === -1);
+    const CARN = { dog: 1, fox: 1, cat: 1, lion: 1, bear: 1 };
+    for (const a of Fauna.list) {
+      if (a.st !== 'scav') continue;
+      const b = B.find((o) => Math.abs(o.x - a.sx) < 3);
+      if (!b || a.dead || a.flee > 0) { Fauna.scav(a, null); continue; }
+      if (a.chew && Math.abs(b.x - a.x) < 3) chew(b, (Fauna.KINDS[a.k].beast ? 2.5 : 1.2), a);
+    }
+    if (S.frame % 30 || !B.length) return;
+    for (const b of B) {
+      if (Fauna.list.filter((a) => a.st === 'scav' && Math.abs(a.sx - b.x) < 3).length >= 2) { for (const a of Fauna.list) if (a.st === 'scav' && Math.abs(a.sx - b.x) < 3) Fauna.scav(a, b.x); continue; }
+      let best = null, bd = 90;
+      for (const a of Fauna.list) { if (a.dead || a.baby || !CARN[a.k] || a.st === 'scav' || a.st === 'stalk' || a.st === 'eat' || a.st === 'swim' || a.flee > 0) continue; const d = Math.abs(a.x - b.x); if (d < bd && Math.abs(a.y - b.y) < 20) { bd = d; best = a; } }
+      if (best) Fauna.scav(best, b.x);
+      for (const a of Fauna.list) if (a.st === 'scav' && Math.abs(a.sx - b.x) < 3) Fauna.scav(a, b.x);   /* освежить таймер */
+    }
   }
   function fightTo(e, t, dmg) {
     const tf = floorOf(t), how = e.npc === 'robot' ? (isWild(e) ? (t.npc ? 'разбит диким роботом' : 'убит диким роботом') : t.npc === 'robot' ? 'сломан роботом' : 'убит роботом') : e.npc === 'mutant' ? 'убит мутантом' : 'погиб в драке';
@@ -859,7 +924,7 @@ const Shelter = (function () {
       if (bst) { const b = e.bag || (e.bag = { parts: 0, food: 0, water: 0, med: 0, art: [] }); if (bst.dead) hunt(e, bst, b); else { Fauna.hurt(bst, hdmg(e), e.id); if (bst.dead) hunt(e, bst, b); } return; }
       const c = st.caches.find((q) => !q.open && Math.abs(q.x - e.x) < 2.8);
       if (c) { openCache(e, c); return; }
-      if (!st.tower.fixed && Math.abs(st.tower.x + 1.5 - e.x) < 3.5) { if (spend(TOWER_COST)) { st.tower.fixed = true; st.radio = 1; ver++; note('Радиовышка работает: торговцы и выжившие найдут убежище чаще, ловятся сигналы', true); if (S.sfx) S.sfx('ok', .8); } else note('Чтобы починить вышку, нужно ' + TOWER_COST + ' деталей', false); return; }
+      if (!st.tower.fixed && !st.tower.down && Math.abs(st.tower.x + 1.5 - e.x) < 3.5) { if (spend(TOWER_COST)) { st.tower.fixed = true; st.radio = 1; ver++; note('Радиовышка работает: торговцы и выжившие найдут убежище чаще, ловятся сигналы', true); if (S.sfx) S.sfx('ok', .8); } else note('Чтобы починить вышку, нужно ' + TOWER_COST + ' деталей', false); return; }
       const a = st.anoms.filter((q) => Math.abs(q.x - e.x) < 12 && Math.abs(q.x - e.x) > 1).sort((p, q) => Math.abs(p.x - e.x) - Math.abs(q.x - e.x))[0];
       if (a && a.cd <= 0) { nut(a); note('Гайка: «' + ANOM[a.k].n + '» разрядилась — можно пройти', false); return; }
     }
@@ -891,7 +956,7 @@ const Shelter = (function () {
     if (!st.calm && st.anoms.length < 4 && st.anomT <= 0) {
       st.anomT = 3600 + rnd() * 2400; const ks = Object.keys(ANOM);
       for (let g = 0; g < 30; g++) {
-        const x = Math.round(30 + rnd() * (S.W - 40)); if (Math.abs(x - st.wx) < 30 || st.anoms.some((q) => Math.abs(q.x - x) < 20)) continue;
+        const x = Math.round(30 + rnd() * (S.W - 40)); if (x < Math.max(st.wx + 30, (st.safeR | 0) + 6) || st.anoms.some((q) => Math.abs(q.x - x) < 20)) continue;
         const a = { k: ks.find((q) => !st.anoms.some((o) => o.k === q)) || ks[(rnd() * ks.length) | 0], x, cd: 0, life: 7200 + rnd() * 7200 }; a.gy = groundY(x); st.anoms.push(a);
         note('На пустоши возникла аномалия «' + ANOM[a.k].n + '»', false); break;
       }
@@ -990,7 +1055,8 @@ const Shelter = (function () {
     if (rnd() < .35) { st.items.med++; g.push('аптечка'); }
     if (rnd() < .2) { const k = rnd() < .5 ? 'gw' : 'ga'; if ((e[k] | 0) < 3) { e[k] = (e[k] | 0) + 1; gearApply(e); g.push((k === 'gw' ? GEAR.w : GEAR.a)[e[k]].toLowerCase()); } }
     if (rnd() < .1) { const k = pickArt(); st.items.art[k]++; g.push(ART[k].n.toLowerCase()); }
-    note(e.name + ' ' + gn(e, 'открыл', 'открыла') + ' тайник: ' + g.join(', '), true); if (S.sfx) S.sfx('ok', .6);
+    if (c.alien) { gainParts(25); st.items.art.core++; st.items.med += 2; g.push('чужие детали +25', 'ядрышко', 'две аптечки неземного вида'); }
+    note(e.name + ' ' + gn(e, 'открыл', 'открыла') + (c.alien ? ' подарок пришельцев: ' : ' тайник: ') + g.join(', '), true); if (S.sfx) S.sfx('ok', .6);
   }
   /* фон радиации наверху (слабеет с годами) и лужи отходов у бочек; костюм защищает */
   function surfaceRad() {
@@ -1072,6 +1138,17 @@ const Shelter = (function () {
     for (let k = st.away.length - 1; k >= 0; k--) {
       const a = st.away[k]; if (S.frame < a.back) continue;
       st.away.splice(k, 1); const e = a.e;
+      if (a.ufo) {   /* вернули пришельцы: у люка, среди ночи, ничего не помнит; что-то с собой */
+        e.out = null; e.arr = 1; e.safe = 1; e.job = null; e.lad = null; e.dying = null; e.beam = 0; e.ufo = 0; e.hp = 100;
+        const x = st.wx + 6 + rnd() * 10; e.x = x; e.y = groundY(x) - 1; e.vy = 0; S.ents.push(e);
+        const r = rnd(); let what;
+        if (r < .35) { addMut(e, 'glow', true); what = gn(e, 'светится', 'светится') + ' в темноте'; }
+        else if (r < .6) { e.age = Math.max(16, (e.age || 30) - 5 - rnd() * 10); what = 'выглядит моложе, чем был' + (e.fem ? 'а' : ''); }
+        else if (r < .8) { st.items.art.core += 2; what = 'в руке — два ядрышка'; }
+        else { addMut(e, 'gray', true); what = e.fem ? 'совсем седая' : 'совсем седой'; }
+        note(e.name + ' ' + gn(e, 'вернулся', 'вернулась') + '! Стоит у люка и ничего не помнит. ' + what[0].toUpperCase() + what.slice(1), true);
+        continue;
+      }
       const gw = e.gw | 0, ga = e.ga | 0, risk = Math.max(.04, .12 + .2 * radLvl() + .05 * Math.min(3, wilds().length) - .05 * (gw + ga) - (st.radio ? .03 : 0));
       if (rnd() < risk * .6) { note(e.name + ' не ' + gn(e, 'вернулся', 'вернулась') + ' из вылазки', true); st.lost = (st.lost | 0) + 1; continue; }
       e.hp = Math.max(15, Math.min(100, e.hp) - Math.round((10 + rnd() * 40) * risk * 3));
@@ -1193,7 +1270,7 @@ const Shelter = (function () {
     if (!on || st.over) return; S = sim;
     { const now = Sky.day + Sky.time; for (const e of S.ents) if (e.dying && e.npc === 'mutant' && !e.gone) { if (e.deadAt == null) e.deadAt = now; else if (now - e.deadAt > .5) { e.gone = 1; st.puffs.push({ x: e.x, y: e.y - 2, t: 60, d: 1 }); } } }   /* туша мутанта истлевает за полдня */
     for (let k = S.ents.length - 1; k >= 0; k--) { const e = S.ents[k]; if (!e.gone) continue; S.ents.splice(k, 1); e.gone = 0; if (e.out && e.bunk) { e.safe = 0; st.away.push({ e, back: S.frame + e.out.dur }); } }
-    lidStep(); drillStep(); lootStep(); hazards(); carryBodies(); wasteEvents(); drops(); incidents();
+    lidStep(); drillStep(); lootStep(); hazards(); carryBodies(); eatBodies(); debrisStep(); wrecksStep(); ufoStep(); wasteEvents(); drops(); incidents();
     if (S.frame % (eve() ? 12 : 40) === 0) socials();
     if (S.frame % 60 === 0) { economy(); life(); goals(); }
     if (!st.won) { raids(); radiation(); visitors(); events(); quakes(); }
@@ -1267,13 +1344,13 @@ const Shelter = (function () {
         else if (k === 'art') { R.left--; shell(R); if (R.left % 4) R.next = R.t + 18 + ((rnd() * 25) | 0); else { R.next = R.t + 120 + ((rnd() * 90) | 0); if (rnd() < .35) { R.tx = aimAt(); R.sc = 24; } } }   /* залпами по четыре; после залпа батарея может перенести огонь */
         else { R.left--; rocket(R); R.next = R.t + 240; R.tx = aimAt(); }
       }
-      if (R.left <= 0 && !st.planes.length && !st.shells.length && R.t > R.next + 240) { st.raid = null; st.raids++; const holes = holesNow() - R.h0; if (k !== 'spot' && holes <= 0) st.clean = (st.clean | 0) + 1; if (k !== 'spot') note(RAID[k][1] + R.n + (R.down ? ', сбито самолётов — ' + R.down : '') + (R.shot ? ', сбито в воздухе — ' + R.shot : '') + (holes > 0 ? ', пробоин в сводах — ' + holes : ', своды целы') + '. Наверху в воронках — железо', holes > 0); st.raidT = Math.round((100 - 50 * war()) * 60 * (.8 + rnd() * .4)); }
+      if (R.left <= 0 && !st.planes.length && !st.shells.length && R.t > R.next + 240) { st.raid = null; st.raids++; const holes = holesNow() - R.h0; if (k !== 'spot' && holes <= 0) st.clean = (st.clean | 0) + 1; if (k !== 'spot') note(RAID[k][1] + R.n + (R.down ? ', сбито самолётов — ' + R.down : '') + (R.shot ? ', сбито в воздухе — ' + R.shot : '') + (holes > 0 ? ', пробоин в сводах — ' + holes : ', своды целы') + '. Наверху в воронках — железо', holes > 0); st.raidT = Math.round((210 - 150 * war()) * 60 * (.8 + rnd() * .4)); }
       return;
     }
     if (--st.raidT <= 0) {
       const w = war(), y = year(); if (w < .15 && rnd() < .5) { st.raidT = 120 * 60; return; }
       const k = st.spotted ? 'art' : y < 12 ? 'bomb' : y >= 20 && rnd() < .14 ? 'spot' : y >= 40 && rnd() < .15 ? 'rocket' : rnd() < .45 ? 'art' : 'bomb';
-      const n = k === 'spot' ? 1 : k === 'rocket' ? 1 + (rnd() < .35 ? 1 : 0) : Math.max(2, Math.min(26, Math.round(3 + 17 * w)));
+      const n = k === 'spot' ? 1 : k === 'rocket' ? 1 + (rnd() < .35 ? 1 : 0) : Math.max(2, Math.min(26, Math.round(1 + 21 * w)));
       const b = k !== 'bomb' ? null : y >= 60 && rnd() < .25 ? 'pen' : y >= 25 && rnd() < .3 ? 'inc' : 'he';   /* бомбы: фугасные; с 25 года — зажигательные, с 60 — бетонобойные */
       st.raid = { k, b, t: 0, n, left: n, next: 300, d: rnd() < .5 ? 1 : -1, tx: aimAt(), sc: st.spotted ? 6 : 26, h0: holesNow(), down: 0, shot: 0 };
       if (st.spotted) { st.spotted = 0; note('Наводят по данным разведчика: первые снаряды лягут близко', true); }
@@ -1310,14 +1387,193 @@ const Shelter = (function () {
     st.shells.push({ k: 'rocket', x: x0, y: y0, vx: (tx - x0) / d * sp, vy: (ty - y0) / d * sp, g: 0, R: 10, p: 1.4, tr: [], tx });
     if (S.sfx) S.sfx('whoosh', 1);
   }
+  /* ---------- обломки сбитых машин: падение с креном, куски на лету, место крушения со следом, огнём и дымом ---------- */
+  const FRAG = ['wing', 'tail', 'eng', 'wheel', 'plate', 'plate'];
+  function shed(p) { if (st.debris.length < 40) st.debris.push({ x: p.x - p.vx * 3, y: p.y, vx: p.vx * .5 + (rnd() - .5) * .3, vy: p.vy * .5 - rnd() * .3, k: FRAG[(rnd() * FRAG.length) | 0], r: rnd() * 6, ufo: !!p.ufo }); }
+  function debrisStep() {
+    for (let k = st.debris.length - 1; k >= 0; k--) {
+      const d = st.debris[k]; d.vy += .03; d.x += d.vx; d.y += d.vy; d.r += d.vx * .3;
+      if (d.x < 2 || d.x > S.W - 3) { st.debris.splice(k, 1); continue; }
+      const gy = groundY(d.x); if (d.y < gy - 1) continue;
+      st.debris.splice(k, 1); const F = st.frags || (st.frags = []); F.push({ x: d.x, k: d.k, a: d.r, gy, ufo: d.ufo ? 1 : 0, f: S.frame }); if (F.length > 80) F.shift();
+      st.puffs.push({ x: d.x, y: gy - 1, t: 50, d: 1 });
+    }
+  }
+  /* крушение: на месте — корпус носом в землю, позади борозда, вокруг куски; горит минуту, дымит ещё две. Разведчики разбирают на детали */
+  function crash(p, x) {
+    const d = p.vx > 0 ? 1 : -1, k = p.ufo ? 'ufo' : p.spot ? 'scout' : 'bomber', gy = groundY(x);
+    const w = { x, gy, d, k, a: Math.max(.25, Math.min(.9, Math.atan2(p.vy || .5, Math.abs(p.vx) + .05))), skid: 5 + Math.round(Math.abs(p.vx) * 18), fire: 3600, f: S.frame, parts: k === 'ufo' ? 45 : k === 'scout' ? 8 : 16, seed: (rnd() * 1e4) | 0 };
+    (st.wrecks || (st.wrecks = [])).push(w); if (st.wrecks.length > 8) st.wrecks.shift();
+    for (let q = 0; q < 4 + (k === 'bomber' ? 3 : 0); q++) { const F = st.frags || (st.frags = []), fx = x - d * (2 + rnd() * w.skid) + (rnd() - .5) * 10; F.push({ x: fx, k: FRAG[(rnd() * FRAG.length) | 0], a: rnd() * 6, gy: groundY(fx), ufo: k === 'ufo' ? 1 : 0, f: S.frame }); }
+    const dist = Math.round(x - st.wx), side = dist > 0 ? 'справа' : 'слева';
+    note((k === 'ufo' ? 'Летающая тарелка рухнула' : k === 'scout' ? 'Сбитый разведчик рухнул' : 'Сбитый бомбардировщик рухнул') + ' ' + (Math.abs(dist) < 8 ? 'прямо у люка' : 'в ' + Math.abs(dist) + ' клетках ' + side + ' от люка') + '. Обломки разберут разведчики: детали +' + w.parts, true);
+    S.shake = Math.max(S.shake, 4);
+  }
+  function wrecksStep() {
+    for (let k = (st.wrecks || []).length - 1; k >= 0; k--) {
+      const w = st.wrecks[k]; if (w.fire > 0) w.fire--;
+      const age = S.frame - w.f; if (age < 0) w.f = S.frame;
+      if (w.fire > 0 && S.frame % 9 === 0) st.puffs.push({ x: w.x - w.d * 8 + (rnd() - .5) * 3, y: w.gy - 16, t: 0 });   /* столб чёрного дыма — видно издалека */
+      else if (w.fire <= 0 && age < 3600 * 3 && S.frame % 30 === 0) st.puffs.push({ x: w.x - w.d * 3, y: w.gy - 3, t: 20 });
+      if (w.fire > 0 && S.frame % 4 === 0 && st.sparks.length < 60 && rnd() < .3) st.sparks.push({ x: w.x - w.d * (2 + rnd() * 6), y: w.gy - 3, t: 0, s: (rnd() * 100) | 0 });
+      if (w.fire > 0) for (const e of S.ents) if (!e.dying && Math.abs(e.x - (w.x - w.d * 3)) < 3 && floorOf(e) === -1 && S.frame % 30 === 0) { e.hp -= 3; e.hurt = 6; if (e.hp <= 0) S.die(e, 'fire', 'сгорел у обломков самолёта'); }
+      if (w.parts <= 0 || age > 3600 * 20) { st.wrecks.splice(k, 1); if (st.frags) st.frags = st.frags.filter((f) => Math.abs(f.x - w.x) > w.skid + 8); }
+    }
+    if (st.frags && S.frame % 600 === 0) { for (const f of st.frags) if (f.f > S.frame) f.f = S.frame; st.frags = st.frags.filter((f) => S.frame - f.f < 3600 * 20); }
+    if (S.frame % 90 === 45) { for (const w of st.wrecks || []) w.gy = groundY(w.x); for (const f of st.frags || []) f.gy = groundY(f.x); }
+  }
+  /* корпус на земле: 1 клетка = 2 точки. Нос в земле под углом падения, хвост торчит, крыло отломано; борозда позади */
+  function drawWreck(c, w, T0, px) {
+    const X = Math.round(w.x * 2), G = Math.round(w.gy * 2), d = w.d, hsh = (q) => { let v = (w.seed * 374761393 + q * 668265263) | 0; v = (v ^ (v >>> 13)) * 1274126177; return ((v ^ (v >>> 16)) >>> 0) / 4294967296; };
+    for (let q = 0; q < w.skid * 2; q++) { const x = X - d * q, gy = Math.round(groundYc(x / 2) * 2); px(x, gy, 1, 2, q % 3 ? '#2a221c' : '#3a2e24'); if (hsh(q) < .25) px(x, gy - 1, 1, 1, '#4a3c30'); }   /* борозда */
+    c.save(); c.translate(X, G + 1); if (d < 0) c.scale(-1, 1); c.rotate(w.a);
+    const R = (x, y, ww, h, col) => { c.fillStyle = col; c.fillRect(x, y, ww, h); };
+    if (w.k === 'ufo') {
+      R(-20, -5, 26, 5, '#8a94a0'); R(-20, -5, 26, 1, '#c8d0da'); R(-16, -8, 10, 3, '#5ac8d8'); R(-15, -8, 3, 1, '#c0f8ff'); R(-20, -1, 26, 1, '#4a525c');
+      for (let q = 0; q < 4; q++) R(-18 + q * 6, -3, 2, 1, (T0 >> 4) % 4 === q && w.fire > 0 ? '#7aff9a' : '#2a3a34');
+      R(4, -6, 4, 2, '#2a2a30'); R(-6, -4, 3, 3, '#1a1a20');   /* пробоина */
+    } else {
+      const L = w.k === 'scout' ? 18 : 28;
+      R(-L - 1, -6, L + 1, 7, '#1a1c22'); R(-L, -5, L, 5, '#56606c'); R(-L, -5, L, 1, '#8a94a2'); R(-L, -1, L, 1, '#363c46');
+      R(-L - 3, -12, 7, 9, '#1a1c22'); R(-L - 2, -11, 5, 7, '#56606c'); R(-L - 2, -11, 5, 1, '#8a94a2'); R(-L - 1, -10, 1, 1, '#a83a2a');   /* хвост с красной меткой */
+      R(-L + 8, -7, 10, 2, '#6a7480'); R(-L + 17, -8, 3, 2, '#2a2a30');   /* обломанное крыло */
+      for (let q = 0; q < 5; q++) R(-L + 3 + q * 5, -4, 2, 1, '#6a4a30');   /* ржавые заклёпки */
+      R(-6, -5, 3, 4, '#1a1a20'); R(-3, -4, 2, 3, '#2a2a30');   /* рваный край у носа */
+    }
+    if (w.fire > 0) for (let q = 0; q < 7; q++) { const fx = -8 - q * 3 + ((T0 + q * 5) % 3), h = 3 + ((T0 * 3 + q * 7) % 5); R(fx, -5 - h, 2, h, (T0 + q) & 2 ? '#ffb030' : '#ff6020'); if (q & 1) R(fx, -6 - h, 1, 1, '#fff0a0'); }
+    c.restore();
+  }
+  function drawFrag(c, f, px) {
+    const X = Math.round(f.x * 2), G = Math.round(f.gy * 2), m = f.ufo ? '#8a94a0' : '#3a3e48', hi = f.ufo ? '#c8d0da' : '#5a5e6a', fl = Math.cos(f.a) > 0 ? 1 : -1;
+    switch (f.k) {
+      case 'wing': px(X - 5, G - 2, 10, 2, m); px(X - 5, G - 2, 10, 1, hi); px(X + (fl > 0 ? 4 : -6), G - 3, 2, 1, m); break;
+      case 'tail': px(X - 1, G - 6, 4, 6, m); px(X - 1, G - 6, 4, 1, hi); px(X, G - 5, 1, 1, f.ufo ? '#7aff9a' : '#a83a2a'); break;
+      case 'eng': px(X - 3, G - 4, 6, 4, '#2e3038'); px(X - 3, G - 4, 6, 1, '#4a4c56'); px(X + 3 * fl, G - 5, 1, 5, '#6a6a72'); break;
+      case 'wheel': px(X - 1, G - 4, 3, 1, '#1e1c1e'); px(X - 2, G - 3, 5, 2, '#1e1c1e'); px(X - 1, G - 1, 3, 1, '#1e1c1e'); px(X, G - 3, 1, 1, '#6a6670'); break;
+      default: px(X - 2, G - 1, 4, 1, m); px(X - 1, G - 2, 2, 1, hi);
+    }
+  }
+  /* ---------- пришельцы: редко (раз в 35–90 лет), ночью прилетает тарелка и делает одно дело:
+     забирает разведчика (вернётся через 1–3 года — другим), зверя или тело, оставляет «подарок», выжигает знак над убежищем
+     или просвечивает комнату лучом (кто там — исцелён или начинает светиться). Зенитки по ней бьют; она отвечает лучом по зенитке;
+     сбитая — падает, обломки дают много деталей и ядрышки ---------- */
+  const UFO_ACT = { take: 'Пришельцы забрали', animal: 'зверь', body: 'тело', gift: 'подарок', sign: 'знак', probe: 'луч в убежище' };
+  function ufoPick() {
+    const L = [], add = (k, w, tg, x) => L.push({ k, w, tg, x });
+    for (const e of S.ents) if (e.bunk && !e.dying && !e.npc && e.post === 'scout' && floorOf(e) === -1 && !e.lad) add('take', 3, e, e.x);
+    for (const o of S.ents) if (o.dying && !o.npc && floorOf(o) === -1 && o.dragBy == null) add('body', 2, o, o.x);
+    for (const w of st.wrecks || []) add('body', 1.5, w, w.x);
+    if (typeof Fauna !== 'undefined') for (const a of Fauna.list) if (!a.dead && a.st !== 'fly') { add('animal', .5, a, a.x); }
+    add('gift', 2, null, (st.safeR || 60) + 10 + rnd() * Math.max(10, S.W - (st.safeR || 60) - 30));
+    add('sign', 1.5, null, st.wx + 14 + rnd() * Math.max(6, (st.safeR || 60) - st.wx - 24));
+    const R0 = st.rooms.filter((r) => done(r)); if (R0.length) { const r = R0[(rnd() * R0.length) | 0]; add('probe', 1.5, r, r.x0 + RW / 2); }
+    let t = rnd() * L.reduce((a, q) => a + q.w, 0); for (const q of L) { t -= q.w; if (t <= 0) return q; } return L[L.length - 1];
+  }
+  function ufoStep() {
+    if (st.won) { st.ufo = null; return; }
+    if (st.ufoT == null) st.ufoT = Math.round((20 + rnd() * 40) * YEAR);
+    const U = st.ufo;
+    if (!U) {
+      if (--st.ufoT > 0) return;
+      if ((Sky.Y.night || 0) < .6 || st.raid || (st.rad && st.rad.on)) { st.ufoT = 600; return; }
+      st.ufoT = Math.round((35 + rnd() * 55) * YEAR);
+      const P = ufoPick(), from = rnd() < .5 ? -24 : S.W + 24;
+      st.ufo = { x: from, y: 6, vx: 0, vy: 0, ph: 'in', t: 0, hp: 6, zapT: 0, act: P.k, tg: P.tg, tx: P.x, at: 0 };
+      st.ufoN = (st.ufoN | 0) + 1;
+      note(st.ufoN === 1 ? 'Над пустошью странный огонь. Бесшумный, круглый — такого здесь ещё не видели' : 'Снова странный огонь в небе: тарелка вернулась', true); if (S.sfx) S.sfx('zap', .5);
+      for (const e of dwellers()) if (!e.sleep && rnd() < .5) emo(e, 'alert', 90);
+      return;
+    }
+    U.t++; if (U.zapT > 0) U.zapT--;
+    const tgX = () => { const t = U.tg; return t && t.x != null ? t.x : U.tx; };
+    if (U.ph === 'fall') {
+      U.vy += .03; U.x += U.vx; U.y += U.vy; if (S.frame % 3 === 0) st.puffs.push({ x: U.x, y: U.y, t: 0 }); if (S.frame % 10 === 0) shed({ x: U.x, y: U.y, vx: U.vx, vy: U.vy, ufo: 1 });
+      const x = Math.round(U.x), y = Math.round(U.y + 2);
+      if (x < 2 || x > S.W - 3) { st.ufo = null; return; }
+      if (y >= S.H - 3 || (y > 1 && !soft(S.A.type[idx(x, y)]))) { st.ufo = null; S.blast(x, y, 6, 1.1, { fire: 1 }); crash({ vx: U.vx, vy: U.vy, ufo: 1 }, x); }
+      return;
+    }
+    if (U.ph === 'out') { U.vy = Math.max(-1.4, U.vy - .03); U.y += U.vy; U.x += U.vx; if (U.y < -24 || U.x < -40 || U.x > S.W + 40) st.ufo = null; return; }
+    const ty = U.act === 'probe' ? st.surf - 26 : st.surf - 30, tx = tgX();
+    if (U.ph === 'in') {
+      const dx = tx - U.x, dy = ty - U.y, d = Math.hypot(dx, dy), sp = Math.min(1.1, .08 + d * .02);
+      U.x += dx / (d || 1) * sp; U.y += dy / (d || 1) * sp;
+      if (d < 1.5) { U.ph = 'act'; U.at = 0; if (S.sfx) S.sfx('zap', .3); }
+      if (U.t > 3600) { U.ph = 'out'; U.vx = rnd() < .5 ? -.6 : .6; }
+      return;
+    }
+    /* луч */
+    U.at++; U.x += (tx - U.x) * .05; U.y = ty + Math.sin(U.t * .05) * .6;
+    const lift = (o) => { if (o.k != null) { o.y -= .35; o.vy = 0; } else { o.pop = -.42; o.stun = Math.max(o.stun || 0, 10); o.x += (U.x - o.x) * .05; } return o.y <= U.y + 7; };   /* люди — толчком вверх (sim.js: pop), звери — напрямую */
+    const done0 = () => { U.ph = 'out'; U.vx = (rnd() < .5 ? -1 : 1) * (.4 + rnd() * .4); U.vy = 0; };
+    const t = U.tg;
+    switch (U.act) {
+      case 'take': {
+        if (!t || t.dying || S.ents.indexOf(t) < 0 || floorOf(t) !== -1 || (t.lad && !t.beam) || Math.abs(t.x - U.x) > 6) { if (t) t.beam = 0; done0(); break; }   /* успел в люк или убежал из луча — не достать */
+        if (U.at < 60) { emo(t, 'alert', 60); t.stun = Math.max(t.stun || 0, 30); t.beam = 1; break; }
+        t.beam = 1; t.lad = null; if (st.ctl === t.id) take(null);
+        if (lift(t) || U.at > 600) {
+          S.ents.splice(S.ents.indexOf(t), 1); t.beam = 0; t.job = null; t.lad = null; t.post = null; t.ufo = 1;
+          st.away.push({ e: t, back: S.frame + Math.round((1 + rnd() * 2) * YEAR), ufo: 1 });
+          note('Пришельцы забрали ' + t.name + ' прямо с пустоши! Луч поднял ' + gn(t, 'его', 'её') + ' в тарелку', true); for (const o of dwellers()) if (relOf(o, t) > 1) { o.grief = 900; emo(o, 'down', 150); }
+          autoAssign(); done0();
+        }
+        break;
+      }
+      case 'animal': {
+        if (!t || t.dead || Fauna.list.indexOf(t) < 0) { done0(); break; }
+        t.flee = 0; if (lift(t) || U.at > 500) { Fauna.list.splice(Fauna.list.indexOf(t), 1); note('Тарелка подняла лучом ' + (Fauna.KINDS[t.k].va || 'зверя') + ' и улетела', false); done0(); }
+        break;
+      }
+      case 'body': {
+        if (t && t.skid != null) {   /* обломки самолёта: тают в луче */
+          if (U.at === 1) note('Тарелка зависла над обломками самолёта', false);
+          if (S.frame % 8 === 0) st.puffs.push({ x: t.x + (rnd() - .5) * 8, y: t.gy - 2 - rnd() * 6, t: 40 });
+          if (U.at > 360) { const k = (st.wrecks || []).indexOf(t); if (k >= 0) st.wrecks.splice(k, 1); if (st.frags) st.frags = st.frags.filter((f) => Math.abs(f.x - t.x) > t.skid + 8); note('Пришельцы забрали обломки самолёта: на земле — ни винтика', false); done0(); }
+          break;
+        }
+        if (!t || S.ents.indexOf(t) < 0) { done0(); break; }
+        if (lift(t) || U.at > 600) { S.ents.splice(S.ents.indexOf(t), 1); note('Пришельцы забрали тело' + (t.name ? ' ' + t.name : ''), false); done0(); }
+        break;
+      }
+      case 'gift': if (U.at > 240) { const x = Math.round(U.x); st.caches.push({ x, open: false, gy: groundY(x), alien: 1 }); note('Тарелка опустила на землю что-то блестящее и улетела. Разведчики могут забрать', true); done0(); } break;
+      case 'sign': if (U.at > 300) { (st.signs || (st.signs = [])).push({ x: U.x, f: S.frame, r: 9 + rnd() * 5 }); for (const e of dwellers()) { e.sleep = 0; emo(e, 'alert', 120); } note('Тарелка выжгла над убежищем светящийся круг. Внизу никто не спал', true); done0(); } break;
+      case 'probe': {
+        if (!t || !done(t)) { done0(); break; }
+        if (U.at > 300) {
+          const D = dwellers().filter((e) => floorOf(e) === t.f && e.x > t.x0 - 2 && e.x < t.x0 + RW + 2), e = D[(rnd() * D.length) | 0];
+          if (!e) note('Луч тарелки прошёл сквозь землю в ' + TYPES[t.type].n.toLowerCase() + ': там было пусто. Лампы мигнули', false);
+          else if (rnd() < .55) { e.hp = 100; if (e.mut && e.mut.rot) { delete e.mut.rot; e.rot = 0; } emo(e, 'heart', 150); note('Луч прошёл сквозь землю прямо в ' + TYPES[t.type].n.toLowerCase() + '. ' + e.name + ' ' + gn(e, 'проснулся', 'проснулась') + ' здоровым — даже старые раны затянулись', true); }
+          else { addMut(e, 'glow', true); emo(e, 'alert', 150); note('Луч прошёл сквозь землю в ' + TYPES[t.type].n.toLowerCase() + '. ' + e.name + ' теперь светится в темноте', true); }
+          if (st.res.power > 5) addRes('power', -5); done0();
+        }
+        break;
+      }
+      default: done0();
+    }
+  }
+  /* зенитка попала в тарелку: та отвечает лучом по стрелявшей (раз в 2,5 с), бросает дело и уходит; сбитая падает */
+  function ufoHit(g) {
+    const U = st.ufo; U.hp--; st.puffs.push({ x: U.x, y: U.y, t: 10 });
+    if (U.tg && U.tg.beam) U.tg.beam = 0;
+    if (U.hp <= 0) { U.ph = 'fall'; U.vx = (rnd() - .5) * .8; U.vy = 0; note('Зенитки сбили летающую тарелку!', true); return; }
+    if (U.ph !== 'out') { U.ph = 'out'; U.vx = (U.x > g.x ? 1 : -1) * .5; U.vy = 0; }
+    if (U.zapT <= 0) {
+      U.zapT = 150; (st.beams || (st.beams = [])).push({ x0: U.x, y0: U.y + 2, x1: g.x, y1: g.y - 2, t: 0 });
+      S.blast(g.x, g.y, 3, 1.3, { fire: .4 }); for (let dx = -1; dx <= 1; dx++) { const i = idx(g.x + dx, g.y); if (S.A.type[i] === E.METAL) S.put(i, E.AIR); }
+      note('Тарелка ударила лучом по зенитке', true); if (S.sfx) S.sfx('zap', 1);
+    }
+  }
   function attacks() {
     guns();
     for (let k = st.planes.length - 1; k >= 0; k--) {
       const p = st.planes[k]; p.x += p.vx;
       if (p.down) {   /* сбит: падает с дымом; где упал — взрыв (с несброшенными бомбами — сильнее) */
         p.vy = (p.vy || 0) + .025; p.y += p.vy; p.vx *= .995; if (S.frame % 3 === 0) st.puffs.push({ x: p.x - p.vx * 8, y: p.y, t: 0 });
+        if (S.frame % 2 === 0 && st.sparks.length < 60) st.sparks.push({ x: p.x - p.vx * 4, y: p.y - 1, t: 0, s: (rnd() * 100) | 0 });
+        if (S.frame % 12 === 0 && rnd() < .5) shed(p);   /* на лету отваливаются куски: видно, где он разваливался */
         const x = Math.round(p.x), y = Math.round(p.y + 2);
-        if (x > 1 && x < S.W - 2 && y > 1 && (y >= S.H - 3 || !soft(S.A.type[idx(x, y)]))) { st.planes.splice(k, 1); S.blast(x, y, 6 + p.T.length, 1.1 + .1 * p.T.length, { fire: 1.2 }); scrap(x, y, 10); for (let q = 0; q < 8; q++) st.puffs.push({ x: x + (rnd() - .5) * 8, y: y - rnd() * 5, t: rnd() * 20 }); }
+        if (x > 1 && x < S.W - 2 && y > 1 && (y >= S.H - 3 || !soft(S.A.type[idx(x, y)]))) { st.planes.splice(k, 1); S.blast(x, y, 6 + p.T.length, 1.1 + .1 * p.T.length, { fire: 1.2 }); scrap(x, y, 6); for (let q = 0; q < 8; q++) st.puffs.push({ x: x + (rnd() - .5) * 8, y: y - rnd() * 5, t: rnd() * 20 }); crash(p, x); }
         continue;
       }
       if (p.T.length && (p.vx > 0 ? p.x >= p.T[0] : p.x <= p.T[0])) { p.T.shift(); const b = st.raid && st.raid.b; if (b === 'inc' || b === 'pen') st.shells.push({ k: b, x: p.x, y: p.y + 3, vx: p.vx * .4, vy: 0, g: .03, R: b === 'pen' ? 6 : 3, p: b === 'pen' ? 1.3 : .6, tr: [], dep: 0 }); else { Arms.spawn('ABOMB', Math.max(4, Math.min(S.W - 5, p.x)), Math.round(p.y + 3), p.vx * .4); st.bombs.push(Arms.list[Arms.list.length - 1]); } }
@@ -1376,12 +1632,37 @@ const Shelter = (function () {
       if (--g.cd > 0) continue;
       let best = null, bs = 1e9;
       for (const p of st.planes) if (!p.down) { const d = Math.hypot(p.x - g.x, p.y - g.y); if (d < GUN_R && d < bs) { bs = d; best = p; } }
+      const U0 = st.ufo; if (U0 && U0.ph !== 'fall' && U0.x > 0 && U0.x < S.W) { const d = Math.hypot(U0.x - g.x, U0.y - g.y); if (d < GUN_R && d * .8 < bs) { bs = d * .8; best = U0; } }
       for (const q of st.shells) { const d = Math.hypot(q.x - g.x, q.y - g.y), sc = d * (q.k === 'rocket' ? .4 : 1.6); if (d < (q.k === 'rocket' ? 64 : 44) && q.y < g.y - 8 && sc < bs) { bs = sc; best = q; } }
+      /* в небе пусто — бьют по земле: мутанты и дикие роботы на пустоши, кто ближе к люку — первым; своих рядом с целью — не стреляют */
+      let foe = null;
+      if (!best || (best.T && bs > 60)) {
+        let fs = 1e9;
+        for (const m of S.ents) {
+          if (!hostile(m) || m.z || floorOf(m) !== -1) continue;
+          const d = Math.hypot(m.x - g.x, m.y - g.y), dh = Math.abs(m.x - st.wx); if (d > GUN_GR || d < 4) continue;
+          if (S.ents.some((o) => !o.dying && !hostile(o) && Math.abs(o.x - m.x) < 3 && Math.abs(o.y - m.y) < 8)) continue;
+          const sc = d * .6 + dh * .8; if (sc < fs) { fs = sc; foe = m; }
+        }
+        if (foe) best = null;
+      }
+      if (foe) {
+        g.a = Math.atan2(foe.y - 5 - (g.y - 3), foe.x - g.x);
+        if (st.res.power < .5) { g.cd = 6; continue; }
+        g.cd = 14; g.fl = 3; st.res.power -= .04;
+        const hit = rnd() < .55 - .25 * Math.min(1, Math.abs(foe.x - g.x) / GUN_GR);
+        st.tracers.push({ x0: g.x + Math.cos(g.a) * 6, y0: g.y - 3 + Math.sin(g.a) * 6, x1: foe.x + (hit ? 0 : (rnd() - .5) * 6), y1: foe.y - 5 + (hit ? 0 : (rnd() - .5) * 5), t: 0 });
+        if (S.sfx && S.frame - gunSnd > 5) { gunSnd = S.frame; S.sfx('tap', .4); }
+        if (hit) { S.hitEnt({ x: g.x, atk: 0 }, foe, isWild(foe) ? 16 : 22, isWild(foe) ? 'разбит зениткой' : 'сражён зениткой'); st.puffs.push({ x: foe.x, y: foe.y - 5, t: 40 }); if (foe.dying && !foe.kn) { foe.kn = 1; st.gunKills = (st.gunKills | 0) + 1; if (st.gunKills === 1 || st.gunKills % 10 === 0) note('Зенитки бьют по земле: у люка ' + (isWild(foe) ? 'разбит дикий робот' : 'убит мутант') + (st.gunKills > 1 ? ' (всего ' + st.gunKills + ')' : ''), false); } }
+        else if (rnd() < .5) { const x = Math.round(foe.x + (rnd() - .5) * 6); st.puffs.push({ x, y: groundY(x) - 1, t: 50, d: 1 }); }
+        continue;
+      }
       if (!best) { g.a += (-1.3 - g.a) * .05; g.cd = 4; continue; }
       const tx = best.x + best.vx * 5, ty = best.y + (best.vy || 0) * 5;
       g.a = Math.atan2(ty - (g.y - 3), tx - g.x);
       if (g.a > -.2 || g.a < -Math.PI + .2 || st.res.power < .5) { g.cd = 6; continue; }
       g.cd = 9; g.fl = 3; st.res.power -= .05;
+      if (best === st.ufo) { const hit = rnd() < .12; st.tracers.push({ x0: g.x + Math.cos(g.a) * 6, y0: g.y - 3 + Math.sin(g.a) * 6, x1: tx + (hit ? 0 : (rnd() - .5) * 10), y1: ty + (hit ? 0 : (rnd() - .5) * 8), t: 0 }); if (S.sfx && S.frame - gunSnd > 5) { gunSnd = S.frame; S.sfx('tap', .4); } if (hit) ufoHit(g); continue; }
       const pl = !!best.T, dd = Math.hypot(best.x - g.x, best.y - g.y), hit = rnd() < (pl ? .08 : best.k === 'rocket' ? .22 : .07) * (1.2 - .6 * dd / GUN_R);   /* дальше — реже попадает */
       st.tracers.push({ x0: g.x + Math.cos(g.a) * 6, y0: g.y - 3 + Math.sin(g.a) * 6, x1: tx + (hit ? 0 : (rnd() - .5) * 10), y1: ty + (hit ? 0 : (rnd() - .5) * 10), t: 0 });
       if (S.sfx && S.frame - gunSnd > 5) { gunSnd = S.frame; S.sfx('tap', .4); }
@@ -1450,13 +1731,13 @@ const Shelter = (function () {
         note('К убежищу идёт выживший: ' + e.name, true);
       }
     }
-    const night = Sky.Y.night > .55, lim = y < 16 || S.frame < st.calmT ? 0 : Math.max(1, Math.round(Math.min(7, 1 + y / 45) * (.35 + .65 * radLvl())));   /* первые годы и после сделки с мутантом — тихо */
+    const night = Sky.Y.night > .55, lim = y < 20 || S.frame < st.calmT ? 0 : Math.max(1, Math.round(Math.min(7, .6 + y / 60) * (.35 + .65 * radLvl())));   /* первые годы и после сделки с мутантом — тихо */
     if (st.mutT > 0) st.mutT--;   /* отсчёт идёт и днём, выходят только ночью */
     if (night && st.mutT <= 0) {
-      st.mutT = (14 + rnd() * 12) * 60;
+      st.mutT = (30 - 14 * Math.min(1, y / 150) + rnd() * 12) * 60;
       if (mutants().length < lim) { const [x, yy] = edge(); S.spawnEnt(rnd() < .7 ? x : st.safeR + 10, yy, false, 'mutant', People.FORMS.mutant.abil); if (mutants().length === 1) note('Ночью на пустоши мутанты: идут к люку', true); }
     }
-    const blim = y < 30 ? 0 : Math.min(4, 1 + Math.floor(y / 120));
+    const blim = y < 40 ? 0 : Math.min(4, 1 + Math.floor(y / 120));
     if (--st.botT <= 0) {
       st.botT = Math.round((50 + rnd() * 50) * 60);
       if (wilds().length < blim && rnd() < .6) { const [x, yy] = edge(); S.spawnEnt(x, yy, false, ...botF(true)); if (!st.botSeen) { st.botSeen = 1; note('На пустоши дикий робот — ржавая машина старой войны. Наши роботы с ним дерутся', true); } }
@@ -1580,9 +1861,9 @@ const Shelter = (function () {
   }
   let slotsOn = null;   /* «+» пробуренных мест — с «Рукой»; с «Буром» — где бурить и сколько осталось (ui.js) */
   function showSlots(v) { slotsOn = v === 'drill' ? 'drill' : v ? 'hand' : null; }
-  /* место под комнату: по порядку от колодца (placeable) и пробурено буром хотя бы на 85% (canBuild) */
+  /* место под комнату: по порядку от колодца (placeable) и пробурено буром хотя бы наполовину (canBuild) */
   function placeable(f, k) { if (f > st.deep || k >= st.K || roomAt(f, k)) return false; return k === 0 || done(roomAt(f, k - 1)); }
-  const DUG_OK = .85, dugC = {};
+  const DUG_OK = .5, dugC = {};   /* комнату можно ставить, когда пробурена половина места: остальное доделают при стройке */
   function dugFrac(f, k) {
     const key = f + ':' + k, c = dugC[key]; if (c && S.frame - c.t < 15) return c.v;
     const L = digList(r0(f, k)); let n = 0; for (const i of L) { const t = S.A.type[i]; if (t === E.AIR || KIND[t] === K.GAS || KIND[t] === K.LIQUID) n++; }
@@ -1594,8 +1875,17 @@ const Shelter = (function () {
     { const x0 = slotX0(k); harvest(x0 - 4, yT(f) - 4, x0 + RW + 3, yT(f) + IH + 3); }
     const L = digList(r0(f, k));
     st.soil = Math.min(SOIL_CAP, st.soil + L.filter((i) => !soft(S.A.type[i])).length);   /* вынутая земля — в запас грунта */
-    const r = newRoom(f, k, type);
+    const r = newRoom(f, k, type); sealRoom(r);
     st.built++; note('Построено: ' + T0.n + ' (этаж ' + (f + 1) + ')', true); if (S.sfx) S.sfx('crack', .5); autoAssign(); return r;
+  }
+  /* после стройки бур мог выгрызть лишнее вокруг: пустоты над сводом, под полом и у правой стены сами закладываются железом
+     (свод — два слоя), чтобы земля не сыпалась в комнату. Проход в соседнюю пробуренную комнату не трогаем — он её */
+  function sealRoom(r) {
+    const xa = r.k > 0 ? r.x0 - 2 : r.x0, x1 = r.x0 + RW - 1, top = ceilY(r.f), bot = slabY(r.f); let n = 0;
+    const fill = (x, y) => { if (x < 1 || x > S.W - 2 || y <= st.surf + 1 || y > S.H - 5 || x === st.wx) return; const i = idx(x, y); if (soft(S.A.type[i]) && !onBody(x, y)) { S.put(i, E.METAL); n++; } };
+    for (let x = xa - 1; x <= x1 + 1; x++) { fill(x, top - 1); fill(x, top - 2); fill(x, bot + 1); fill(x, top); fill(x, bot); }
+    if (!(r.k + 1 < st.K && dugFrac(r.f, r.k + 1) >= .25)) for (let y = top; y <= bot; y++) fill(x1 + 1, y);   /* правая стена — если дальше не начата новая комната */
+    if (n) { protect(); note('Перекрытия поставлены сами: железа уложено ' + n + ' клеток', false); }
   }
   function r0(f, k) { return { f, k, x0: slotX0(k), arm: 0 }; }
   function upgrade(r) { if (!done(r) || r.lvl >= 3 || !spend(UP_COST[r.lvl])) return false; r.lvl++; ver++; note('Модернизация: ' + TYPES[r.type].n + ' — уровень ' + r.lvl, true); return true; }
@@ -1671,11 +1961,41 @@ const Shelter = (function () {
     }
     c.drawImage(rockC, 0, y0 * 2);
   }
+  /* постройки пустоши рушатся от взрывов: каждое попадание отбивает куски (настоящие клетки — камень, щебень, железо, дерево летят
+     и ложатся на землю), картинка проседает сверху; прочность кончилась — обрушилась целиком. Куски собирают разведчики на стройку */
+  const SITE_HP = { ruin: 160, tower: 90, car: 70, barrels: 40, tree: 50 };
+  function siteBox(s) { const im = spr(s.k === 'tower' ? 's_tower' : SITE[s.k]), h = im ? im.height / 2 : s.k === 'ruin' ? s.h : s.k === 'tower' ? 32 : s.k === 'tree' ? 18 : 6, w = s.k === 'tower' ? 6 : s.w || 8, x0 = s.k === 'tower' ? s.x - 1 : s.x; return { x0, x1: x0 + w, y0: s.gy - h, y1: s.gy, h }; }
+  function siteMat(k) { const r = rnd(); return k === 'ruin' ? (r < .55 ? E.STONE : r < .88 ? E.GRAVEL : E.METAL) : k === 'tree' ? E.WOOD : E.METAL; }
+  function chunks(s, B, n, cx, burst) {
+    const fr = (s.hp == null ? 1 : Math.max(0, s.hp / SITE_HP[s.k]));
+    for (let q = 0; q < n; q++) {
+      const x = Math.round(B.x0 + rnd() * (B.x1 - B.x0)), y = Math.round(B.y1 - 1 - rnd() * B.h * (burst ? .9 : Math.max(.2, fr)));
+      if (x < 2 || x > S.W - 3 || y < 2 || y >= groundY(x)) continue; const i = idx(x, y); if (S.A.type[i] !== E.AIR) continue;
+      S.put(i, siteMat(s.k)); S.launch(i, burst ? (rnd() - .5) * .8 : Math.sign(x - cx || 1) * (.3 + rnd() * .9), burst ? -rnd() * .5 : -.6 - rnd() * 1.4);
+    }
+  }
+  function siteHit(cx, cy, R, p) {
+    if (!st.sites || st.won) return;
+    for (let k = st.sites.length - 1; k >= 0; k--) {
+      const s = st.sites[k]; if (!SITE_HP[s.k]) continue;
+      const B = siteBox(s), dx = Math.max(B.x0 - cx, 0, cx - B.x1), dy = Math.max(B.y0 - cy, 0, cy - B.y1), d = Math.hypot(dx, dy), reach = R * 1.6 + 2;
+      if (d > reach) continue;
+      const dmg = (p || 1) * R * 6 * (1 - d / reach); if (s.hp == null) s.hp = SITE_HP[s.k];
+      s.hp -= dmg; ver++;
+      chunks(s, B, Math.min(40, Math.round(dmg * .5)), cx, false);
+      if (s.hp > 0) continue;
+      chunks(s, B, Math.min(90, Math.round((B.x1 - B.x0) * B.h * .18)), cx, true);
+      st.sites.splice(k, 1); for (let q = 0; q < 10; q++) st.puffs.push({ x: B.x0 + rnd() * (B.x1 - B.x0), y: B.y1 - rnd() * B.h, t: rnd() * 30, d: 1 });
+      if (s.k === 'tower' && st.tower) { st.tower.down = 1; st.tower.fixed = false; st.radio = 0; }
+      note({ ruin: 'Взрыв обрушил руины', tower: 'Взрыв повалил радиовышку', car: 'Взрыв разметал остов машины', barrels: 'Взрыв разметал бочки', tree: 'Взрыв свалил мёртвое дерево' }[s.k] + ': ' + (s.k === 'tree' ? 'дерево' : s.k === 'ruin' ? 'камень, щебень и арматура' : 'железо') + ' на земле — разведчики соберут на стройку', false);
+    }
+  }
   /* пиксельные постройки пустоши (за миром): основание — на земле при создании; воронки потом могут подмыть, это фон */
   const SITE = { ruin: 's_ruin', car: 's_car', barrels: 's_junk1', tree: 's_tree' };
   function drawSite(px, hsh, s, c) {
     const X = s.x * 2, G = s.gy * 2, im = spr(s.k === 'tower' ? (st.tower && st.tower.fixed ? 's_tower' : 's_tower_broken') : SITE[s.k]);
-    if (im && c) { const cx = s.k === 'tower' ? X + 3 : X + (s.w ? s.w : im.width / 2); c.drawImage(im, Math.round(cx - im.width / 2), G - im.height + 2); return; }
+    if (im && c) { const cx = s.k === 'tower' ? X + 3 : X + (s.w ? s.w : im.width / 2), fr = s.hp == null || !SITE_HP[s.k] ? 1 : Math.max(.3, .3 + .7 * s.hp / SITE_HP[s.k]), sh = Math.max(1, Math.round(im.height * fr));
+      c.drawImage(im, 0, im.height - sh, im.width, sh, Math.round(cx - im.width / 2), G - sh + 2, im.width, sh); return; }   /* побитая — осела сверху */
     switch (s.k) {
       case 'ruin': {
         const w = s.w * 2, h = s.h * 2;
@@ -1720,9 +2040,16 @@ const Shelter = (function () {
     }
     /* клады в породе: слабый силуэт сквозь землю и искорка — есть куда бурить */
     for (const q of st.loot || []) { if (q.d) continue; const im = spr(LOOT[q.k].s); if (im) { c.globalAlpha = .5; c.drawImage(im, Math.round(q.x * 2 - im.width / 2), Math.round(q.y * 2 - im.height / 2)); c.globalAlpha = 1; } if (((T0 + q.x * 7) >> 4) % 5 === 0) px(q.x * 2 + 2, q.y * 2 - 4, 1, 1, '#fff6c0'); }
-    { const im = spr('hatch'); if (im) c.drawImage(im, Math.round(st.wx * 2 + 1 - im.width / 2), st.surf * 2 - im.height + 3); }
-    /* люк: сорван — мигает красным */
-    if (st.lid.broken && (T0 >> 4) & 1) px(st.wx * 2 - 2, st.surf * 2 - 2, 6, 2, '#ff4030');
+    drawHatch(c, T0, px);
+    for (const g of st.signs || []) { const age = S.frame - g.f; if (age < 0) g.f = S.frame; const a = Math.max(0, 1 - age / (3600 * 8)); if (a <= 0) continue; const X = g.x * 2, G = groundYc(g.x) * 2, R = g.r * 2;
+      for (let q = 0; q < 48; q++) { const t = q / 48 * 6.283; c.fillStyle = 'rgba(' + (q % 4 ? '120,255,180,' : '230,255,240,') + (a * (.55 + .3 * Math.sin(T0 * .05 + q))).toFixed(2) + ')'; c.fillRect(Math.round(X + Math.cos(t) * R), Math.round(G - 1 + Math.sin(t) * 2), 1, 1); }
+      for (let q = 0; q < 3; q++) { c.fillStyle = 'rgba(120,255,180,' + (a * .5).toFixed(2) + ')'; c.fillRect(Math.round(X - R * .5 + q * R * .5) - 1, G - 2, 2, 1); } }
+    if (st.signs && S.frame % 600 === 0) st.signs = st.signs.filter((g) => S.frame - g.f < 3600 * 8);
+    for (const f of st.frags || []) drawFrag(c, f, px);
+    for (const w of st.wrecks || []) drawWreck(c, w, T0, px);
+    /* где съели тело — бурое пятно и белые кости; через пару дней пропадают */
+    if (st.bones) for (let k = st.bones.length - 1; k >= 0; k--) { const b = st.bones[k], age = S.frame - b.f; if (age > 28800 || age < 0) { st.bones.splice(k, 1); continue; } const X = Math.round(b.x * 2), Y = Math.round(b.y * 2) + 1;
+      px(X - 4, Y, 9, 1, 'rgba(90,20,18,.7)'); px(X - 3, Y - 1, 2, 1, '#e8e0cc'); px(X - 1, Y - 1, 4, 1, '#d8d0bc'); px(X - 1, Y - 2, 1, 1, '#e8e0cc'); px(X + 3, Y - 2, 2, 2, '#efe6d2'); px(X + 4, Y - 1, 1, 1, '#2a2420'); }
     /* зенитки: тумба на металлическом основании, ствол смотрит на цель, вспышка у дула */
     const gB = spr('gun_base'), gT = spr('gun_barrel');
     for (const g of st.guns || []) {
@@ -1741,7 +2068,8 @@ const Shelter = (function () {
     const lv = radLvl();
     for (const h of st.hot || []) { const X = Math.round((h.x - 4) * 2), G = groundYc(h.x) * 2, a = .35 + .25 * Math.sin(T0 / 20) * lv; c.fillStyle = 'rgba(90,220,60,' + (.4 + .4 * lv).toFixed(2) + ')'; c.fillRect(X, G - 2, 16, 2); c.fillRect(X + 2, G - 3, 12, 1); c.fillStyle = 'rgba(140,255,90,' + Math.max(0, a).toFixed(2) + ')'; for (let k = 0; k < 3; k++) c.fillRect(X + 3 + k * 5, G - 6 - ((T0 / 6 + k * 7) % 10), 1, 1); }
     for (const w of st.springs || []) { const X = Math.round(w.x * 2), G = groundYc(w.x) * 2; px(X - 7, G - 2, 14, 2, '#3a5a7a'); if (w.w >= 1) px(X - 6, G - 2, Math.max(1, Math.round(12 * Math.min(1, w.w / 8))), 1, '#6ac0ff'); px(X + 4, G - 14, 3, 12, '#6a6e78'); px(X + 1, G - 14, 4, 2, '#6a6e78'); if (w.w >= 1 && (T0 % 40) < 24) px(X + 1, G - 11 + ((T0 >> 2) % 9), 1, 1, '#8ad0ff'); }   /* родник: лужа и колонка, вода капает */
-    for (const q of st.caches || []) { const im = spr(q.open ? 'cache_open' : 'cache'); if (im) { c.drawImage(im, Math.round(q.x * 2 - im.width / 2), q.gy * 2 - im.height + 1); continue; } const X = Math.round(q.x * 2) - 4, G = q.gy * 2; px(X, G - 6, 9, 6, q.open ? '#4a3a2a' : '#7a5a3a'); px(X, G - 6, 9, 1, q.open ? '#2a1e16' : '#a07a4a'); px(X + 3, G - 5, 1, 5, '#5a3e26'); px(X + 6, G - 5, 1, 5, '#5a3e26'); if (!q.open && ((T0 >> 5) & 3) === 0) px(X + 4, G - 8, 1, 1, '#ffe08a'); }
+    for (const q of st.caches || []) if (q.alien && !q.open) { const X = Math.round(q.x * 2), G = q.gy * 2, a = .5 + .5 * Math.sin(T0 * .08); c.fillStyle = 'rgba(120,255,200,' + (.25 * a).toFixed(2) + ')'; c.fillRect(X - 9, G - 16, 18, 16); px(X - 5, G - 7, 10, 7, '#9aa4b0'); px(X - 5, G - 7, 10, 1, '#e0e8f0'); px(X - 3, G - 5, 6, 2, a > .5 ? '#7aff9a' : '#3ac870'); px(X - 1, G - 9, 2, 2, '#c0f8ff'); }
+    for (const q of st.caches || []) { if (q.alien && !q.open) continue; const im = spr(q.open ? 'cache_open' : 'cache'); if (im) { c.drawImage(im, Math.round(q.x * 2 - im.width / 2), q.gy * 2 - im.height + 1); continue; } const X = Math.round(q.x * 2) - 4, G = q.gy * 2; px(X, G - 6, 9, 6, q.open ? '#4a3a2a' : '#7a5a3a'); px(X, G - 6, 9, 1, q.open ? '#2a1e16' : '#a07a4a'); px(X + 3, G - 5, 1, 5, '#5a3e26'); px(X + 6, G - 5, 1, 5, '#5a3e26'); if (!q.open && ((T0 >> 5) & 3) === 0) px(X + 4, G - 8, 1, 1, '#ffe08a'); }
     const AK = Object.keys(ART); for (const a of st.arts || []) { const X = Math.round(a.x * 2), G = a.gy * 2, b = (T0 >> 3) & 1, im = spr('art' + AK.indexOf(a.k)); if (im) { c.drawImage(im, X - (im.width >> 1), G - im.height - 1 - ((T0 >> 4) & 1)); continue; } px(X - 1, G - 5, 3, 3, ART[a.k].c); px(X - 2 - b, G - 4, 1, 1, ART[a.k].c); px(X + 2 + b, G - 4, 1, 1, ART[a.k].c); px(X, G - 7 - b, 1, 1, '#ffffff'); }
     for (const a of st.anoms || []) {
       const X = a.x * 2, G = a.gy * 2, live = a.cd <= 0, R = ANOM[a.k].r * 2, im = spr('an_' + a.k);
@@ -1761,6 +2089,50 @@ const Shelter = (function () {
       if (a.k === 'whisper') { c.fillStyle = 'rgba(20,14,34,' + (.35 * al).toFixed(2) + ')'; disc(c, X, G - 10, 9 + Math.sin(T0 * .05) * 2); for (let k = 0; k < 8; k++) { const ang = T0 * .03 + k * .8, rr = 3 + ((T0 * .2 + k * 5) % 14); c.fillStyle = 'rgba(215,215,255,' + (.5 * al * (1 - rr / 17)).toFixed(2) + ')'; c.fillRect(Math.round(X + Math.cos(ang) * rr), Math.round(G - 10 - Math.abs(Math.sin(ang)) * rr), 1, 1); } if (live && (T0 % 140) < 20) { c.fillStyle = 'rgba(235,235,255,' + (.4 * al).toFixed(2) + ')'; c.fillRect(X - 3, G - 16, 2, 2); c.fillRect(X + 1, G - 16, 2, 2); c.fillRect(X - 1, G - 12, 2, 1); } }   /* изредка в тумане проступает лицо */
       if (a.k === 'time') { for (let k = 0; k < 12; k++) { const ang = T0 * (live ? .02 : .005) * (k & 1 ? 1 : -1) + k * .52, rr = R + 2 + (k % 3) * 2; c.fillStyle = k % 3 ? 'rgba(200,190,160,' + (.5 * al).toFixed(2) + ')' : 'rgba(255,215,120,' + (.7 * al).toFixed(2) + ')'; c.fillRect(Math.round(X + Math.cos(ang) * rr), Math.round(G - 9 + Math.sin(ang) * rr * .6), 1, 1); } c.fillStyle = 'rgba(180,170,150,' + (.4 * al).toFixed(2) + ')'; for (let k = 0; k < 4; k++) c.fillRect(Math.round(X - 3 + k * 2), Math.round(G - 2 - ((T0 * .3 + k * 7) % 16)), 1, 1); }   /* песок течёт вверх */
     }
+  }
+  /* люк: бетонная площадка с жёлто-чёрной каймой, стальной обод на заклёпках, крышка со штурвалом (открыта — стоит торчком на петле,
+     сорвана — валяется рядом, проём чёрный), вентиляционная труба и сигнальный фонарь (красный — тревога). 1 клетка = 2 точки */
+  function drawHatch(c, T0, px) {
+    const X = st.wx * 2 + 1, G = st.surf * 2, L = st.lid || {}, solid = (x) => { const cx = Math.floor(x / 2); return cx === st.wx || (cx > 0 && cx < S.W - 1 && !soft(T(cx, st.surf))); };
+    /* площадка: только там, где под ней ещё есть земля (воронка — бетон обломан) */
+    for (let x = X - 22; x <= X + 22; x++) {
+      if (!solid(x)) continue; const d = Math.abs(x - X), e = d > 20;
+      px(x, G, 1, 3, e ? '#58544f' : '#76716a'); px(x, G, 1, 1, e ? '#6a655f' : '#9a948a'); if (!e && (x * 7) % 11 === 0) px(x, G + 2, 1, 1, '#5e5a54');
+      if (!e && d > 12) px(x, G + 1, 1, 1, ((x + 64) >> 1) % 2 ? '#d8b030' : '#2a2420');   /* жёлто-чёрная кайма */
+    }
+    const alarm = !!(st.raid || (st.rad && st.rad.on) || L.broken || S.ents.some((m) => hostile(m) && floorOf(m) === -1 && Math.abs(m.x - st.wx) < 40));
+    /* вентиляция слева: труба с колпаком, изредка пар */
+    px(X - 17, G - 13, 3, 13, '#5a5c64'); px(X - 17, G - 13, 1, 13, '#7c7e88'); px(X - 15, G - 13, 1, 13, '#44464e');
+    px(X - 20, G - 16, 9, 2, '#6a6c76'); px(X - 20, G - 16, 9, 1, '#8e909a'); px(X - 19, G - 14, 7, 1, '#2a2a30'); px(X - 17, G - 6, 3, 1, '#44464e');
+    { const k = (T0 >> 3) % 30; if (k < 8) { c.fillStyle = 'rgba(220,220,210,' + (.55 - k * .065).toFixed(2) + ')'; c.fillRect(X - 17 - (k >> 1), G - 18 - k * 1.5, 3 + (k >> 1), 2); } }
+    /* фонарь справа на столбике: зелёный — тихо, красный мигает — тревога */
+    px(X + 15, G - 15, 1, 15, '#4a4a52'); px(X + 16, G - 15, 1, 15, '#36363c'); px(X + 13, G - 19, 5, 4, '#3a3a40'); px(X + 13, G - 20, 5, 1, '#5a5a62');
+    const lc = alarm ? ((T0 >> 3) & 1 ? '#ff4030' : '#7a2018') : ((T0 >> 5) % 6 ? '#3a8a3a' : '#8aff8a'); px(X + 14, G - 18, 3, 2, lc);
+    if (alarm && (T0 >> 3) & 1) { c.fillStyle = 'rgba(255,60,40,.22)'; c.fillRect(X + 9, G - 24, 13, 12); }
+    /* бетонный оголовок: трапеция, полоса-предупреждение спереди */
+    for (let r = 0; r < 6; r++) { const hw = 9 + r, y = G - 6 + r; px(X - hw, y, hw * 2 + 1, 1, r === 0 ? '#a8a298' : '#7e786f'); px(X - hw, y, 1, 1, '#6a655e'); px(X + hw, y, 1, 1, '#5a5650'); }
+    for (let x = X - 11; x <= X + 11; x++) px(x, G - 3, 1, 1, ((x + 64) >> 1) % 2 ? '#d8b030' : '#2a2420');
+    for (const dx of [-8, -4, 4, 8]) px(X + dx, G - 5, 1, 1, '#c8c2b6');   /* заклёпки обода */
+    const hole = () => { px(X - 6, G - 7, 13, 2, '#0e0c12'); px(X - 5, G - 6, 11, 1, '#1a1820'); px(X - 1, G - 7, 3, 1, '#7a6a50'); };
+    if (L.broken) {   /* сорван: чёрный проём, крышка валяется справа, вспышки красным */
+      hole(); px(X + 18, G - 3, 12, 3, '#5a5c64'); px(X + 18, G - 3, 12, 1, '#868892'); px(X + 21, G - 5, 5, 2, '#3a3a40'); px(X + 22, G - 4, 3, 1, '#b8a040');
+      if ((T0 >> 4) & 1) px(X - 6, G - 8, 13, 1, '#ff4030');
+      return;
+    }
+    if (L.open > 0) {   /* открыт: крышка стоит торчком на левой петле */
+      hole(); px(X - 11, G - 24, 4, 17, '#5a5c64'); px(X - 11, G - 24, 1, 17, '#8e909a'); px(X - 8, G - 24, 1, 17, '#3a3c44');
+      px(X - 12, G - 18, 1, 5, '#b8a040'); px(X - 10, G - 8, 4, 2, '#2a2a30');
+      return;
+    }
+    /* закрыт: выпуклая стальная крышка, петля слева, штурвал */
+    px(X - 8, G - 9, 17, 3, '#5e6068'); px(X - 7, G - 10, 15, 1, '#9a9ca6'); px(X - 8, G - 9, 17, 1, '#7a7c86'); px(X - 8, G - 7, 17, 1, '#44464e');
+    px(X - 10, G - 9, 2, 3, '#3a3c44');
+    if ((L.hp == null ? 100 : L.hp) < 60) { px(X - 4, G - 9, 2, 1, '#2a1a18'); px(X + 4, G - 8, 1, 2, '#2a1a18'); px(X + 1, G - 9, 1, 1, '#2a1a18'); }   /* вмятины от ударов */
+    const W0 = '#c8a840', W1 = '#7a6a28';
+    px(X - 1, G - 17, 3, 1, W0); px(X - 3, G - 16, 2, 1, W0); px(X + 2, G - 16, 2, 1, W0); px(X - 4, G - 15, 1, 3, W0); px(X + 4, G - 15, 1, 3, W1);
+    px(X - 3, G - 12, 2, 1, W1); px(X + 2, G - 12, 2, 1, W1); px(X - 1, G - 11, 3, 1, W1); px(X, G - 10, 1, 1, '#6a6a72');
+    px(X, G - 16, 1, 5, W1); px(X - 3, G - 14, 7, 1, W1);
+    px(X, G - 14, 1, 1, '#f0d880');
   }
   function ring(c, x, y, r, n) { for (let k = 0; k < n; k++) { const a = k / n * 6.283; c.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r * .8), 2, 2); } }
   /* вспышки воздействий аномалий и мутантов */
@@ -1900,10 +2272,25 @@ const Shelter = (function () {
       if (s.k === 'rocket') { c.fillStyle = '#6a6e78'; c.fillRect(X - 2, Y - 2, 4, 4); c.fillStyle = (T0 >> 1) & 1 ? '#fff0a0' : '#ff8a30'; c.fillRect(Math.round(X - s.vx * 3) - 1, Math.round(Y - s.vy * 3) - 1, 3, 3); }
       else { c.fillStyle = '#fff4c0'; c.fillRect(X - 1, Y - 1, 2, 2); }
     }
+    /* тарелка: диск с куполом, бегущие огни, свечение снизу; луч — светлый конус до земли с бегущими полосами */
+    const U = st.ufo;
+    if (U) {
+      const X = Math.round(U.x * 2), Y = Math.round(U.y * 2);
+      if (U.ph === 'act') { const gy = (U.act === 'probe' && U.tg && U.tg.f != null ? yT(U.tg.f) + 2 : groundYc(U.x)) * 2, top = Y + 4, w0 = 4, w1 = 14 + Math.sin(T0 * .1) * 2;
+        for (let y = top; y < gy; y += 2) { const k = (y - top) / Math.max(1, gy - top), hw = w0 + (w1 - w0) * k; c.fillStyle = 'rgba(150,255,200,' + (((y + T0) >> 2) % 3 === 0 ? .26 : .14).toFixed(2) + ')'; c.fillRect(Math.round(X - hw), y, Math.round(hw * 2), 2); } }
+      c.fillStyle = 'rgba(150,255,200,.18)'; c.fillRect(X - 16, Y + 2, 32, 4);
+      c.fillStyle = '#5a6270'; c.fillRect(X - 14, Y, 28, 3); c.fillStyle = '#9aa4b0'; c.fillRect(X - 12, Y - 2, 24, 3); c.fillStyle = '#d0d8e2'; c.fillRect(X - 10, Y - 2, 20, 1);
+      c.fillStyle = 'rgba(110,220,240,.85)'; c.fillRect(X - 5, Y - 6, 10, 4); c.fillStyle = '#d8fcff'; c.fillRect(X - 3, Y - 6, 3, 1);
+      for (let q = 0; q < 6; q++) { c.fillStyle = ((T0 >> 3) + q) % 6 === 0 ? '#ffffff' : ['#7aff9a', '#ff7aa0', '#7ac8ff'][q % 3]; c.fillRect(X - 12 + q * 5, Y + 1, 2, 1); }
+      if (U.ph === 'fall' && (T0 >> 1) & 1) { c.fillStyle = '#ff8030'; c.fillRect(X - 6, Y - 3, 3, 2); }
+    }
+    for (const b of st.beams || []) { b.t++; const a = Math.max(0, 1 - b.t / 20); c.strokeStyle = 'rgba(160,255,200,' + a.toFixed(2) + ')'; c.lineWidth = 2; c.beginPath(); c.moveTo(b.x0 * 2, b.y0 * 2); c.lineTo(b.x1 * 2, b.y1 * 2); c.stroke(); }
+    if (st.beams) st.beams = st.beams.filter((b) => b.t < 20);
+    for (const d of st.debris || []) { const X = Math.round(d.x * 2), Y = Math.round(d.y * 2), h = Math.abs(Math.sin(d.r)) > .5; c.fillStyle = d.ufo ? '#9aa4b0' : '#3a3e48'; c.fillRect(X - (h ? 1 : 3), Y - (h ? 3 : 1), h ? 2 : 6, h ? 6 : 2); if ((T0 >> 1) & 1) { c.fillStyle = '#ff8030'; c.fillRect(X, Y - 1, 1, 1); } }
     for (const p of st.planes || []) {
       const X = Math.round(p.x * 2), Y = Math.round(p.y * 2), d = p.vx > 0 ? 1 : -1, R = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(d > 0 ? X + x : X - x - w, Y + y, w, h); };
       const pi = spr(p.down ? 'downed' : p.spot ? 'scout' : 'bomber');
-      if (pi) { c.save(); c.translate(X, Y + 2); if (d < 0) c.scale(-1, 1); if (p.down) c.rotate(.25); c.drawImage(pi, -(pi.width >> 1), -(pi.height >> 1)); c.restore(); continue; }
+      if (pi) { c.save(); c.translate(X, Y + 2); if (d < 0) c.scale(-1, 1); if (p.down) c.rotate(Math.min(1, .2 + Math.atan2(p.vy || 0, Math.abs(p.vx) + .05))); c.drawImage(pi, -(pi.width >> 1), -(pi.height >> 1)); c.restore(); continue; }
       R(-16, 0, 30, 5, '#3a3e48'); R(14, 1, 4, 3, '#3a3e48'); R(18, 2, 1, 1, '#2a2e36'); R(-4, -1, 12, 1, '#4a4e58'); R(-6, 3, 18, 1, '#23262e');
       R(-18, -6, 5, 6, '#3a3e48'); R(-19, 2, 7, 1, '#2a2e36'); R(6, 1, 3, 2, '#6a7a8a');
       if ((T0 >> 4) & 1) R(-18, -7, 1, 1, '#ff4030');
