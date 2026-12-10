@@ -230,6 +230,8 @@ export function supabaseStore(url, serviceKey) {
     /** флаги игры из бота админа (access, dl_off) без смены updated_at: статичный файл игры (public/games) остаётся в силе */
     async patchGame(id, p) { return ok(await db.from("games").update(p).eq("id", id).select(GAME_COLS).maybeSingle()); },
     /** очередь «рандомной игры» игрока: оставшиеся игры круга и последняя присланная */
+    /** имя из чата с ботом маркета (вход по ключу кнопки, когда игрок ещё не открывал маркет) */
+    async botUserName(id) { return ok(await db.from("bot_users").select("first_name,username").eq("tg_id", id).maybeSingle()); },
     async getBotDeck(uid) { const r = ok(await db.from("bot_users").select("deck,last_game").eq("tg_id", uid).maybeSingle()); return r ? { deck: r.deck ?? [], last: r.last_game ?? "" } : null; },
     async setBotDeck(uid, deck, last) { ok(await db.from("bot_users").upsert({ tg_id: uid, deck, last_game: last, last_seen: new Date().toISOString() }, { onConflict: "tg_id" })); },
     async ownedGames(uid) { return (ok(await db.from("purchases").select("item_id").eq("user_id", uid).eq("kind", "game").eq("status", "paid")) ?? []).map((r) => r.item_id); },

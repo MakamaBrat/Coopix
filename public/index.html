@@ -2,6 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>/* Вход по кнопке «Маркетплейс» в клавиатуре маркет-бота: такой запуск Telegram даёт без initData, поэтому бот кладёт в адрес ключ
+   игрока ?k= (подписан сервером, см. signKbKey). Ключ убираем из адреса и кладём в #tgWebAppData, пока там пусто: telegram-web-app.js
+   (он грузится позже) берёт initData оттуда и только на чтение, а сервер принимает «cpxk:<ключ>» как вход. */
+(function(){try{var q=new URLSearchParams(location.search),k=q.get("k")||"",RX=/^\d{1,15}\.\d{1,12}\.[a-f0-9]{32}$/,h=new URLSearchParams(location.hash.slice(1)),ch=q.has("k");
+q.delete("k");
+if(RX.test(k)&&!h.get("tgWebAppData")){h.set("tgWebAppData","cpxk:"+k);ch=1}
+if(ch)history.replaceState(history.state,"",location.pathname+(q.toString()?"?"+q:"")+(h.toString()?"#"+h:""));
+}catch(e){}})();</script>
 <script>/* «Игра отдельно»: бот помечен в админке → сразу (до разбора маркета) один запрос /hub?r=launch отдаёт файл игры, предметы и рекорды,
    сервер тут же засчитывает заход и запуск. Маркет останавливается (window.stop), его стили и разметка убираются, на экране только игра.
    initData берём прямо из адреса (#tgWebAppData), не дожидаясь telegram-web-app.js. Не Telegram / маркет-бот → маркет грузится как обычно. */

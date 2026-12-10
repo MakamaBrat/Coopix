@@ -2,6 +2,7 @@ import { createHub, WEIGHTS } from "./hub.js";
 import { randomBytes } from "node:crypto";
 import { cleanGame, gameWire, coverFor, AUTHOR_FIELDS } from "./games.js";
 import { createBot, webhookSecret, gameSlug } from "./thanks.js";
+import { verifyKbKey } from "./telegramAuth.js";
 import { modWire, MOD_ID } from "./mods.js";
 
 const newGameId = () => "g" + Date.now().toString(36) + randomBytes(3).toString("hex");
@@ -130,19 +131,26 @@ export function createCore({ store, verify, botToken, tgApiFor = null, tgPhotoFo
     // Мини-приложение открывают через маркет-бота (BOT_TOKEN) и через игровых ботов (у каждой игры свой, токены в game_bots).
     // Telegram подписывает initData токеном того бота, через которого открыли, — проверяем по очереди и запоминаем, через какого.
     const initData = req.headers?.["x-tg-init"];
+    // Кнопка клавиатуры маркет-бота открывает маркет без initData — вместо него ключ из адреса кнопки (cpxk:…, см. signKbKey).
+    // Такой вход — только как игрок маркета: прав команды по ключу нет (ключ живёт долго), админка — через «Меню» или «Открыть».
+    const keyId = typeof initData === "string" && initData.startsWith("cpxk:") ? verifyKbKey(initData.slice(5), botToken) : null;
     let v = verify(initData, botToken, maxAgeSec), via = "market";
-    if (!v.ok && initData) for (const gb of await gameBots()) { const g = verify(initData, gb.token, maxAgeSec); if (g.ok) { v = g; via = gb.id; break; } }
+    if (keyId) {
+      const u = (await store.getUser(keyId).catch(() => null)) ?? (await store.botUserName?.(keyId).catch(() => null)) ?? {};
+      v = { ok: true, userId: String(keyId), user: { first_name: u.first_name ?? "", username: u.username ?? "" } };
+    }
+    if (!v.ok && initData && !String(initData).startsWith("cpxk:")) for (const gb of await gameBots()) { const g = verify(initData, gb.token, maxAgeSec); if (g.ok) { v = g; via = gb.id; break; } }
     if (!v.ok) return json(401, { error: "unauthorized" });
 
     const uid = Number(v.userId);
-    const isMain = adminIds.includes(uid);
+    const isMain = !keyId && adminIds.includes(uid);
     const m = req.method;
     // /api/hub?r=config = то же, что /api/config: маркет на старте будит одну функцию Vercel вместо двух
     const route = req.route === "hub" && req.query?.r === "config" ? "config" : req.route;
 
     // Заход: создаём/обновляем игрока (регистрация, «последняя активность»), узнаём бан и роль.
     const t = await touch({ id: uid, first_name: clip(v.user.first_name, 40), username: clip(v.user.username, 40), bot: via }, route === "config" || route === "me" || route === "admin");
-    const role = isMain ? "main" : t.moderator ? "moderator" : null;
+    const role = isMain ? "main" : t.moderator && !keyId ? "moderator" : null;
     const staff = !!role;
     const banned = !!t.banned && !isMain; // главного админа заблокировать нельзя
 

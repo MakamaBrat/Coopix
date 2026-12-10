@@ -117,6 +117,7 @@ export function memStore() {
       const bot = [...this.botUsers.keys()].map(Number);
       return k === "all" ? [...new Set([...bot, ...[...users.values()].filter((u) => ok(u) && u.via_market !== false).map((u) => Number(u.tg_id))])] : bot;
     },
+    async botUserName(id) { const u = this.botUsers.get(id); return u ? { first_name: u.first_name ?? "", username: u.username ?? "" } : null; },
     async getBotDeck(uid) { const u = this.botUsers.get(uid); return u ? { deck: u.deck ?? [], last: u.last ?? "" } : null; },
     async setBotDeck(uid, deck, last) { this.botUsers.set(uid, { ...(this.botUsers.get(uid) ?? { tg_id: uid }), deck: [...deck], last }); },
     async resetAdminPurchases(uid, game = "") { const n = this.purchases.length; this.purchases = this.purchases.filter((p) => !(p.user_id === uid && (p.kind === "game" || p.kind === "item") && String(p.charge_id).startsWith("admin-") && (!game || p.item_id === game || String(p.item_id).startsWith(game + ":")))); return n - this.purchases.length; },
