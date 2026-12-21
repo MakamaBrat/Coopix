@@ -454,6 +454,22 @@ body.gamemode>*:not(.gmv){display:none!important}
 .add .play{--c1:hsl(calc(264 + var(--th)) 100% 71.0%)}
 .empty{font-size:20px;color:var(--dim);text-align:center;padding:26px 14px;border:2px dashed var(--line);border-radius:20px}
 
+/* Reserve the final card size before decoding its artwork. */
+@keyframes rowArt{from{transform:translateX(12px)}}
+@media(prefers-reduced-motion:no-preference){
+  html[data-q="2"] #list .card:not(.off) .stage .hv{animation:rowArt .22s ease-out}
+}
+#list .rowStub{display:block;width:100%;padding:0;border:0;border-radius:14px;background:linear-gradient(110deg,#31205b,#100b21 75%);color:#eee5ff;cursor:pointer}
+#list .rowStub::before{display:block;content:"";padding-top:24.3094%}
+#list .rowStub span{position:absolute;left:50%;right:4%;top:50%;transform:translateY(-50%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font:600 15px sans-serif}
+#list .card.off :is(.beam,.gl,.shine,.noise,.pt){display:none}
+#list .card.off :is(.bob,.halo){animation:none;will-change:auto}
+@media(max-width:800px),(pointer:coarse){
+  #list .slot>canvas,#list .slot .bob>canvas{filter:drop-shadow(0 4px 4px rgba(0,0,0,.48))}
+  #list .floor{filter:none}
+  #list .gl{display:none}
+  #list .halo{animation:none;will-change:auto}
+}
 /* intro */
 .cardbox.enter{animation:enter .5s cubic-bezier(.2,.9,.2,1) both;animation-delay:var(--i,0s)}
 @keyframes enter{from{opacity:0;transform:translateY(22px) scale(.97)}}
@@ -1610,8 +1626,21 @@ async function loadSprites(){
         for(let i=0;i<w*h;i++){L[i]=(d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114)/255;A[i]=d[i*4+3]}};
       SPR[k]={w,h,src,get lum(){px();return L},get al(){px();return A}};res()};im.onerror=()=>res();im.src=src}))); } /* без связи картинка не загрузится: не вешаем старт */
 /* название на карточке: крупно (42), а длинное плавно уменьшается до 30, чтобы помещалось целиком без «…» */
-function fitTitle(el){const go=()=>{if(!el.isConnected||!el.clientWidth)return;el.style.fontSize="";let fs=42;while(el.scrollWidth>el.clientWidth+1&&fs>30){fs-=1;el.style.fontSize=fs+"px"}};
-  go();requestAnimationFrame(go);document.fonts&&document.fonts.ready.then(go)}
+const pendingTitles=new Set();
+function fitTitle(el){
+  if(!pendingTitles.size)requestAnimationFrame(()=>{
+    const sizes=[];
+    for(const title of pendingTitles){
+      if(!title.isConnected||!title.clientWidth)continue;
+      const width=title.clientWidth,actual=title.scrollWidth;
+      if(actual>width+1)sizes.push([title,Math.max(30,Math.floor(42*width/actual))]);
+    }
+    pendingTitles.clear();
+    for(const [title,size] of sizes)title.style.fontSize=size+"px";
+  });
+  el.style.fontSize="";pendingTitles.add(el);
+  if(document.fonts&&document.fonts.status==="loading")document.fonts.ready.then(()=>{if(el.isConnected)fitTitle(el)});
+}
 const ITEMS={
   cassette:{label:"Кассета",side:"left",case:"case_a",ov:.21},
   cd:{label:"CD",side:"left",case:"case_b",ov:.2},
@@ -1875,7 +1904,7 @@ class Card{
     this.r={fx:q(".fx"),item:q(".slot.item"),itemC:q(".slot.item canvas"),shine:q(".shine"),cse:q(".slot.case"),cseC:q(".slot.case>canvas"),cover:q(".cover"),ca:q(".cover .a"),cb:q(".cover .b"),
       halo:q(".halo"),floor:q(".floor"),pt:q(".pt"),glI:q(".item .gl"),noise:q(".noise"),glC:q(".case .gl"),title:q(".title"),stars:q(".stars"),pill:q(".pill"),play:q(".play"),edit:q(".edit"),fav:q(".fav")};
     this.fx=null;this.fxMode=-1;this.texDirty=true;if(o.preview&&FXON()){this.fxMode=modeFor(m);this.fx=makeFx(this.r.fx,this.fxMode)}
-    this.resize();CARDS.add(this);
+    this.resize(o.width);CARDS.add(this);
     if(!o.preview){this.io=new IntersectionObserver(e=>{this.vis=e[0].isIntersecting;this.el.classList.toggle("off",!this.vis);this.syncFx();this.cdRun()},{rootMargin:"160px"});
       this.io2=new IntersectionObserver(e=>{if(!e[0].isIntersecting&&this.fx)this.fxOff()},{rootMargin:"800px"});this.io2.observe(el);this.io.observe(el)}
     this.r.play.addEventListener("click",e=>{e.stopPropagation();this.cdKick();o.onPlay&&o.onPlay(this)});
@@ -1916,8 +1945,8 @@ class Card{
     if(!this.fx&&ok&&(this.o.preview||this.vis))this.fxOn()}
   applyQ(){this.syncFx();this.cdRun();this.resize();if(Q===0&&this.px&&this.pb)this.px.clearRect(0,0,453,110)}
   fxOff(){this.fx.lose();this.fx=null;const n=this.r.fx.cloneNode(false);this.r.fx.replaceWith(n);this.r.fx=n}
-  resize(){
-    const w=Math.max(1,this.host.clientWidth),dpr=Q===2?Math.min(devicePixelRatio||1,1)*.8:Q===1?.6:.4,k=w/905; /* фон карточки пиксельный: высокое разрешение ему не нужно */
+  resize(width){
+    const w=width||this.host.clientWidth;if(!w)return;const dpr=Q===2?Math.min(devicePixelRatio||1,1)*.8:Q===1?.6:.4,k=w/905; /* фон карточки пиксельный: высокое разрешение ему не нужно */
     this.host.style.setProperty("--k",k);
     const fw=Math.round(Math.min(w*dpr,480));this.r.fx.width=fw;this.r.fx.height=Math.round(fw*220/905);
     this.dirty=true}
@@ -2043,15 +2072,15 @@ class Card{
   async _set(next,opt){
     const prev=this.m,first=!prev;this.m={...next};const m=this.m;
     {const hb=/^data:/.test(m.bgimg||"");this.el.classList.toggle("hasbg",hb);this.el.style.setProperty("--bgi",hb?`url("${m.bgimg}")`:"none")}
-    const cov=await resolveCover(m.cover);this.art=cov.canvas;this.texDirty=true;this.syncFx();
+    const cov=await resolveCover(m.cover);if(!CARDS.has(this))return;this.art=cov.canvas;this.texDirty=true;this.syncFx();
     /* «Карты»: своя картинка двух карт игры (если админ её добавил) — подгружаем и перерисовываем предмет */
-    this.iart=null;if(m.item==="cards"&&m.iart&&SUB_API){const me=this,id=m.id;itemArt(id).then(im=>{if(im&&me.m&&me.m.id===id&&me.m.item==="cards"){me.iart=im;me.paint()}})}
+    this.iart=null;if(m.item==="cards"&&m.iart&&SUB_API){const me=this,id=m.id;itemArt(id).then(im=>{if(im&&CARDS.has(me)&&me.m&&me.m.id===id&&me.m.item==="cards"){me.iart=im;me.paint()}})}
     const tint=m.tint||{h:cov.dom.h,s:cov.dom.s},pal=palette(tint.h,tint.s);
     const itemChanged=first||prev.item!==m.item,covChanged=first||prev.cover!==m.cover;
     /* платная игра: золотая рамка и ценник; купленная — пометка «куплено» */
     {const pd=(+m.price||0)>0,own=pd&&isOwned(m);this.el.classList.toggle("paid",pd);this.el.classList.toggle("owned",own);let tg=this.el.querySelector(".ptag");
       if(pd){if(!tg){tg=document.createElement("b");tg.className="ptag";this.el.querySelector(".stage").append(tg)}tg.textContent=own?"":"⭐ "+m.price;tg.title=own?"Куплено":"";tg.setAttribute("aria-label",own?"Куплено":"Цена: "+m.price+" звёзд")}else if(tg)tg.remove()}
-    this.r.title.textContent=m.title||"Без названия";fitTitle(this.r.title);this.r.pill.textContent=m.genre;this.setStars();
+    if(first||prev.title!==m.title||prev.price!==m.price){this.r.title.textContent=m.title||"Без названия";fitTitle(this.r.title)}this.r.pill.textContent=m.genre;this.setStars();
     if(this.r.fav){this.r.fav.setAttribute("aria-pressed",!!m.fav);this.r.fav.setAttribute("aria-label",m.fav?"Remove from favorites":"Add to favorites")}
     if(this.o&&this.o.onFav)this.favLook(!!m.fav);
     if(first){
@@ -2061,6 +2090,13 @@ class Card{
       else this.r.item.style.transform="none";
       return}
     if(itemChanged||covChanged){
+      // Remote catalogue hydration should not trigger a synchronized slide, sound and repaint on every row.
+      if(!this.o.preview){
+        if(itemChanged)this.layout();
+        this.tintTo(pal,true);
+        if(covChanged)await this.drawCover(null,false);
+        return;
+      }
       await this.slide(true);
       if(itemChanged)this.layout();
       this.r.item.style.transform=`translateX(${this.dx}px)`;
@@ -2073,6 +2109,7 @@ class Card{
     }
   }
   tick(now,t){
+    if(!this.vis&&!this.o.preview)return;
     if(this.pt){const u=clamp((now-this.pt.t0)/this.pt.d,0,1);if(u>=1||now-(this.lp||0)>(Q===2?0:Q===1?66:130)){this.lp=now;this.pal=lerpPal(this.pt.from,this.pt.to,ease(u));this.paint()}if(u>=1)this.pt=null}
     if(this.gray<1&&this.t0g){this.gray=clamp((now-this.t0g)/1200,0,1);if(RM)this.gray=1}
     if(this.pulse>0){this.pulse=Math.max(0,1-(now-this.pt0)/1000)}
@@ -2299,6 +2336,64 @@ class TileCard{
 }
 /* размер ячейки сетки считаем сами: плитка и баннер одной высоты, поэтому ряды ровные (баннер = две плитки в ширину) */
 function tileMetrics(){const w=listEl.clientWidth;if(!w)return;const gap=12,cols=Math.max(2,Math.floor((w+gap)/(168+gap))),tw=(w-gap*(cols-1))/cols;listEl.style.setProperty("--cols",cols);listEl.style.setProperty("--tw",tw.toFixed(2)+"px")}
+/* The list keeps cheap searchable rows. Only nearby rows own animated canvases. */
+const rowQueue=new Set(),rowMap=new WeakMap();
+let rowFrame=0;
+function paintRows(){
+  rowFrame=0;
+  const batch=[];
+  for(const row of rowQueue){
+    rowQueue.delete(row);
+    const width=row.host.clientWidth;
+    if(width)batch.push([row,width]);
+    if(batch.length===2)break;
+  }
+  for(const [row,width] of batch)row.mount(width);
+  if(rowQueue.size)rowFrame=requestAnimationFrame(paintRows);
+}
+const nearRows=new IntersectionObserver(entries=>{
+  for(const e of entries){
+    const row=rowMap.get(e.target);if(!row)continue;
+    if(!e.isIntersecting)rowQueue.delete(row);
+    else if(!row.card)rowQueue.add(row);else if(row.host.hidden===false&&row.host.clientWidth!==row.width)row.resize();
+  }
+  if(rowQueue.size&&!rowFrame)rowFrame=requestAnimationFrame(paintRows);
+},{rootMargin:"400px 0px"});
+const farRows=new IntersectionObserver(entries=>{
+  for(const e of entries){
+    const row=rowMap.get(e.target);
+    if(row&&row.card&&!e.isIntersecting&&!row.host.contains(document.activeElement))row.release();
+  }
+},{rootMargin:"1150px 0px"});
+class StoreRow{
+  constructor(host,m,opts){
+    this.host=host;this.m=m;this.mid=m.id;this.opts=opts;
+    const stub=this.stub=document.createElement("button");
+    stub.type="button";stub.className="rowStub";
+    this.label=document.createElement("span");this.label.textContent=m.title;
+    stub.append(this.label);stub.onclick=()=>opts.onOpen(this);host.append(stub);
+    rowMap.set(host,this);nearRows.observe(host);farRows.observe(host);
+  }
+  mount(width){
+    this.width=width;const focus=document.activeElement===this.stub;
+    this.stub.remove();
+    const c=this.card=new Card(this.host,this.m,{...this.opts,width,onFav:()=>this.opts.onFav(this)});
+    if(!canEdit(this.m)&&c.r.edit){c.r.edit.remove();c.r.edit=null}
+    c.r.title.textContent=this.m.title;c.r.pill.textContent=this.m.genre;
+    c.set({...this.m});
+    if(focus)c.el.focus({preventScroll:true});
+  }
+  set(m){this.m=m;this.label.textContent=m.title;return this.card?.set({...m})}
+  setStars(){this.card?.setStars()}
+  favLook(on){this.card?.favLook(on)}
+  favFx(){this.card?.favFx()}
+  resize(){if(this.card&&(this.width=this.host.clientWidth))this.card.resize(this.width)}
+  release(){this.card.destroy();this.card=null;this.host.append(this.stub)}
+  destroy(){
+    nearRows.unobserve(this.host);farRows.unobserve(this.host);
+    rowMap.delete(this.host);rowQueue.delete(this);this.card?.destroy();
+  }
+}
 async function render(intro){
   musicSync();
   /* перерисовка того же списка (свежие цифры с сервера, избранное и т. п.) не прыгает наверх: держим высоту и возвращаем прокрутку */
@@ -2320,13 +2415,13 @@ async function render(intro){
   else if(!rows.length&&emptyMsg()){const p=document.createElement("p");p.className="empty";p.textContent=emptyMsg();listEl.append(p)}
   const tilesOn=document.documentElement.classList.contains("cvt");listEl.classList.toggle("tiles",tilesOn);if(tilesOn)tileMetrics();
   const anim=keepY==null,nid=newestId(); /* перерисовка того же списка (каталог, счётчики, профиль пришли с сервера) — без повторной анимации появления */
-  rows.forEach((m,i)=>{const box=document.createElement("div");box.className=anim?"cardbox enter":"cardbox";box.style.setProperty("--i",(i*.09)+"s");listEl.append(box);box.dataset.s=(m.title+" "+tagsOf(m).join(" ")+" "+(m.genre||"")+" "+(m.author||"")).toLowerCase();box.dataset.t="|"+tagsOf(m).concat(m.genre||[]).join("|").toLowerCase()+"|";box.dataset.a=(m.author||"").toLowerCase();
+  rows.forEach((m,i)=>{const box=document.createElement("div");box.className=anim&&tilesOn?"cardbox enter":"cardbox";if(tilesOn)box.style.setProperty("--i",(i*.09)+"s");listEl.append(box);box.dataset.s=(m.title+" "+tagsOf(m).join(" ")+" "+(m.genre||"")+" "+(m.author||"")).toLowerCase();box.dataset.t="|"+tagsOf(m).concat(m.genre||[]).join("|").toLowerCase()+"|";box.dataset.a=(m.author||"").toLowerCase();
     if(tilesOn){const tc=new TileCard(box,m);if(m.access&&m.access!=="public")box.dataset.acc=m.access;tc.mid=m.id;LIVE.push(tc);tc.set({...m});return}
-    const c=new Card(box,m,{onOpen:c=>openPage(c.m.id),onPlay:c=>playDirect(c.m.id),onEdit:c=>canEdit(c.m)&&openEditor(c.m.id),onFav:c=>setFav(c.m.id,!DATA.find(x=>x.id===c.m.id).fav,c),
+    const c=new StoreRow(box,m,{onOpen:c=>openPage(c.m.id),onPlay:c=>playDirect(c.m.id),onEdit:c=>canEdit(c.m)&&openEditor(c.m.id),onFav:c=>setFav(c.m.id,!DATA.find(x=>x.id===c.m.id).fav,c),
       onDropCover:(c,url)=>{if(canEdit(c.m))openEditor(c.m.id,url)}});
-    if(!canEdit(m)&&c.r.edit){c.r.edit.remove();c.r.edit=null}if(m.access&&m.access!=="public")box.dataset.acc=m.access;
-    c.mid=m.id;LIVE.push(c);c.set({...m},anim?{intro:true,delay:250+i*140}:{});
-    if(anim&&nid===m.id)newFlash(box,250+i*140)});
+    if(m.access&&m.access!=="public")box.dataset.acc=m.access;
+    LIVE.push(c);
+    if(anim&&nid===m.id)newFlash(box,250)});
   if(view===1&&TABS[tab][0]!=="favt"&&isAdmin())addCard(); /* «добавить игру» в списке — только у админов */
   filterList();
 }
@@ -3458,8 +3553,16 @@ async function loadCatalog(){
   DATA=list.filter(g=>g.access!=="link").map(g=>fromWire(g,prev.get(g.id)));CAT_OK=true;persist();store.set("am.catsig",sig); /* «только по ссылке» — не в каталоге ни у кого (правится в админ-панели) */
   /* обложки и фоны догружаются в фоне: на старте ждём их совсем недолго, потом перерисуем */
   const need=[...DATA.filter(d=>/^img:/.test(d.cref||"")&&!/^data:/.test(d.cover||"")).map(d=>[d,""]),...DATA.filter(d=>/^img:/.test(d.bref||"")&&!/^data:/.test(d.bgimg||"")).map(d=>[d,"bg"])];
-  if(need.length){const p=Promise.all(need.map(async([d,k])=>{try{const j=await hub("cover",{q:k?{id:d.id,kind:k}:{id:d.id}});if(j.ref===(k?d.bref:d.cref)&&/^data:image\/jpeg/.test(j.img||"")){COV[j.ref]=j.img;if(k)d.bgimg=j.img;else d.cover=j.img}}catch(e){}}))
-      .then(()=>{saveCov();if(BOOTED)reRender()});
+  if(need.length){
+    let cursor=0;
+    const worker=async()=>{while(cursor<need.length){const [d,k]=need[cursor++];try{const j=await hub("cover",{q:k?{id:d.id,kind:k}:{id:d.id}});if(j.ref===(k?d.bref:d.cref)&&/^data:image\/jpeg/.test(j.img||"")){COV[j.ref]=j.img;if(k)d.bgimg=j.img;else d.cover=j.img;
+        if(BOOTED&&view===1&&DATA.includes(d)){
+          const row=LIVE.find(r=>r.mid===d.id);
+          if(row instanceof StoreRow)row.set({...d});
+        }
+      }}catch(e){}}};
+    const p=Promise.all(Array.from({length:Math.min(4,need.length)},worker))
+      .then(()=>{saveCov();if(BOOTED&&!(view===1&&LIVE[0] instanceof StoreRow))reRender()});
     if(!BOOTED)await Promise.race([p,wait(700)])}
   if(BOOTED&&!same)reRender()}
 /* правки автора: отправляем только изменённые поля, которые автору можно менять */
