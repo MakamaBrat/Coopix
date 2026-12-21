@@ -1809,7 +1809,7 @@ function pose(c){
   if((c.pr||0)>.02){const k=c.pr,cw=Math.sin(c.ph)*Math.min(1,c.wk*1.6),
      Pn=[[45,-7],[31,-4],[0,0],[38+2*cw,7],[50+4*cw,6],[34-2*cw,7],[46-4*cw,7],[-21,4],[-41+3*cw,6],[-20,5],[-40-3*cw,7]];
     for(let i=0;i<11;i++)if(i!==2)o[i]=[o[i][0]+(Pn[i][0]-o[i][0])*k,o[i][1]+(Pn[i][1]-o[i][1])*k];}
-  if(c.cs>.02&&!((c.pr||0)>.5)){const k=c.cs;o[1]=[o[1][0]+8*k,o[1][1]+6*k];o[0]=[o[0][0]+12*k,o[0][1]+10*k];o[7]=[o[7][0]+16*k,o[7][1]-9*k];o[9]=[o[9][0]+14*k,o[9][1]-9*k];o[8][1]-=20*k;o[10][1]-=20*k;o[4]=[o[4][0],o[4][1]+6*k];o[6]=[o[6][0],o[6][1]+6*k];}
+  if(c.cs>.02){const k=c.cs*(1-(c.pr||0));o[1]=[o[1][0]+8*k,o[1][1]+6*k];o[0]=[o[0][0]+12*k,o[0][1]+10*k];o[7]=[o[7][0]+16*k,o[7][1]-9*k];o[9]=[o[9][0]+14*k,o[9][1]-9*k];o[8][1]-=20*k;o[10][1]-=20*k;o[4]=[o[4][0],o[4][1]+6*k];o[6]=[o[6][0],o[6][1]+6*k];}
   const a=c.at;
   if(c.slam){if(c.slam.ty=='k'){o[3]=[-4,-48];o[4]=[-6,-60];o[5]=[-2,-48];o[6]=[-2,-62];o[7]=[3,22];o[8]=[5,46];o[9]=[-1,22];o[10]=[-3,46];}else{o[3]=[3,-16];o[4]=[5,2];o[5]=[-2,-16];o[6]=[2,2];o[7]=[-6,14];o[8]=[-14,32];o[9]=[-8,16];o[10]=[-18,28];}o[1]=[0,-32];o[0]=[c.slam.ty=='k'?0:5,-45];}
   if(c.dz>0){const tr=Math.sin(c.dz*30)*1.2;o[1]=[11+tr,-25];o[0]=[19+tr,-33];o[3]=[7,-12];o[4]=[12,-5];o[5]=[3,-12];o[6]=[9,-4];o[7]=[11,20];o[9]=[2,21];}
@@ -1839,6 +1839,17 @@ function pose(c){
 }
 function upd(c,ip){
   c.ip=ip;const p=c.p,h=p[2];
+  c.support=null;c.stillX=null;
+  if(c.hup&&c.dead)c.hup=null;
+  if(c.hup){c.vT=null;return;}
+  const prone=c.pr||0;
+  if((prone>.005||c.cs>.03||ip.crouch||c.k>.15&&c.k<.85)&&!c.dead&&!c.hg&&!c.th&&!c.fl&&!c.sl&&!c.slam&&!c.at&&c.stun<=0&&c.ko<=0&&c.jc<=0&&c.dg<=0){
+    const floor=gy(h.x,h.y-4);
+    if(floor-h.y<55&&floor-h.y>=-3&&(prone>.005||c.cs>.03||ip.crouch||c.k>.15&&c.k<.85&&floor-h.y<33)){
+      c.support={x:h.x,y:h.y,floor};
+      c.gt=.08;
+    }
+  }
   c.gl=gy(h.x,h.y);if(c.gl>1e8){const a=Math.min(gy(p[8].x,p[8].y-30),gy(p[10].x,p[10].y-30));c.gl=a<1e8?a:G+900;}if(c.gl<G+300)c.gs=(c.gs??c.gl)+(c.gl-(c.gs??c.gl))*.15;if(c.gr&&c.k>.5)c.jg=0;c.hfl=Math.max(0,(c.hfl||0)-D);c.inv=Math.max(0,(c.inv||0)-D);c.bst=Math.max(0,(c.bst||0)-D);c.cnT=(c.cnT||0)-D;const g0=(p[8].y>gy(p[8].x,p[8].y)-7||p[10].y>gy(p[10].x,p[10].y)-7)&&h.y>c.gl-70;if(g0&&c.jc<.12)c.gt=.1;else c.gt-=D;c.gr=(g0||c.gt>0)&&c.jc<.12?1:0;
   if(c.dead)c.k=0;else{c.stun-=D;if(c.stun<=0)c.k=Math.min(1,c.k+D*.7);}if(c.hg)c.k=Math.min(c.k,.28);
   c.jc-=D;
@@ -1864,9 +1875,9 @@ function upd(c,ip){
         blood(e.p[1].x,e.p[1].y,12,dir);hs=.06;shake=Math.max(shake,8);ts=Math.min(ts,.5);if(e.hp<=0&&!e.dead){e.dead=1;e.k=0;if(c.pl)score++;}break;}}}
   const vx=h.x-h.px,fvx=vx*c.f,av=Math.abs(vx);
   c.bcd-=D;
-  if(ip.mx&&!c.at&&c.pl&&!c.th&&!c.fl&&!c.sl){if(!(c.gr&&c.sv>2.3&&ip.mx*vx<0&&c.k>.6))c.f=ip.mx;}
+  if(ip.mx&&!c.at&&c.pl&&!c.th&&!c.fl&&!c.sl){if(!(c.gr&&Math.abs(vx)>1.6&&ip.mx*vx<0&&c.k>.6))c.f=ip.mx;}
   {const G1=c.it&&c.it.t.gun;if(G1&&c.k>.6){const w=c.pl&&ip.ag!=null?ip.ag:autoAng(c);if(c.pl&&ip.ag!=null&&!c.th&&!c.sl&&!c.hg&&!c.fl)c.f=Math.cos(w)>=0?1:-1;let r=c.f>0?w:Math.PI-w;r=clamp(Math.atan2(Math.sin(r),Math.cos(r)),-1.45,1.45);c.ag=(c.ag||0)+(r-(c.ag||0))*(c.pl?.5:.18);}else c.ag=(c.ag||0)*.8;c.rc=(c.rc||0)*.82;c.bloom=(c.bloom||0)*.94;}
-  const wantRun=!!(ip.run&&ip.mx&&c.gr&&(c.limp||0)<.55&&c.k>.7&&!c.bl&&!c.at&&c.cs<.35&&!(c.dz>0)&&!(c.gz>0)&&!c.th&&!c.sl);
+  const wantRun=!!(!c.support&&ip.run&&ip.mx&&c.gr&&(c.limp||0)<.55&&c.k>.7&&!c.bl&&!c.at&&c.cs<.35&&!(c.dz>0)&&!(c.gz>0)&&!c.th&&!c.sl);
   const rnm=(wantRun||(c.at&&c.at.rs))?1:0;
   const am=(c.sl||c.dg>0)?0:(c.at&&c.at.rs)?.85:(c.at||c.bl||c.th)?.3:c.dz>0?.15:c.gz>0?.1:1;
   const des0=ip.mx*(rnm?c.rs:c.ws)*am*(1-.55*c.cs)*(1-.72*(c.pr||0))*(1-.3*c.hurt)*(1-.6*(c.limp||0))*(1-.25*(c.dp||0)),dsg0=Math.sign(des0),
@@ -1877,13 +1888,17 @@ function upd(c,ip){
   let skid=0;
   c.vT=null;if(!c.gr||c.k<=.5||c.fl||c.sl||c.dg>0||c.stun>0){c.vc=vx;c.vi=0;}
   else{
-    if(!dsg){if(Math.abs(c.vc)>.05){const sd=av>2.2;c.vc-=Math.sign(c.vc)*Math.min(Math.abs(c.vc),sd?.09:.35);skid=sd?1:0;}c.vi*=.8;}
-    else if(dsg*c.vc<-.05){c.vc+=dsg*Math.min(Math.abs(c.vc),.2);skid=av>2.2?1:0;c.vi*=.8;}
-    else if(Math.abs(des)>Math.abs(c.vc))c.vc+=dsg*Math.min(Math.abs(des)-Math.abs(c.vc),rnm?.085:.24);
+    if(!dsg){if(Math.abs(c.vc)>.05){const sd=av>2.2;c.vc-=Math.sign(c.vc)*Math.min(Math.abs(c.vc),sd?.21:.35);skid=sd?1:0;}else c.vc=0;c.vi*=.8;}
+    else if(dsg*c.vc<-.05){c.vc+=dsg*Math.min(Math.abs(c.vc),.32);skid=av>2.2?1:0;c.vi*=.8;}
+    else if(Math.abs(des)>Math.abs(c.vc))c.vc+=dsg*Math.min(Math.abs(des)-Math.abs(c.vc),rnm?.145:.24);
     else c.vc-=dsg*Math.min(Math.abs(c.vc)-Math.abs(des),.2);
     c.vi=clamp(c.vi*.99+(c.vc-vx)*.02,-1.6,1.6);if(c.gw&&(c.gw.a[0]!=null||c.gw.a[1]!=null))c.vi=clamp(c.vi,-GW.vic,GW.vic);
     if(c.gw&&(c.gw.a[0]!=null||c.gw.a[1]!=null)){const dv=(c.vc+c.vi-vx)*.4*c.k;for(let i=0;i<7;i++)p[i].px-=dv;c.vT=c.vc+c.vi;}   // ходьба ведёт весь корпус, а не один таз — без раскачки
     else h.px=h.x-(vx+(c.vc+c.vi-vx)*.4*c.k);   // ползком, в заносе и т. п. — как раньше, тянем таз
+  }
+  // Hold a planted idle stance without feeding residual solver drift back into the next stride.
+  if(!ip.mx&&c.vc===0&&av<.28&&c.gr&&c.k>.8&&!c.support&&!c.sl&&!c.at&&!c.hg&&!c.th&&!c.fl&&!c.bl&&!c.st&&!c.slam&&c.dg<=0&&c.stun<=0&&c.jc<=0){
+    c.stillX=h.x;c.vi=0;
   }
   if(c.dg>0)h.px=h.x-vx*.9;
   if(!c.gr&&c.k>.5&&!c.fl)h.px=h.x-(vx+(des-vx)*.04*c.k);
@@ -1891,8 +1906,13 @@ function upd(c,ip){
   if(skid&&Math.random()<.5)PP({x:p[8].x,y:Math.min(c.gl,p[8].y+3),vx:-Math.sign(vx)*(.4+Math.random()*1.6),vy:-Math.random()*1.6,l:.55,c:'#b9b2a6',s:2+Math.random()*2.5});
   c.cs+=((((ip.crouch&&!c.sl)||c.dg>0)&&c.gr&&c.k>.6&&!(c.dz>0)&&!(c.gz>0)?1:0)-c.cs)*.22;
   c.crt=ip.crouch&&c.gr&&!c.sl&&c.k>.6&&!c.at&&!c.fl&&!c.th&&!c.hg&&!c.slam&&!(c.dg>0)?(c.crt||0)+D:0;
-  c.pr=(c.pr||0)+((c.crt>.16?1:0)-(c.pr||0))*(c.crt>.16?.14:.2);c.aim=c.pl?(c.gr?Math.min(0,ip.ay|0):ip.ay|0):0;
-  c.sv+=(av-c.sv)*.2;c.bkw=fvx<-.4?1:0;
+  c.pr=(c.pr||0)+((c.crt>.16?1:0)-(c.pr||0))*(c.crt>.16?.12:.105);c.aim=c.pl?(c.gr?Math.min(0,ip.ay|0):ip.ay|0):0;
+  if(c.support){
+    c.vi=0;c.gv=0;c.st=null;c.hI=0;
+    c.vc=des;
+    c.support.dx=c.k>.5?c.vc:0;
+  }
+  c.sv+=((c.support?Math.abs(c.support.dx):av)-c.sv)*.2;c.bkw=fvx<-.4?1:0;
   c.gv+=((c.gr&&!c.sl&&c.dg<=0?clamp((c.sv/c.rs-.55)/.3,0,1):0)-c.gv)*.12;
   c.wk+=(Math.min(1,c.sv/1.8)-c.wk)*.12;
   c.ln+=((c.sl?0:(skid?-.55:clamp(fvx/c.rs*(.45+.5*c.gv)+clamp((des-vx)*c.f*.12,-.3,.3),-.4,1)))-c.ln)*.15;
@@ -1904,12 +1924,12 @@ function upd(c,ip){
     if(!kk&&W.rp&&((ip.mx&&!c.wb)||Math.abs(vx)>.6)&&W.a[0]!=null&&W.a[1]!=null){   // трогаемся: первой идёт задняя нога
      const md=ip.mx||Math.sign(vx),rear=(W.a[0]-h.x)*md<(W.a[1]-h.x)*md?0:1,ur=md*c.f>0?c.gSt:.005,u1=rear?ur-.5:ur;c.ph=6.2832*(Math.floor(c.ph/6.2832)+u1-Math.floor(u1));W.rp=0;du=0;}
     if(Math.abs(du)>1e-4&&Math.abs(vx)>=.35)W.ld=Math.sign(du);/* направление шага — по настоящему движению, не по откату */c.ph+=du*6.2832;}}{const I2=c.inj[2],I3=c.inj[3],fr=x=>x-Math.floor(x),uA=fr(c.ph/6.2832),uB=fr(uA+.5);c.limp=Math.max(I2,I3)*.6+Math.min(I2,I3)*.4;c.dp=((I2>.15&&uA<.6?I2:0)+(I3>.15&&uB<.6?I3:0))*c.wk;for(let i=0;i<4;i++)if(c.inj[i]>.2&&Math.random()<.03*c.inj[i]){const q=c.p[[4,6,8,10][i]];PP({x:q.x,y:q.y,vx:Math.random()-.5,vy:0,l:.8});}}
-  if(c.gr&&c.jc<=0&&c.k>.2&&(Math.abs(p[1].x-h.x)<24||c.sl)){const vy=h.y-h.py,tg0=c.gs-43+20*c.cs*(1-(c.pr||0))+34*(c.pr||0)+(c.dz>0?9:c.gz>0?5:0)+(c.sl?27:0)+2*c.gv+4.5*(c.dp||0)+(-5*c.gv*Math.cos(2*c.ph-5.52))*c.wk+1.2*c.wk*(1-c.gv),tg=Math.max(tg0,Math.min(gHip(c),tg0+13));if(Math.abs(tg-h.y)<5)c.hI=clamp((c.hI||0)+(tg-h.y)*.01,-2,.5);else c.hI=(c.hI||0)*.95;   // накопление только около цели — без подскока после приземления
+  if(!c.support&&c.gr&&c.jc<=0&&c.k>.2&&(Math.abs(p[1].x-h.x)<24||c.sl)){const vy=h.y-h.py,tg0=c.gs-43+20*c.cs*(1-(c.pr||0))+34*(c.pr||0)+(c.dz>0?9:c.gz>0?5:0)+(c.sl?27:0)+2*c.gv+4.5*(c.dp||0)+(-5*c.gv*Math.cos(2*c.ph-5.52))*c.wk+1.2*c.wk*(1-c.gv),tg=Math.max(tg0,Math.min(gHip(c),tg0+13));if(Math.abs(tg-h.y)<5)c.hI=clamp((c.hI||0)+(tg-h.y)*.01,-2,.5);else c.hI=(c.hI||0)*.95;   // накопление только около цели — без подскока после приземления
    const dn=vy>1.5&&(p[8].y>gy(p[8].x,p[8].y-14)-4||p[10].y>gy(p[10].x,p[10].y-14)-4);   // приземление: ноги пружинят сильнее
    let X=(tg-h.y)*.2-vy*(dn?.55:.3)-.9+c.hI;if(X>0&&!(p[8].y>gy(p[8].x,p[8].y-14)-6||p[10].y>gy(p[10].x,p[10].y-14)-6))X=0;   // вниз тянем, только стоя на ноге: падение не быстрее тяжести
    const Xc=clamp(X,dn?-8:-4,4)*c.k;h.py-=Xc;if(dn&&Xc<0)for(const i of[0,1,3,5])p[i].py-=Xc*.6;}   // при приземлении ноги держат весь корпус, а не один таз — он не складывается вперёдelse c.hI=(c.hI||0)*.9;
   c.jb=ip.jump?.14:Math.max(0,(c.jb||0)-D);
-  if(c.jb>0&&c.gr&&c.jc<=0&&c.k>.6&&!c.at){p.forEach(q=>q.py=q.y+11*(1-.45*(c.limp||0)));c.jc=.25;c.gt=0;c.jb=0;}else if(ip.jump&&c.pl&&!c.gr&&c.dj<1&&c.jc<=0&&c.k>.6&&!c.at){p.forEach(q=>q.py=q.y+10);c.jc=.25;c.gt=0;c.dj=1;c.jb=0;spark(h.x,h.y+30);}
+  if(c.jb>0&&c.pr<.12&&c.gr&&c.jc<=0&&c.k>.6&&!c.at){p.forEach(q=>q.py=q.y+11*(1-.45*(c.limp||0)));c.jc=.25;c.gt=0;c.jb=0;}else if(ip.jump&&c.pl&&!c.gr&&c.dj<1&&c.jc<=0&&c.k>.6&&!c.at){p.forEach(q=>q.py=q.y+10);c.jc=.25;c.gt=0;c.dj=1;c.jb=0;spark(h.x,h.y+30);}
   if(c.gr&&c.jc<.12){c.dj=0;c.jcut=0;}
   if(c.jc>.245&&c.pl)c.jcut=1;
   if(c.jcut&&c.pl&&!c.gr){if(c.hg||c.hup||c.fl||c.at||h.y-h.py>=-1)c.jcut=0;else if(!ip.jh){if(h.y-h.py<-3.5)p.forEach(q=>{q.py=q.y-(q.y-q.py)*.62;});c.jcut=0;}}
@@ -1947,7 +1967,7 @@ function upd(c,ip){
   if(c.at){c.at.t+=D;if(c.at.t>=c.at.d||(c.k<.5&&!c.hg))c.at=null;}
   c.hurt=clamp(1-c.hp/c.max*2.5,0,1);
   if(c.st){c.st.t+=D;if(c.st.t>.26)c.st=null;}
-  c.lying=c.k>.25&&!c.at&&Math.abs(p[1].y-h.y)<22&&h.y>c.gl-30;
+  c.lying=!c.support&&c.pr<.02&&c.k>.25&&!c.at&&Math.abs(p[1].y-h.y)<22&&h.y>c.gl-30;
   if(c.pt>0){
     c.pt-=D;
     if(c.gr&&c.ko<=0&&c.k>.15){
@@ -1971,14 +1991,14 @@ function upd(c,ip){
   if(GT)for(let k=0;k<2;k++)if(c.gw.a[k]!=null){const q=p[k?10:8];if(q.y>gy(q.x,q.y-14)-3)q.px=q.x-(q.x-q.px)*.1;}   // опорная ступня не едет
   if(GT)for(const[ki,fi]of[[7,8],[9,10]])if(GT[ki]){   // колено — по фактической ступне, без добавки скорости: нога не натянута и не дёргает таз
    const K=p[ki],F=p[fi],dx=F.x-h.x,dy=F.y-h.y,d=Math.hypot(dx,dy)||1,hd=Math.min(d,43.8)/2,e=Math.sqrt(Math.max(0,484-hd*hd)),nx=-dy/d,ny=dx/d,sg=nx*c.f>=0?1:-1,
-    mx=(h.x+dx/d*hd+nx*e*sg-K.x)*.7,my=(h.y+dy/d*hd+ny*e*sg-K.y)*.7,hvx=h.x-h.px,hvy=h.y-h.py;K.x+=mx;K.y+=my;
-   const kw=(1-(c.gv||0))*GW.legv;K.px+=(K.x-hvx-K.px)*kw;K.py+=(K.y-hvy-K.py)*kw;if(c.gw.a[fi==8?0:1]==null&&GT[fi]){F.px+=(F.x-hvx-F.px)*kw;F.py+=(F.y-hvy-F.py)*kw;}}   // нога в переносе едет со скоростью таза, дугу задают мышцы — своего разгона, который дёргал бы таз, у неё нет
+    mx=clamp((h.x+dx/d*hd+nx*e*sg-K.x)*.7,-5,5),my=clamp((h.y+dy/d*hd+ny*e*sg-K.y)*.7,-5,5),hvx=h.x-h.px,hvy=h.y-h.py;K.x+=mx;K.y+=my;K.px+=mx;K.py+=my;
+   const kw=(1-.65*(c.gv||0))*GW.legv;K.px+=(K.x-hvx-K.px)*kw;K.py+=(K.y-hvy-K.py)*kw;if(c.gw.a[fi==8?0:1]==null&&GT[fi]){F.px+=(F.x-hvx-F.px)*kw;F.py+=(F.y-hvy-F.py)*kw;}}   // нога в переносе едет со скоростью таза, дугу задают мышцы — своего разгона, который дёргал бы таз, у неё нет
 }
 const GW={post:.6,pos:.6,legv:.75,vic:.5};   // настройки шага: доводка скорости корпуса после связей, доводка пути, нога в переносе без своей скорости, предел накопленной поправки
 /* шаг: опорная ступня стоит в точке касания, переносимая летит дугой к следующей; колени — по длине ноги, всегда вперёд */
 function gaitT(c,o){
  const p=c.p,h=p[2],gv=c.gv||0,a=c.at,kk=a&&a.ty=='k',W=c.gw||(c.gw={a:[null,null],lo:[0,0],sd:[1,1],ps:[0,0],ld:1});
- const on=c.gr&&c.k>.5&&!c.lying&&!c.sl&&!c.slam&&!c.hg&&!c.hup&&!c.fl&&!c.th&&(c.pr||0)<.4&&!(c.dz>0)&&!(c.gz>0)&&c.ko<=0&&c.jc<=.05&&!c.dead&&c.stun<=0&&h.y>gB(c)-60;   // таз высоко над землёй (сошёл с края) — ноги не тянем вниз
+ const on=!c.support&&c.gr&&c.k>.5&&!c.lying&&!c.sl&&!c.slam&&!c.hg&&!c.hup&&!c.fl&&!c.th&&(c.pr||0)<.4&&!(c.dz>0)&&!(c.gz>0)&&c.ko<=0&&c.jc<=.05&&!c.dead&&c.stun<=0&&h.y>gB(c)-60;   // таз высоко над землёй (сошёл с края) — ноги не тянем вниз
  if(!on||c.sk>.3){W.a[0]=W.a[1]=null;W.ps[0]=W.ps[1]=0;W.rp=1;W.tl=0;return null;}W.tl=(W.tl||0)+1;
  const hv=h.x-h.px,sett=W.tl<10&&Math.abs(hv)>1.2;   // только что приземлился с разбега — ступни ещё проскальзывают, не ставим их намертво   // занос — ступни едут сами
  const fr=x=>x-Math.floor(x),u0=fr(c.ph/6.2832),SR=c.gR||8,st=c.gSt||.62,f=c.fv,lf=(7+5*c.wk)*(1-gv),T={},wdC={},wd=d=>wdC[d]??(wdC[d]=wallD(c,d));
@@ -2011,8 +2031,8 @@ function wallD(c,d){const h=c.p[2],r=gB(c),y1=r-14;let best=99,wx=0,tp=0,sg=null
 function gHip(c){const W=c.gw;if(!W)return -1e9;const h=c.p[2];let y=-1e9;for(let k=0;k<2;k++){const ax=W.a[k];if(ax==null)continue;const dx=ax-h.x;y=Math.max(y,gy(ax,(W.ay?W.ay[k]:h.y+42)-14)-Math.sqrt(Math.max(0,43.2*43.2-dx*dx)));}return y;}
 const IM=[1.2,.8,.5,1.3,1.6,1.3,1.6,1,1.2,1,1.2];
 function integ(c){
-  if(c.gone)return;
-  for(const q of c.p){if(c.hup){q.sx=null;continue;}if(q.sx!=null){const ox=q.x,oy=q.y,pa=q.px,pb=q.py;q.px=q.sx;q.py=q.sy;collide(q);q.px=pa+q.x-ox;q.py=pb+q.y-oy;}}
+  if(c.gone||c.hup)return;
+  for(const q of c.p){if(q.sx!=null){const ox=q.x,oy=q.y,pa=q.px,pb=q.py;q.px=q.sx;q.py=q.sy;collide(q);q.px=pa+q.x-ox;q.py=pb+q.y-oy;}}
   for(const q of c.p){
     const vx=clamp((q.x-q.px)*.992,-16,16),vy=clamp((q.y-q.py)*.992,-13,c.slam?30:18);
     q.px=q.x;q.py=q.y;q.x+=vx;q.y+=vy+.5;q.v0=vy;q.g=0;
@@ -2024,15 +2044,30 @@ function integ(c){
       if(s<1&&l>d)continue;
       const f=(l-d)/l/(ia+ib)*s;A.x+=dx*f*ia;A.y+=dy*f*ia;B.x-=dx*f*ib;B.y-=dy*f*ib;
     }
-    if(c.hup){for(const q of c.p)q.x=clamp(q.x,10,WW-10);}else{c.p.forEach((q,i)=>collide(q,PR[i]));
+    {c.p.forEach((q,i)=>collide(q,PR[i]));
       for(const[a,b,,k=1]of L){if(k<1)continue;const A=c.p[a],B=c.p[b],m={x:(A.x+B.x)/2,y:(A.y+B.y)/2,px:(A.px+B.px)/2,py:(A.py+B.py)/2},x0=m.x,y0=m.y;collide(m);const dx=m.x-x0,dy=m.y-y0;if(dx||dy){A.x+=dx;A.y+=dy;B.x+=dx;B.y+=dy;}}}
   }
-  if(!c.hup)for(const q of c.p)for(const h of HO){const wx=h.x+h.w;   // страховка: точка внутри платформы — выталкиваем
+  for(const q of c.p)for(const h of HO){const wx=h.x+h.w;   // страховка: точка внутри платформы — выталкиваем
     if(q.x>h.x&&q.x<wx&&q.y>FL+1&&q.y<G+2){q.y=FL-.01;q.px=q.x;q.py=q.y;}
     else if(q.x>=wx&&q.x<=wx+120){const r=FL+92*(q.x-wx)/120;if(q.y>r+1){q.y=r-.01;q.py=q.y;}}
     else if(q.x>=h.x-120&&q.x<=h.x){const r=G-92*(q.x-h.x+120)/120;if(q.y>r+1){q.y=r-.01;q.py=q.y;}}
     if(q.x>h.x-14&&q.x<wx+14){const r=rf(q.x,h);if(r!=null&&q.y<FL-109.5&&q.y>r+.5){q.y=r-.01;q.py=Math.min(q.py,q.y);}}}
-  if(!c.hup&&MAP.blk.length)for(const q of c.p)for(const b of MAP.blk)if(q.x>b.x0+1&&q.x<b.x1-1&&q.y>b.y+1&&q.y<b.y+30){q.y=b.y-.01;q.py=Math.min(q.py,q.y);}
+  if(MAP.blk.length)for(const q of c.p)for(const b of MAP.blk)if(q.x>b.x0+1&&q.x<b.x1-1&&q.y>b.y+1&&q.y<b.y+30){q.y=b.y-.01;q.py=Math.min(q.py,q.y);}
+  // Keep the hip over its support while folding/unfolding. Do not turn pose corrections into impulses.
+  const base=c.support;
+  if(base&&c.jc<=0&&!c.hup&&!c.sl&&!c.at&&!c.dead&&c.stun<=0){
+    const hip=c.p[2],pr=c.pr||0;
+    const goal=base.floor-42+20*c.cs*(1-pr)+34*pr;
+    const dy=clamp((goal-base.y)*.24,-2.6,2.6)*Math.min(1,c.k*2);
+    const dx=base.dx||0;
+    hip.px=base.x;hip.py=base.y;
+    hip.x=base.x+dx;hip.y=base.y+dy;
+    collide(hip);
+    for(const q of c.p)if(q!==hip){
+      q.px+=((q.x-dx)-q.px)*.54;
+      q.py+=((q.y-dy)-q.py)*.54;
+    }
+  }
   for(const q of c.p){q.sx=q.x;q.sy=q.y;}
   for(const q of c.p){
     if(q.g){const ft=(q===c.p[8]||q===c.p[10])&&c.k>.5,u=q.x-q.px;if(Math.abs(u)>4&&c.k<.4&&Math.random()<.22)PP({x:q.x,y:q.y,vx:-u*.2,vy:-Math.random()*1.6,l:.55,c:'#b9b2a6',s:2+Math.random()*2});q.px=q.x-u*(c.sl?.965:ft?.3:.7);q.py=q.y+(q.v0>3?q.v0*.2:0);if(c.dead&&Math.abs(u)<.2)q.px=q.x;}
@@ -2189,11 +2224,28 @@ function hang(c){const g=c.hg,G2=g.g,p=c.p,ip=c.ip||{},a=c.at;g.t+=D;
 function hangAtk(c,ty){const p=c.p;
  if(ty=='k'){c.at={ty:'k',t:0,d:.42,h:0,ay:0};for(const i of[2,7,8,9,10])p[i].px-=c.f*(i>=7?3.4:2.2);}
  else{c.hand^=1;c.at={ty:'p',t:0,d:.26,h:0,hd:c.hand,hv:0,ay:0,free:c.hand?6:4};p[2].px-=c.f*.9;}}
-function climb(c){const u=c.hup,p=c.p,S=[[0,-46],[0,-32],[0,0],[8,-20],[19,-30],[2,-20],[13,-31],[5,22],[8,43],[-3,22],[-8,43]];u.t+=D;const B=u.t>.28,hx=B?u.fx:u.ax,hy=B?u.fy:u.ay;
- if(c.stun>0||c.ko>0){c.hup=null;c.hg=null;c.rg=.5;return;}
- if(u.t>.6){for(let i=0;i<11;i++){const q=p[i];q.x=u.fx+S[i][0]*c.f;q.y=u.fy+S[i][1];q.px=q.x;q.py=q.y;}c.hup=null;c.hg=null;c.rg=.5;c.k=Math.max(c.k,.6);c.gs=c.gl=u.fy+43;return;}
- p.forEach((q,i)=>{if(i==4||i==6)return;q.x+=(hx+S[i][0]*c.f-q.x)*.28;q.y+=(hy+S[i][1]-q.y)*.28;q.px=q.x;q.py=q.y;});
- [[4,2],[6,-2]].forEach(([i,o])=>{const q=p[i];q.x=u.gx+(B?u.s*16:0)+o*c.f;q.y=u.ay-6-(B?8:0);q.px=q.x;q.py=q.y;});}
+function climb(c){
+ const u=c.hup,p=c.p;
+ if(c.stun>0||c.ko>0||c.dead){c.hup=null;c.hg=null;c.rg=.5;return;}
+ if(!u.start)u.start=p.map(q=>[q.x,q.y]);
+ u.t=Math.min(.6,u.t+D);
+ const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+ const lift=ease(u.t/.34),over=ease((u.t-.18)/.42),rise=ease((u.t-.12)/.44);
+ c.f=u.s;
+ p.forEach((q,i)=>{
+   const [x,y]=u.start[i],[dx,dy]=POSE0[i],hand=i===4||i===6;
+   const a=hand?ease(u.t/.18):lift,b=hand?ease((u.t-.32)/.28):over;
+   const ax=hand?u.gx+(i===4?2:-2)*u.s:u.ax+dx*u.s,ay=hand?u.ay-6:u.ay+dy;
+   const mx=x+(ax-x)*a,my=y+(ay-y)*a;
+   q.x=q.px=mx+(u.fx+dx*u.s-mx)*b;
+   q.y=q.py=my+(u.fy+dy-my)*(hand?b:rise);
+   q.sx=null;
+ });
+ if(u.t>=.6){
+   Object.assign(c,{hup:null,hg:null,rg:.5,k:Math.max(c.k,.6),gs:u.fy+43,gl:u.fy+43,
+     gw:null,po:null,fv:u.s,vc:0,vi:0,sv:0,vT:null,gv:0,sk:0,wk:0,ph:0,hI:0,gt:.1,gr:1,st:null,fv0:0});
+ }
+}
 function brk(it){const n=it.t.n,C=n=='bottle'?['#2e8b57','#7be0a0','#fff']:n=='brick'?['#b5523b','#e0a08e','#888']:['#6b4a2b','#8b6a3e','#3a2a18'],N=n=='brick'?14:n=='chair'?12:16;for(let i=0;i<N;i++){const a=Math.random()*6.28,s=2+Math.random()*5;PP({x:it.x,y:it.y,vx:Math.cos(a)*s+it.vx*.3,vy:Math.sin(a)*s-2,l:1.5+Math.random()*.6,c:C[i%3],s:n=='brick'?3+Math.random()*4:2+Math.random()*3});}if(n=='brick')for(let i=0;i<6;i++)PP({x:it.x,y:it.y,vx:(Math.random()-.5)*4,vy:-Math.random()*2,l:.9,c:'#ddd',s:6});shake=Math.max(shake,n=='brick'?5:3);it.dead=1;if(n!='bottle')burst(it.x,it.y,n=='brick'?3:4,n=='brick'?['#b5523b','#9a4430']:['#6b4a2b','#8b6a3e'],n=='brick'?9:12,3,{ev:1,vx:it.vx*.3});if(n=='bottle')glass(it.x,it.y,1);else{dust(it.x,it.y,4);chips(it.x,it.y,n=='brick'?'#b5523b':'#8b6a3e',8)}}
 function aimVy(dx,dy,vx,dg){const tt=Math.max(6,Math.abs(dx)/Math.max(1,Math.abs(vx)));let vy=dy/tt-GI*.5*tt;
  for(let k=0;k<5;k++){let x=0,y=0,u=vx,v=vy,err=null;for(let n=1;n<=160;n++){v+=GI;const dk=1-dg;u*=dk;v*=dk;x+=u;y+=v;if(Math.abs(x)>=Math.abs(dx)||n==160){err=y-dy;break;}}
@@ -2314,8 +2366,13 @@ function step(){
   if(drag){const q=drag,ox=q.x,oy=q.y,a=q.px,b=q.py;q.x+=(mouse.x-q.x)*.35;q.y+=(mouse.y-q.y)*.35;q.px=ox;q.py=oy;collide(q);q.px=q.x-(q.x-a)*.3;q.py=b;}
   for(const c of ch){
     integ(c);
-    if(c.vT!=null&&c.gw&&(c.gw.a[0]!=null||c.gw.a[1]!=null)&&!c.dead){const h=c.p[2],d=h.x-h.px,dv=(d-c.vT)*GW.post*c.k,s=(c.vT-d)*GW.pos*c.k;for(let i=0;i<7;i++){c.p[i].px+=dv+s;c.p[i].x+=s;}}   // шаг ногами не раскачивает скорость корпуса
-    if(!c.at&&(c.gr||c.k<.3))for(const[a,b,d]of[[2,7,8],[2,9,10],[1,3,4],[1,5,6]]){const A=c.p[a],B=c.p[b],C=c.p[d],fs=a==2?c.f:-c.f,ex=C.x-A.x,ey=C.y-A.y,l=Math.hypot(ex,ey)||1,sd=((B.x-A.x)*ey-(B.y-A.y)*ex)/l*fs;if(sd<2){const m=(2-sd)*.5*fs/l,mx=ey*m,my=-ex*m;B.x+=mx;B.y+=my;B.px+=mx;B.py+=my;}}
+    if(!c.support&&c.vT!=null&&c.gw&&(c.gw.a[0]!=null||c.gw.a[1]!=null)&&!c.dead){const h=c.p[2],d=h.x-h.px,dv=(d-c.vT)*GW.post*c.k,s=(c.vT-d)*GW.pos*c.k;for(let i=0;i<7;i++){c.p[i].px+=dv+s;c.p[i].x+=s;}}   // шаг ногами не раскачивает скорость корпуса
+    if(!c.hup&&!c.at&&(c.gr||c.k<.3))for(const[a,b,d]of[[2,7,8],[2,9,10],[1,3,4],[1,5,6]]){const A=c.p[a],B=c.p[b],C=c.p[d],fs=a==2?c.f:-c.f,ex=C.x-A.x,ey=C.y-A.y,l=Math.hypot(ex,ey)||1,sd=((B.x-A.x)*ey-(B.y-A.y)*ex)/l*fs;if(sd<2){const m=Math.min(4,(2-sd)*.5)*fs/l,mx=ey*m,my=-ex*m;B.x+=mx;B.y+=my;B.px+=mx;B.py+=my;}}
+    if(c.stillX!=null&&c.jc<=0&&!c.at&&Math.abs(c.p[2].x-c.stillX)<.45){
+      const dx=c.stillX-c.p[2].x;
+      for(let i=0;i<7;i++){c.p[i].x+=dx;c.p[i].px+=dx;}
+      c.p[2].px=c.p[2].x;
+    }
     const l=c.at&&c.p[c.at.ty=='p'?(c.at.hd?6:4):8];
     if(l){c.tr.push({x:l.x,y:l.y});if(c.tr.length>8)c.tr.shift();}else if(c.tr.length)c.tr.shift();
   }

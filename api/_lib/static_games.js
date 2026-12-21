@@ -37,8 +37,8 @@ export default /*JSON*/{
   "at": 1795087357724
  },
  "stickfight": {
-  "f": "stickfight.6dcd952efda71832.html",
-  "h": "6dcd952efda71832",
+  "f": "stickfight.4ae6c1e78ceb194f.html",
+  "h": "4ae6c1e78ceb194f",
   "at": 1796832223413
  },
  "unik": {
