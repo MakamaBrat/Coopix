@@ -2,6 +2,30 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+// Pass display fields to Cleverym only. No Telegram launch data in the sandbox.
+function clevPlayerFrame(frame,html,w,auth,local){
+ const u=w?.initDataUnsafe?.user||{};
+ const clean=v=>typeof v==='string'?v.trim().slice(0,48):'';
+ const photo=v=>typeof v==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v)?v:'';
+ const tgPhoto=/^https:\/\/(?:t\.me|[a-z0-9.-]+\.telegram\.org)\//i.test(u.photo_url)?u.photo_url:'';
+ const tgName=u.username?'@'+clean(u.username):clean(u.first_name);
+ const nameOf=p=>clean(p?.name)==='Игрок'?'':clean(p?.name);
+ const first={name:tgName||(!auth&&nameOf(local))||'Игрок',photo:tgPhoto||(!auth&&photo(local?.photo))||''};
+ if(auth){
+   const loaded=new Promise(resolve=>frame.addEventListener('load',()=>resolve(),{once:true}));
+   const api=(window.APP_CONFIG?.SUB_API||'/api').replace(/\/$/,'');
+   Promise.all([loaded,fetch(api+'/hub?r=profile',{headers:{'X-Tg-Init':auth}})
+     .then(r=>r.ok?r.json():null)]).then(([,p])=>{
+       if(!p?.me||!frame.isConnected)return;
+       frame.contentWindow?.postMessage({coopix:'cleverym-player',name:nameOf(p)||first.name,photo:photo(p.photo)||first.photo},'*');
+   }).catch(()=>{});
+ }
+ const inject='<script>window.__CPX_PLAYER='+JSON.stringify(first).replace(/</g,'\\u003c')+';<\/script>';
+ // Older cached game builds still have a fixed placeholder.
+ return html.replace(/<head[^>]*>/i,m=>m+inject).replace("window.watchPlayer=fn=>fn('Игрок','');",()=>"(()=>{\n let player=window.__CPX_PLAYER||{name:'Игрок',photo:''},notify;\n window.watchPlayer=fn=>{notify=fn;fn(player.name,player.photo)};\n addEventListener('message',e=>{\n   const v=e.data;\n   if(e.source!==parent||v?.coopix!=='cleverym-player'||typeof v.name!=='string'||typeof v.photo!=='string')return;\n   if(v.name===player.name&&v.photo===player.photo)return;\n   player=v;notify?.(v.name,v.photo);\n });\n})();");
+}
+</script>
 <script src="/cleverym-sync.js"></script>
 <script>/* Вход по кнопке «Маркетплейс» в клавиатуре маркет-бота: такой запуск Telegram даёт без initData, поэтому бот кладёт в адрес ключ
    игрока ?k= (подписан сервером, см. signKbKey). Ключ убираем из адреса и кладём в #tgWebAppData, пока там пусто: telegram-web-app.js
@@ -86,6 +110,7 @@ function start(j,w){var gid=j.id,MB=/^[A-Za-z0-9_]{3,64}$/.test(j.bot||"")?j.bot
       ";window.__CPX_STATS="+esc({regrabs:+st.regrabs||0,best:+st.best||0})+";window.__CPX_TOP="+top+";window.__CPX_BOT="+bot+";<\/script>";
     var f=document.createElement("iframe");f.setAttribute("sandbox","allow-scripts allow-pointer-lock");f.setAttribute("allow","fullscreen; autoplay; gamepad"+(gid==="guitartabs"?"; microphone":""));f.title=j.title||"Игра";
     f.setAttribute("style","position:fixed;left:0;top:0;width:100%;height:100%;border:0;display:block;background:#000;z-index:100000");
+    if(gid==="cleverym")j.html=clevPlayerFrame(f,j.html,w,(w&&w.initData)||init);
     f.srcdoc=/<head[^>]*>/i.test(j.html)?j.html.replace(/<head[^>]*>/i,function(m){return m+inj}):inj+j.html;
     (document.body||document.documentElement).appendChild(f);setTimeout(function(){try{f.focus()}catch(e){}},50);
     /* «Назад» на телефоне не должен уводить страницу на прошлый адрес (там снова экран загрузки): сразу закрываем мини-приложение */
@@ -3679,7 +3704,8 @@ function gameMode(html,title,gid,saved,items){window.__gm=1;
   /* Guitar Tabs — в обычном окне Telegram с его шапкой: выходим из полного экрана; после игры маркет перезагружается и вернёт его сам */
   try{if(gid==="guitartabs"&&TGW&&TGW.isFullscreen&&TGW.exitFullscreen)TGW.exitFullscreen()}catch(e){}
   const o=document.createElement("div");o.className="gmv";const f=document.createElement("iframe");
-  f.setAttribute("sandbox","allow-scripts allow-pointer-lock");f.setAttribute("allow","fullscreen; autoplay; gamepad"+(gid==="guitartabs"?"; microphone":""));f.title=title||"Игра";f.srcdoc=gid?withSave(html,saved,items):html;o.append(f);
+  f.setAttribute("sandbox","allow-scripts allow-pointer-lock");f.setAttribute("allow","fullscreen; autoplay; gamepad"+(gid==="guitartabs"?"; microphone":""));f.title=title||"Игра";if(gid==="cleverym")html=clevPlayerFrame(f,html,window.Telegram?.WebApp,sbH(false)["X-Tg-Init"],PROF);
+  f.srcdoc=gid?withSave(html,saved,items):html;o.append(f);
   /* игра в изолированном окне сама ссылки открыть не может: «Ещё игры» в ней шлёт сюда сообщение {coopix:"market"}, магазин открывает своего бота */
   addEventListener("message",e=>{if(e.source!==f.contentWindow||!e.data)return;
     if(e.data.coopix==="save"&&gid&&e.data.data&&typeof e.data.data==="object"){gsPut(gid,e.data.data);return}
