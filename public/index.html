@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script src="/cleverym-sync.js"></script>
 <script>/* Вход по кнопке «Маркетплейс» в клавиатуре маркет-бота: такой запуск Telegram даёт без initData, поэтому бот кладёт в адрес ключ
    игрока ?k= (подписан сервером, см. signKbKey). Ключ убираем из адреса и кладём в #tgWebAppData, пока там пусто: telegram-web-app.js
    (он грузится позже) берёт initData оттуда и только на чтение, а сервер принимает «cpxk:<ключ>» как вход. */
@@ -63,11 +64,15 @@ function tg(cb){var t0=Date.now(),done=0;
   (function wt(){if(window.Telegram&&Telegram.WebApp)return go();if(Date.now()-t0>3000)return go();setTimeout(wt,50)})()}
 function K(id){return"am.gs."+id}
 function loc(id){try{var o=JSON.parse(localStorage.getItem(K(id))||"{}");return o&&typeof o==="object"?o:{}}catch(e){return{}}}
-function loadSave(id,w,cb){var l=loc(id),done=0,fin=function(v){if(done)return;done=1;cb(v&&typeof v==="object"?v:{})};if(Object.keys(l).length)return fin(l);
+function loadSave(id,w,cb){
+ if(id==="cleverym"&&window.clevSync)return clevSync.open((w&&w.initData)||init,w).then(cb,err=>alert(err.message));
+ var l=loc(id),done=0,fin=function(v){if(done)return;done=1;cb(v&&typeof v==="object"?v:{})};if(Object.keys(l).length)return fin(l);
   var cs=w&&w.CloudStorage;if(!cs||!cs.getItem)return fin({});setTimeout(function(){fin({})},1500);
   try{cs.getItem("gs_"+id,function(err,v){try{fin(err||!v?{}:JSON.parse(v))}catch(e){fin({})}})}catch(e){fin({})}}
 var GT=0;
-function put(id,data,w){var o=loc(id);for(var k in data){if(data[k]===null)delete o[k];else o[k]=String(data[k])}try{localStorage.setItem(K(id),JSON.stringify(o))}catch(e){}
+function put(id,data,w){
+ if(id==="cleverym"&&window.clevSync)return clevSync.save(data);
+ var o=loc(id);for(var k in data){if(data[k]===null)delete o[k];else o[k]=String(data[k])}try{localStorage.setItem(K(id),JSON.stringify(o))}catch(e){}
   clearTimeout(GT);GT=setTimeout(function(){try{var cs=w&&w.CloudStorage;if(!cs||!cs.setItem)return;
     var ks=Object.keys(o).filter(function(k){return o[k].length<=3000}).sort(function(a,b){return o[a].length-o[b].length}),pick={},n=2;
     for(var i=0;i<ks.length;i++){n+=ks[i].length+o[ks[i]].length+8;if(n>3900)break;pick[ks[i]]=o[ks[i]]}cs.setItem("gs_"+id,JSON.stringify(pick),function(){})}catch(e){}},2500)}
@@ -3586,9 +3591,13 @@ const GSK=id=>"am.gs."+id;
 function gsLocal(id){try{const o=JSON.parse(localStorage.getItem(GSK(id))||"{}");return o&&typeof o==="object"?o:{}}catch(e){return{}}}
 function gsCloudGet(id){return new Promise(res=>{try{const cs=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.CloudStorage;if(!cs||!cs.getItem){res(null);return}
   const t=setTimeout(()=>res(null),1500);cs.getItem("gs_"+id,(err,v)=>{clearTimeout(t);try{res(err||!v?null:JSON.parse(v))}catch(e){res(null)}})}catch(e){res(null)}})}
-async function loadGameSave(id){const l=gsLocal(id);if(Object.keys(l).length)return l;const c=await gsCloudGet(id);return c&&typeof c==="object"?c:{}}
+async function loadGameSave(id){
+ if(id==="cleverym"&&window.clevSync)return clevSync.open(sbH(false)["X-Tg-Init"],window.Telegram?.WebApp);
+ const l=gsLocal(id);if(Object.keys(l).length)return l;const c=await gsCloudGet(id);return c&&typeof c==="object"?c:{}}
 let GST=0;
-function gsPut(id,data){const o=gsLocal(id);for(const k in data){if(data[k]===null)delete o[k];else o[k]=String(data[k])}
+function gsPut(id,data){
+ if(id==="cleverym"&&window.clevSync)return clevSync.save(data);
+ const o=gsLocal(id);for(const k in data){if(data[k]===null)delete o[k];else o[k]=String(data[k])}
   try{localStorage.setItem(GSK(id),JSON.stringify(o))}catch(e){}
   clearTimeout(GST);GST=setTimeout(()=>{try{const cs=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.CloudStorage;if(!cs||!cs.setItem)return;
     const ks=Object.keys(o).filter(k=>o[k].length<=3000).sort((a,b)=>o[a].length-o[b].length),pick={};let n=2;for(const k of ks){n+=k.length+o[k].length+8;if(n>3900)break;pick[k]=o[k]}

@@ -1,3 +1,4 @@
+import { cleverym } from "./cleverym.js";
 import { pidCodec } from "./pid.js";
 import { cleanGame, gameWire, isListed, isVisible, toPatch, AUTHOR_FIELDS, IMG_REF } from "./games.js";
 import { STAR_OPTIONS, makePayload, makeBuyPayload, makeItemPayload } from "./thanks.js";
@@ -234,6 +235,11 @@ export function createHub({ store, botToken, notify = () => {}, adminIds = [], t
       const bad = () => json(405, { error: "method_not_allowed" });
 
       // ---------- каталог игр: что видит игрок ----------
+      if (r === "cleverym") {
+        if (m !== "POST") return bad();
+        if (via !== "market" && botGame !== "cleverym") return json(403, {error:"forbidden"});
+        return cleverym(uid, parseBody(req.body), json);
+      }
       if (r === "games") {
         if (m !== "GET") return bad();
         // apid: непрозрачный id автора-игрока (как в отзывах): по нажатию на автора открывается его профиль со списком игр
