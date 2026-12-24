@@ -2289,6 +2289,63 @@ body #app.home .cc-chip.crewNo{background:#41283c!important;color:#ffd19c!import
 body #app.home .cdots button.crewFit:not(.on){background:#80e9d0}
 body #app.home .cdots button.crewBreak{margin-left:15px}
 .allg .cc-chip svg{width:1em;height:1em}
+body[data-game=mafia] #app.inner:has(.mfPage) #bot.top{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;top:calc(6px + env(safe-area-inset-top))!important;width:min(100%,510px);padding:4px 14px}
+body[data-game=mafia] #app.inner #view:has(.mfPage){padding:calc(70px + env(safe-area-inset-top)) 18px calc(10px + env(safe-area-inset-bottom))!important;max-width:520px;margin:auto;width:100%;justify-content:flex-start}
+body:has(.mfPage) #app.inner{background:linear-gradient(#100e24a6,#18142aca 44%,#130f22f7);min-height:100dvh}
+#app #view .mfPage{display:flex;flex-direction:column;text-align:center;color:white;width:100%;height:calc(100dvh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:205px;margin:auto;gap:10px;font:800 16px/1.3 var(--tf);overflow-wrap:anywhere}
+.mfBody{min-height:0;margin:auto 0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#977fc1 transparent;padding:4px}
+.mfStage{font-size:14px;color:var(--tone);font-weight:950;letter-spacing:.035em}
+body #app .mfPage h1{font-size:clamp(24px,4vh,34px)!important;color:white!important;line-height:1.14;margin:6px auto 12px;text-wrap:balance}
+body #app .mfPage p{max-width:365px;font:750 clamp(15px,2vh,18px)/1.38 var(--tf);margin:10px auto;color:#d3cde4;text-wrap:pretty}
+#app .mfPage button:not(.hold){font-family:var(--tf);color:inherit;cursor:pointer;border:none;box-shadow:none;transition:transform .16s,background .2s}
+#app .mfPage button:not(:disabled):active{transform:scale(.966)}
+#app .mfPage button:disabled{cursor:default;opacity:.46}
+#app .mfPage .mfGo,#app .mfPage .hold{display:flex;align-items:center;justify-content:center;gap:9px;margin:0;width:100%;min-height:54px;border-radius:19px;background:var(--tone);color:#211930;font-weight:1000;font-size:clamp(16px,4.5vw,19px);padding:10px 12px}
+#app .mfPage .mfQuiet{background:none;color:#d7ccea;font-size:16px;min-height:44px}
+.mfActions{display:grid;gap:3px;padding-bottom:4px}
+.mfActions svg,.mfCrew svg,.mfRow>svg:not([viewBox="0 0 120 120"]):not(.mfHat){width:20px;height:20px;flex:none}
+#app .mfPage .mfCrew{display:flex;align-items:center;justify-content:center;gap:8px;background:none;color:#e9dfff;margin:0 auto 12px;min-height:48px;font-size:15px;font-weight:900}
+.mfCrew>span{display:flex;padding-left:10px}
+.mfCrew .av{margin-left:-10px}
+.mfRow{display:flex;align-items:center;text-align:left;gap:10px;min-height:clamp(60px,9.3vh,84px)}
+.mfRow>svg:first-child{width:clamp(43px,7vh,60px)!important;height:auto!important;flex:none}
+.mfRow>div:first-of-type,.mf-over .mfRow>strong{flex:1;min-width:0}
+.mfRow strong,.mfWho strong{display:block;font-size:18px;font-weight:950}
+.mfRow small{font-size:13px;color:#c5bdd7;display:block}
+#app .mfPage .mfSwitch{display:flex;background:#4c425f;border-radius:24px;width:53px;height:32px;padding:4px;flex:none}
+.mfSwitch i{background:white;width:24px;height:24px;border-radius:100%;transition:transform .2s}
+#app .mfPage .mfSwitch[aria-checked=true]{background:#74e5c3}
+.mfSwitch[aria-checked=true] i{transform:translateX(21px);background:#173334}
+.mfNum{width:53px;text-align:center;color:#c9adff}
+.mfCount{display:flex;align-items:center;gap:10px;font-size:20px}
+.mfCount button{width:36px;height:36px;background:#ffffff1c;border-radius:50%;font-size:22px}
+#app .mfPage .mfArt{display:grid;place-items:center;width:100%;height:auto;margin:0 auto 18px;background:none;box-shadow:none;color:var(--tone)}
+#app .mfArt>svg{width:clamp(84px,19vh,156px);height:auto;max-height:160px}
+#app :is(.mf-night,.mf-vote,.mf-over) .mfArt>svg{width:clamp(52px,10vh,88px)}
+.mfWho{display:grid;justify-items:center;gap:6px;margin:24px auto;color:var(--tone)}
+.mfWho strong{font-size:23px;color:white}
+.mfGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px}
+#app .mfGrid button{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:9px 2px;border-radius:19px;background:transparent;font-size:15px}
+#app .mfGrid button[aria-pressed=true]{background:var(--tone);color:#211930}
+.mfGrid button>svg{position:absolute;right:7px;top:6px;width:17px}
+.mfGrid strong{max-width:100%;line-height:1.15}
+.mf-over .mfRow{min-height:52px}
+@media(max-height:680px){.mfRow{gap:6px;min-height:56px}.mfRow strong{font-size:16px}.mfRow small{font-size:12px}.mfGrid{gap:3px;margin-top:8px}#app .mfPage .mfArt{margin-bottom:6px}#app .mfPage .mfGo{min-height:46px}#app .mfPage .mfQuiet{min-height:38px;padding:5px}.mfBody{padding:0}}
+@media(orientation:landscape) and (max-height:540px){.mfGrid{grid-template-columns:repeat(4,minmax(0,1fr))}#app .mfPage .mfArt>svg{display:none}.mfActions{display:flex}}
+@media(prefers-reduced-motion:no-preference){.mfArt>svg{animation:mfHover 4s ease-in-out infinite}@keyframes mfHover{50%{transform:translateY(3px) rotate(-2deg)}}}
+body[data-game=mafia] #app.inner:has(.mfPage){max-width:none;padding:0!important}
+#app .mfPage button.mfGo:not(.mfQuiet){color:#211930!important}
+#app .mfPage button.mfQuiet{color:#e3dafa!important}
+.mf-over .mfRow>.av{flex:none!important}
+.mfRow>small{max-width:40%}
+.mf-over .mfBody>p{margin-bottom:4px!important}
+.mfStats{font-size:14px;color:var(--tone);margin-bottom:8px}
+#app .mfPage .mfArt{animation:none;filter:none}
+#app .mfPage .hold{font-size:16px;line-height:1.25}
+#app .mfPage .mfGrid button{min-width:0}
+#app .mfPage .mfGo{overflow-wrap:anywhere}
+.mf-setup .mfStage,.mf-over .mfStage{display:none}
+@media(max-height:600px){.mf-setup .mfRow>svg:first-child{width:40px!important}}
 </style>
 </head>
 <body>
@@ -2695,6 +2752,7 @@ function vtDir(a, b) {
 }
 const PH_SUB = { setup: 'Настройка игры', deal: 'Раздача ролей', play: 'Идёт игра', vote: 'Голосование', result: 'Итоги', over: 'Итоги', boom: 'Бабах!', run: 'Идёт раунд', review: 'Проверка слов', peek: 'Подготовка', res: 'Результат', ready: 'Готовность', dawn: 'Утро', exiled: 'Изгнание' };
 function subtitle() {
+  if(route==='mafia'&&G.phase==='handoff')return mfText('Ночь','Ніч','Night')+' '+G.round;
   if (route === 'info') return 'Карточка игры';
   const ph = G.phase;
   if (route === 'bottle' && G.ps) return P(G.ps[G.turn] || G.ps[0]).name;
@@ -3516,62 +3574,67 @@ const mafiaAuto = n => Math.max(1, Math.floor((n + 1) / 4));
 const mafiaMax = n => Math.max(1, Math.floor((n - 1) / 2));
 const mAliveOf = r => G.alive.filter(i => G.roles[i] === r);
 function mWinner() { const m = mAliveOf('mafia').length, t = G.alive.length - m; if (m === 0) return 'town'; if (m >= t) return 'mafia'; return null; }
-const mLog = id => `<div class="row gap" style="justify-content:center;margin:10px 0">${avatar(P(id), 64)}<div style="text-align:left"><b style="font-size:21px;color:var(--cream)">${esc(P(id).name)}</b><div class="mut">${ROLES[G.roles[id]].n}</div></div></div>`;
-
-VIEWS.mafia = () => {
-  const n = players().length, ph = G.phase;
-  if (ph === 'setup') {
-    const mn = Math.min(cv('mN', 0) || mafiaAuto(n), mafiaMax(n));
-    return `<div class="split"><div class="l">${suHero()}${partsStrip()}<div class="itemrow">${['mafia', 'det', 'doc', 'civ'].map(x => badge(x, 70)).join('')}</div></div>
-    <div class="r"><section class="win"><p class="mut" style="margin-top:0">Телефон — ведущий. Роли раздаются тайно по кругу, а ночью приложение само «будит» нужных игроков.</p>
-    ${stepper('Мафиози', mn, 'mf_n', '', 'mask')}
-    <div class="stepper"><b style="font-size:17px;color:var(--cream)"><i class="sic">${IC.med}</i>Доктор</b><div class="seg" style="margin:0;width:140px"><button class="${cv('mDoc', true) ? 'on' : ''}" data-a="mf_doc" data-v="1">Да</button><button class="${!cv('mDoc', true) ? 'on' : ''}" data-a="mf_doc" data-v="0">Нет</button></div></div>
-    <div class="stepper"><b style="font-size:17px;color:var(--cream)"><i class="sic">${IC.star}</i>Комиссар</b><div class="seg" style="margin:0;width:140px"><button class="${cv('mSher', true) ? 'on' : ''}" data-a="mf_sher" data-v="1">Да</button><button class="${!cv('mSher', true) ? 'on' : ''}" data-a="mf_sher" data-v="0">Нет</button></div></div></section>
-    <button class="btn big" data-a="mf_go">Раздать роли (${n} игр.)</button></div></div>`;
-  }
-  if (ph === 'deal') return dealView(p => {
-    const r = G.roles[p.id], R = ROLES[r];
-    const mates = r === 'mafia' ? G.order.filter(i => G.roles[i] === 'mafia' && i !== p.id).map(P) : [];
-    return `<div class="role ${r === 'mafia' ? 'bad' : ''}"><div class="big">${badge(R.k, 130)}</div><h1>${R.n}</h1><p>${R.t}</p>${r === 'mafia' ? `<p style="margin-top:12px">${mates.length ? 'Твои сообщники: <b style="color:#fff">' + mates.map(m => esc(m.name)).join(', ') + '</b>' : 'Ты один в мафии.'}</p>` : ''}</div>`;
-  });
-  if (ph === 'nightIntro') return `<div class="center pad fill">${mTrack()}<div><div class="nsc"><i class="moon"></i>${SKYLINE}<img class="sil" src="${sp('n_spy')}" alt=""></div><h1>Ночь ${G.round}</h1><p class="mut">Город засыпает.<br>Все закрывают глаза и не подглядывают.</p></div><div class="foot"><button class="btn big" data-a="m_night">${IC.moon} Начать ночь</button></div></div>`;
-  if (ph === 'night') {
-    const role = G.steps[G.si], N = NIGHT[role];
-    if (G.res) return `<div class="center pad fill">${mTrack()}<div class="mid"><div class="emb sm">${badge(N[0], 100)}</div>${mLog0(G.res)}</div><div class="foot"><button class="btn big" data-a="m_next">${IC.moon} Понял, засыпаю</button></div></div>`;
-    return `<div class="center pad fill">${mTrack()}<div class="mid"><div class="emb sm">${badge(N[0], 100)}</div><h2 style="margin-top:6px">${N[1]}</h2><p class="mut" style="margin:6px 0">Остальные спят с закрытыми глазами</p><p style="margin:0"><b style="color:var(--cream)">${N[2]}</b></p>
-    ${playerGrid(G.alive, G.sel, 'm_pick')}</div><div class="foot"><button class="btn big" ${G.sel ? '' : 'disabled'} data-a="m_ok">Подтвердить</button></div></div>`;
-  }
-  if (ph === 'dawn') {
-    const w = mWinner();
-    return `<div class="center pad fill">${mTrack()}<div class="mid"><div class="emb">${emblem(G.killed ? 'dead' : 'day')}</div><h1 style="margin-top:8px">Город просыпается</h1>
-    ${G.killed ? `<p class="mut">Этой ночью убит(а):</p>${mLog(G.killed)}` : `<p style="font-size:21px;margin:14px 0;color:var(--cream);font-weight:800">Этой ночью никто не погиб</p>`}
-    <div class="hint">Живых игроков: ${G.alive.length}</div></div>
-    <div class="foot"><button class="btn big" data-a="m_day">${w ? 'Продолжить' : 'К обсуждению и голосованию'}</button></div></div>`;
-  }
-  if (ph === 'vote') return `<div class="center pad fill">${mTrack()}<div class="mid"><div class="emb sm">${emblem('vote')}</div><h2>День ${G.round}</h2><p class="mut" style="margin:4px 0">Обсудите, кто мафия, и проголосуйте.<br>Живых: ${G.alive.length}</p>
-    ${playerGrid(G.alive, G.sel, 'm_pick')}</div>
-    <div class="foot"><button class="btn big" ${G.sel ? '' : 'disabled'} data-a="m_exile">Изгнать выбранного</button><button class="btn ghost wide" data-a="m_none">Никого не изгонять</button></div></div>`;
-  if (ph === 'exiled') return `<div class="center pad fill">${mTrack()}<div class="mid"><div class="emb">${emblem(G.exiled ? 'dead' : 'vote')}</div>${G.exiled ? `<h1 style="margin-top:8px">Город изгнал</h1>${mLog(G.exiled)}` : `<h1 style="margin-top:8px">Никто не изгнан</h1>`}</div>
-    <div class="foot"><button class="btn big" data-a="m_cont">${mWinner() ? 'Продолжить' : IC.moon + ' Наступает ночь'}</button></div></div>`;
-  if (ph === 'over') {
-    const w = G.win === 'mafia', n = G.order.length, two = n >= 8; /* большая компания: игроки в две колонки, роли значками */
-    return `<div class="center pad"><div class="emb sm">${badge(w ? 'mafia' : 'det', 104)}</div><h1 style="margin-top:6px">${w ? 'Победила мафия!' : 'Победил город!'}</h1>
-    ${sumStats([['clock', minN(Date.now() - (G.t0 || Date.now())), 'мин'], ['users', n, plural(n, 'игрок', 'игрока', 'игроков')], ['moon', G.round, plural(G.round, 'ночь', 'ночи', 'ночей')]])}
-    <section class="win ${two ? 'two' : ''}" style="text-align:left;margin-top:12px">${G.order.map((id, i) => { const r = G.roles[id], dead = !G.alive.includes(id); return `<div class="prow ${dead ? 'dead' : ''}" style="cursor:default;--k:${i}">${avatar(P(id), two ? 30 : 40)}<div class="nm">${esc(P(id).name)}</div>${two ? `<span class="ric r-${r}" title="${ROLES[r].n}">${IC[RIC[r]]}</span>` : `<span class="tag ${r === 'mafia' ? 'bad' : 'ok'}">${ROLES[r].n}</span>`}${dead ? `<span class="rip" title="погиб">${IC.skull}</span>` : ''}</div>`; }).join('')}</section>
-    ${two ? `<div class="rleg">${['mafia', 'doc', 'sheriff', 'town'].filter(r => G.order.some(id => G.roles[id] === r)).map(r => `<span class="r-${r}">${IC[RIC[r]]}${ROLES[r].n}</span>`).join('')}</div>` : ''}
-    <div class="hint">Победившая мафия +2 очка, горожане +1</div>
-    <button class="btn big" data-a="m_again">${IC.replay} Сыграть ещё раз</button><button class="btn ghost wide" data-a="m_home">${IC.pad} Выбрать другую игру</button></div>`;
-  }
+const mfText=(ru,uk,en)=>LANG==='uk'?uk:LANG==='en'?en:ru;
+function mfFace(r){
+ if(r==='mafia')return g3('mafia','mfHat');
+ const doc=r==='doc', cop=r==='sheriff', c=doc?'#61e6c3':cop?'#ffcc74':'#c6a4ff';
+ return `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="55" fill="${c}" opacity=".17"/><path fill="#241934" d="M17 103V61a43 43 0 0 1 86 0v42q-43 9-86 0"/><path fill="${c}" d="M18 104Q19 81 60 82T102 104Q60 115 18 104"/><path fill="white" d="M46 83L60 101 74 83"/>
+ ${[43,77].map(x=>`<ellipse cx="${x}" cy="60" rx="10" ry="12" fill="white"/><ellipse cx="${x+2}" cy="60" rx="6" ry="9" fill="#291c3d"/><circle cx="${x}" cy="56" r="3" fill="white"/>`).join('')}
+ <path d="M54 73Q60 81 66 73" fill="none" stroke="#ffabbc" stroke-width="3" stroke-linecap="round"/>
+ ${doc?'<rect x="17" y="12" width="86" height="31" rx="12" fill="#f6fffd"/><path d="M60 18v19M50 27h20" stroke="#20b895" stroke-width="7"/>':cop?'<path fill="#7968ca" d="M18 37L5 22 60 6 115 22 102 37Z"/><path fill="#40306f" d="M17 34H103Q89 53 17 40"/><path fill="#ffd47c" d="M60 12l5 9 11 1-8 8 2 11-10-6-10 6 2-11-8-8 11-1Z"/>':'<circle cx="60" cy="12" r="11" fill="#ff8ec7"/><path fill="#9a6deb" d="M16 40Q19 13 60 13T104 40"/><rect x="12" y="32" width="96" height="13" rx="6" fill="#dbbfff"/>'}</svg>`;
+}
+VIEWS.mafia=()=>{
+ const t=mfText, ph=G.phase, n=players().length, name=id=>esc(P(id).name);
+ const action=(a,label,off=false,extra='')=>`<button class="mfGo ${extra}" data-a="${a}" ${off?'disabled':''}>${label}</button>`;
+ const art=x=>`<div class="mfArt emb">${x}</div>`;
+ const screen=(stage,title,help,content,buttons,hero='',tone='#c2a3ff')=>`<section class="mfPage mf-${ph}" style="--tone:${tone}"><div class="mfBody">${hero}<div class="mfStage">${stage}</div><h1>${title}</h1>${help?'<p>'+help+'</p>':''}${content}</div><div class="mfActions">${buttons}</div></section>`;
+ const person=id=>`<div class="mfWho">${avatar(P(id),72)}<strong>${name(id)}</strong><span>${ROLES[G.roles[id]].n}</span></div>`;
+ const final=t('Итоги игры','Підсумки гри','Results');
+ if(ph==='setup'){
+  const max=mafiaMax(n), count=Math.min(cv('mN',0)||mafiaAuto(n),max), doc=cv('mDoc',true), cop=cv('mSher',true);
+  const row=(role,desc,control)=>`<div class="mfRow">${mfFace(role)}<div><strong>${role==='mafia'?t('Мафиози','Мафіозі','Mafia'):role==='town'?t('Мирные жители','Мирні жителі','Townspeople'):ROLES[role].n}</strong><small>${desc}</small></div>${control}</div>`;
+  const toggle=(role,a,on)=>`<button class="mfSwitch" role="switch" aria-label="${ROLES[role].n}" aria-checked="${on}" data-a="${a}" data-v="${on?0:1}"><i></i></button>`;
+  return screen(t('Подготовка','Підготовка','Setup'),t('Кто в городе?','Хто в місті?','Who’s in town?'),'',`
+  <button class="mfCrew" data-a="players"><span>${players().slice(0,5).map(p=>avatar(p,32)).join('')}</span>${t('Участники','Учасники','Players')} · ${n}${IC.chev}</button>
+  ${row('mafia',t('Выбирают жертву','Обирають жертву','Pick a victim'),`<div class="mfCount"><button data-a="mf_n" data-d="-1" ${count<=1?'disabled':''}>−</button>${count}<button data-a="mf_n" data-d="1" ${count>=max?'disabled':''}>+</button></div>`)}
+  ${row('doc',t('Спасает одного игрока','Рятує одного гравця','Saves one player'),toggle('doc','mf_doc',doc))}
+  ${row('sheriff',t('Проверяет одного игрока','Перевіряє одного гравця','Checks one player'),toggle('sheriff','mf_sher',cop))}
+  ${row('town',t('Ищут мафию днём','Шукають мафію вдень','Find the mafia by day'),'<strong class="mfNum">'+Math.max(0,n-count-doc-cop)+'</strong>')}`,action('mf_go',t('Раздать роли','Роздати ролі','Deal roles')),'','#ff98cb');
+ }
+ if(ph==='deal'){
+  const id=G.order[G.di],r=G.roles[id],stage=t('Передайте телефон','Передайте телефон','Pass the phone')+' · '+(G.di+1)+' / '+G.order.length;
+  if(!G.rev)return screen(stage,name(id),t('Возьми телефон и прикрой экран рукой.','Візьми телефон і прикрий екран рукою.','Take the phone and shield the screen.'),'',`<button class="btn big hold" data-hold="d_show">${IC.eyeoff}<span>${t('Зажми, чтобы узнать роль','Утримуй, щоб дізнатися роль','Hold to reveal your role')}</span></button>`,art(avatar(P(id),102)),'#ff9bcb');
+  const allies=G.order.filter(x=>x!==id&&G.roles[x]==='mafia');
+  return screen(name(id)+' · '+t('Твоя роль','Твоя роль','Your role'),ROLES[r].n,r==='mafia'&&!allies.length?t('Ночью выбери жертву. Днём притворяйся мирным.','Уночі обери жертву. Удень прикидайся мирним.','Pick a victim at night. Blend in during the day.'):ROLES[r].t,r==='mafia'?`<p>${allies.length?t('С тобой','З тобою','Allies')+' · '+allies.map(name).join(', '):'Ты один в мафии.'}</p>`:'',action('d_hide',IC.eyeoff+' '+(G.di===G.order.length-1?t('Скрыть и начать ночь','Сховати й почати ніч','Hide and start night'):t('Скрыть и передать','Сховати й передати','Hide and pass'))),'<div id="secret"><div class="big">'+art(mfFace(r))+'</div></div>',r==='mafia'?'#ff92b8':'#87e7dc');
+ }
+ if(ph==='nightIntro')return screen(t('Ночь','Ніч','Night')+' '+G.round,t('Город засыпает','Місто засинає','Night falls'),t('Положите телефон в центр. Все закрывают глаза, кроме мафии.','Покладіть телефон у центр. Усі заплющують очі, крім мафії.','Place the phone in the middle. Everyone except the mafia closes their eyes.'),'',action('m_night',IC.moon+' '+t('Ход мафии','Хід мафії','Mafia’s turn')),art(IC.moon));
+ if(ph==='night'||ph==='vote'){
+  const day=ph==='vote',r=day?'':G.steps[G.si],tone=day?'#ffcf85':({mafia:'#ff98be',doc:'#79e6cc',sheriff:'#ffcf85'})[r];
+  if(G.res)return screen(t('Только для комиссара','Тільки для комісара','Detective only'),name(G.res.id),G.res.m?'МАФИЯ':'Не мафия','',action('m_next',IC.eyeoff+' '+t('Скрыть результат','Сховати результат','Hide result')),art(mfFace(G.res.m?'mafia':'town')),tone);
+  const stage=day?t('День','День','Day')+' '+G.round+' · '+t('В игре','У грі','Playing')+' '+G.alive.length:ROLES[r].n+' · '+(G.si+1)+' / '+G.steps.length;
+  const grid=`<div class="mfGrid">${G.alive.map(id=>`<button data-a="m_pick" data-id="${id}" aria-pressed="${id===G.sel}">${avatar(P(id),48)}<strong>${name(id)}</strong>${id===G.sel?IC.check:''}</button>`).join('')}</div>`;
+  const verb=day?t('Изгнать','Вигнати','Exile'):r==='doc'?t('Спасти','Врятувати','Save'):r==='sheriff'?t('Проверить','Перевірити','Check'):t('Выбрать','Обрати','Choose');
+  return screen(stage,day?t('Голосование','Голосування','Vote'):NIGHT[r][2],day?t('Обсудите подозрения и отметьте, кого выбрало большинство. При ничьей никого не изгоняйте.','Обговоріть підозри й оберіть гравця більшістю. За нічиєї нікого не виганяйте.','Discuss and select the majority choice. Exile no one on a tie.'):t('Остальные спят. Не показывайте им экран.','Решта спить. Вибір бачиш тільки ти.','Everyone else is asleep. Keep your choice private.'),grid,action(day?'m_exile':'m_ok',G.sel?verb+' · '+name(G.sel):t('Выберите игрока','Оберіть гравця','Choose a player'),!G.sel)+(day?action('m_none','Никого не изгонять',false,'mfQuiet'):''),art(day?IC.sun:mfFace(r)),tone);
+ }
+ if(ph==='handoff'){
+  const next=G.steps[G.si];
+  return screen(t('Смена хода','Зміна ходу','Next turn'),next?NIGHT[next][1]:'Город просыпается',next?t('Предыдущий игрок закрывает глаза. Телефон берёт только тот, чья сейчас очередь.','Попередній гравець заплющує очі. Телефон бере наступний гравець.','The previous player closes their eyes. Only the next player takes the phone.'):t('Все открывают глаза. Покажите экран городу.','Усі розплющують очі. Покажіть екран місту.','Everyone opens their eyes. Show the screen to the group.'),'',action('mf_ready',next?t('Начать ход','Почати хід','Start turn'):t('Итоги ночи','Підсумки ночі','Night results')),art(next?mfFace(next):IC.sun),next?'#c5a4ff':'#ffce83');
+ }
+ if(ph==='dawn'||ph==='exiled'){
+  const dawn=ph==='dawn', id=dawn?G.killed:G.exiled;
+  return screen(dawn?t('Итоги ночи','Підсумки ночі','Night results'):t('Итоги голосования','Підсумки голосування','Vote results'),id?(dawn?t('Жертва мафии','Жертва мафії','Lost overnight'):'Город изгнал'):(dawn?'Этой ночью никто не погиб':'Никто не изгнан'),'',(id?person(id):'')+'<p>'+t('В игре','У грі','Playing')+' · '+G.alive.length+' / '+G.order.length+'</p>',action(dawn?'m_day':'m_cont',mWinner()?final:dawn?t('Обсудить и проголосовать','Обговорити й проголосувати','Discuss and vote'):t('Начать следующую ночь','Почати наступну ніч','Next night')),art(id?IC.skull:IC.sun),'#ffcd85');
+ }
+ const mafia=G.win==='mafia';
+ return screen(final,mafia?'Победила мафия!':'Победил город!',mafia?t('Мафиози получили по 2 очка','Мафіозі отримали по 2 бали','Mafia members earn 2 points each'):t('Горожане получили по 1 очку','Містяни отримали по 1 балу','Town members earn 1 point each'),`<div class="mfStats">${minN(Date.now()-G.t0)} ${t('мин','хв','min')} · ${t('Ночей','Ночей','Nights')} ${G.round} · ${t('Игроков','Гравців','Players')} ${G.order.length}</div>`+G.order.map(id=>`<div class="mfRow">${avatar(P(id),36)}<strong>${name(id)}</strong>${!G.alive.includes(id)?IC.skull:''}<small>${ROLES[G.roles[id]].n}</small></div>`).join(''),action('m_again',IC.replay+' Сыграть ещё раз')+action('m_home','Выбрать другую игру',false,'mfQuiet'),art(mfFace(mafia?'mafia':'town')),mafia?'#ff9bc2':'#83ebce');
 };
 AFTER.mafia = () => {
   const ph = G.phase;
-  setMood(ph === 'nightIntro' || ph === 'night' ? 'night' : (ph === 'dawn' || ph === 'vote' || ph === 'exiled') ? 'day' : '');
-  if (ph === 'deal') dealFx(G.roles[G.order[G.di]] === 'mafia');
-  if (ph === 'dawn' || ph === 'exiled') { const who = ph === 'dawn' ? G.killed : G.exiled; if (who) { later(() => { sad(); fxAt('.emb', (x, y) => FX.smoke(x, y)); }, 350); } else chime(); }
+  setMood(ph === 'nightIntro' || ph === 'night' || ph==='handoff' ? 'night' : (ph === 'dawn' || ph === 'vote' || ph === 'exiled') ? 'day' : '');
+  if (ph === 'deal' && G.rev) { chime(); vibrate(30); }
+  if (ph === 'dawn' || ph === 'exiled') { const who = ph === 'dawn' ? G.killed : G.exiled; if (who) { later(sad,350); } else chime(); }
   if (ph === 'nightIntro') { beep(220, .6, .1, 'sine'); beep(165, .8, .1, 'sine', .3); }
   if (ph === 'over') later(() => { FX.confetti(130); fanfare(); }, 400);
 };
-function mLog0(r) { return `<div style="margin:12px 0">${avatar(P(r.id), 90)}<h1 style="margin:10px 0">${esc(P(r.id).name)}</h1><div class="emb sm">${badge(r.m ? 'mafia' : 'civ', 100)}</div><h2 style="margin-top:6px">${r.m ? 'МАФИЯ' : 'Не мафия'}</h2></div>`; }
 function mafiaStart() {
   const ids = players().map(p => p.id), n = ids.length;
   const mn = Math.min(cv('mN', 0) || mafiaAuto(n), mafiaMax(n));
@@ -4086,11 +4149,15 @@ const A = {
   s_flip() { G.outcome = G.outcome === 'town' ? 'spy' : 'town'; render(); },
   s_again() { spyScore(); spyStart(); }, s_home() { spyScore(); go('home'); },
   /* мафия */
-  mf_n(d) { const n = players().length; setcv('mN', Math.max(1, Math.min(mafiaMax(n), (cv('mN', 0) || mafiaAuto(n)) + +d.d))); render(); },
+  mf_n(d) { const n = players().length; setcv('mN', Math.max(1, Math.min(mafiaMax(n), Math.min(mafiaMax(n),cv('mN', 0) || mafiaAuto(n)) + +d.d))); render(); },
   mf_doc(d) { setcv('mDoc', d.v === '1'); render(); }, mf_sher(d) { setcv('mSher', d.v === '1'); render(); },
   mf_go() { if (players().length < 4) { toast('Для мафии нужно минимум 4 игрока'); return; } mafiaStart(); },
-  m_night() { G.phase = 'night'; G.si = 0; G.sel = null; G.res = null; G.night = {}; render(); },
-  m_pick(d) { G.sel = d.id; beep(700, .05, .08, 'triangle'); render(); },
+  m_night() { G.steps=['mafia','doc','sheriff'].filter(r=>mAliveOf(r).length); G.phase = 'night'; G.si = 0; G.sel = null; G.res = null; G.night = {}; render(); },
+  m_pick(d) {
+    const scroll=$('.mfBody')?.scrollTop || 0;
+    G.sel=d.id; beep(700,.05,.08,'triangle'); render();
+    if($('.mfBody'))$('.mfBody').scrollTop=scroll;
+  },
   m_ok() {
     const role = G.steps[G.si];
     if (role === 'mafia' && mAliveOf('mafia').length) G.night.kill = G.sel;
@@ -4098,7 +4165,8 @@ const A = {
     if (role === 'sheriff') { G.res = { id: G.sel, m: G.roles[G.sel] === 'mafia' }; render(); return; }
     A.m_next();
   },
-  m_next() { G.res = null; G.sel = null; G.si++; if (G.si >= G.steps.length) mResolve(); else render(); },
+  m_next() { G.res = null; G.sel = null; G.si++; G.phase='handoff'; render(); },
+  mf_ready() { if(G.si>=G.steps.length)mResolve();else{G.phase='night';render();} },
   m_day() { const w = mWinner(); if (w) { mEnd(w); return; } G.phase = 'vote'; G.sel = null; render(); },
   m_exile() { G.exiled = G.sel; G.alive = G.alive.filter(x => x !== G.exiled); G.sel = null; G.phase = 'exiled'; render(); },
   m_none() { G.exiled = null; G.sel = null; G.phase = 'exiled'; render(); },
