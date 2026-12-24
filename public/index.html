@@ -1517,6 +1517,83 @@ html:not(.desk) .ns .nw-tag,html:not(.desk) .ns .nw-h time{font-size:12.5px}
 .tile.wide .tchip{left:16px;top:14px}
 .tile.wide .tplay{right:auto;left:16px;bottom:14px;width:40px;height:40px}
 .cardbox[data-acc]>.tile{outline:2px dashed #ffd23f;outline-offset:-6px}
+#quickTabs{display:flex;align-items:center;justify-content:center;gap:18px;margin:0;font-size:14px;letter-spacing:0}
+#quickTabs:after{display:none}
+#quickTabs button{display:flex;align-items:center;justify-content:center;gap:7px;background:none;border:0;color:var(--dim);font:inherit;cursor:pointer;height:36px;padding:0 6px;position:relative}
+#quickTabs svg{width:20px;height:20px;fill:currentColor}
+#quickTabs button[aria-pressed=true]{color:white}
+#quickTabs button[aria-pressed=true]:after{content:"";position:absolute;bottom:0;height:3px;border-radius:4px;background:var(--c1);width:24px;box-shadow:0 0 9px var(--c1)}
+.quickOpen .ns-wrap,.quickOpen #dots,#quickRow[hidden]{display:none!important}
+#quickRow{display:flex;gap:14px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;scroll-snap-type:x proximity;touch-action:pan-x;user-select:none;-webkit-touch-callout:none;padding:14px 8px 17px;scroll-padding:8px;max-width:100%;min-width:0}
+#quickRow::-webkit-scrollbar{display:none}
+#quickRow button{flex:none;width:clamp(66px,21vw,106px);aspect-ratio:1;position:relative;background:none;color:white;font:inherit;cursor:pointer;scroll-snap-align:start;padding:0;border:0;border-radius:26%}
+#quickRow{justify-content:safe center}
+#quickRow span{display:grid;place-items:center;border-radius:inherit;overflow:hidden;width:100%;height:100%;background:#52418b;font-size:26px;box-shadow:0 7px 12px #09032666;transition:transform .16s}
+#quickRow img{width:100%;height:100%;object-fit:cover;pointer-events:none;min-width:0;min-height:0}
+#quickRow i{position:absolute;right:-3px;bottom:-3px;display:grid;place-items:center;color:#e1d9ff;background:#201937;border-radius:50%;width:23px;height:23px;box-shadow:0 2px 6px #0006;pointer-events:none}
+#quickRow i svg{width:14px;height:14px}
+#quickRow .liked i{color:#ff649e}
+#quickRow button:active span{transform:scale(.91)}
+#quickRow button:focus-visible{outline:2px solid var(--c1)}
+@media(hover:hover){#quickRow button:hover span{transform:translateY(-3px)}}
+
+/* Coopix news */
+.home .sec{min-width:0}
+#quickTabs{margin-bottom:6px}
+#quickTabs button{font-weight:600}
+#quickTabs button:last-child:before{content:"";width:6px;height:6px;background:#ff719e;border-radius:50%;box-shadow:0 0 9px #ff5389}
+#quickTabs button[aria-pressed=true]:before{display:none}
+.home .newsHeading{justify-content:center;letter-spacing:.02em;text-transform:none;color:white;font-weight:600}
+.home .newsHeading:after{display:none}
+#ns .ns-i{min-width:0;padding:3px 2px;box-sizing:border-box}
+#ns .nw{min-width:0;border-radius:22px;box-shadow:none;padding:1px;background:linear-gradient(120deg,color-mix(in srgb,var(--nc) 55%,#33294c),#ffffff15 65%,color-mix(in srgb,var(--nc) 34%,#33294c))}
+#ns .nw-in{--art:clamp(64px,19vw,96px);padding:15px 17px 16px;border-radius:21px;background:radial-gradient(ellipse 60% 120% at 100% 0%,color-mix(in srgb,var(--nc) 33%,transparent),transparent 88%),linear-gradient(125deg,#2c2149,#191431)}
+#ns .nw-in:before{inset:0 0 auto auto;width:46%;height:85%;background:radial-gradient(#fff5 1px,transparent 1.4px) 0 0/9px 9px;mask-image:linear-gradient(225deg,#000,transparent 68%);pointer-events:none}
+#ns .nw-h{position:relative;gap:6px;padding:0;margin:0 calc(var(--art) + 4px) 8px 0;border:none}
+#ns .nw-ic{width:17px;height:17px;background:none;color:color-mix(in srgb,var(--nc) 70%,white);box-shadow:none}
+#ns .nw-ic svg{width:100%;height:100%}
+#ns .nw-tag{font-size:11px;letter-spacing:.08em;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#ns time{font-size:12px;margin-left:4px;white-space:nowrap;color:#d4cfea}
+#ns .nw-b{padding:0;justify-content:flex-start;position:relative;overflow-wrap:anywhere}
+#ns .nw-b h4{font-size:clamp(17px,4.8vw,21px);line-height:1.18;font-weight:800;letter-spacing:-.025em;margin:0;min-height:0;color:white}
+#ns .nw-b p{margin:5px 0 0;font-size:14px;line-height:1.42;color:#e0dbf0;-webkit-line-clamp:4}
+#ns .newsArt{position:absolute;right:13px;top:7px;width:var(--art);height:calc(var(--art)*.87);display:grid;place-items:center;pointer-events:none}
+#ns .newsArt canvas{width:84%;height:84%;position:absolute;object-fit:contain;image-rendering:pixelated;transform:rotate(12deg);filter:drop-shadow(0 5px 3px #10082966)}
+.newsArt svg{position:absolute;width:13%;fill:#fff6d2;left:0;top:10%}
+.newsArt svg:last-child{left:auto;right:0;top:70%;width:9%}
+#ns .nw-go{align-self:center;margin:0 0 0 auto;width:19px;height:19px}
+#dots{gap:0;margin:0;height:20px}
+#dots button{display:grid;place-items:center;background:none;box-shadow:none;height:22px;width:21px;padding:0}
+#dots button:before{content:"";width:12px;height:4px;border-radius:6px;background:#ffffff38}
+#dots button[aria-current=true]{width:36px}
+#dots button[aria-current=true]:before{background:var(--dot);width:29px;box-shadow:0 0 8px color-mix(in srgb,var(--dot) 50%,transparent)}
+html.desk #ns .nw-in{--art:clamp(78px,10vh,110px);padding:17px 21px}
+html.desk #ns .nw-b h4{font-size:clamp(22px,3vh,32px)}
+html.desk #ns .nw-b p{font-size:clamp(16px,2vh,21px)}
+html.desk #ns .nw-tag,html.desk #ns time{font-size:14px}
+@media(max-height:680px) and (max-width:700px){
+ #ns .nw-in{--art:58px;padding:11px 13px}
+ #ns .nw-b p{font-size:13px;margin-top:6px;line-height:1.32}
+ #ns .nw-h{margin-bottom:5px}
+}
+
+#ns .nw-b{display:flow-root;flex:0 0 auto}
+#ns .newsArt{position:relative;float:right;right:auto;top:auto;margin:-26px -5px 0 10px;height:calc(var(--art)*.82)}
+#ns .nw-h{margin-bottom:6px}
+#ns .nw-in{justify-content:center}
+#ns .nw-b p{margin-top:5px;line-height:1.36}
+.home .pn .lnks{grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(9px,2vw,16px)}
+.home .lnks .lw{filter:none;min-width:0}
+.home .lnks .lw .lbtn{
+ --lc:#82d5ff;height:clamp(46px,6.6vh,56px);gap:9px;padding:0 8px;
+ border-radius:15px;border:1px solid color-mix(in srgb,var(--lc) 27%,transparent);
+ color:#f3efff;font-size:clamp(16px,4vw,18px);font-weight:500;letter-spacing:0;text-transform:none;
+ background:linear-gradient(115deg,color-mix(in srgb,var(--lc) 11%,#211a38),#211a38);
+ box-shadow:none}
+.home .lnks .lw .lbtn svg{width:21px;height:21px;fill:none;stroke:color-mix(in srgb,var(--lc) 80%,white);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.home .lnks .lw .lbtn:active{transform:translateY(1px)}
+html.desk .home .lnks .lw .lbtn{height:clamp(54px,7vh,66px);font-size:19px}
+@media(max-width:350px){.home .lnks .lw .lbtn{font-size:15px;gap:6px}}
 </style>
 </head>
 <body class="scan">
@@ -2247,7 +2324,18 @@ function undoToast(msg,label,fn){clearTimeout(toastT);toastEl.className="toast";
 function setFav(id,on,card){const d=DATA.find(x=>x.id===id);if(!d||!!d.fav===!!on)return;d.fav=!!on;persist();profFav(d.id,d.fav);sfx.tap();
   const redraw=()=>{if(view===1&&TABS[tab][0]==="favt")render();else{const c=card&&card.m&&card.m.id===id?card:LIVE.find(x=>x.m&&x.m.id===id);c&&c.set({...d})}
     const pf=PG&&PG.m.id===id&&pageEl.querySelector("[data-fav]");pf&&pf.setAttribute("aria-pressed",!!d.fav)};
-  redraw();if(on)toast("Добавлено в избранное");else undoToast("Убрано из избранного","Отменить",()=>{setFav(id,true,card);const c=LIVE.find(x=>x.m&&x.m.id===id);c&&c.favLook(true)})}
+  redraw();
+  if(view===0){
+    const row=homeEl.querySelector("#quickRow");
+    if(row){
+      const order=quickApps().map(x=>String(x.id));
+      for(const b of row.children){
+        b.updateBadge();
+        b.style.order=order.indexOf(b.dataset.quick);
+      }
+    }
+  }
+  if(on)toast("Добавлено в избранное");else undoToast("Убрано из избранного","Отменить",()=>{setFav(id,true,card);const c=LIVE.find(x=>x.m&&x.m.id===id);c&&c.favLook(true)})}
 function toast(msg,load){toastEl.onclick=null;toastEl.classList.remove("act");clearTimeout(toastT);toastEl.className="toast";void toastEl.offsetWidth;toastEl.innerHTML=`${msg}${load?'<span class="bar"></span>':""}`;toastEl.classList.add("on");if(load)toastEl.classList.add("load");toastT=setTimeout(()=>toastEl.classList.remove("on"),load?1900:2200)}
 
 /* ============ data ============ */
@@ -2494,7 +2582,23 @@ const HOME_GADS=[["cassette",318,"#ff5ec4","-6deg"],["cd",265,"#a56bff","4deg"],
 const NEWS_IC={"Новое":"bell",Обновление:"bell",Игра:"play",Релиз:"play",Событие:"star",Совет:"bulb",Акция:"heart"};
 const newsIcon=t=>IC[NEWS_IC[t]]||IC.bell;
 const SPK='<svg viewBox="0 0 24 24"><path d="M12 0l2.2 9.8L24 12l-9.8 2.2L12 24l-2.2-9.8L0 12l9.8-2.2z"/></svg>';
+const recentKey="am.quick.v1";
+let recent=store.get(recentKey,[]);
+if(!Array.isArray(recent))recent=[];
+function quickApps(){
+  const byId=new Map(DATA.map(d=>[d.id,d]));
+  const ids=new Set([...recent,...PROF.ids.slice().reverse(),...DATA.filter(d=>d.played).map(d=>d.id)]);
+  
+  const played=[...ids].map(id=>byId.get(id)).filter(Boolean);
+  const picks=[...played.filter(d=>d.fav),...DATA.filter(d=>d.fav&&!ids.has(d.id)),...played.filter(d=>!d.fav)];return picks.length?picks:DATA.slice(0,6);
+}
+function rememberLaunch(id){
+  recent=[id,...recent.filter(x=>x!==id)].slice(0,100);
+  store.set(recentKey,recent);
+  if(view===0)renderHome();
+}
 function renderHome(){
+  const apps=quickApps();
   clearInterval(homeT);
   const hasNews=NEWS.length>0;
   const items=NEWS.map(n=>({...n,ok:!!n.app&&DATA.some(d=>d.id===n.app),lk:/^https:\/\/[^\s"'<>]+$/i.test(n.link||"")?n.link:""}));
@@ -2509,17 +2613,30 @@ function renderHome(){
     <div class="gow"><button class="bigplay" id="goMarket" type="button">Перейти в маркет</button></div></div>
   </div>
   <div class="pn enter" style="--i:.2s">
-    <section class="sec"><h3>Новости${hasNews?`<small>${items.length}</small>`:""}</h3>
+    <section class="sec${apps.length?' quickOpen':''}">${apps.length?`<h3 id="quickTabs"><button type="button" aria-pressed="true" aria-label="Мои приложения"><svg viewBox="0 0 20 20" aria-hidden="true"><rect width="9" height="9" rx="3"/><rect x="11" width="9" height="9" rx="3"/><rect y="11" width="9" height="9" rx="3"/><rect x="11" y="11" width="9" height="9" rx="3"/></svg></button><button type="button" aria-pressed="false">Новости</button></h3><div id="quickRow"></div>`:`<h3 class="newsHeading">Новости${hasNews?`<small>${items.length}</small>`:""}</h3>`}
       <div class="ns-wrap">
         <div class="ns" id="ns">${items.map(n=>{const nc=/^#[0-9a-f]{6}$/i.test(n.c)?n.c:"#a56bff",clk=n.ok||n.lk;
           return `<div class="ns-i"><div class="nw" style="--nc:${nc}"${n.ok?` role="button" tabindex="0" data-app="${esc(n.app)}"`:n.lk?` role="button" tabindex="0" data-link="${esc(n.lk)}"`:""}><div class="nw-in">
+
           <div class="nw-h"><i class="nw-ic" aria-hidden="true">${newsIcon(n.tag)}</i><span class="nw-tag">${esc(n.tag||"")}</span><time>${esc(n.date||"")}</time>${clk?`<i class="nw-go" aria-hidden="true">${IC.back}</i>`:""}</div>
-          <div class="nw-b"><h4>${esc(n.title||"")}</h4><p>${esc(n.text||"")}</p></div></div></div></div>`}).join("")}</div>
+          <div class="nw-b"><div class="newsArt" aria-hidden="true">${SPK}<canvas></canvas>${SPK}</div><h4>${esc(n.title||"")}</h4><p>${esc(n.text||"")}</p></div></div></div></div>`}).join("")}</div>
       </div>
       ${items.length>1?`<div class="dots" id="dots">${items.map((n,i)=>`<button type="button" aria-label="Новость ${i+1}" aria-current="${i===0}"></button>`).join("")}</div>`:""}
     </section>
-    <div class="lnks"><div class="lw"><a class="lbtn" href="${LINKS.channel}" target="_blank" rel="noopener" data-l="channel">${IC.send}Канал</a></div><div class="lw pk"><a class="lbtn" style="--lc:#ff5ec4" href="${LINKS.chat}" target="_blank" rel="noopener" data-l="chat">${IC.chat}Чатик</a></div></div>
+    <div class="lnks"><div class="lw"><a class="lbtn" href="${LINKS.channel}" target="_blank" rel="noopener" data-l="channel"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M21 3 2 11l7 2 3 8 9-18ZM9 13l6-5"/></svg>Канал</a></div><div class="lw pk"><a class="lbtn" style="--lc:#ff5ec4" href="${LINKS.chat}" target="_blank" rel="noopener" data-l="chat"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 10 10 0 0 1-4.2-1L3 20.5l1.4-4.8A8.5 8.5 0 1 1 20.5 11.5Z M8 11.5h.1m3.9 0h.1m3.9 0h.1"/></svg>Чатик</a></div></div>
   </div>`;
+  const newsPaint=new Map();
+  homeEl.querySelectorAll(".newsArt canvas").forEach((canvas,i)=>{
+    const n=items[i],g=HOME_GADS[n.ok||n.tag==="Игра"?3:n.tag==="Совет"?2:n.tag==="Новое"?0:1];
+    const sp=SPR[g[0]];if(!sp)return;
+    if(!newsPaint.has(g[0])){
+      recolor(sp,canvas,palette(g[1],.85),1.9);
+      newsPaint.set(g[0],canvas);
+    }else{
+      const src=newsPaint.get(g[0]);canvas.width=src.width;canvas.height=src.height;
+      canvas.getContext("2d").drawImage(src,0,0);
+    }
+  });
   const cv=homeEl.querySelectorAll(".gad canvas");
   HOME_GADS.forEach((g,i)=>{const sp=SPR[g[0]];if(sp)recolor(sp,cv[i],palette(g[1],.85),1.9)});
   homeEl.querySelectorAll(".gad").forEach(el=>{const go=()=>{sfx.tap();setTheme(+el.dataset.h);homeEl.querySelectorAll(".gad").forEach(x=>x.classList.toggle("on",x===el))};
@@ -2532,6 +2649,61 @@ function renderHome(){
     el.addEventListener("click",open);el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open()}})});
   /* news slider: swipe, dots, slow autoplay */
   const ns=$("#ns"),dots=[...homeEl.querySelectorAll("#dots button")];let cur=0,hold=0;
+  dots.forEach((b,i)=>b.style.setProperty("--dot",ns.children[i].firstElementChild.style.getPropertyValue("--nc")));
+  const row=homeEl.querySelector("#quickRow");
+  if(row){
+    const tabs=[...homeEl.querySelectorAll("#quickTabs button")];
+    tabs.forEach((tab,i)=>tab.onclick=()=>{
+      row.hidden=i===1;
+      row.parentElement.classList.toggle("quickOpen",!row.hidden);
+      tabs.forEach(t=>t.setAttribute("aria-pressed",String(t===tab)));
+      hold=Date.now();fitNews();fitHome();
+    });
+    row.onwheel=e=>{if(!e.deltaX&&row.scrollWidth>row.clientWidth){e.preventDefault();row.scrollLeft+=e.deltaY}};
+    for(const d of apps){
+      const btn=document.createElement("button"),ref=d.cover||"";
+      btn.type="button";btn.title=d.title;btn.dataset.quick=d.id;
+      btn.innerHTML="<span></span><i aria-hidden='true'></i>";
+      btn.updateBadge=()=>{
+        btn.classList.toggle("liked",!!d.fav);
+        btn.setAttribute("aria-label",d.title+(d.fav?", в избранном":", недавнее"));
+        btn.lastChild.innerHTML=d.fav?'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 22 3 13C-4 5 6-2 12 5 18-2 28 5 21 13Z"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>';
+      };
+      btn.updateBadge();
+      const icon=btn.firstChild,img=new Image();
+      icon.textContent=d.title.slice(0,1);
+      img.alt="";img.loading="lazy";
+      img.onerror=()=>icon.textContent=d.title.slice(0,1);
+      if(ref&&!ref.startsWith("img:")){
+        icon.replaceChildren(img);img.src=ref.startsWith("b:")?coverSrc(ref.slice(2)):ref;
+      }
+      let gesture=null,blocked=false;
+      const cancel=()=>{clearTimeout(gesture?.timer);gesture=null};
+      btn.oncontextmenu=e=>e.preventDefault();
+      btn.onpointerdown=e=>{
+        if(!e.isPrimary||e.button!==0)return;
+        cancel();blocked=false;
+        btn.setPointerCapture(e.pointerId);
+        gesture={x:e.clientX,y:e.clientY,left:row.scrollLeft,timer:setTimeout(()=>{
+          blocked=true;
+          if(btn.isConnected&&view===0&&!row.hidden)setFav(d.id,!d.fav);
+        },480)};
+      };
+      btn.onpointermove=e=>{
+        if(!gesture||!e.isPrimary)return;
+        const dx=e.clientX-gesture.x;
+        if(Math.hypot(dx,e.clientY-gesture.y)>8){
+          clearTimeout(gesture.timer);blocked=true;
+          if(e.pointerType==="mouse")row.scrollLeft=gesture.left-dx;
+        }
+      };
+      btn.onpointercancel=()=>{blocked=true;cancel()};
+      btn.onpointerup=btn.onlostpointercapture=cancel;
+      btn.onclick=e=>{if(!blocked||e.detail===0)playDirect(d.id)};
+      btn.onkeydown=e=>{if(e.key.toLowerCase()==="f"&&!e.repeat)setFav(d.id,!d.fav)};
+      row.append(btn);
+    }
+  }
   const go=i=>ns.scrollTo({left:i*ns.clientWidth,behavior:RM?"auto":"smooth"});
   ns.addEventListener("scroll",()=>{const i=Math.round(ns.scrollLeft/ns.clientWidth);if(i!==cur){cur=i;dots.forEach((d,j)=>d.setAttribute("aria-current",j===i))}},{passive:true});
   ns.addEventListener("pointerdown",()=>{hold=Date.now()});
@@ -2539,7 +2711,7 @@ function renderHome(){
   const fitAll=()=>{fitNews();fitHome()};
   fitAll();requestAnimationFrame(fitAll);document.fonts&&document.fonts.ready.then(fitAll);
   /* само листает каждые 5 секунд; если новости трогали (касание, клик, точки) — пауза 9 секунд */
-  if(items.length>1&&!RM)homeT=setInterval(()=>{if(view!==0||document.hidden||document.body.classList.contains("pgopen")||Date.now()-hold<9000)return;go((Math.round(ns.scrollLeft/ns.clientWidth)+1)%items.length)},5000); /* текущий слайд берём из реальной прокрутки, а не из события */
+  if(items.length>1&&!RM)homeT=setInterval(()=>{if(!ns.clientWidth||ns.matches(":focus-within")||(matchMedia("(hover:hover)").matches&&ns.matches(":hover"))||view!==0||document.hidden||document.body.classList.contains("pgopen")||Date.now()-hold<9000)return;go((Math.round(ns.scrollLeft/ns.clientWidth)+1)%items.length)},5000); /* текущий слайд берём из реальной прокрутки, а не из события */
   introTry();
 }
 
@@ -3451,7 +3623,7 @@ function startGame(){
     if(g.over){endGame();return}PG.raf=requestAnimationFrame(loop)};
   PG.raf=requestAnimationFrame(loop)}
 /* каждый запуск игры = одно действие «play»: растёт счётчик игры, опыт игрока и журнал */
-function countPlay(id){id=id||PG.m.id;const d=DATA.find(x=>x.id===id);if(d){d.played=(d.played||0)+1;persist();profPlay(d.id)}act("play",id);paintPage()}
+function countPlay(id){id=id||PG.m.id;const d=DATA.find(x=>x.id===id);if(d){d.played=(d.played||0)+1;persist();profPlay(d.id);rememberLaunch(d.id)}act("play",id);paintPage()}
 /* сразу сама игра, без страницы (кнопка «Играть» на карточке, игра по ссылке). Как большая кнопка на странице: платная — покупка,
    есть файл игры — полная игра на весь экран, нет файла — страница с автозапуском мини-игры на «телевизоре». true = игра запущена. */
 let DIRECT=false;
@@ -3460,8 +3632,8 @@ async function playDirect(id,quiet){
   if(isLocked(m)){buyGame(id);return false}
   if(!(m.file&&SUB_API)){openPage(id,{auto:true,page:true});return false}
   if(DIRECT||window.__gm)return false;DIRECT=true;if(!quiet)sfx.tap();
-  countPlay(id);toast("Загружаем игру…",true);
-  try{const t=await gameText(id);if(PG)closePage();gameMode(t,m.title,id,await loadGameSave(id),await loadGameItems(id));return true}
+  toast("Загружаем игру…",true);
+  try{const t=await gameText(id);if(PG)closePage();gameMode(t,m.title,id,await loadGameSave(id),await loadGameItems(id));countPlay(id);return true}
   catch(e){toast("Не удалось загрузить игру ("+String(e&&e.message||e).slice(0,40)+")");return false}finally{DIRECT=false}}
 /* свой плейабл (загружен в админке): маленький HTML прямо в «телевизоре», в изолированном iframe без доступа к маркету */
 const PLAYC={};
@@ -3585,7 +3757,14 @@ async function loadCatalog(){
   const need=[...DATA.filter(d=>/^img:/.test(d.cref||"")&&!/^data:/.test(d.cover||"")).map(d=>[d,""]),...DATA.filter(d=>/^img:/.test(d.bref||"")&&!/^data:/.test(d.bgimg||"")).map(d=>[d,"bg"])];
   if(need.length){
     let cursor=0;
-    const worker=async()=>{while(cursor<need.length){const [d,k]=need[cursor++];try{const j=await hub("cover",{q:k?{id:d.id,kind:k}:{id:d.id}});if(j.ref===(k?d.bref:d.cref)&&/^data:image\/jpeg/.test(j.img||"")){COV[j.ref]=j.img;if(k)d.bgimg=j.img;else d.cover=j.img;
+    const worker=async()=>{while(cursor<need.length){const [d,k]=need[cursor++];try{const j=await hub("cover",{q:k?{id:d.id,kind:k}:{id:d.id}});if(j.ref===(k?d.bref:d.cref)&&/^data:image\/jpeg/.test(j.img||"")){COV[j.ref]=j.img;if(k)d.bgimg=j.img;else {
+          d.cover=j.img;
+          if(BOOTED&&view===0)for(const btn of homeEl.querySelectorAll("[data-quick]")){
+            if(btn.dataset.quick===String(d.id)){
+              const img=new Image();img.alt="";img.src=j.img;btn.firstChild.replaceChildren(img);
+            }
+          }
+        }
         if(BOOTED&&view===1&&DATA.includes(d)){
           const row=LIVE.find(r=>r.mid===d.id);
           if(row instanceof StoreRow)row.set({...d});
@@ -3727,9 +3906,9 @@ async function gameText(id){const ck="g:"+id,c=await window.__GC.get(ck),j=await
   if(j.same&&c)return c.html;
   if(j.url){if(c&&c.h===j.h)return c.html;let r=await fetch(j.url).catch(()=>null);if(!r||!r.ok)r=await fetch(j.url,{cache:"reload"});if(!r.ok)throw new Error("static_"+r.status);const t=await r.text();window.__GC.put(ck,j.h,t);return t}
   if(j.h)window.__GC.put(ck,j.h,j.text);return j.text}
-async function playFile(){const me=PG;if(!me)return;if(isLocked(me.m)){buyGame(me.m.id);return}countPlay();toast("Загружаем игру…",true);
+async function playFile(){const me=PG;if(!me)return;if(isLocked(me.m)){buyGame(me.m.id);return}toast("Загружаем игру…",true);
   try{const t=await gameText(me.m.id);if(PG!==me)return;
-    gameMode(t,me.m.title,me.m.id,await loadGameSave(me.m.id),await loadGameItems(me.m.id))}catch(e){toast("Не удалось загрузить игру ("+String(e&&e.message||e).slice(0,40)+")")}}
+    gameMode(t,me.m.title,me.m.id,await loadGameSave(me.m.id),await loadGameItems(me.m.id));countPlay(me.m.id)}catch(e){toast("Не удалось загрузить игру ("+String(e&&e.message||e).slice(0,40)+")")}}
 const STATS={};            /* id игры -> { plays, playPlayers, downloads, dlPlayers, reviews, rated, rating } */
 const REV={};              /* id игры -> { items:[…], ok, err }: отзывы встроенной игры с сервера */
 const AUTH={};             /* pid -> { n, c, hp, p, f }: имя, цвет, фото авторов (фото подгружается лениво) */
