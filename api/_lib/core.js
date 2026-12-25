@@ -109,7 +109,7 @@ export function createCore({ store, verify, botToken, tgApiFor = null, tgPhotoFo
   const bot = createBot({ store, botToken, tgApi: tgApi ?? (async () => {}), tgPhoto, notify, log: hub.log, weight: WEIGHTS.thank, gameBots: () => gameBots(false), tgApiFor, tgPhotoFor, adminIds });
   /* игровые боты отвечают на /start карточкой своей игры: вебхук каждого — /api/bot?b=<бот> со своим секретом (из его токена).
      Подключается при добавлении бота, кнопкой «Подключить приём звёзд» и кнопкой «Включить /start» во вкладке «Боты» */
-  const siteOf = (req) => { const h = String(req.headers?.["x-forwarded-host"] ?? req.headers?.host ?? "").split(",")[0].trim(); return /^[a-z0-9.-]+(:\d+)?$/i.test(h) && !/^(localhost|127\.)/.test(h) ? "https://" + h : ""; };
+  const requestOrigin = (req) => { const h = String(req.headers?.["x-forwarded-host"] ?? req.headers?.host ?? "").split(",")[0].trim(); return /^[a-z0-9.-]+(:\d+)?$/i.test(h) && !/^(localhost|127\.)/.test(h) ? "https://" + h : ""; };
   async function hookGameBots(origin, only) {
     const out = [];
     if (!tgApiFor || !/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(origin)) return out;
@@ -472,12 +472,12 @@ export function createCore({ store, verify, botToken, tgApiFor = null, tgPhotoFo
       if ((await gameBots(true)).some((x) => x.id === me.username || x.token === token)) return json(409, { error: "bot_exists" });
       const row = await store.addBot({ id: me.username, token, game_id: game || null, title: clip(me.first_name, 64) });
       await gameBots(true);
-      await hookGameBots(siteOf(req), row.id).catch(() => []);   // сразу отвечает на /start карточкой игры
+      await hookGameBots(requestOrigin(req), row.id).catch(() => []);   // сразу отвечает на /start карточкой игры
       return json(201, { id: row.id, title: row.title, game: row.game_id, token: mask(row.token), players: 0 });
     }
     if (r === "botshook") {
       if (m !== "POST") return json(405, { error: "method_not_allowed" });
-      const origin = siteOf(req); if (!origin) return json(400, { error: "bad_url" });
+      const origin = requestOrigin(req); if (!origin) return json(400, { error: "bad_url" });
       return json(200, { bots: await hookGameBots(origin) });
     }
     if (r === "bot") {
