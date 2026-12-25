@@ -789,19 +789,23 @@ export function createHub({ store, botToken, notify = () => {}, adminIds = [], t
       }
       if (r === "feed") {
         if (m !== "GET") return bad();
-        if (!staff) return json(403, { error: "forbidden" }); // журнал действий видят только админы и модераторы
+        
         const limit = int(q.limit ?? 30, 1, FEED_MAX);
         const before = q.before ? int(q.before, 0, Number.MAX_SAFE_INTEGER) : undefined;
         // по умолчанию только ключевые: регистрация, новый отзыв, первый запуск и загрузка игры, звёзды, заявка, мод; all=1 — всё подряд
-        const rows = await store.listEvents({ limit, before, key: q.all !== "1" });
-        const au = await authors([...new Set(rows.map((x) => Number(x.user_id)))]);
+        const events = await store.listEvents({ limit, before, key: !!staff && q.all !== "1", publicFeed: !staff });
+        const rows = staff ? events : events.filter(x => x.type === "register" || (x.type === "buy" && Number.isSafeInteger(x.meta?.s) && x.meta.s > 0));
+        const named = staff ? rows : rows.filter(x => x.type === "register");
+        const au = await authors([...new Set(named.map(x => Number(x.user_id)))]);
         return json(200, {
-          items: rows.map((x) => ({
+          items: rows.map(x => !staff && x.type === "buy" ? {
+            t: Date.parse(x.ts), type: "buy", game: x.game_id, meta: { s: x.meta.s, item: !!x.meta.i }
+          } : ({
             id: x.id, t: Date.parse(x.ts), pid: pid.encode(x.user_id), me: Number(x.user_id) === uid,
-            type: x.type, game: x.game_id, meta: x.meta ?? {},
+            type: x.type, ...(staff ? { game: x.game_id, meta: x.meta ?? {} } : {}),
           })),
           authors: au.wire,
-          next: rows.length === limit ? rows[rows.length - 1].id : null,
+          next: events.length === limit ? events[events.length - 1].id : null,
         });
       }
 

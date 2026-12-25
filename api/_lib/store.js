@@ -343,9 +343,10 @@ export function supabaseStore(url, serviceKey) {
       return r?.[0] ? Date.parse(r[0].ts) : null;
     },
     /** key: только ключевые события (meta.k = 1, индекс events_key_idx) */
-    async listEvents({ limit, before, key }) {
+    async listEvents({ limit, before, key, publicFeed = false }) {
       let q = db.from("events").select("id,ts,user_id,type,game_id,meta").order("id", { ascending: false }).limit(limit);
-      if (key) q = q.eq("meta->>k", "1");
+      if (publicFeed) q = q.in("type", ["register", "buy"]);
+      else if (key) q = q.eq("meta->>k", "1");
       if (before) q = q.lt("id", before);
       return ok(await q) ?? [];
     },
