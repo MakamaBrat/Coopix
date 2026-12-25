@@ -167,7 +167,7 @@ function start(j,w){var gid=j.id,MB=/^[A-Za-z0-9_]{3,64}$/.test(j.bot||"")?j.bot
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0a0618">
 <script>try{var _t=localStorage.getItem("coopix.th");if(_t)document.documentElement.style.setProperty("--th",_t)}catch(e){}
-try{var _u=new URLSearchParams(location.search).get("cards");if(_u==="classic"||_u==="tiles"||_u==="carts")localStorage.setItem("am.cards",_u);document.documentElement.classList.toggle("carts",localStorage.getItem("am.cards")==="carts");document.documentElement.classList.toggle("cvt",(localStorage.getItem("am.cards")||"tiles")!=="classic")}catch(e){}</script>
+try{var _u=new URLSearchParams(location.search).get("cards");if(_u==="classic"||_u==="tiles"||_u==="carts"||_u==="fan")localStorage.setItem("am.cards",_u);document.documentElement.classList.toggle("fan",localStorage.getItem("am.cards")==="fan");document.documentElement.classList.toggle("carts",["carts","fan"].includes(localStorage.getItem("am.cards")));document.documentElement.classList.toggle("cvt",(localStorage.getItem("am.cards")||"tiles")!=="classic")}catch(e){}</script>
 <meta name="screen-orientation" content="portrait">
 <meta name="x5-orientation" content="portrait">
 <script>/* layout mode: phone = always portrait (lock + "rotate back" cover), PC/tablet landscape (>=900px) = horizontal windows (html.desk) */
@@ -1490,7 +1490,7 @@ html:not(.desk) .ns .nw-tag,html:not(.desk) .ns .nw-h time{font-size:12.5px}
 .logo span+span{font-weight:800;letter-spacing:.02em;text-transform:uppercase;font-size:.5em;margin-left:.08em;margin-top:.25em}
 
 .tab.vw{color:hsl(calc(256 + var(--th)) 100% 80.6%)}.tab.vw svg{width:46%;max-width:34px;fill:currentColor}
-.tab.vw:is([data-mode=tiles],[data-mode=carts]){color:hsl(calc(263 + var(--th)) 100% 86.9%);background:linear-gradient(160deg,hsl(calc(264 + var(--th)) 70% 36%),hsl(calc(256 + var(--th)) 60% 20%))}
+.tab.vw:is([data-mode=tiles],[data-mode=carts],[data-mode=fan]){color:hsl(calc(263 + var(--th)) 100% 86.9%);background:linear-gradient(160deg,hsl(calc(264 + var(--th)) 70% 36%),hsl(calc(256 + var(--th)) 60% 20%))}
 /* ===== вид «плитки и баннеры»: ровная сетка; плитка — квадрат, баннер — две плитки в ширину той же высоты; без тяжёлых эффектов ===== */
 #list.tiles{display:grid;grid-template-columns:repeat(var(--cols,2),1fr);grid-auto-rows:var(--tw,170px);gap:12px;grid-auto-flow:dense}
 #list.tiles>.cardbox{margin:0;min-width:0;height:100%}#list.tiles>.cardbox.wide{grid-column:span 2}#list.tiles>.cardbox:has(.card.add){grid-column:1/-1;height:auto}
@@ -1736,18 +1736,18 @@ html body.onhome #ns .nw-in{--art:48px}
  #home #quickTabs+.switchStage>div[inert]{transition-delay:0s,0s,0s,.44s}
 }
 /* orbit-style */
-html.carts #list .deckStage{--h:clamp(427px,63dvh,590px);--w:min(85%,430px);perspective:1300px;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
-@container(min-width:600px){html.carts #list .deckStage{--w:min(48%,445px)}}
-html.carts #list .deckStage .tile{background:none;border:none;box-shadow:none;outline:none;overflow:visible;filter:none}
-html.carts #list .deckStage .tile:before,html.carts #list .deckStage .tile:after{display:none}
-html.carts #list .deckStage .cardbox .tile>*{visibility:visible}
-html.carts #list .deckStage .cardbox:not([data-depth="0"]) .tile>*:not(.sculpture):not(.neighborTitle){visibility:hidden}
+html.carts:where(:not(.fan)) #list .deckStage{--h:clamp(427px,63dvh,590px);--w:min(85%,430px);perspective:1300px;mask-image:linear-gradient(90deg,transparent,#000 4%,#000 96%,transparent)}
+@container(min-width:600px){html.carts:where(:not(.fan)) #list .deckStage{--w:min(48%,445px)}}
+html.carts:where(:not(.fan)) #list .deckStage .tile{background:none;border:none;box-shadow:none;outline:none;overflow:visible;filter:none}
+html.carts:where(:not(.fan)) #list .deckStage .tile:before,html.carts:where(:not(.fan)) #list .deckStage .tile:after{display:none}
+html.carts:where(:not(.fan)) #list .deckStage .cardbox .tile>*{visibility:visible}
+html.carts:where(:not(.fan)) #list .deckStage .cardbox:not([data-depth="0"]) .tile>*:not(.sculpture):not(.neighborTitle){visibility:hidden}
 .sculpture{position:absolute;inset:0 0 47%;display:grid;place-items:center;isolation:isolate;pointer-events:none;transform-style:preserve-3d}
 .sculpture:before{content:"";position:absolute;inset:3% 0;background:radial-gradient(closest-side,color-mix(in srgb,var(--c) 52%,transparent),transparent);filter:blur(10px)}
 .sculpture:after{content:"";position:absolute;bottom:0;width:50%;height:6%;border-radius:100%;background:radial-gradient(closest-side,#0d062c,transparent);filter:blur(3px)}
 .orbBody{position:relative;height:100%;aspect-ratio:1;isolation:isolate;display:grid;place-items:center;max-width:100%}
 .orbBody .ribbon{position:absolute;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 8px #08012266) saturate(.83);opacity:.89}
-html.carts #list .deckStage .cardbox .tile .orbBody .tcv{z-index:2;display:block;position:absolute;left:50%;top:50%;width:57%;height:auto;aspect-ratio:1;transform:translate(-50%,-50%) perspective(490px) rotateY(-8deg) rotateX(5deg) rotateZ(-4deg);object-fit:cover;opacity:1;outline:2px solid #fffa;outline-offset:0;border-radius:25%;box-shadow:0 1px 0 2px var(--ink),-2px 5px 0 2px var(--c),-4px 10px 0 1px color-mix(in srgb,var(--c) 55%,#160524),-5px 16px 19px #050216aa}
+html.carts:where(:not(.fan)) #list .deckStage .cardbox .tile .orbBody .tcv{z-index:2;display:block;position:absolute;left:50%;top:50%;width:57%;height:auto;aspect-ratio:1;transform:translate(-50%,-50%) perspective(490px) rotateY(-8deg) rotateX(5deg) rotateZ(-4deg);object-fit:cover;opacity:1;outline:2px solid #fffa;outline-offset:0;border-radius:25%;box-shadow:0 1px 0 2px var(--ink),-2px 5px 0 2px var(--c),-4px 10px 0 1px color-mix(in srgb,var(--c) 55%,#160524),-5px 16px 19px #050216aa}
 .orbBody .glaze{display:none}
 .neighborTitle{display:none}
 .deckStage .cardbox:not([data-depth="0"]) .neighborTitle{display:block;position:absolute;top:56%;width:100%;text-align:center;font-size:20px;color:#eee6ff;font-weight:700}
@@ -1757,17 +1757,17 @@ html.carts #list .deckStage .cardbox .tile .orbBody .tcv{z-index:2;display:block
 .deckStage .cardbox[data-depth="0"] .tile{cursor:grab}
 .detailsGlass{position:absolute;inset:53% 0 0;border-radius:24px;border:1px solid color-mix(in srgb,var(--ink) 47%,#2a2156);background:radial-gradient(ellipse at top left,color-mix(in srgb,var(--c) 17%,transparent),transparent 65%),linear-gradient(155deg,#251940fa,#110c24fa);box-shadow:inset 0 1px #fff2,0 8px 18px #07031955;pointer-events:none}
 .detailsGlass:before{content:"";position:absolute;width:27%;height:2px;background:linear-gradient(90deg,transparent,var(--ink),transparent);left:36%;top:-1px;box-shadow:0 0 14px var(--c)}
-html.carts #list .deckStage .ttb{top:56%;left:6%;right:19%;height:auto}
-html.carts #list .deckStage .ttb h3{font-size:clamp(20px,6.8cqw,28px)}
-html.carts #list .deckStage .tmeta{margin-top:5px;gap:7px;min-height:14px}
-html.carts #list .deckStage .tchip{background:#1b1230ad;left:2%;top:2%;font-size:10px;max-width:36%;color:var(--ink);border-color:color-mix(in srgb,var(--c) 45%,transparent)}
-html.carts #list .deckStage .tfav{top:56%;right:5%;width:36px;height:36px;color:#ebdbff;border:1px solid #fff2;background:#ffffff0c}
-html.carts #list .deckStage .tfav[aria-pressed=true]{background:#ff509521;color:#ff679d;border-color:#ff8ab34a}
-html.carts #list .deckStage .deckInfo{top:67%;bottom:15%;left:6%;right:6%;gap:5px;font-size:clamp(12px,3.85cqw,14px)}
-html.carts #list .deckStage .deckInfo small{justify-content:flex-start;gap:24px}
-html.carts #list .deckStage .tplay,html.carts #list .deckStage .deckMore{bottom:3.5%;height:clamp(40px,9cqh,50px)}
-html.carts #list .deckStage .tplay{left:6%;width:49%}
-html.carts #list .deckStage .deckMore{right:6%}
+html.carts:where(:not(.fan)) #list .deckStage .ttb{top:56%;left:6%;right:19%;height:auto}
+html.carts:where(:not(.fan)) #list .deckStage .ttb h3{font-size:clamp(20px,6.8cqw,28px)}
+html.carts:where(:not(.fan)) #list .deckStage .tmeta{margin-top:5px;gap:7px;min-height:14px}
+html.carts:where(:not(.fan)) #list .deckStage .tchip{background:#1b1230ad;left:2%;top:2%;font-size:10px;max-width:36%;color:var(--ink);border-color:color-mix(in srgb,var(--c) 45%,transparent)}
+html.carts:where(:not(.fan)) #list .deckStage .tfav{top:56%;right:5%;width:36px;height:36px;color:#ebdbff;border:1px solid #fff2;background:#ffffff0c}
+html.carts:where(:not(.fan)) #list .deckStage .tfav[aria-pressed=true]{background:#ff509521;color:#ff679d;border-color:#ff8ab34a}
+html.carts:where(:not(.fan)) #list .deckStage .deckInfo{top:67%;bottom:15%;left:6%;right:6%;gap:5px;font-size:clamp(12px,3.85cqw,14px)}
+html.carts:where(:not(.fan)) #list .deckStage .deckInfo small{justify-content:flex-start;gap:24px}
+html.carts:where(:not(.fan)) #list .deckStage .tplay,html.carts:where(:not(.fan)) #list .deckStage .deckMore{bottom:3.5%;height:clamp(40px,9cqh,50px)}
+html.carts:where(:not(.fan)) #list .deckStage .tplay{left:6%;width:49%}
+html.carts:where(:not(.fan)) #list .deckStage .deckMore{right:6%}
 @media(prefers-reduced-motion:no-preference){
 .deckStage .cardbox[data-depth="0"] .orbBody{animation:orbitFloat 5.8s ease-in-out infinite}
 .deckStage .cardbox[data-depth="0"] .ribbon{animation:orbitTilt 8s ease-in-out infinite}
@@ -1777,23 +1777,23 @@ html.carts #list .deckStage .deckMore{right:6%}
 @keyframes orbitTilt{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(3deg)}}
 @keyframes deckReveal{from{opacity:.2;translate:0 6px}to{opacity:1;translate:0 0}}
 @media(max-height:720px) and (max-width:560px){
-html.carts #list .deckStage{--h:clamp(352px,calc(100dvh - 273px),430px)}
-html.carts #list .deckStage .sculpture{bottom:53%}
-html.carts #list .deckStage .detailsGlass{top:47%}
-html.carts #list .deckStage .ttb,html.carts #list .deckStage .tfav{top:50%}
-html.carts #list .deckStage .deckInfo{top:64%;bottom:16%}
-html.carts #list .deckStage .deckInfo p{font-size:12px}
-html.carts #list .deckStage .tplay,html.carts #list .deckStage .deckMore{height:37px}
+html.carts:where(:not(.fan)) #list .deckStage{--h:clamp(352px,calc(100dvh - 273px),430px)}
+html.carts:where(:not(.fan)) #list .deckStage .sculpture{bottom:53%}
+html.carts:where(:not(.fan)) #list .deckStage .detailsGlass{top:47%}
+html.carts:where(:not(.fan)) #list .deckStage .ttb,html.carts:where(:not(.fan)) #list .deckStage .tfav{top:50%}
+html.carts:where(:not(.fan)) #list .deckStage .deckInfo{top:64%;bottom:16%}
+html.carts:where(:not(.fan)) #list .deckStage .deckInfo p{font-size:12px}
+html.carts:where(:not(.fan)) #list .deckStage .tplay,html.carts:where(:not(.fan)) #list .deckStage .deckMore{height:37px}
 }
 @container(max-width:550px){.deckStage .cardbox:not([data-depth="0"]) .neighborTitle{display:none!important}}
-html.carts #list .deckStage .deckInfo{container-type:size}
-html.carts #list .deckStage .deckInfo p{max-height:round(down,100cqh - 21px,1lh)}
-html.carts #list .deckStage .deckInfo small{margin-top:auto}
+html.carts:where(:not(.fan)) #list .deckStage .deckInfo{container-type:size}
+html.carts:where(:not(.fan)) #list .deckStage .deckInfo p{max-height:round(down,100cqh - 21px,1lh)}
+html.carts:where(:not(.fan)) #list .deckStage .deckInfo small{margin-top:auto}
 @media(max-width:560px){.deckStage{--orbit-step:66%}}
-html.carts #list .deckStage .deckInfo p{line-height:1.24}
+html.carts:where(:not(.fan)) #list .deckStage .deckInfo p{line-height:1.24}
 
 
-html.carts #list .deckStage .cardbox[data-depth="0"] .tile{touch-action:pinch-zoom}
+html.carts:where(:not(.fan)) #list .deckStage .cardbox[data-depth="0"] .tile{touch-action:pinch-zoom}
 .deckStage .tile[data-lift] .tfav{transform:scale(1.18);box-shadow:0 0 16px #ff68b4a6}
 .deckStage .tile[data-lift="ready"] .tfav{color:white!important;background:#e04386!important}
 #lgAll{margin-left:auto}
@@ -1803,26 +1803,26 @@ html.carts #list .deckStage .cardbox[data-depth="0"] .tile{touch-action:pinch-zo
 .lg-r.sale{cursor:default;background:linear-gradient(90deg,#ffca4412,transparent)}
 .lg-r.sale strong{color:#ffda76;white-space:nowrap}
 
-html.carts #list .deckStage{--h:clamp(380px,calc(100dvh - clamp(229px,51vw,268px)),661px);--w:min(88%,445px)}
-@container(min-width:600px){html.carts #list .deckStage{--w:min(48%,460px);--h:clamp(410px,calc(100dvh - 215px),650px)}}
-html.carts #list .deckStage .tile{display:grid;grid-template-rows:49% auto minmax(0,1fr) clamp(40px,6dvh,50px);grid-template-columns:1fr;row-gap:10px;padding:0 3% 8px}
-html.carts #list .deckStage .sculpture{bottom:51%}
-html.carts #list .deckStage .ttb{position:relative;inset:auto;grid-row:2;padding-right:52px;align-self:start}
-html.carts #list .deckStage .tfav{top:calc(49% + 8px);right:3%;width:42px;height:42px}
-html.carts #list .deckStage .tmeta{margin:6px 0 0;gap:10px}
-html.carts #list .deckStage .deckInfo{grid-row:3;position:relative;inset:auto;min-height:0;gap:9px;font-size:clamp(14px,min(5.12cqw,2.53cqh),17px);color:#e7dff8}
-html.carts #list .deckStage .deckInfo p{margin:0;line-height:1.39;max-height:none;text-wrap:pretty;scrollbar-width:none}
-html.carts #list .deckStage .deckInfo small{font-size:13px;gap:26px;flex:none}
-html.carts #list .deckStage .tplay,html.carts #list .deckStage .deckMore{height:clamp(40px,6dvh,50px);bottom:8px;width:45%}
-html.carts #list .deckStage .tplay{left:3%}
-html.carts #list .deckStage .deckMore{right:3%}
-html.carts #list .deckStage .tile>:is(.ttb,.tfav,.deckInfo,.tplay,.deckMore,.tchip){animation:none;opacity:var(--copy-alpha,1)}
+html.carts:where(:not(.fan)) #list .deckStage{--h:clamp(380px,calc(100dvh - clamp(229px,51vw,268px)),661px);--w:min(88%,445px)}
+@container(min-width:600px){html.carts:where(:not(.fan)) #list .deckStage{--w:min(48%,460px);--h:clamp(410px,calc(100dvh - 215px),650px)}}
+html.carts:where(:not(.fan)) #list .deckStage .tile{display:grid;grid-template-rows:49% auto minmax(0,1fr) clamp(40px,6dvh,50px);grid-template-columns:1fr;row-gap:10px;padding:0 3% 8px}
+html.carts:where(:not(.fan)) #list .deckStage .sculpture{bottom:51%}
+html.carts:where(:not(.fan)) #list .deckStage .ttb{position:relative;inset:auto;grid-row:2;padding-right:52px;align-self:start}
+html.carts:where(:not(.fan)) #list .deckStage .tfav{top:calc(49% + 8px);right:3%;width:42px;height:42px}
+html.carts:where(:not(.fan)) #list .deckStage .tmeta{margin:6px 0 0;gap:10px}
+html.carts:where(:not(.fan)) #list .deckStage .deckInfo{grid-row:3;position:relative;inset:auto;min-height:0;gap:9px;font-size:clamp(14px,min(5.12cqw,2.53cqh),17px);color:#e7dff8}
+html.carts:where(:not(.fan)) #list .deckStage .deckInfo p{margin:0;line-height:1.39;max-height:none;text-wrap:pretty;scrollbar-width:none}
+html.carts:where(:not(.fan)) #list .deckStage .deckInfo small{font-size:13px;gap:26px;flex:none}
+html.carts:where(:not(.fan)) #list .deckStage .tplay,html.carts:where(:not(.fan)) #list .deckStage .deckMore{height:clamp(40px,6dvh,50px);bottom:8px;width:45%}
+html.carts:where(:not(.fan)) #list .deckStage .tplay{left:3%}
+html.carts:where(:not(.fan)) #list .deckStage .deckMore{right:3%}
+html.carts:where(:not(.fan)) #list .deckStage .tile>:is(.ttb,.tfav,.deckInfo,.tplay,.deckMore,.tchip){animation:none;opacity:var(--copy-alpha,1)}
 @media(max-height:740px){
-html.carts #list .deckStage .tile{grid-template-rows:41% auto minmax(0,1fr) clamp(40px,6dvh,50px);row-gap:7px}
-html.carts #list .deckStage .sculpture{bottom:59%}
-html.carts #list .deckStage .tfav{top:calc(41% + 6px)}
-html.carts #list .deckStage .deckInfo{font-size:clamp(13px,4cqw,15px);gap:6px}
-html.carts #list .deckStage .deckInfo p{line-height:1.31}
+html.carts:where(:not(.fan)) #list .deckStage .tile{grid-template-rows:41% auto minmax(0,1fr) clamp(40px,6dvh,50px);row-gap:7px}
+html.carts:where(:not(.fan)) #list .deckStage .sculpture{bottom:59%}
+html.carts:where(:not(.fan)) #list .deckStage .tfav{top:calc(41% + 6px)}
+html.carts:where(:not(.fan)) #list .deckStage .deckInfo{font-size:clamp(13px,4cqw,15px);gap:6px}
+html.carts:where(:not(.fan)) #list .deckStage .deckInfo p{line-height:1.31}
 }
 
 html.carts body:not(.onhome,.onclub,.onprof) .app:has(#list.tiles .deck:not([hidden])),
@@ -1834,6 +1834,19 @@ html.carts #list .deckStage .sculpture{bottom:66%}
 html.carts #list .deckStage .tfav{top:34%;width:35px;height:35px}
 }
 @media(prefers-reduced-motion:no-preference){html.carts #list .deckStage .tfav{transition:transform .18s,background .18s,box-shadow .18s}}
+html.fan #list .deckStage .cardbox[data-depth="0"] .tile{touch-action:pinch-zoom}
+html.fan #list .deckStage .deckInfo p{line-height:1.36}
+html.fan #list .deckStage .cardbox[data-depth="0"] .tile>:not(.tcv,.deckArt){opacity:var(--copy-alpha,1)}
+html.fan #list .deckStage .cardbox:not([data-depth="0"]) .tcv{top:0}
+html.fan #list .deckStage .cardbox[data-depth="0"] .tcv{width:min(63cqw,36cqh);top:6%}
+html.fan #list .deckStage .ttb{top:45%;height:auto}
+html.fan #list .deckStage .deckInfo{top:calc(45% + 63px);bottom:16%;font-size:clamp(13px,4.5cqw,15px)}
+@media(max-height:740px){
+html.fan #list .deckStage .cardbox[data-depth="0"] .tcv{width:min(55cqw,29cqh);top:6%}
+html.fan #list .deckStage .ttb{top:37%}
+html.fan #list .deckStage .deckInfo{top:calc(37% + 54px);bottom:16%;font-size:clamp(12px,3.7cqw,14px)}
+html.fan #list .deckStage .deckInfo p{line-height:1.28}
+}
 </style>
 </head>
 <body class="scan">
@@ -2618,19 +2631,19 @@ document.addEventListener("visibilitychange",()=>musicSync());
 /* вторая кнопка в ряду: вид списка игр — «плитки и баннеры» (сетка ▦) или «классика» (список ☰); выбор запоминается */
 const VW_TILES=()=>document.documentElement.classList.contains("cvt");
 const VWI=on=>on?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zm10 0h8v8h-8zM3 13h8v8H3zm10 0h8v8h-8z"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v4H3zm0 6h18v4H3zm0 6h18v4H3z"/></svg>';
-const cardModes=["classic","tiles","carts"],modeTitles=["Классика","Плитки и баннеры","Стопка"];
-function cardMode(){return document.documentElement.classList.contains("carts")?2:VW_TILES()?1:0}
+const cardModes=["classic","tiles","carts","fan"],modeTitles=["Классика","Плитки и баннеры","3D-стопка","Веер"];
+function cardMode(){return document.documentElement.classList.contains("fan")?3:document.documentElement.classList.contains("carts")?2:VW_TILES()?1:0}
 function syncVw(){
  const b=document.querySelector(".tab.vw");if(!b)return;
  const i=cardMode();b.dataset.mode=cardModes[i];
- b.innerHTML=i===2?'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M2 5L11 7V22L2 19ZM22 5L13 7V22L22 19ZM5 2L12 4L19 2V4L12 6L5 4Z"/></svg>':VWI(i===1);
- b.title=modeTitles[i]+" · Следующий вид — "+modeTitles[(i+1)%3];b.setAttribute("aria-label",b.title)
+ b.innerHTML=i===3?'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7.5" y="3" width="9" height="17" rx="2"/><path d="M6 6 2 7Q.7 7.3 1 9L4 21Q4.5 22.5 6 22L9 21.5Q6 21 6 18ZM18 6 22 7Q23.3 7.3 23 9L20 21Q19.5 22.5 18 22L15 21.5Q18 21 18 18Z"/></svg>':i===2?'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M2 5L11 7V22L2 19ZM22 5L13 7V22L22 19ZM5 2L12 4L19 2V4L12 6L5 4Z"/></svg>':VWI(i===1);
+ b.title=modeTitles[i]+" · Следующий вид — "+modeTitles[(i+1)%cardModes.length];b.setAttribute("aria-label",b.title)
 }
 function toggleView(){
- const H=document.documentElement,i=(cardMode()+1)%3;
- H.classList.toggle("cvt",i!==0);H.classList.toggle("carts",i===2);
+ const H=document.documentElement,i=(cardMode()+1)%cardModes.length;
+ H.classList.toggle("cvt",i!==0);H.classList.toggle("carts",i>=2);H.classList.toggle("fan",i===3);
  try{localStorage.setItem("am.cards",cardModes[i])}catch{}
- syncVw();if(i===2)window.scrollTo(0,0);toast("Список: "+modeTitles[i].toLowerCase());toastEl.classList.add("modeNotice");if(view===1)render()
+ syncVw();if(i>=2)window.scrollTo(0,0);toast("Список: "+modeTitles[i].toLowerCase());toastEl.classList.add("modeNotice");if(view===1)render()
 }
 const QSW='<svg viewBox="0 0 36 22" aria-hidden="true"><rect class="tr" x="1.5" y="3.5" width="33" height="15" rx="7.5"/><circle class="kn" cx="10" cy="11" r="5.5"/></svg><span class="ql">лайт</span>';
 function syncQsw(){const b=document.querySelector(".tab.qsw");if(!b)return;const on=Q===0;b.setAttribute("aria-checked",on);b.title=on?"Лёгкая версия включена · нажмите для обычной":"Обычная версия · нажмите для лёгкой"}
@@ -2675,7 +2688,7 @@ function sizeStack(){
 let stackObserver;
 window.addEventListener('resize',()=>requestAnimationFrame(sizeStack));
 function bindFolio(){
- if(cardMode()!==2||!listEl.classList.contains('tiles'))return;
+ if(cardMode()<2||!listEl.classList.contains('tiles'))return;
  const items=[...listEl.querySelectorAll('.cardbox[data-s]')];if(!items.length)return;
  let book=listEl.querySelector('.deck');
  if(!book){
@@ -2698,6 +2711,7 @@ function bindFolio(){
  const narrow=matchMedia('(max-width:760px)');
  function pose(d){
  const a=Math.abs(d),sign=Math.sign(d),k=Math.min(1,a);
+ if(cardMode()===3)return 'translate3d('+(sign*(k*61+Math.max(0,a-1)*38))+'%,'+(k*4)+'%,0) rotateY('+(-sign*k*24)+'deg) rotate('+(sign*k*6)+'deg) scale('+(1-.16*k-.07*Math.max(0,a-1))+')';
  const x=sign*(k*(narrow.matches?66:84)+Math.max(0,a-1)*42);
  return 'translate3d('+x+'%,'+(k*3)+'%,'+(-a*105)+'px) rotateY('+(-sign*k*24)+'deg) rotate('+(sign*k*5)+'deg) scale('+(1-.17*k-.1*Math.max(0,a-1))+')'
  }
@@ -2723,7 +2737,7 @@ function bindFolio(){
  p.animate([from,{transform:pose(d),opacity:p.style.opacity}],{duration,easing:'cubic-bezier(.18,.76,.22,1)'});
  if(d===0&&changed){
  const art=p.querySelector('.sculpture');
- art.animate([{scale:'.93',translate:'0 6px'},{scale:'1.018',translate:'0 -2px',offset:.72},{scale:'1',translate:'0 0'}],{duration:435,easing:'ease-out'});
+ art?.animate([{scale:'.93',translate:'0 6px'},{scale:'1.018',translate:'0 -2px',offset:.72},{scale:'1',translate:'0 0'}],{duration:435,easing:'ease-out'});
  p.querySelectorAll('.ttb,.tfav,.deckInfo,.tplay,.deckMore,.tchip').forEach(el=>{
  el.getAnimations().forEach(a=>a.cancel());
  el.animate([{opacity:0,translate:'0 9px'},{opacity:1,translate:'0 0'}],{delay:el.matches('.tplay,.deckMore')?105:el.matches('.deckInfo')?80:50,duration:260,easing:'cubic-bezier(.2,.7,.3,1)',fill:'backwards'})
@@ -2796,6 +2810,9 @@ function decorateDeck(card,m){
  card.info=meta.lastChild;el.append(meta);
  if(+m.price>0&&!isOwned(m))card.r.play.lastChild.textContent="Купить";
  const more=document.createElement('button');more.type='button';more.className='deckMore';more.textContent='Подробнее';el.append(more);
+ if(cardMode()===3){
+   card.lip=document.createElement('img');card.lip.alt='';card.lip.className='deckArt';el.prepend(card.lip);return
+ }
  const sculpture=document.createElement('div');sculpture.className='sculpture';
  const art=document.createElement('div');art.className='orbBody';
  const ribbon=new Image();ribbon.className='ribbon';ribbon.alt='';ribbon.draggable=false;
@@ -2824,18 +2841,18 @@ function filterList(){
 qIn.addEventListener("input",()=>{SQ=qIn.value;filterList()});
 qIn.addEventListener("keydown",e=>{if(e.key==="Escape"&&SQ){SQ="";qIn.value="";filterList()}else if(e.key==="Enter")qIn.blur()});
 qX.addEventListener("click",()=>{sfx.tap();SQ="";qIn.value="";filterList();qIn.focus()});
-function emptyMsg(){return view===1&&TABS[tab][0]==="favt"?(cardMode()===2?"В избранном пусто. Смахните обложку вверх, чтобы добавить игру.":"В избранном пусто. Смахните карточку игры влево, чтобы добавить её сюда."):""}
+function emptyMsg(){return view===1&&TABS[tab][0]==="favt"?(cardMode()>=2?"В избранном пусто. Смахните обложку вверх, чтобы добавить игру.":"В избранном пусто. Смахните карточку игры влево, чтобы добавить её сюда."):""}
 let LAST_RK="";
 /* ============ плитки и баннеры: лёгкий вид списка (без носителей и эффектов), та же логика, что у Card: открыть, играть, избранное, цена/«куплено».
    Часть игр показана квадратной плиткой, часть — широким баннером: выбор «случайный», но привязан к id игры, поэтому порядок не прыгает ============ */
 const tileWide=id=>{let h=2166136261;for(const ch of String(id)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return((h>>>0)%100)<38};
 class TileCard{
-  constructor(host,m){this.host=host;this.m=null;this.mid=m.id;this.ref=null;this.wide=cardMode()!==2&&tileWide(m.id);
+  constructor(host,m){this.host=host;this.m=null;this.mid=m.id;this.ref=null;this.wide=cardMode()<2&&tileWide(m.id);
     const el=this.el=document.createElement("article");el.className="tile"+(this.wide?" wide":"");el.tabIndex=0;el.setAttribute("role","button");
     el.innerHTML='<img class="tcv" alt="" decoding="async" draggable="false"><span class="tchip"></span><button class="tfav" type="button"></button><div class="ttb"><h3></h3><div class="tmeta"><span class="trate"></span><b class="tprice"></b></div></div><button class="tplay" type="button" aria-label="Играть"></button>';
     host.append(el);if(this.wide)host.classList.add("wide");const q=s=>el.querySelector(s);this.r={cv:q(".tcv"),chip:q(".tchip"),price:q(".tprice"),fav:q(".tfav"),title:q("h3"),rate:q(".trate"),play:q(".tplay")};
     this.r.play.innerHTML=IC.play;
-    if(cardMode()===2){host.dataset.game=m.id;this.r.play.append("Играть");decorateDeck(this,m);}
+    if(cardMode()>=2){host.dataset.game=m.id;this.r.play.append("Играть");decorateDeck(this,m);}
     const activate=()=>openPage(this.m.id);
     el.addEventListener("click",activate);el.addEventListener("keydown",e=>{if(e.target===el&&(e.key==="Enter"||e.key===" ")){e.preventDefault();activate()}});
     this.r.play.addEventListener("click",e=>{e.stopPropagation();playDirect(this.m.id)});
@@ -2846,7 +2863,7 @@ class TileCard{
     this.favLook(!!m.fav);this.setStars();
     if(this.ref!==m.cover){this.ref=m.cover;const ref=m.cover||"";
       /* картинка целиком, в исходном размере (не уменьшенная копия для карточек): браузер сам аккуратно масштабирует */
-      this.r.cv.classList.toggle("px",ref.startsWith("b:"));this.r.cv.src=ref.startsWith("b:")?coverSrc(ref.slice(2)):ref;
+      this.r.cv.classList.toggle("px",ref.startsWith("b:"));this.r.cv.src=ref.startsWith("b:")?coverSrc(ref.slice(2)):ref;if(this.lip)this.lip.src=this.r.cv.src;
       const cov=await resolveCover(ref);if(this.ref!==ref)return;const t=m.tint||cov.dom,pal=palette(t.h,t.s);this.el.style.setProperty("--c",rgb(pal.A))}}
   favLook(on){this.r.fav.textContent=on?"♥":"♡";this.r.fav.setAttribute("aria-pressed",!!on);this.r.fav.setAttribute("aria-label",on?"Убрать из избранного":"В избранное")}
   setStars(){const g=gstat(this.m);if(this.info)deckCounts(this.info,g);
@@ -2934,7 +2951,7 @@ async function render(intro){
   else if(!rows.length&&emptyMsg()){const p=document.createElement("p");p.className="empty";p.textContent=emptyMsg();listEl.append(p)}
   const tilesOn=document.documentElement.classList.contains("cvt");listEl.classList.toggle("tiles",tilesOn);if(tilesOn)tileMetrics();
   const anim=keepY==null,nid=newestId(); /* перерисовка того же списка (каталог, счётчики, профиль пришли с сервера) — без повторной анимации появления */
-  rows.forEach((m,i)=>{const box=document.createElement("div");box.className=anim&&tilesOn?"cardbox enter":"cardbox";if(tilesOn)box.style.setProperty("--i",(cardMode()===2?0:i*.09)+"s");listEl.append(box);box.dataset.s=(m.title+" "+tagsOf(m).join(" ")+" "+(m.genre||"")+" "+(m.author||"")).toLowerCase();box.dataset.t="|"+tagsOf(m).concat(m.genre||[]).join("|").toLowerCase()+"|";box.dataset.a=(m.author||"").toLowerCase();
+  rows.forEach((m,i)=>{const box=document.createElement("div");box.className=anim&&tilesOn?"cardbox enter":"cardbox";if(tilesOn)box.style.setProperty("--i",(cardMode()>=2?0:i*.09)+"s");listEl.append(box);box.dataset.s=(m.title+" "+tagsOf(m).join(" ")+" "+(m.genre||"")+" "+(m.author||"")).toLowerCase();box.dataset.t="|"+tagsOf(m).concat(m.genre||[]).join("|").toLowerCase()+"|";box.dataset.a=(m.author||"").toLowerCase();
     if(tilesOn){const tc=new TileCard(box,m);if(m.access&&m.access!=="public")box.dataset.acc=m.access;tc.mid=m.id;LIVE.push(tc);tc.set({...m});return}
     const c=new StoreRow(box,m,{onOpen:c=>openPage(c.m.id),onPlay:c=>playDirect(c.m.id),onEdit:c=>canEdit(c.m)&&openEditor(c.m.id),onFav:c=>setFav(c.m.id,!DATA.find(x=>x.id===c.m.id).fav,c),
       onDropCover:(c,url)=>{if(canEdit(c.m))openEditor(c.m.id,url)}});
@@ -3114,7 +3131,7 @@ function renderHome(){
     <div class="ts-in"><div class="shelf">${HOME_GADS.map((g,i)=>`<div class="gad${hueShift(g[1])===TH?" on":""}" role="button" tabindex="0" aria-label="Цвет магазина: ${g[0]==="cassette"?"розовый":g[0]==="cd"?"фиолетовый":g[0]==="floppy"?"зелёный":"оранжевый"}" data-h="${g[1]}" style="--r:${g[3]};--g:${g[2]}88"><div class="bob" style="--bd:${-i*1.2}s"><canvas></canvas></div></div>`).join("")}<i class="floor"></i></div>
     <h2 class="hero-t">Быстрые игры <em>по сети</em></h2>
     <div class="tags"><span class="tag">Быстро</span><span class="tag">Офлайн</span><span class="tag">Мультиплеер</span></div>
-    <div class="gow"><button class="bigplay" id="goMarket" type="button">Перейти в маркет</button></div></div>
+    <div class="gow"><button class="bigplay" id="goMarket" type="button">Выбрать игру</button></div></div>
   </div>
   <div class="pn enter" style="--i:.2s">
     <section class="sec${apps.length?' quickOpen':''}">${apps.length?`<h3 id="quickTabs"><button type="button" aria-pressed="true" aria-label="Мои приложения"><svg viewBox="0 0 20 20" aria-hidden="true"><rect width="9" height="9" rx="3"/><rect x="11" width="9" height="9" rx="3"/><rect y="11" width="9" height="9" rx="3"/><rect x="11" y="11" width="9" height="9" rx="3"/></svg></button><button type="button" aria-pressed="false">Новости</button></h3>`:`<h3 class="newsHeading">Новости${hasNews?`<small>${items.length}</small>`:""}</h3>`}
