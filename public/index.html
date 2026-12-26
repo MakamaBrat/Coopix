@@ -1010,41 +1010,29 @@ body:not(.onhome) .top{display:none}
 .pf-st b{display:block;font-size:20px;color:#fff;line-height:1}
 .pf-st span{display:block;margin-top:2px;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
 .mdl{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 4px}
-.md{--mc:hsl(calc(264 + var(--th)) var(--chroma,100%) 71.0%);--r1:#ffd9a0;--r2:#c9822f;--r3:#6b3a10;position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:0 0 2px;color:inherit;text-align:center;-webkit-tap-highlight-color:transparent}
-.md[data-t="2"]{--r1:#ffffff;--r2:#b8c4e0;--r3:#4a5578}
-.md[data-t="3"]{--r1:#fff3b0;--r2:#ffc83a;--r3:#9a5a00}
-.mh{position:relative;width:58px;height:66px;margin-bottom:7px;transition:transform .15s}
-.md:active .mh{transform:scale(.92)}
-/* лента: два хвоста под значком */
-.mh::before,.mh::after{content:"";position:absolute;bottom:-9px;width:15px;height:20px;background:linear-gradient(var(--mc),color-mix(in srgb,var(--mc) 50%,#000));z-index:0}
-.mh::before{left:13px;transform:rotate(9deg);clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
-.mh::after{right:13px;transform:rotate(-9deg);clip-path:polygon(0 0,100% 0,100% 100%,50% 78%,0 100%)}
-.mr{position:absolute;inset:0;z-index:1;background:linear-gradient(145deg,var(--r1),var(--r2) 48%,var(--r3));
-  border-radius:50%;filter:drop-shadow(0 0 8px var(--mc))}
-.mi{position:absolute;inset:5px;z-index:2;display:grid;place-items:center;overflow:hidden;
-  background:radial-gradient(circle at 32% 24%,color-mix(in srgb,var(--mc) 55%,#fff),var(--mc) 46%,color-mix(in srgb,var(--mc) 45%,#000));
-  border-radius:50%}
-.mi svg{position:relative;width:26px;height:26px;fill:#fff;filter:drop-shadow(0 2px 0 rgba(0,0,0,.45)) drop-shadow(0 0 5px rgba(255,255,255,.7))}
-/* блик пробегает по полученным медалям */
-.mi::after{content:"";position:absolute;top:-20%;bottom:-20%;left:-60%;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.65),transparent);transform:skewX(-20deg);animation:mshine 3.6s ease-in-out infinite;animation-delay:var(--d,0s)}
-@keyframes mshine{0%,55%{left:-60%}100%{left:130%}}
-.md b{font-size:11px;font-weight:700;line-height:1.05;text-transform:uppercase;letter-spacing:0;color:#fff;max-width:100%;overflow-wrap:normal}
-.md.off{filter:grayscale(1)}
-.md.off .mr{background:linear-gradient(145deg,hsl(calc(252 + var(--th)) var(--chroma,37%) 29.2%),hsl(calc(252 + var(--th)) var(--chroma,48%) 19.6%) 55%,hsl(calc(248 + var(--th)) var(--chroma,48%) 12.2%));filter:none}
-.md.off .mi{background:hsl(calc(252 + var(--th)) var(--chroma,49%) 12.4%)}
-.md.off .mi svg{fill:hsl(calc(253 + var(--th)) var(--chroma,31%) 50.6%);filter:none;width:22px;height:22px}
-.md.off .mi::after{display:none}
-.md.off .mh::before,.md.off .mh::after{background:hsl(calc(252 + var(--th)) var(--chroma,47%) 22.7%)}
+.md{--mc:hsl(calc(264 + var(--th)) var(--chroma,100%) 71.0%);position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:0 0 2px;color:inherit;text-align:center;-webkit-tap-highlight-color:transparent}
+.mh{width:min(76px,100%);height:auto;overflow:visible}
+.md{min-width:0}
+.md b{font-size:clamp(10px,2.75vw,12px);font-weight:700;line-height:1.14;max-width:100%;overflow-wrap:anywhere}
 .md.off b{color:var(--dim)}
-.md.pk .mr{filter:drop-shadow(0 0 0 #fff) drop-shadow(0 0 6px #fff)}
-.md.pk b{color:#fff}
+.md.off .mh{filter:grayscale(.9);opacity:.66}
+.md.pk .mh{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--mc) 45%,transparent));opacity:1}
+.md.pk b{color:var(--mc)}
+.md-art{transform-box:fill-box;transform-origin:center}
+@media(max-width:420px){.mdl{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-q="0"]) .md:not(.off,.pk) .md-art{animation:mdIdle 5s var(--d) infinite}
+ html:not([data-q="0"]) .md.pk .md-art{animation:mdPop .58s ease-out}
+ html:not([data-q="0"]) .md:not(.off) .mh{animation:mdRise .48s calc(var(--d)*.1) backwards}
+}
+@keyframes mdIdle{0%,22%,100%{transform:none}10%{transform:translate(var(--jump)) rotate(var(--tilt))}}
+@keyframes mdPop{0%,100%{transform:none}40%{transform:translate(var(--jump)) scale(1.12) rotate(var(--tilt))}75%{transform:scale(.96)}}
+@keyframes mdRise{from{opacity:0;transform:translateY(8px) scale(.83)}}
 .md-pips{display:flex;gap:2px;height:4px;width:44px;margin-top:-1px}
 .md-pips i{flex:1;background:hsl(calc(252 + var(--th)) var(--chroma,47%) 25.7%)}.md-pips i.on{background:var(--mc)}
 .md-info{min-height:44px;margin-top:10px;padding:7px 10px 8px;background:hsl(calc(255 + var(--th)) var(--chroma,62%) var(--depth,10.2%));border:2px solid var(--line);border-left:5px solid var(--ic,hsl(calc(264 + var(--th)) var(--chroma,100%) 71.0%));font-size:15px;line-height:1.2;color:hsl(calc(259 + var(--th)) var(--chroma,100%) 92.5%)}
 .md-info b{display:block;font-size:16px;text-transform:uppercase;color:#fff}
 .md-info span{color:var(--dim);font-size:14px}
-[data-q="0"] .mi::after{animation:none;display:none}
-@supports not (background:color-mix(in srgb,red,blue)){.mi{background:var(--mc)}.mh::before,.mh::after{background:var(--mc)}}
 .pf-set{display:flex;gap:10px}.pf-set .btn{height:44px;font-size:18px}
 .sw{display:flex;gap:8px;flex-wrap:wrap}
 .sw button{width:40px;height:40px;background:var(--sc);border:3px solid hsl(calc(260 + var(--th)) var(--chroma,60%) var(--depth,9.8%));box-shadow:0 0 0 3px transparent}
@@ -1272,7 +1260,7 @@ html.desk .panel:has(.pfix){width:min(100vw - 64px,1080px)}
 html.desk .panel:has(.cmx){width:min(100vw - 64px,1040px)}
 html.desk .panel:has(.toggle){width:min(100vw - 64px,820px)}
 html.desk .panel:has(.av-row){width:min(100vw - 64px,780px)}
-/* Профиль другого игрока в окне на компьютере: две колонки (карточка и уровень | пост и медали), медали ровными рядами 6×2,
+/* Профиль другого игрока в окне на компьютере: две колонки (карточка и уровень | медали), медали ровными рядами 6×2,
    всё помещается без прокрутки на ноутбуке (раньше одна длинная колонка и 5 редких столбцов: 5+5+2) */
 /* класс, а не :has(.pfv): профиль подставляется в уже открытое окно, и Chrome не пересчитывает :has после innerHTML */
 html.desk .panel.pw{width:min(100vw - 64px,960px)}
@@ -1327,21 +1315,7 @@ html.desk .cmx>.cmx-n{grid-column:1;grid-row:3}
 html.desk .cmx>#cmxList{grid-column:2;grid-row:1/span 3}
 html.desk .cmx>#cmxMore{grid-column:2;grid-row:4}
 
-/* ---- profile tabs (post / medals), post card, review avatars as links, action log ---- */
-.stars span{width:38px;height:38px;display:grid;place-items:center}
-.pg-m:has(#pgPlays),.pg-m:has(#pgDl){font-size:16px;margin-top:4px}.pg-m:has(#pgRate) #pgRate{color:hsl(calc(259 + var(--th)) var(--chroma,100%) 92.5%)}
-.pf-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:0 0 12px;padding:4px;background:hsl(calc(252 + var(--th)) var(--chroma,67%) var(--depth,8.4%));border:2px solid hsl(calc(250 + var(--th)) var(--chroma,50%) 24.5%)}
-.pf-tabs button{height:42px;font-size:18px;font-weight:500;color:var(--dim);background:transparent;border:0;transition:background .18s,color .18s}
-.pf-tabs button small{margin-left:6px;font-size:14px;opacity:.8}
-.pf-tabs button[aria-selected=true]{color:hsl(calc(260 + var(--th)) var(--chroma,60%) var(--depth,9.8%));font-weight:700;background:linear-gradient(90deg,#ff8fd8,hsl(calc(264 + var(--th)) var(--chroma,100%) 71.0%) 55%,#6fa2ff)}
-.pf-pane[hidden]{display:none}
-.pf-post{padding:12px 14px 12px 18px;background:hsl(calc(255 + var(--th)) var(--chroma,62%) var(--depth,10.2%));border:3px solid var(--line);border-left:8px solid var(--pc,hsl(calc(264 + var(--th)) var(--chroma,100%) 71.0%))}
-.pf-post h4{font-size:22px;font-weight:700;line-height:1.1;text-transform:uppercase;color:#fff4ee;overflow-wrap:anywhere}
-.pf-post p{margin-top:8px;font-size:19px;line-height:1.35;color:hsl(calc(259 + var(--th)) var(--chroma,100%) 92.5%);white-space:pre-wrap;overflow-wrap:anywhere}
-.pf-post time{display:block;margin-top:10px;font-size:14px;color:var(--dim)}
-.pf-pa{display:flex;gap:10px;margin-top:12px}.pf-pa .btn{flex:1;min-width:0;height:42px;padding:0 10px;font-size:17px}
-.pf-newpost{display:flex;align-items:center;justify-content:center;width:100%;height:50px;margin-top:12px;font-size:19px}
-.pf-newpost svg{width:20px;height:20px;fill:currentColor}
+/* Profile and action log */
 .pfv .pf-lv{margin-top:10px}
 .cm-avb{display:block;width:44px;height:44px;padding:0;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
 .cm-avb:active{transform:scale(.92)}
@@ -1481,8 +1455,8 @@ html:not(.desk) .ns .nw-tag,html:not(.desk) .ns .nw-h time{font-size:12.5px}
 /* квадратные плашки → скруглённые, как на референсе */
 .chip{border-radius:999px}
 .btn,.in,textarea.in,.chc,.chc-tip,.chg,.pf-lv,.pf-st,.pf-sub,.thx-in,.wr{border-radius:16px}
-.chc-p,.pf-tabs,.pgtabs{border-radius:14px;overflow:hidden}
-.chc-p button,.pf-tabs button,.pgtabs button{border-radius:10px}
+.chc-p,.pgtabs{border-radius:14px;overflow:hidden}
+.chc-p button,.pgtabs button{border-radius:10px}
 .pg-cov{border-radius:18px;image-rendering:auto}
 .sw button,.ph .x{border-radius:12px}
 /* карточка: неоновая рамка цвета игры по всему периметру + мягкое свечение */
@@ -1860,7 +1834,7 @@ html.black{
 }
 .black .swoosh{filter:grayscale(1);opacity:.38}
 .black .sglow{display:none}
-.black :is(.pf-tabs,.pgtabs) button[aria-selected=true]{background:linear-gradient(155deg,#fff,#bdc5d2);color:#101216}
+.black .pgtabs button[aria-selected=true]{background:linear-gradient(155deg,#fff,#bdc5d2);color:#101216}
 .black .ts::before{background:radial-gradient(closest-side,#a8caff12,transparent)}
 .black .logo{background-image:linear-gradient(#fff 20%,#e5e8ee 60%,#929baa);filter:drop-shadow(0 3px 12px #c2d9ff24)}
 .black .pgn{filter:grayscale(1) invert(1) brightness(1.35) drop-shadow(0 0 1px #fff)}
@@ -1873,6 +1847,47 @@ html.black{
 .black .toast{background:#191c21;color:var(--ink);border:1px solid #41454e;box-shadow:0 10px 32px #000a}
 .black :is(input,textarea,select){accent-color:#cedcf0;caret-color:#fff}
 .black :is(input,textarea)::placeholder{color:#a4acb9}
+/* Desktop home — full-width feature and library */
+html.desk body.onhome .app{
+ width:min(90vw,1320px);grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;
+ row-gap:clamp(14px,2.7vh,32px);padding:12px 0 calc(100px + var(--bot));align-content:center
+}
+html.desk body.onhome .app>.top{width:100%;height:clamp(60px,9vh,92px)}
+html.desk body.onhome .top :is(.swoosh,.spark,.pshadow){display:none}
+html.desk body.onhome .logo{left:0;top:50%;transform:translateY(-50%);font-size:clamp(32px,3vw,48px);display:flex;align-items:baseline;gap:12px}
+html.desk body.onhome .logo span+span{font-size:.36em;letter-spacing:.16em}
+html.desk body.onhome .mascot{width:clamp(84px,12vh,124px);top:-36%;right:0}
+html.desk body.onhome #home .ts{
+ align-self:stretch;justify-self:stretch;text-align:left;border-radius:32px;overflow:hidden;
+ border:1px solid #ffffff27;background:linear-gradient(115deg,color-mix(in srgb,var(--c2) 74%,#080913),var(--bg1) 82%);
+ box-shadow:inset 0 1px #ffffff0a,0 18px 50px #0003
+}
+html.desk #home .ts:before{inset:0;background:radial-gradient(ellipse 45% 97% at 77% 55%,color-mix(in srgb,var(--acc) 29%,transparent),transparent)}
+html.desk #home .ts:after{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,#fff3 1px,transparent 1.4px) 0 0/18px 18px;mask-image:linear-gradient(100deg,transparent 38%,black)}
+html.desk #home .ts>.spark{display:none}
+html.desk #home .ts-in{display:grid;grid-template-columns:49% 51%;gap:clamp(15px,2.6vh,30px) 0;padding:clamp(26px,5vh,68px) 4.5%;justify-items:start}
+html.desk #home .shelf{grid-area:1/2/4/3;width:100%;height:clamp(94px,min(11.3vw,21vh),175px);transform:rotate(-8deg)}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+ html.desk #home .gad .bob{transition:transform .18s,translate .18s}
+ html.desk #home .gad:hover .bob{translate:0 -6px}
+}
+html.desk #home .ts .hero-t{font-size:clamp(36px,min(4.3vw,7.5vh),66px);font-weight:900;letter-spacing:-.025em;line-height:1;text-transform:none;text-shadow:none;text-wrap:nowrap}
+html.desk #home .hero-t em{color:var(--c3);text-shadow:none}
+html.desk #home .ts .tags{justify-content:start;gap:10px}
+html.desk #home .ts .tag{font-size:14px;height:28px;padding:0 12px;background:#ffffff0a;border:1px solid #ffffff30;color:var(--ink)}
+html.desk #home .gow{width:auto;filter:none}
+html.desk #home #goMarket{width:auto;background:#fff;color:#181328;animation:none;border-radius:16px;height:clamp(50px,7.5vh,66px);padding:0 28px;font-size:19px;letter-spacing:0;text-transform:none;text-shadow:none;box-shadow:0 5px 0 var(--acc)}
+html.desk #home #goMarket:after{border-color:currentColor;animation:none}
+html.desk body.onhome .pn{grid-area:3/1;max-width:none;min-width:0}
+html.desk #home #quickTabs{justify-content:start;margin:0;gap:24px;font-size:18px}
+html.desk #quickTabs button:first-child:before{content:"Мои игры";opacity:1;order:1}
+html.desk #quickTabs button[aria-pressed=true]:after{width:90%}
+html.desk #quickTabs+.switchStage .gamePack{display:grid;grid-template-columns:minmax(0,1fr) 21%;align-items:center;gap:4%}
+html.desk #home #quickRow{justify-content:start;gap:clamp(14px,2vw,32px);padding:14px 6px 30px}
+html.desk #home #quickRow button{width:clamp(92px,min(11vw,15vh),148px);border-radius:22%}
+html.desk #quickRow button:after{content:attr(data-name);position:absolute;top:calc(100% + 8px);left:0;width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-size:14px;font-weight:600}
+html.desk #home #quickRow+.lnks{grid-template-columns:1fr;gap:10px;margin:0}
+html.desk #home .gamePack .lnks .lw .lbtn{height:clamp(46px,6.6vh,60px);font-size:17px}
 </style>
 </head>
 <body class="scan">
@@ -3228,7 +3243,7 @@ function renderHome(){
     row.onwheel=e=>{if(!e.deltaX&&row.scrollWidth>row.clientWidth){e.preventDefault();row.scrollLeft+=e.deltaY}};
     for(const d of apps){
       const btn=document.createElement("button"),ref=d.cover||"";
-      btn.type="button";btn.title=d.title+" · ↑ Добавить или убрать из избранного";btn.dataset.quick=d.id;
+      btn.type="button";btn.title=d.title+" · ↑ Добавить или убрать из избранного";btn.dataset.quick=d.id;btn.dataset.name=d.title;
       btn.innerHTML="<span></span><i aria-hidden='true'></i>";
       btn.updateBadge=()=>{
         btn.classList.toggle("liked",!!d.fav);
@@ -3392,14 +3407,51 @@ const fmtDate=t=>{const d=new Date(t),p=n=>String(n).padStart(2,"0");return p(d.
 const PHOTO_RE=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/,COLOR_RE=/^#[0-9a-f]{6}$/i;
 const safeC=c=>COLOR_RE.test(c||"")?c:AVC[0];
 function avatarBg(P=PROF){return P.photo&&PHOTO_RE.test(P.photo)?`style="background-image:url(${P.photo})"`:`class="pg" style="background-image:url(assets/coopix-pad.png)"`}
-const mTier=m=>m.xp>=50?3:m.xp>=25?2:1;
+// Die-cut stickers. The silhouette is also the outline and printed shadow.
+const medalArt={
+ first:["M7 35 13 23 22 21Q34 6 56 7Q57 29 43 41L41 51 29 57 28 45 19 36Z",
+ '<path fill="#ff8042" d="M9 42 20 40 24 46 8 56 12 48 5 50Z"/><path fill="#eaffff" d="M16 32Q32 5 56 7Q57 30 32 47Z"/><path fill="#ff586e" d="M37 11Q46 6 56 7L52 26Z"/><circle cx="36" cy="27" r="7"/><path d="m33 26 3-3" stroke="white"/>',5,-6,3],
+ plays10:["M19 13H45Q55 13 57 30L60 44Q59 59 47 50L39 42H25L17 50Q5 59 4 44L7 28Q10 13 19 13Z",
+ '<path fill="#ffedb0" d="M17 14H47Q55 16 55 31Q55 40 43 38H20Q8 40 9 29Q10 17 17 14Z"/><path stroke-width="5" d="M15 27H27M21 21V33"/><circle cx="40" cy="30" r="4" fill="#fb557c"/><circle cx="48" cy="23" r="4" fill="#46e3eb"/>',-4,-2,-11],
+ plays50:["M6 31 24 32 33 14 43 19 43 30Q57 35 59 44L56 50H9Z",
+ '<path fill="#fff" d="M7 41Q30 46 58 40L57 50H9Z"/><path fill="#ffdb50" d="M24 38Q9 38 4 16L23 21 29 28Z"/><path d="m8 25 10 3m19-3 6 2m-9 4 6 2"/>',6,-2,-8],
+ all4:["M32 4 43 18 58 26 49 44 32 58 13 46 5 25 21 17Z",
+ '<path fill="#fff" d="M32 4 41 22 32 57 23 22Z"/><path fill="#3c79fc" d="M5 25 23 22 32 57Z"/><path fill="#00b598" d="M58 26 41 22 32 57Z"/><path d="M6 25 32 32 58 26" fill="none"/>',0,-5,12],
+ score100:["M14 7H50V12H60Q60 35 44 34L36 40V46H46V56H18V46H28V40L20 34Q4 35 4 12H14Z",
+ '<path fill="#ffe98c" d="M14 7H50Q50 40 32 40T14 7Z"/><path fill="#ff902c" d="M32 12 35 19 43 20 37 25 38 33 32 29 26 33 27 25 21 20 29 19Z"/><path d="M18 46H46"/>',0,-6,-5],
+ rev1:["M7 9H56V45H29L14 56V45H7Z",
+ '<path fill="#fff" d="M17 24H27V34H16V24L21 18H26ZM36 24H46V34H35V24L40 18H45Z"/>',3,-4,8],
+ rev5:["M6 18H21L49 6V47L27 38 30 55H17L14 36H6Z",
+ '<path fill="#fff3cd" d="M20 18 49 6V47L20 36Z"/><path stroke="#ffbd68" stroke-width="4" d="M55 17 59 13M55 26H61M55 35 59 39"/>',-5,-1,-9],
+ fav3:["M32 56 8 33Q-2 16 14 10Q24 6 32 17Q41 5 52 11Q65 19 56 33Z",
+ '<path fill="#ffb7d1" stroke="none" d="M8 26Q14 37 32 43Q50 38 58 26L55 33 32 54 9 33Z"/><path d="M13 22Q14 16 21 17" stroke="white" stroke-width="5"/>',0,-3,6],
+ make1:["M7 18 32 5 57 18V46L32 59 7 46Z",
+ '<path fill="#d6fcff" d="M7 18 32 5 57 18 32 31Z"/><path fill="#5264ef" d="M32 31 57 18V46L32 59Z"/><path stroke="#fff" stroke-width="4" d="M39 39 50 33M44 30V43"/>',2,-5,9],
+ me:["M6 32 10 8 24 18Q32 16 40 18L54 8 58 32Q63 54 32 55Q1 54 6 32Z",
+ '<path fill="#241838" d="M12 34Q12 27 22 27H42Q52 27 52 34T42 45H22Q12 45 12 34Z"/><path stroke="#77ffff" stroke-width="5" d="M24 34V38M40 34V38"/>',-2,-3,-12],
+ days3:["M8 13H17V6H24V13H40V6H47V13H56V55H8Z",
+ '<path fill="#fff" d="M8 24H56V55H8Z"/><path stroke="#159b94" stroke-width="6" fill="none" d="M20 39 28 46 44 32"/>',0,-4,5],
+ days7:["M6 14 21 26 32 6 43 26 58 14 52 53H12Z",
+ '<path fill="#ff9735" d="M11 41H53L52 53H12Z"/><path fill="#ff456b" d="M32 21 39 30 32 38 25 30Z"/><path stroke="#fff" d="M17 47H28"/>',0,-6,-7]
+};
+function medalSVG(m,ok){
+ const [shape,detail,x,y,r]=medalArt[m.id];
+ return `<svg class="mh" viewBox="-5 -5 74 76" aria-hidden="true" style="--jump:${x}px,${y}px;--tilt:${r}deg">
+ <g class="md-art" stroke-linejoin="round" stroke-linecap="round" stroke="#18132c" stroke-width="3" fill="var(--mc)">
+   <path d="${shape}" stroke="#39314f" stroke-width="9" transform="translate(0 3)"/>
+   <path d="${shape}" stroke="#fffaf4" stroke-width="9"/>
+   <path d="${shape}"/>${detail}
+ </g>
+ ${ok?'':'<g stroke="#161622" stroke-width="2"><circle cx="53" cy="54" r="12" fill="#252735"/><path d="M49 53V50A4 4 0 0 1 57 50V53" fill="none" stroke="#fff" stroke-width="3"/><rect x="46" y="52" width="14" height="10" rx="3" fill="#fff"/></g>'}
+ </svg>`
+}
 function medalHTML(m,i,P=PROF){const ok=!!P.medals[m.id],v=Math.min(m.v(P),m.need);
   const N=Math.min(m.need,5),f=Math.floor(v/m.need*N),pips=ok||m.need<2?"":`<span class="md-pips">${Array.from({length:N},(_,k)=>`<i class="${k<f?"on":""}"></i>`).join("")}</span>`;
-  return `<button type="button" class="md${ok?"":" off"}" data-m="${m.id}" data-t="${mTier(m)}" style="--mc:${m.c};--d:${(i%6)*.5}s" aria-label="${m.n}"><span class="mh"><i class="mr"></i><i class="mi">${ok?IC[m.ic]:IC.lock}</i></span><b>${m.n}</b>${pips}</button>`}
+  return `<button type="button" class="md${ok?"":" off"}" data-m="${m.id}" style="--mc:${m.c};--d:${(i%6)*.5}s" aria-label="${m.n}, ${ok?"получена":"закрыта"}">${medalSVG(m,ok)}<b>${m.n}</b>${pips}</button>`}
 function medalInfo(id,P=PROF){const m=MEDALS.find(x=>x.id===id),ok=!!P.medals[id],v=Math.min(m.v(P),m.need);
   return `<b>${m.n}</b>${m.d}<br><span>${ok?"Получена "+fmtDate(P.medals[id])+" · +"+m.xp+" XP":"Прогресс: "+v+" / "+m.need+" · награда +"+m.xp+" XP"}</span>`}
 
-/* Карточка игрока, уровень и вкладки «Пост / Медали» общие для своего профиля и для профиля другого игрока (P = снимок профиля) */
+/* Карточка игрока, уровень и медали общие для своего профиля и для профиля другого игрока (P = снимок профиля) */
 function pfCard(P,own){const lv=lvOf(P.xp);
   return `<div class="pf-card enter" style="--pc:${RCOL[lv-1]}"><div class="pf-in">
     <div class="pf-av" style="--pc:${safeC(P.color)}"><i ${avatarBg(P)}></i></div>
@@ -3411,19 +3463,13 @@ function pfLevel(P){const lv=lvOf(P.xp),max=lv>=10,a=xpAt(lv),b=xpAt(lv+1),pct=m
     <div class="pf-lvn">${max?"Максимальный уровень":"До уровня "+(lv+1)+": "+(b-P.xp)+" XP · «"+RANKS[lv]+"»"}</div>
     <div class="pf-st"><div><b>${P===PROF?DATA.filter(d=>d.fav).length:(P.favs||[]).length}</b><span>В избранном</span></div><div><b>${P.reviews}</b><span>Отзывов</span></div><div><b>${n}/${MEDALS.length}</b><span>Медалей</span></div></div></div>`}}
 const animBar=(root,pct)=>requestAnimationFrame(()=>requestAnimationFrame(()=>{const f=root.querySelector(".pf-bar i");if(f)f.style.setProperty("--w",pct+"%")}));
-const PTABS=[["post","Пост"],["medals","Медали"]];
-function pfTabs(P,own,tab){const n=Object.keys(P.medals).length;let post;
-  if(P.post)post=`<article class="pf-post" style="--pc:${safeC(P.color)}">${P.post.title?`<h4>${esc(P.post.title)}</h4>`:""}<p>${esc(P.post.text)}</p><time>${fmtDate(P.post.at||Date.now())}</time>${own?`<div class="pf-pa"><button class="btn ghost" id="postEdit" type="button">Изменить</button><button class="btn ghost danger" id="postDel" type="button">Удалить</button></div>`:""}</article>`;
-  else post=`<p class="empty">${own?"У вас пока нет поста. Расскажите о себе, своих играх или идеях.":"Игрок пока ничего не написал."}</p>${own?`<button class="btn pf-newpost" id="postNew" type="button">${IC.plus}&nbsp;Создать пост</button>`:""}`;
-  return `<section class="sec pf-sec enter" style="--i:.12s;margin-top:4px"><div class="pf-tabs" role="tablist" aria-label="Раздел профиля">${PTABS.map(([k,l])=>`<button type="button" role="tab" data-t="${k}" aria-selected="${k===tab}">${l}${k==="medals"?`<small>${n}/${MEDALS.length}</small>`:""}</button>`).join("")}</div>
-    <div class="pf-pane" data-pane="post"${tab==="post"?"":" hidden"}>${post}</div>
-    <div class="pf-pane" data-pane="medals"${tab==="medals"?"":" hidden"}><div class="mdl">${MEDALS.map((m,i)=>medalHTML(m,i,P)).join("")}</div><div class="md-info" data-mi></div></div></section>`}
-let PFTAB="post";
-function bindPf(root,P,own){
-  const tabs=root.querySelector(".pf-tabs"),pick=id=>{const m=MEDALS.find(x=>x.id===id),info=root.querySelector("[data-mi]");info.style.setProperty("--ic",m.c);info.innerHTML=medalInfo(id,P);root.querySelectorAll(".md").forEach(x=>x.classList.toggle("pk",x.dataset.m===id))};
+function pfMedals(P){
+  return `<section class="sec pf-sec enter" style="--i:.12s;margin-top:4px"><h3>Медали</h3>
+    <div class="mdl">${MEDALS.map((m,i)=>medalHTML(m,i,P)).join("")}</div>
+    <div class="md-info" data-mi></div></section>`}
+function bindPf(root,P){
+  const pick=id=>{const m=MEDALS.find(x=>x.id===id),info=root.querySelector("[data-mi]");info.style.setProperty("--ic",m.c);info.innerHTML=medalInfo(id,P);root.querySelectorAll(".md").forEach(x=>x.classList.toggle("pk",x.dataset.m===id))};
   const have=Object.entries(P.medals).sort((x,y)=>y[1]-x[1]);pick(have.length?have[0][0]:(MEDALS.find(m=>!P.medals[m.id])||MEDALS[0]).id);
-  tabs.addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(!b)return;sfx.tap();const k=b.dataset.t;if(own)PFTAB=k;
-    tabs.querySelectorAll("[data-t]").forEach(x=>x.setAttribute("aria-selected",x===b));root.querySelectorAll(".pf-pane").forEach(p=>{p.hidden=p.dataset.pane!==k})});
   root.querySelector(".mdl").addEventListener("click",e=>{const b=e.target.closest(".md");if(!b)return;sfx.tap();pick(b.dataset.m)})}
 /* опубликованные игры игрока внизу профиля: нажатие открывает страницу игры */
 function pfGames(list,own){if(!list||!list.length)return"";
@@ -3437,35 +3483,13 @@ function renderProfile(){
   <div class="pf-sub enter" style="--i:.09s"><div class="pf-subh"><b>Ваша игра в маркете</b><span>Отправьте HTML-файл на рассмотрение и следите за статусом</span></div>
     <button class="btn pf-subb" id="pfSub" type="button">${IC.plus}&nbsp;Отправить игру</button>
     <div class="pf-subr"><button class="btn ghost" id="pfMine" type="button">Мои заявки</button>${isAdmin()?'<button class="btn ghost" id="pfAdm" type="button">Админ-панель</button>':""}</div></div>
-  ${pfTabs(PROF,1,PFTAB)}
+  ${pfMedals(PROF)}
   ${pfGames(DATA.filter(d=>d.mine).map(d=>({id:d.id,title:d.title,tags:tagsOf(d),ver:d.version})),1)}
   <div class="pf-set enter" style="--i:.18s"><button class="btn ghost" id="pfSet" type="button" style="flex:none;width:100%">Настройки</button></div>`;
-  animBar(profEl,L.pct);bindPf(profEl,PROF,1);bindPfGames(profEl);
+  animBar(profEl,L.pct);bindPf(profEl,PROF);bindPfGames(profEl);
   $("#pfEdit").addEventListener("click",()=>{sfx.tap();openProfileEditor()});
   $("#pfSub").addEventListener("click",()=>{sfx.tap();openSubmit()});$("#pfMine").addEventListener("click",()=>{sfx.tap();openMine()});const ad=$("#pfAdm");ad&&ad.addEventListener("click",()=>{sfx.tap();location.href="/admin.html"});
-  const pn=$("#postNew"),pe=$("#postEdit"),pd=$("#postDel");pn&&pn.addEventListener("click",()=>{sfx.tap();openPostEditor()});pe&&pe.addEventListener("click",()=>{sfx.tap();openPostEditor()});
-  pd&&pd.addEventListener("click",async e=>{const b=e.currentTarget;
-    if(!b.dataset.arm){b.dataset.arm=1;b.textContent="Точно удалить?";setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent="Удалить"}},3000);return}
-    try{if(SUB_API)await hub("post",{method:"DELETE"})}catch(err){toast("Не удалось удалить пост");return}
-    PROF.post=null;saveProf();act("post_del");sfx.tap();toast("Пост удалён");renderProfile()});
   $("#pfSet").addEventListener("click",()=>{sfx.tap();openSettings()})}
-/* Один пост на игрока: заголовок (по желанию) и описание. Сохраняется на сервере и виден всем в профиле. */
-function openPostEditor(){
-  const cur=PROF.post||{title:"",text:""};
-  openSheet(`<div class="ph"><h2 id="sheetTitle">${PROF.post?"Изменить пост":"Новый пост"}</h2><button class="x" data-close aria-label="Закрыть">${IC.x}</button></div>
-  <div class="pbody" lang="ru">
-    <label class="fld"><span class="lbl">Заголовок <small>необязательно</small></span><input class="in" id="poT" maxlength="60" placeholder="О чём пост" value="${esc(cur.title||"")}"></label>
-    <label class="fld" style="margin-bottom:0"><span class="lbl">Описание *</span><textarea class="sbt" id="poX" maxlength="600" rows="6" placeholder="Расскажите о себе, своих играх или идеях">${esc(cur.text||"")}</textarea></label>
-    <p class="cnt" id="poC" style="margin-top:6px;text-align:right"></p><p class="sbk" id="poE" style="color:#ff9aa8;min-height:20px"></p></div>
-  <div class="pfoot"><div class="row"><button class="btn ghost" data-close>Отмена</button><button class="btn" id="poS" type="button">${PROF.post?"Сохранить":"Опубликовать"}</button></div></div>`);
-  const x=$("#poX"),err=m=>{$("#poE").textContent=m},cnt=()=>{$("#poC").textContent=x.value.length+"/600"};cnt();x.addEventListener("input",cnt);
-  $("#poS").addEventListener("click",async()=>{const t=x.value.trim(),h=$("#poT").value.trim(),b=$("#poS");
-    if(!t){err("Напишите описание поста");return}
-    b.disabled=true;
-    try{if(SUB_API){const j=await hub("post",{method:"PUT",body:{title:h,text:t}});PROF.post=j.post}
-      else PROF.post={title:h.slice(0,60),text:t.slice(0,600),at:Date.now()}}
-    catch(e){b.disabled=false;err(e.status===429?"Слишком часто, попробуйте через час":e.status===401?"Откройте приложение из Telegram":"Не удалось сохранить пост");return}
-    saveProf();act("post");sfx.play();closeSheet();PFTAB="post";if(view===3)renderProfile();toast("Пост сохранён")})}
 /* Профиль другого игрока: открывается по нажатию на аватар или ник в отзыве и в журнале действий */
 async function openPlayer(pid){
   if(pid==="me"){closeSheet();if(PG)backClick();goView(3);return}
@@ -3476,8 +3500,8 @@ async function openPlayer(pid){
   if(panel.dataset.pp!==pid||!sheet.classList.contains("open"))return;
   if(j.me){closeSheet();if(PG)backClick();goView(3);return}
   const s=j.stats||{},P={name:j.name||"Игрок",color:j.color,photo:j.photo||"",reg:j.reg,xp:j.xp|0,medals:j.medals||{},plays:s.plays|0,ids:Array(s.ids|0),best:s.best|0,reviews:s.reviews|0,favs:Array(s.favs|0),made:s.made|0,custom:s.custom|0,days:s.days|0,post:j.post},L=pfLevel(P);
-  panel.innerHTML=sbHead("Профиль игрока")+`<div class="pbody pfv" lang="ru">${pfCard(P,0)}${L.html}${pfTabs(P,0,"post")}${pfGames(j.games,0)}</div>`+foot;panel.classList.add("pw");
-  animBar(panel,L.pct);bindPf(panel,P,0);bindPfGames(panel);fitSheet()}
+  panel.innerHTML=sbHead("Профиль игрока")+`<div class="pbody pfv" lang="ru">${pfCard(P,0)}${L.html}${pfMedals(P)}${pfGames(j.games,0)}</div>`+foot;panel.classList.add("pw");
+  animBar(panel,L.pct);bindPf(panel,P);bindPfGames(panel);fitSheet()}
 function openProfileEditor(){
   const d={name:PROF.name,color:PROF.color,photo:PROF.photo};
   openSheet(`<div class="ph"><h2 id="sheetTitle">Профиль</h2><button class="x" data-close aria-label="Закрыть">${IC.x}</button></div>
