@@ -517,16 +517,27 @@ body.gamemode>*:not(.gmv){display:none!important}
 
 /* ---------- dock ---------- */
 .dock{position:fixed;z-index:20;left:50%;bottom:calc(10px + var(--bot));transform:translateX(-50%);width:var(--col);height:clamp(58px,15vw,74px);
-  background:linear-gradient(160deg,hsl(calc(255 + var(--th)) var(--chroma,53%) 54.1%),hsl(calc(253 + var(--th)) var(--chroma,59%) 25.1%));
-  border-radius:25px}
-.dock-in{position:absolute;inset:3px;display:grid;grid-template-columns:repeat(4,1fr);background:linear-gradient(hsl(calc(252 + var(--th)) var(--chroma,60%) 15.7%),hsl(calc(253 + var(--th)) var(--chroma,62%) var(--depth,10.2%)));
-  border-radius:22px}
-.dock button{position:relative;display:grid;place-items:center;color:hsl(calc(254 + var(--th)) var(--chroma,54%) 59.2%);transition:color .2s}
-.dock button+button::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;background:hsl(calc(254 + var(--th)) var(--chroma,50%) 27.6%)}
-.dock button svg{width:38%;max-width:30px;height:auto}
-.dock button[aria-current=true]{color:hsl(calc(262 + var(--th)) var(--chroma,100%) 82.4%);background:radial-gradient(70% 90% at 50% 100%,hsl(calc(264 + var(--th)) var(--chroma,100%) 71.0% / .28),transparent)}
-.dock button[aria-current=true]::after{content:"";position:absolute;left:14%;right:14%;bottom:5px;height:4px;border-radius:2px;background:hsl(calc(264 + var(--th)) var(--chroma,100%) 77.3%);box-shadow:0 0 12px 2px hsl(calc(264 + var(--th)) var(--chroma,100%) 71.0%)}
-.dock button:hover{color:hsl(calc(263 + var(--th)) var(--chroma,100%) 88.0%)}
+  background:var(--bg1);background:color-mix(in srgb,var(--bg1) 94%,white);
+  border:1px solid #ffffff20;border-radius:23px;box-shadow:0 8px 28px #0006,inset 0 1px #ffffff08}
+.dock-in{position:absolute;inset:5px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));isolation:isolate}
+.dock-in::before{content:"";position:absolute;inset:0 auto 0 0;width:25%;border-radius:18px;z-index:-1;
+  background:var(--ink);background:linear-gradient(145deg,#fff,var(--ink) 45%,color-mix(in srgb,var(--acc) 50%,white));
+  transform:translateX(calc(100% * var(--selected,0)))}
+.dock button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;border-radius:18px;
+  font-size:clamp(10px,2.8vw,12px);font-weight:600;line-height:1.1;color:#b5b8cc;color:color-mix(in srgb,var(--ink) 72%,var(--bg1))}
+.dock button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+.dock button:hover{color:#fff}
+.dock button[aria-current=true]{color:#151421;font-weight:700}
+.dock button[aria-current=true] svg{stroke-width:2.2}
+.dock button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+html.desk .dock button{flex-direction:row;gap:9px;font-size:14px}
+@media(prefers-reduced-motion:no-preference){
+ html:not([data-q="0"]) .dock-in::before{transition:transform .27s cubic-bezier(.22,.8,.25,1)}
+ html:not([data-q="0"]) .dock button{transition:color .18s}
+ .dock button:active svg{transform:scale(.89)}
+}
+@media(max-height:660px){body.onhome .dock-in{inset:3px}.onhome .dock button{gap:2px;font-size:10px}.onhome .dock button svg{width:19px;height:19px}}
+
 
 /* ---------- sheet ---------- */
 .sheet{position:fixed;inset:0;z-index:50;display:flex;align-items:flex-end;justify-content:center;visibility:hidden}
@@ -1299,10 +1310,6 @@ html.desk .pbody:has(.toggle)>.toggle{grid-column:1}
 html.desk .pbody:has(.toggle)>.fld{grid-column:2;margin-top:0!important}
 html.desk .pbody:has(.toggle)>.fld:first-of-type{grid-row:1/span 2}
 html.desk .pbody:has(.toggle)>.fld:last-of-type{grid-row:3/span 2}
-.pf-sub{position:relative;margin:12px 0 4px;padding:12px 14px 14px;background:linear-gradient(135deg,hsl(calc(256 + var(--th)) var(--chroma,67%) 23.9%),hsl(calc(253 + var(--th)) var(--chroma,59%) 12.5%) 70%);border:3px solid var(--acc);box-shadow:0 6px 18px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:10px}
-.pf-subh b{display:block;font-size:20px;text-transform:uppercase;color:#fff;text-shadow:0 3px 14px rgba(0,0,0,.35)}.pf-subh span{display:block;font-size:15px;line-height:1.3;color:var(--dim);margin-top:2px}
-.pf-sub .btn{flex:none;width:100%;height:46px;font-size:18px}.pf-subb svg{display:inline-block;width:20px;height:20px;fill:currentColor;vertical-align:-3px}.pf-subr{display:flex;gap:10px}.pf-subr .btn{flex:1;min-width:0;height:42px}
-html.desk .prof>.pf-sub{grid-column:1;grid-row:3;margin:0}html.desk .prof>.pf-set{grid-row:4}html.desk .prof>section{grid-row:1/span 4}
 /* profile editor */
 html.desk .pbody:has(.av-row){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px;align-content:start}
 html.desk .pbody:has(.av-row)>.av-row{grid-column:1;grid-row:1/span 2}
@@ -1417,12 +1424,11 @@ html:not(.desk) .ns .nw-b p{font-size:calc(14.5px * var(--fs,1));line-height:1.3
 html:not(.desk) .ns .nw-tag,html:not(.desk) .ns .nw-h time{font-size:12.5px}
 .nw-tag{white-space:nowrap}
 /* Montserrat шире прежнего шрифта: текст в кнопках не переносится, в тесных местах — мельче */
-.lbtn,.bigplay,.chip,.tab .ql,.pf-subr .btn,.thx-go{white-space:nowrap}
+.lbtn,.bigplay,.chip,.tab .ql,.thx-go{white-space:nowrap}
 /* кнопки в нижнем ряду окон делят ширину поровну и могут сжиматься (иначе вторая уезжает за край экрана) */
 .sheet .row>.btn{flex:1 1 0;min-width:0;padding-left:8px;padding-right:8px}
 /* длинные кнопки под отзывами: переносятся и растут по высоте, а не вылезают за края */
 .cm-more{height:auto;min-height:44px;padding:8px 14px;font-size:15px;line-height:1.2;text-align:center;white-space:normal}
-.pf-subr .btn{padding:0 8px;font-size:15px}
 .thx-go{font-size:16px;padding:0 10px}
 /* карточка «Новая игра / Своя карточка» у админа: подпись в колонку 240px до кнопки «+» */
 .add .hint{top:38px;width:240px;font-size:30px;line-height:34px;white-space:nowrap}
@@ -1454,7 +1460,7 @@ html:not(.desk) .ns .nw-tag,html:not(.desk) .ns .nw-h time{font-size:12.5px}
 .chc-tip .ks{width:11px;height:11px;border-radius:0;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);background:linear-gradient(160deg,#fff1a8,#ffcf3f 50%,#c8871a)}
 /* квадратные плашки → скруглённые, как на референсе */
 .chip{border-radius:999px}
-.btn,.in,textarea.in,.chc,.chc-tip,.chg,.pf-lv,.pf-st,.pf-sub,.thx-in,.wr{border-radius:16px}
+.btn,.in,textarea.in,.chc,.chc-tip,.chg,.pf-lv,.pf-st,.thx-in,.wr{border-radius:16px}
 .chc-p,.pgtabs{border-radius:14px;overflow:hidden}
 .chc-p button,.pgtabs button{border-radius:10px}
 .pg-cov{border-radius:18px;image-rendering:auto}
@@ -1888,6 +1894,120 @@ html.desk #home #quickRow button{width:clamp(92px,min(11vw,15vh),148px);border-r
 html.desk #quickRow button:after{content:attr(data-name);position:absolute;top:calc(100% + 8px);left:0;width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap;font-size:14px;font-weight:600}
 html.desk #home #quickRow+.lnks{grid-template-columns:1fr;gap:10px;margin:0}
 html.desk #home .gamePack .lnks .lw .lbtn{height:clamp(46px,6.6vh,60px);font-size:17px}
+/* Player profile */
+:is(.prof,.pfv){
+ --panel-bg:color-mix(in srgb,var(--bg1) 94%,white);
+ --edge:1px solid #ffffff17;
+ --pad:clamp(15px,2vw,24px)
+}
+body.onprof .prof{gap:16px}
+:is(.prof,.pfv) .pf-card{
+ padding:var(--pad);border:var(--edge);border-radius:24px;filter:none;
+ background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--pc) 14%,transparent),transparent 68%),var(--panel-bg);
+ box-shadow:0 10px 32px #0002
+}
+.pf-card .pf-in{padding:0;grid-template-columns:72px minmax(0,1fr);background:none;gap:16px}
+.pf-card .pf-av{width:72px;height:72px;border-radius:21px;padding:2px}
+.pf-card .pf-av i{border-radius:19px}
+.pf-card .pf-name{font-size:clamp(21px,2vw,27px);letter-spacing:-.025em;text-shadow:none;text-transform:none;color:#fff;padding-right:40px}
+.pf-card .pf-rank{font-size:12px;font-weight:700;text-transform:none;letter-spacing:0;color:var(--pc);background:color-mix(in srgb,var(--pc) 13%,transparent);padding:3px 10px;margin-top:6px}
+.pf-card .pf-reg{font-size:12px;margin-top:5px}
+.pf-card .pf-edit{right:var(--pad);top:var(--pad);border-radius:13px;background:#ffffff0d;border:var(--edge)}
+.pf-edit svg{width:17px}
+.pf-card .pf-lv{padding:0;margin:22px 0 0;background:none;border:none}
+.pf-card .pf-lvh b{font-size:16px;text-transform:none;text-shadow:none}
+.pf-card .pf-lvh span{color:var(--pc);font-size:14px;font-weight:700}
+.pf-card .pf-bar{height:7px;border:0;background:#ffffff18;border-radius:8px;margin:10px 0 7px}
+.pf-card .pf-bar i{border-radius:8px;background:linear-gradient(90deg,color-mix(in srgb,var(--pc) 70%,#ed83ff),var(--pc))}
+.pf-card .pf-lvn{font-size:12px}
+.pf-card .pf-st{border-top:var(--edge);border-radius:0;margin-top:18px;padding-top:17px;gap:0}
+.pf-card .pf-st div+div{border-left:var(--edge)}
+.pf-card .pf-st b{font-size:21px;letter-spacing:-.02em}
+.pf-card .pf-st span{margin-top:5px;text-transform:none;font-size:12px;letter-spacing:0}
+.prof .pf-set .btn{border:var(--edge);border-radius:13px;box-shadow:none;text-shadow:none;min-height:44px;font-size:14px;font-weight:600;letter-spacing:0;text-transform:none;padding:0 8px;background:#ffffff0a;color:var(--ink)}
+.prof .pf-set .btn:hover,.pf-card .pf-edit:hover{background:#ffffff19}
+.prof #pfSet{background:var(--panel-bg);gap:10px;display:flex;align-items:center;justify-content:center}
+.prof #pfSet svg{width:18px;height:18px}
+:is(.prof,.pfv) .pf-sec{padding:var(--pad);background:var(--panel-bg);border-radius:22px;border:var(--edge);min-width:0}
+:is(.prof,.pfv) .pf-sec h3{font-size:18px;color:white;text-transform:none;letter-spacing:0;margin-bottom:20px;font-weight:700}
+.pf-sec h3:after{display:none}
+.pf-sec .md-info{background:#0002;border:0;border-radius:14px;padding:14px;margin-top:18px;font-size:14px;line-height:1.5}
+.pf-sec .md-info b{font-size:16px;color:var(--ic);text-transform:none}
+.pf-sec .md-info span{font-size:13px}
+html.desk body.onprof .prof{width:min(100%,1200px);justify-self:center;gap:16px 24px;grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+html.desk .prof>.pf-set{grid-row:2}
+html.desk .prof>.pf-sec{grid-row:1/span 2;align-self:stretch;display:flex;flex-direction:column}
+html.desk .prof .mdl{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 6px;margin:auto 0}
+html.desk .prof>.pf-games{grid-area:3/1/4/-1}
+html.desk .pfv .mdl{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:370px){
+ .pf-card .pf-in{grid-template-columns:56px minmax(0,1fr);gap:10px}
+ .pf-card .pf-av{width:56px;height:56px}
+ .pf-card .pf-st span,.pf-card .pf-reg{font-size:11px}
+}
+@media(min-width:1100px){
+ html.desk .prof .mdl{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+.creator-tools{grid-column:1/-1;margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+.creator-tools h3{font-size:14px;color:var(--dim);margin:0 0 5px}
+.creator-tools button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:44px;font-size:16px;font-weight:600}
+.creator-tools button::after{content:"";width:7px;height:7px;border:solid var(--dim);border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:6px}
+.creator-tools button:hover{color:var(--acc)}
+/* Community */
+.club{--club-surface:color-mix(in srgb,var(--bg1) 95%,white);--club-pad:clamp(16px,2vw,28px)}
+.club .creator,.club #chA,.club #lgList{border:1px solid #ffffff1c;border-radius:24px;background:var(--club-surface);box-shadow:0 12px 38px #0002}
+.club .creator{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:center;padding:var(--club-pad);gap:24px;background:radial-gradient(ellipse at 40% 0,#9a76ff30,transparent 68%),var(--club-surface)}
+.creator:before{content:"";position:absolute;inset:0;background:radial-gradient(#ffffff24 1px,transparent 1.3px) 0 0/16px 16px;mask-image:linear-gradient(#000,transparent 65%);z-index:-1}
+.creator-art{display:flex;justify-content:center;align-items:center;padding:8px 0}
+.creator-art .mh{width:26%;max-width:106px;transform:rotate(-14deg)}
+.creator-art .mh:nth-child(2){width:36%;max-width:144px;transform:translateY(-6%) rotate(5deg);z-index:1;margin:0 -3%;filter:drop-shadow(0 8px 10px #0004)}
+.creator-art .mh:last-child{transform:rotate(16deg)}
+.creator h2{font-weight:800;font-size:clamp(28px,3vw,42px);line-height:1.06;letter-spacing:-.04em;color:#fff;text-wrap:balance}
+.creator p{font-size:15px;line-height:1.5;color:var(--dim);margin-top:12px}
+.creator .cl-btns{flex-direction:row;gap:10px}
+.creator button{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:14px;min-height:48px;font-size:15px;font-weight:700;flex:1;background:#ffffff0b;border:1px solid #ffffff1c}
+.creator button svg{width:18px;height:18px;fill:currentColor}
+.creator #mkGame{background:var(--ink);color:#171323;flex:1.45}
+.creator #helpBtn svg{color:#ff81aa}
+.creator button:hover{box-shadow:0 0 0 2px var(--acc)}
+.club .club-stats,.club .club-feed{min-width:0;margin:0}
+.club #chA{padding:var(--club-pad)}
+.club #chA:before,.club #chA:after{display:none}
+.club .club-title{font-size:20px;color:var(--ink);text-transform:none;letter-spacing:-.02em;font-weight:700;margin:0}
+.club .club-title:after{display:none}
+#chA .chc-h{flex-wrap:wrap;gap:12px;margin-bottom:12px}
+#chA .chc-v{display:block;white-space:normal;letter-spacing:-.03em;font-size:36px}
+#chA .chc-v small{letter-spacing:0;line-height:1.4;font-size:14px}
+#chA .chc-d{font-size:13px;margin-top:6px}
+#chA .chc-controls{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+#chA .chc-p{margin:0;flex:1.3 1 232px;background:#0003;border:1px solid #ffffff14}
+#chA .chc-p button{height:34px;box-shadow:none}
+#chA select{flex:1 1 198px;min-width:0;padding:0 12px;height:44px;font:inherit;font-size:14px;font-weight:600;background:var(--bg1);color:var(--ink);border:1px solid #ffffff26;border-radius:14px;cursor:pointer}
+#chA .chc-lg{flex-wrap:wrap;gap:6px 12px;font-size:12px}
+#chA .chc-s{padding-top:16px;margin-top:14px;border-color:#ffffff1c}
+#chA .chc-s span{text-transform:none;letter-spacing:0;font-size:13px;margin-top:5px}
+#chA .chc-s b{font-size:20px}
+.club-feed header{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0 12px}
+.club-feed .lg-h{margin:0}
+.club-feed .lg-all{border-radius:12px;font-size:14px;border:1px solid #ffffff24;background:var(--club-surface)}
+.club #lgList{overflow:hidden}
+html.desk body.onclub .club{width:min(100%,1250px);justify-self:center;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:24px}
+html.desk .club>.creator{grid-area:1/1;align-self:stretch}
+html.desk .club>section.club-stats{grid-area:1/2;margin:0}
+html.desk .club>section.club-feed{grid-area:2/1/3/-1;margin:0}
+@media(max-width:1099px){.creator button{font-size:13px;gap:5px}}
+@media(max-width:899px){
+ .club .creator{gap:16px}
+ .creator-art{position:absolute;right:3%;top:15px;width:28%}
+ .creator-art .mh:not(:nth-child(2)){display:none}
+ .creator-art .mh:nth-child(2){width:90%;transform:rotate(12deg)}
+ .creator h2{width:70%;font-size:26px}
+ .creator p{font-size:13px;max-width:72%;margin-top:7px}
+ .club .club-title{font-size:17px}
+ #chA .chc-lg{font-size:11px}
+ #chA .chc-v small{display:block;margin:5px 0 0}
+}
+@media(max-width:360px){.creator button svg{display:none}.creator button{font-size:12px}}
 </style>
 </head>
 <body class="scan">
@@ -1931,7 +2051,7 @@ b.onclick=function(){try{localStorage.setItem("am.lite","1")}catch(e){}b.textCon
   <section class="prof" id="prof" lang="ru"></section>
 </main>
 
-<nav class="dock" aria-label="Main"><div class="dock-in" id="dock"></div></nav>
+<nav class="dock" aria-label="Основная навигация"><div class="dock-in" id="dock"></div></nav>
 
 <div class="sheet" id="sheet" aria-hidden="true">
   <div class="scrim" data-close></div>
@@ -2707,14 +2827,19 @@ function syncQsw(){const b=document.querySelector(".tab.qsw");if(!b)return;const
 function toggleLite(){const lite=Q!==0;
   SET.quality=lite?"0":"auto";ses.set("am.lite",null);ses.set("am.q",lite?"0":null);
   Q=lite?0:2;applyQ();bgResize();render();toast(lite?"Лёгкая версия: без эффектов, быстрее":"Обычная версия")}
-const DOCK=[["home","Home",()=>true],["bag","Store",()=>true],["trophy","Community",()=>true],["user","Profile",()=>true]];
+const DOCK=[
+ ["Главная",'<path d="M3 10 12 3l9 7v9a2 2 0 0 1-2 2h-4v-7H9v7H5a2 2 0 0 1-2-2Z"/>'],
+ ["Игры",'<path d="M8 6h8q4 0 5 5l1 6q0 4-4 2l-3-3H9l-3 3q-4 2-4-2l1-6q1-5 5-5Z"/><path d="M6 11h4m-2-2v4m7-1h.1m2.4-2h.1"/>'],
+ ["Клуб",'<path d="M6 3h12v5a6 6 0 0 1-12 0ZM6 5H2q0 7 5 6m11-6h4q0 7-5 6M12 14v4m-5 3h10l-2-3H9Z"/>'],
+ ["Профиль",'<circle cx="12" cy="7" r="4"/><path d="M4 21a8 7 0 0 1 16 0Z"/>']
+];
 let tab=0,view=0;const listEl=$("#list"),homeEl=$("#home"),clubEl=$("#club"),profEl=$("#prof");let LIVE=[],homeT=0; /* view: 0 front page, 1 store, 2 top rated, 2 club, (3 profile = settings) */
 $("#tabs").innerHTML=TABS.map((t,i)=>t[2]===null
   ?`<div class="tabcell"><button class="tab qsw" type="button" role="switch" aria-checked="${Q===0}" aria-label="${t[1]}" data-i="${i}">${QSW}</button></div>`
   :t[0]==="grid"?`<div class="tabcell"><button class="tab vw" type="button" aria-label="Сменить вид списка" data-i="${i}"></button></div>`
   :t[2]==="sound"?`<div class="tabcell"><button class="tab snd" type="button" role="switch" aria-checked="${!!SET.sound}" aria-label="${t[1]}" data-i="${i}">${SNDI(SET.sound)}</button></div>`
   :`<div class="tabcell"><button class="tab" role="tab" aria-selected="${i===tab}" aria-label="${t[1]}" data-i="${i}">${IC[t[0]]}</button><i class="notch"></i></div>`).join("");syncQsw();syncVw();
-$("#dock").innerHTML=DOCK.map((t,i)=>`<button aria-label="${t[1]}" aria-current="${i===view}" data-i="${i}">${IC[t[0]]}</button>`).join("");
+$("#dock").innerHTML=DOCK.map(([label,icon],i)=>`<button type="button" aria-current="${i===view}" data-i="${i}"><svg viewBox="0 0 24 24" aria-hidden="true">${icon}</svg>${label}</button>`).join("");
 $("#tabs").addEventListener("click",e=>{const b=e.target.closest(".tab");if(!b)return;const i=+b.dataset.i;sfx.tap();
   if(TABS[i][2]===null){toggleLite();return}if(TABS[i][2]==="sound"){toggleSound();return}if(TABS[i][0]==="grid"){toggleView();return}tab=i;view=1;sync();render()});
 $("#dock").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const i=+b.dataset.i;sfx.tap();
@@ -2725,6 +2850,7 @@ function searchFor(q){backClick();setTimeout(()=>{SQ=q;qIn.value=q;if(view!==1||
 addEventListener("scroll",()=>{if(window.scrollX||document.documentElement.scrollLeft||document.body.scrollLeft){scrollTo(0,window.scrollY);document.documentElement.scrollLeft=0;document.body.scrollLeft=0}},{passive:true});
 function goView(i){view=i;tab=0;sync();render();scrollTo({top:0,behavior:RM?"auto":"smooth"})}
 function sync(){document.querySelectorAll(".tab").forEach((b,i)=>{if(!b.classList.contains("qsw")&&!b.classList.contains("snd")&&!b.classList.contains("vw"))b.setAttribute("aria-selected",i===tab&&view===1)});
+  $("#dock").style.setProperty("--selected",view);
   document.querySelectorAll("#dock button").forEach((b,i)=>b.setAttribute("aria-current",i===view));document.body.classList.toggle("onhome",view===0);document.body.classList.toggle("onclub",view===2);document.body.classList.toggle("onprof",view===3)}
 
 /* search: hides cards instead of rebuilding them, so typing never restarts the card animations */
@@ -3436,7 +3562,7 @@ const medalArt={
 };
 function medalSVG(m,ok){
  const [shape,detail,x,y,r]=medalArt[m.id];
- return `<svg class="mh" viewBox="-5 -5 74 76" aria-hidden="true" style="--jump:${x}px,${y}px;--tilt:${r}deg">
+ return `<svg class="mh" viewBox="-5 -5 74 76" aria-hidden="true" style="--mc:${m.c};--jump:${x}px,${y}px;--tilt:${r}deg">
  <g class="md-art" stroke-linejoin="round" stroke-linecap="round" stroke="#18132c" stroke-width="3" fill="var(--mc)">
    <path d="${shape}" stroke="#39314f" stroke-width="9" transform="translate(0 3)"/>
    <path d="${shape}" stroke="#fffaf4" stroke-width="9"/>
@@ -3452,14 +3578,14 @@ function medalInfo(id,P=PROF){const m=MEDALS.find(x=>x.id===id),ok=!!P.medals[id
   return `<b>${m.n}</b>${m.d}<br><span>${ok?"Получена "+fmtDate(P.medals[id])+" · +"+m.xp+" XP":"Прогресс: "+v+" / "+m.need+" · награда +"+m.xp+" XP"}</span>`}
 
 /* Карточка игрока, уровень и медали общие для своего профиля и для профиля другого игрока (P = снимок профиля) */
-function pfCard(P,own){const lv=lvOf(P.xp);
+function pfCard(P,own,level){const lv=lvOf(P.xp);
   return `<div class="pf-card enter" style="--pc:${RCOL[lv-1]}"><div class="pf-in">
     <div class="pf-av" style="--pc:${safeC(P.color)}"><i ${avatarBg(P)}></i></div>
-    <div><h2 class="pf-name">${esc(P.name)}</h2><span class="pf-rank">${RANKS[lv-1]}</span><p class="pf-reg">Регистрация: ${P.reg?fmtDate(P.reg):"—"}</p></div>
-    </div>${own?`<button class="pf-edit" id="pfEdit" type="button" aria-label="Изменить профиль">${IC.edit}</button>`:""}</div>`}
+    <div><h2 class="pf-name">${esc(P.name)}</h2><span class="pf-rank">${RANKS[lv-1]}</span><p class="pf-reg">В Купиксе с ${P.reg?fmtDate(P.reg):"—"}</p></div>
+    </div>${own?`<button class="pf-edit" id="pfEdit" type="button" aria-label="Изменить профиль">${IC.edit}</button>`:""}${level}</div>`}
 function pfLevel(P){const lv=lvOf(P.xp),max=lv>=10,a=xpAt(lv),b=xpAt(lv+1),pct=max?100:Math.round((P.xp-a)/(b-a)*100),n=Object.keys(P.medals).length;
-  return {pct,html:`<div class="pf-lv enter" style="--i:.06s"><div class="pf-lvh"><b>Уровень ${lv}</b><span>${P.xp} XP</span></div>
-    <div class="pf-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="--w:0%"></i></div>
+  return {pct,html:`<div class="pf-lv"><div class="pf-lvh"><b>Уровень ${lv}</b><span>${P.xp} XP</span></div>
+    <div class="pf-bar" role="progressbar" aria-label="Прогресс уровня" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="--w:0%"></i></div>
     <div class="pf-lvn">${max?"Максимальный уровень":"До уровня "+(lv+1)+": "+(b-P.xp)+" XP · «"+RANKS[lv]+"»"}</div>
     <div class="pf-st"><div><b>${P===PROF?DATA.filter(d=>d.fav).length:(P.favs||[]).length}</b><span>В избранном</span></div><div><b>${P.reviews}</b><span>Отзывов</span></div><div><b>${n}/${MEDALS.length}</b><span>Медалей</span></div></div></div>`}}
 const animBar=(root,pct)=>requestAnimationFrame(()=>requestAnimationFrame(()=>{const f=root.querySelector(".pf-bar i");if(f)f.style.setProperty("--w",pct+"%")}));
@@ -3479,16 +3605,12 @@ function bindPfGames(root){root.querySelectorAll("[data-game]").forEach(b=>b.add
 function renderProfile(){
   profVisit();
   const L=pfLevel(PROF);
-  profEl.innerHTML=pfCard(PROF,1)+L.html+`
-  <div class="pf-sub enter" style="--i:.09s"><div class="pf-subh"><b>Ваша игра в маркете</b><span>Отправьте HTML-файл на рассмотрение и следите за статусом</span></div>
-    <button class="btn pf-subb" id="pfSub" type="button">${IC.plus}&nbsp;Отправить игру</button>
-    <div class="pf-subr"><button class="btn ghost" id="pfMine" type="button">Мои заявки</button>${isAdmin()?'<button class="btn ghost" id="pfAdm" type="button">Админ-панель</button>':""}</div></div>
+  profEl.innerHTML=pfCard(PROF,1,L.html)+`
+  <div class="pf-set enter" style="--i:.18s"><button class="btn ghost" id="pfSet" type="button" style="flex:none;width:100%"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 7h5m6 0h9M2 17h9m6 0h5"/><circle cx="10" cy="7" r="3"/><circle cx="14" cy="17" r="3"/></svg>Настройки</button></div>
   ${pfMedals(PROF)}
-  ${pfGames(DATA.filter(d=>d.mine).map(d=>({id:d.id,title:d.title,tags:tagsOf(d),ver:d.version})),1)}
-  <div class="pf-set enter" style="--i:.18s"><button class="btn ghost" id="pfSet" type="button" style="flex:none;width:100%">Настройки</button></div>`;
+  ${pfGames(DATA.filter(d=>d.mine).map(d=>({id:d.id,title:d.title,tags:tagsOf(d),ver:d.version})),1)}`;
   animBar(profEl,L.pct);bindPf(profEl,PROF);bindPfGames(profEl);
   $("#pfEdit").addEventListener("click",()=>{sfx.tap();openProfileEditor()});
-  $("#pfSub").addEventListener("click",()=>{sfx.tap();openSubmit()});$("#pfMine").addEventListener("click",()=>{sfx.tap();openMine()});const ad=$("#pfAdm");ad&&ad.addEventListener("click",()=>{sfx.tap();location.href="/admin.html"});
   $("#pfSet").addEventListener("click",()=>{sfx.tap();openSettings()})}
 /* Профиль другого игрока: открывается по нажатию на аватар или ник в отзыве и в журнале действий */
 async function openPlayer(pid){
@@ -3500,7 +3622,7 @@ async function openPlayer(pid){
   if(panel.dataset.pp!==pid||!sheet.classList.contains("open"))return;
   if(j.me){closeSheet();if(PG)backClick();goView(3);return}
   const s=j.stats||{},P={name:j.name||"Игрок",color:j.color,photo:j.photo||"",reg:j.reg,xp:j.xp|0,medals:j.medals||{},plays:s.plays|0,ids:Array(s.ids|0),best:s.best|0,reviews:s.reviews|0,favs:Array(s.favs|0),made:s.made|0,custom:s.custom|0,days:s.days|0,post:j.post},L=pfLevel(P);
-  panel.innerHTML=sbHead("Профиль игрока")+`<div class="pbody pfv" lang="ru">${pfCard(P,0)}${L.html}${pfMedals(P)}${pfGames(j.games,0)}</div>`+foot;panel.classList.add("pw");
+  panel.innerHTML=sbHead("Профиль игрока")+`<div class="pbody pfv" lang="ru">${pfCard(P,0,L.html)}${pfMedals(P)}${pfGames(j.games,0)}</div>`+foot;panel.classList.add("pw");
   animBar(panel,L.pct);bindPf(panel,P);bindPfGames(panel);fitSheet()}
 function openProfileEditor(){
   const d={name:PROF.name,color:PROF.color,photo:PROF.photo};
@@ -3562,13 +3684,13 @@ const CHF_L=[["reg","Регистрации",["регистрация","реги
   ["ret","Вернулись (4ч+)",["возврат","возврата","возвратов"]]]; /* «Заходы» и «Вернулись» (зашёл снова больше чем через 4 часа) видит только главный админ */
 const chfL=()=>ROLE==="main"?CHF_L:CHF_L.filter(x=>x[0]!=="vis"&&x[0]!=="ret");
 let CHF=store.get("am.chf","reg");if(!CHF_L.some(x=>x[0]===CHF))CHF="reg";
-const chFil=()=>`<div class="chc-f" data-f role="radiogroup" aria-label="Какие события показать">${chfL().map(([k,l])=>`<button type="button" class="chip" role="radio" data-f="${k}" aria-checked="${k===CHF}">${l}</button>`).join("")}</div>`;
-const chBody=(h,label,goal)=>`<div class="chc-v" data-v></div><div class="chc-d" data-d></div>${goal?'<div class="chc-g" data-g></div>':""}${chPer()}${chFil()}<div class="chw"><svg viewBox="0 0 ${CW} ${h}" role="img" tabindex="0" aria-label="${label}"></svg><div class="chc-tip" data-tip role="status" aria-live="polite"></div></div>`;
+const chFil=()=>`<select data-f aria-label="Тип события">${chfL().map(([k,l])=>`<option value="${k}"${k===CHF?" selected":""}>${l}</option>`).join("")}</select>`;
+const chBody=(h,label,goal)=>`<div class="chc-v" data-v></div><div class="chc-d" data-d></div>${goal?'<div class="chc-g" data-g></div>':""}<div class="chc-controls">${chPer()}${chFil()}</div><div class="chw"><svg viewBox="0 0 ${CW} ${h}" role="img" tabindex="0" aria-label="${label}"></svg><div class="chc-tip" data-tip role="status" aria-live="polite"></div></div>`;
 /* «Пульс маркета»: три полосы на общей оси времени. Сверху линия «очки активности» (накопленный итог действий),
    ниже столбцы «действия» за отрезок, внизу строка «звёзды» (поддержка авторов). Цвета проверены валидатором палитры
    (тёмный фон #150d34: светлота, насыщенность, различимость при дальтонизме, контраст). */
-function chartsHTML(){return `<section class="sec enter" style="--i:.3s"><h3>Как растёт Coopix</h3>
-  <div class="chc" id="chA"><div class="chc-h"><div class="chc-t">Активность сообщества</div><div class="chc-lg" aria-hidden="true"><span><i class="ll"></i>рост сообщества</span><span><i class="lb"></i>события</span><span><i class="ls2"></i>звёзды</span></div></div>${chBody(HA,"График: как растёт активность сообщества, события игроков и звёзды. Стрелки влево и вправо листают отрезки времени")}
+function chartsHTML(){return `<section class="sec club-stats enter" style="--i:.3s">
+  <div class="chc" id="chA"><div class="chc-h"><h3 class="club-title">Как растёт Coopix</h3><div class="chc-lg" aria-hidden="true"><span><i class="ll"></i>рост сообщества</span><span><i class="lb"></i>события</span><span><i class="ls2"></i>звёзды</span></div></div>${chBody(HA,"График: как растёт активность сообщества, события игроков и звёзды. Стрелки влево и вправо листают отрезки времени")}
     <div class="chc-s" data-s></div></div></section>`}
 function initCharts(root){
   let W=CW;const anim=()=>!RM&&Q>0;
@@ -3577,8 +3699,8 @@ function initCharts(root){
       box.querySelectorAll("[data-p] button").forEach(b=>b.setAttribute("aria-pressed",+b.dataset.i===pi));box._off&&box._off();draw(pi,svg,box)};
     if(window.ResizeObserver){let lw=0;const ro=new ResizeObserver(()=>{if(!box.isConnected){ro.disconnect();return}const w=Math.round(svg.parentElement.clientWidth);if(lw&&Math.abs(w-lw)>8)run();lw=w});ro.observe(svg.parentElement)}
     box.querySelector("[data-p]").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;sfx.tap();pi=+b.dataset.i;run()});
-    const fb=box.querySelector("div[data-f]");fb&&fb.addEventListener("click",e=>{const b=e.target.closest("button[data-f]");if(!b)return;sfx.tap();CHF=b.dataset.f;store.set("am.chf",CHF);
-      fb.querySelectorAll("button").forEach(x=>x.setAttribute("aria-checked",x===b));run()});
+    const fb=box.querySelector("select[data-f]");
+    fb.addEventListener("change",()=>{sfx.tap();CHF=fb.value;store.set("am.chf",CHF);run()});
     const out=e=>{if(!box.isConnected){document.removeEventListener("pointerdown",out);return}if(!e.target.closest||e.target.closest("svg")!==svg)box._off&&box._off()};document.addEventListener("pointerdown",out);run()};
   /* ведение пальцем: плашка с цифрами остаётся после отрыва пальца, скрывается касанием вне графика; мышь: наведение показывает, клик закрепляет */
   /* Плашка встаёт сбоку от перекрестья (у правого края — слева от него), чтобы не закрывать точку, на которую смотрят.
@@ -3664,19 +3786,16 @@ function initCharts(root){
 /* ============ club tab: slogan, Help (USDT TRC20), chart (список спонсоров пока убран) ============ */
 function renderClub(){
   clearInterval(homeT);
-  clubEl.innerHTML=`<div class="cl-hero enter" style="--i:.04s">
-    <i class="spark" style="left:3%;top:10%;--s:20px;--d:.2s" aria-hidden="true">${SPK}</i>
-    <i class="spark" style="right:5%;top:18%;--s:14px;--d:1.1s;color:#7fb2ff" aria-hidden="true">${SPK}</i>
-    <i class="spark" style="right:12%;bottom:12%;--s:18px;--d:1.7s;color:#fff" aria-hidden="true">${SPK}</i>
-    <i class="spark" style="left:10%;bottom:8%;--s:12px;--d:.7s" aria-hidden="true">${SPK}</i>
-    <h2 class="cl-slogan"><span>Игру может</span><em>сделать каждый</em></h2>
-  </div>
-  <div class="cl-btns enter" style="--i:.08s">
-    <div class="lw"><button class="lbtn big" id="mkGame" type="button" style="--lc:#a56bff;width:100%">${IC.plus}Создать игру</button></div>
-    <div class="lw bo"><button class="lbtn big" id="helpBtn" type="button" style="--lc:#ff8a3d;width:100%">${IC.heart}Помочь</button></div>
+  clubEl.innerHTML=`<div class="creator enter" style="--i:.04s">
+    <div class="creator-art" aria-hidden="true">${["first","plays10","make1"].map(id=>medalSVG(MEDALS.find(m=>m.id===id),true)).join("")}</div>
+    <div><h2>Игру может сделать каждый</h2><p>Загрузите HTML-игру. Мы проверим её перед публикацией.</p></div>
+    <div class="cl-btns">
+      <button id="mkGame" type="button">${IC.plus}Создать игру</button>
+      <button id="helpBtn" type="button">${IC.heart}Помочь</button>
+    </div>
   </div>
   ${chartsHTML()}
-  <section class="sec enter" style="--i:.36s">${canReadAll()?`<div class="lg-h"><button class="lg-all" id="lgAll" type="button" role="switch" aria-checked="${FEED.all}">Все действия</button></div>`:""}<div class="lg" id="lgList"><p class="empty" style="border:0">Загрузка…</p></div><button class="btn ghost cm-more" id="lgMore" type="button" hidden>Показать ещё</button></section>`;
+  <section class="sec club-feed enter" style="--i:.36s"><header><h3 class="club-title">Лента событий</h3>${canReadAll()?`<div class="lg-h"><button class="lg-all" id="lgAll" type="button" role="switch" aria-checked="${FEED.all}">Все действия</button></div>`:""}</header><div class="lg" id="lgList"><p class="empty" style="border:0">Загрузка…</p></div><button class="btn ghost cm-more" id="lgMore" type="button" hidden>Показать ещё</button></section>`;
   const chv=clubEl.querySelector("#chA [data-v]");if(chv)chv.textContent="…";
   loadActivity().then(a=>{CAP.series={act:a}}).catch(()=>{CAP.series={act:[[],[],[],[]]}}).then(()=>{if(view===2&&clubEl.isConnected)initCharts(clubEl)});
   if(clubEl.querySelector("#lgList")){loadFeed(clubEl,false);
@@ -3780,8 +3899,15 @@ function openSettings(){
    ${rows.map(([k,l])=>`<button class="toggle" role="switch" aria-checked="${SET[k]}" data-k="${k}"><span>${l}</span><i></i></button>`).join("")}
    <div class="fld" style="margin-top:16px"><span class="lbl">Качество</span><div class="chips" id="qchips" role="radiogroup" aria-label="Качество">${[["auto","Авто"],["2","Высокое"],["1","Среднее"],["0","Низкое"]].map(([v,l])=>`<button class="chip" role="radio" aria-checked="${String(SET.quality)===v}" data-v="${v}">${l}</button>`).join("")}</div></div>
    <div class="fld" style="margin-top:16px"><span class="lbl">Эффект фона карточек</span>${selBtn("bgSel",bgL)}${Q===0?'<p class="hint2" style="text-align:left">Включён облегчённый режим, эффекты выключены. Выберите высокое или среднее качество.</p>':""}</div>
+   <section class="creator-tools" aria-label="Для разработчиков">
+     <h3>Для разработчиков</h3>
+     <button type="button" id="pfSub">Отправить игру</button>
+     <button type="button" id="pfMine">Мои заявки</button>
+     ${isAdmin()?'<button type="button" id="pfAdm">Админ-панель</button>':""}
+   </section>
    </div>
    <div class="pfoot"><div class="row">${SUB_API?"":`<button class="btn ghost" id="reset">Сбросить карточки</button>`}<button class="btn" data-close>Готово</button></div></div>`);
+  $("#pfSub").addEventListener("click",()=>{sfx.tap();openSubmit()});$("#pfMine").addEventListener("click",()=>{sfx.tap();openMine()});const ad=$("#pfAdm");ad&&ad.addEventListener("click",()=>{sfx.tap();location.href="/admin.html"});
   panel.querySelectorAll(".toggle").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.k;SET[k]=!SET[k];b.setAttribute("aria-checked",SET[k]);saveSet();
     document.body.classList.toggle("scan",SET.scan);if(k==="stars")bgPainted=false;if(k==="sound"){sfx.tap();syncSnd();musicSync()}if(k==="shader"){closeSheet();render()}}));
   $("#bgSel").addEventListener("click",e=>openMenu(e.currentTarget,BGS,SET.bg,(v,l)=>{SET.bg=v;saveSet();closeSheet();render();toast("Фон: "+l)}));
